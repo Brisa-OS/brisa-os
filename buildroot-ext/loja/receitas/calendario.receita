@@ -1,0 +1,7 @@
+PACOTE="calendario"
+NOME="Calendário"
+DESCRICAO="Mês em grade, feriados nacionais e compromissos. Toque no relógio da tela inicial para abrir."
+CATEGORIA="Escritório"
+EXEC="calendario"
+ICONE="calendario/icone.png"
+REV="2"

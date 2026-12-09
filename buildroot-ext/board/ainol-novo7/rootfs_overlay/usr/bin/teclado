@@ -1,0 +1,41 @@
+#!/bin/sh
+# Teclado virtual (svkbd, layout mobile) encaixado na parte de baixo da tela (dock: o app
+# encolhe e não fica coberto). Tecla ✕ do próprio teclado fecha.
+#   teclado            liga/desliga (tecla ⌨ da barra, painel rápido)
+#   teclado mostrar    abre se estiver fechado (campo de texto recebeu foco)
+#   teclado esconder   fecha depois de 0,7 s, a menos que outro "mostrar" chegue antes
+#                      (o NetSurf tira e põe o cursor ao trocar de campo)
+export DISPLAY=${DISPLAY:-:0}
+T=/tmp/teclado.ficha
+# ficha única por chamada: o date do BusyBox não tem nanossegundos (saía "1795871393" + "%N" literal,
+# resolução de 1 s): um "mostrar" no mesmo segundo de um "esconder" não cancelava o fechamento e o
+# teclado sumia no meio da digitação (VPN, 28/11). /proc/uptime (centésimos) + PID nunca se repete.
+ficha() { read up _ < /proc/uptime; echo "$up-$$"; }
+rodando() { pidof svkbd-mobile-intl >/dev/null; }
+abre() {
+  ficha > $T
+  rodando || { read up _ < /proc/uptime; echo "$up" > /tmp/teclado.aberto; }
+  # telas: letras → ?123 (símbolos, acentos) → Term (Esc, Ctrl, setas, ^C) → letras; abre nas letras
+  # 230 px de altura (teclas ~44 px: a fileira Z X C, perto da borda, precisa de alvo maior)
+  # quando o teclado sai (✕, ⌨ ou automático), a janela do app cresce de volta: "redesenha" força o
+  # redesenho (o NetSurf deixava uma faixa vazia embaixo, 28/11)
+  rodando || ( svkbd-mobile-intl -d -l en,symbols,navigation -s en -g 800x230+0+250 -fn "DejaVu Sans:bold:size=16" >/dev/null 2>&1
+               sleep 0.3; redesenha 2>/dev/null ) &
+}
+fecha() { killall svkbd-mobile-intl 2>/dev/null; }
+# devolve o foco do teclado ao app ativo (29/11): sem janela com foco o X fica em "PointerRoot" e a tecla vai
+# para a janela sob o dedo, ou seja, para o próprio teclado (senha do NAS no Arquivos não entrava)
+foca_app() { ( sleep "${1:-0}"; A=$(xdotool getactivewindow 2>/dev/null) && xdotool windowfocus "$A" 2>/dev/null ) >/dev/null 2>&1 & }
+case "$1" in
+  mostrar) abre; foca_app 0.5 ;;
+  esconder)
+    # ignorado nos 3 s depois de abrir: abrir o teclado encolhe a janela, o app refaz o layout e tira o cursor
+    # do campo ("esconder" falso). No A8 o NetSurf levava mais que 0,7 s para devolver o cursor e o teclado
+    # fechava na busca do DuckDuckGo (29/11). Tolerância 0,7 → 1,2 s.
+    read up _ < /proc/uptime; a=$(cat /tmp/teclado.aberto 2>/dev/null || echo 0)
+    awk -v u="$up" -v a="$a" 'BEGIN { exit !(u - a < 3) }' && exit 0
+    f=$(ficha); echo "$f" > $T
+    ( sleep 1.2; [ "$(cat $T 2>/dev/null)" = "$f" ] && fecha ) & ;;
+  fechar) fecha ;;
+  *) if rodando; then fecha; else abre; foca_app 0.5; fi ;;
+esac

@@ -1,0 +1,18 @@
+# Painel "Ferramentas do sistema" (categoria Diagnóstico)
+TITULO=Ferramentas do sistema
+=Hardware
+Wi-Fi ao vivo|Sinal, ruído e velocidade em tempo real (wavemon)|wavemon
+Testar toque e botões|Mostra os eventos do touch e das teclas (evtest; ✕ para sair)|ls /dev/input/event*; N=$(pergunta "Número do dispositivo (0, 1, 2...)" 1) && evtest /dev/input/event$N
+Barramento I2C|Lista os chips ligados aos barramentos I2C (touch, PMU)|for b in 0 1 2; do echo "== i2c-$b"; i2cdetect -y -r $b 2>&1; done
+Dispositivos USB|Aparelhos ligados na porta USB|lsusb 2>/dev/null || ls /sys/bus/usb/devices/
+Temperatura e energia|Temperatura da CPU e estado da bateria/carregador|cat /sys/class/thermal/thermal_zone0/temp | awk '{printf "CPU: %.1f °C\n", $1/1000}'; for f in /sys/class/power_supply/*/uevent; do echo "== $f"; cat $f; done
+=Desempenho
+Uso da CPU (a cada 2 s)|Ocupação da CPU, interrupções e trocas de contexto (mpstat)|mpstat 2 15
+Disco e cartão SD|Leituras e escritas por segundo no SD (iostat)|iostat -x 2 10
+Memória detalhada|Tudo do /proc/meminfo (RAM, swap, CMA, cache)|cat /proc/meminfo
+Interrupções|Contadores de interrupção por dispositivo|cat /proc/interrupts
+=Processos e logs
+Arquivos abertos|Quais processos estão usando arquivos e a rede (lsof)|lsof -n 2>/dev/null | head -80
+Log do kernel|Últimas mensagens do kernel (dmesg)|dmesg | tail -80
+Log do X|Avisos e erros da interface gráfica|grep -E "\(EE\)|\(WW\)" /var/log/Xorg.0.log | tail -40
+Rastrear um app|Mostra as chamadas de sistema de um programa (strace)|A=$(pergunta "Comando (ex.: ls /root)") && strace -f -c sh -c "$A"

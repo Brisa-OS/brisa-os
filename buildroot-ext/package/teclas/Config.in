@@ -1,0 +1,4 @@
+config BR2_PACKAGE_TECLAS
+	bool "teclas"
+	help
+	  Botões físicos (volume e Home) lidos direto do /dev/input, com exclusividade.

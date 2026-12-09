@@ -1,0 +1,22 @@
+# Tema GTK2 ESCURO (modo escuro das Configurações; vale a partir da próxima sessão)
+gtk-font-name = "DejaVu Sans 12"
+gtk-touchscreen-mode = 1
+gtk-button-images = 0
+style "estacao" {
+  xthickness = 2
+  ythickness = 2
+  GtkWidget::focus-line-width = 0
+  GtkRange::slider-width = 22
+  GtkScrollbar::min-slider-length = 40
+  bg[NORMAL]      = "#1a2532"
+  bg[PRELIGHT]    = "#31475e"
+  bg[ACTIVE]      = "#243445"
+  bg[SELECTED]    = "#3b82f6"
+  fg[NORMAL]      = "#e6eef6"
+  fg[SELECTED]    = "#ffffff"
+  base[NORMAL]    = "#243445"
+  base[SELECTED]  = "#3b82f6"
+  text[NORMAL]    = "#e6eef6"
+  text[SELECTED]  = "#ffffff"
+}
+class "GtkWidget" style "estacao"

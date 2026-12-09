@@ -1,0 +1,4 @@
+config BR2_PACKAGE_STANDBY_TELA
+	bool "standby-tela"
+	help
+	  Apaga o backlight após inatividade; botão Power acende/apaga.

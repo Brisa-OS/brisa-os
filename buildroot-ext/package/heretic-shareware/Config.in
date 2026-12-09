@@ -1,0 +1,4 @@
+config BR2_PACKAGE_HERETIC_SHAREWARE
+	bool "heretic-shareware"
+	help
+	  Heretic 1.2, episódio shareware (heretic1.wad), para o chocolate-heretic.

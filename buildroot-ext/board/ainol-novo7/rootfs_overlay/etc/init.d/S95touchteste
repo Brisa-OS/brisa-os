@@ -1,0 +1,5 @@
+#!/bin/sh
+# Roda o teste do touch automaticamente se o kernel receber "touchteste" na linha de comando
+case "$1" in start)
+  grep -qw touchteste /proc/cmdline && /usr/bin/touch-teste & ;;
+esac

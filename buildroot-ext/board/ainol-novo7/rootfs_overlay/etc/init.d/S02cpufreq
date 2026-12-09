@@ -1,0 +1,10 @@
+#!/bin/sh
+# S02cpufreq (08/12): o schedutil vinha com rate_limit_us = 366 µs (1,5 × a latência de troca do A13) e reavaliava a
+# frequência quase a cada tick: ~4 trocas/s entre 240 e 1008 MHz, cada uma ajustando a tensão no AXP209 pelo I2C
+# (thread sugov:0 ≈ 0,8% de CPU em repouso). Com 50 ms a primeira subida continua imediata (a última troca foi há
+# mais tempo que o limite); só a oscilação rápida é cortada.
+F=/sys/devices/system/cpu/cpufreq/schedutil/rate_limit_us
+case "$1" in
+  start) [ -w $F ] && echo 50000 > $F ;;
+esac
+exit 0

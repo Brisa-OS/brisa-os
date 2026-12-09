@@ -1,0 +1,26 @@
+diff --git a/arch/arm/dts/sun5i-a13-q8-tablet-u-boot.dtsi b/arch/arm/dts/sun5i-a13-q8-tablet-u-boot.dtsi
+new file mode 100644
+index 00000000..04da06c7
+--- /dev/null
++++ b/arch/arm/dts/sun5i-a13-q8-tablet-u-boot.dtsi
+@@ -0,0 +1,20 @@
++// SPDX-License-Identifier: GPL-2.0+ OR MIT
++/*
++ * Estação A13 (Ainol Novo 7, 28/11/2026): habilita a NAND interna (Hynix H27UBG8T2BTR, MLC 4 GB)
++ * para o driver sunxi_nand do U-Boot (scrub na fase 3; boot pela NAND na fase 4).
++ * Inclui o sunxi-u-boot.dtsi padrão (nó do binman): um *-u-boot.dtsi da placa substitui a inclusão
++ * automática dele.
++ */
++
++#include "sunxi-u-boot.dtsi"
++
++&nfc {
++	pinctrl-names = "default";
++	pinctrl-0 = <&nand_pins>, <&nand_cs0_pin>, <&nand_rb0_pin>;
++	status = "okay";
++
++	nand@0 {
++		reg = <0>;
++		allwinner,rb = <0>;
++	};
++};

@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_PCE_FAST
+	bool "libretro-pce-fast"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro mednafen_pce_fast_libretro.so (github.com/libretro/beetle-pce-fast-libretro).

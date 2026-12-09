@@ -1,0 +1,19 @@
+# Painel "Ferramentas de rede" (categoria Segurança). Formato: ver painel.c
+TITULO=Ferramentas de rede
+AVISO=Use só em redes e sistemas seus ou com autorização.
+=Descobrir
+Aparelhos na Wi-Fi|Lista os aparelhos ligados à mesma rede (nmap, varredura rápida)|R=$(rede-local); echo "Rede: $R"; nmap -sn -T4 "$R"
+Aparelhos (ARP)|Lista IP, MAC e fabricante dos aparelhos da rede (arp-scan)|arp-scan -I wlan0 -l
+Portas de um aparelho|As 100 portas mais comuns de um IP ou site (nmap)|A=$(pergunta "IP ou site" 192.168.10.30) && nmap -F -T4 "$A"
+Serviços e versões|Portas abertas com o nome e a versão do serviço (lento)|A=$(pergunta "IP ou site") && nmap -sV -T4 --top-ports 200 "$A"
+=Sites
+Detectar firewall (WAF)|Procura sinais de WAF/CDN nos cabeçalhos de um site|A=$(pergunta "Site (ex.: exemplo.com)") && detecta-waf "$A"
+Dono do domínio|Consulta o registro de um domínio ou IP (whois)|A=$(pergunta "Domínio ou IP") && whois "$A" | head -60
+Rota até o destino|Cada salto até o site, com perda e atraso (mtr)|A=$(pergunta "Site ou IP" google.com) && mtr -r -w -c 10 "$A"
+=Tráfego
+Capturar pacotes (30 s)|Grava o tráfego da Wi-Fi em /root/capturas (abre no Wireshark do PC)|mkdir -p /root/capturas; F=/root/capturas/captura-$(date +%Y%m%d-%H%M%S).pcap; echo "Gravando 30 s em $F ..."; timeout 30 tcpdump -i wlan0 -n -w "$F"; ls -la "$F"
+Ver tráfego ao vivo|Mostra os pacotes passando (Ctrl+C ou ✕ para parar)|tcpdump -i wlan0 -n -q
+Procurar texto no tráfego|Mostra pacotes HTTP que contêm um texto (ngrep)|A=$(pergunta "Texto" GET) && ngrep -d wlan0 -q -W byline "$A" port 80
+Velocidade até um servidor|Mede a banda até um servidor iperf3 (ex.: homelab)|A=$(pergunta "Servidor iperf3" 192.168.10.30) && iperf3 -c "$A" -t 10
+=Avançado
+Terminal|Linha de comando com o teclado aberto (nmap, tcpdump etc.)|teclado mostrar; sh -l

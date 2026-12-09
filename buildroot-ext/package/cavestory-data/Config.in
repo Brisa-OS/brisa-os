@@ -1,0 +1,4 @@
+config BR2_PACKAGE_CAVESTORY_DATA
+	bool "cavestory-data"
+	help
+	  Cave Story (Doukutsu Monogatari, freeware, em inglês) para o núcleo NXEngine.

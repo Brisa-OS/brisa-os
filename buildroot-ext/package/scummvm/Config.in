@@ -1,0 +1,13 @@
+config BR2_PACKAGE_SCUMMVM
+	bool "scummvm"
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_LIBVORBIS
+	select BR2_PACKAGE_LIBMAD
+	select BR2_PACKAGE_FLAC
+	select BR2_PACKAGE_FREETYPE
+	help
+	  ScummVM: aventuras point-and-click (bom para toque). Engines: sky, queen, lure, drascula (jogos
+	  gratuitos da loja) e scumm (jogos da LucasArts do próprio usuário).

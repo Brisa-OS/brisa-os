@@ -1,0 +1,75 @@
+#!/bin/sh
+# backup: cópia de segurança do tablet no NAS (HTTP PUT/WebDAV no site da loja, porta 8088).
+#   backup enviar [--completo]   configurações + /root (sem Imagens/Música/Vídeos; --completo inclui)
+#   backup listar                backups que estão no NAS
+#   backup restaurar [NOME]      restaura (padrão: o último) e reinstala os apps da Loja
+#   backup configurar            endereço, usuário e senha
+# Destino e senha: /mnt/sd/backup.conf (fica SÓ no tablet; nunca no projeto):
+#   URL="http://192.168.10.30:8088/backup/ainol-novo7"
+#   USUARIO="..."
+#   SENHA="..."
+# O que vai: estacao.conf, abrir-com.conf, brilho, calibração do toque, wpa.conf (PSK derivado),
+# lista dos apps da Loja (reinstalados na restauração) e /root.
+CONF=/mnt/sd/backup.conf
+erro() { echo "ERRO: $*"; exit 1; }
+mountpoint -q /mnt/sd || erro "sem cartão SD"
+# backup configurar: endereço, usuário e senha (a senha fica só no SD, com permissão 600)
+configurar() {
+  [ -f $CONF ] && . $CONF
+  u=$(pergunta "Endereço" "${URL:-http://192.168.10.30:8088/backup/ainol-novo7}") || exit 1
+  us=$(pergunta "Usuário" "${USUARIO:-tablet}") || exit 1
+  teclado mostrar 2>/dev/null; printf "Senha (criada no NAS pelo 16-nas-backup.sh): "
+  stty -echo 2>/dev/null; read -r se; stty echo 2>/dev/null; echo; teclado esconder 2>/dev/null
+  umask 077; { echo "URL=\"$u\""; echo "USUARIO=\"$us\""; echo "SENHA=\"$se\""; } > $CONF; se=""
+  # confere: o NAS responde com essa senha?
+  . $CONF
+  c=$(curl -s -o /dev/null -w '%{http_code}' -u "$USUARIO:$SENHA" "$URL/")
+  case "$c" in 200|404) echo "OK: configurado (o NAS aceitou a senha)" ;; 401) echo "ATENÇÃO: o NAS recusou a senha" ;; *) echo "ATENÇÃO: o NAS não respondeu (código $c)" ;; esac
+}
+[ "$1" = configurar ] && { configurar; exit 0; }
+[ -f $CONF ] || erro "falta configurar o backup (botão Configurar)"
+. $CONF
+[ -n "$URL" ] || erro "URL vazia em $CONF"
+AUT=""; [ -n "$USUARIO" ] && AUT="-u $USUARIO:$SENHA"
+T=/mnt/sd/backup.tmp; mkdir -p $T
+trap 'rm -rf $T' EXIT
+
+enviar() {
+  N=backup-$(date +%Y%m%d-%H%M).tar.gz
+  # metadados na raiz do SD (o -C do tar do BusyBox vale para tudo: não dá para misturar pastas)
+  ls /mnt/sd/loja/instalados/*.lista 2>/dev/null | sed 's|.*/||; s|\.lista$||' | grep -v '^bib-' > /mnt/sd/apps.txt
+  cp /etc/estacao-versao /mnt/sd/versao.txt 2>/dev/null
+  : > $T/fora; [ "$1" = "--completo" ] || printf 'root/Imagens\nroot/Musica\nroot/Videos\nroot/capturas\n' > $T/fora
+  cd /mnt/sd || exit 1
+  L=""; for f in estacao.conf abrir-com.conf brilho calibracao-toque.conf wpa.conf apps.txt versao.txt root; do [ -e "$f" ] && L="$L $f"; done
+  echo "Compactando..."
+  # o tar do BusyBox não tem -z: comprime com gzip; -X = lista do que fica de fora
+  tar -cf - -X $T/fora $L 2>/dev/null | gzip -6 > $T/$N || erro "falha ao compactar"
+  rm -f /mnt/sd/apps.txt /mnt/sd/versao.txt
+  echo "Enviando $N ($(( $(wc -c < $T/$N) / 1024 )) KB)..."
+  curl -sf $AUT -T $T/$N "$URL/$N" || erro "o NAS recusou o envio (confira o $CONF)"
+  echo "$N" > $T/ultimo.txt; curl -sf $AUT -T $T/ultimo.txt "$URL/ultimo.txt" >/dev/null
+  echo "OK: backup $N enviado"
+}
+listar() {
+  curl -sf $AUT "$URL/" | grep -oE 'backup-[0-9]{8}-[0-9]{4}\.tar\.gz' | sort -u || erro "não consegui listar"
+}
+restaurar() {
+  N="$1"; [ -n "$N" ] || N=$(curl -sf $AUT "$URL/ultimo.txt") || erro "nenhum backup no NAS"
+  echo "Baixando $N..."
+  curl -sf $AUT -o $T/b.tar.gz "$URL/$N" && gzip -t $T/b.tar.gz || erro "falha ao baixar $N"
+  gzip -dc $T/b.tar.gz | tar -xf - -C /mnt/sd || erro "falha ao extrair"
+  if [ -f /mnt/sd/apps.txt ]; then
+    for a in $(cat /mnt/sd/apps.txt); do
+      [ -f /mnt/sd/loja/instalados/$a.lista ] || { echo "Reinstalando $a..."; lojactl instalar "$a" | tail -1; }
+    done
+    rm -f /mnt/sd/apps.txt /mnt/sd/versao.txt
+  fi
+  sync; echo "OK: restaurado de $N (reinicie para aplicar tudo)"
+}
+case "$1" in
+  enviar) enviar "$2" ;;
+  listar) listar ;;
+  restaurar) restaurar "$2" ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

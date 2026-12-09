@@ -1,0 +1,13 @@
+--- a/svkbd.c	2026-11-28 11:12:47.210240470 -0300
++++ b/svkbd.c	2026-11-28 11:12:47.234023249 -0300
+@@ -955,7 +955,9 @@
+ 	for (i = 0; i < numkeys; i++)
+ 		keys[i].pressed = 0;
+ 
+-	wa.override_redirect = !wmborder;
++	/* Estação A13: no modo dock (-d) a janela é gerenciada pelo WM — com override-redirect o Matchbox
++	   nunca via o tipo DOCK, não reservava o espaço e o teclado cobria o campo de texto (28/11) */
++	wa.override_redirect = !(wmborder || isdock);
+ 	wa.border_pixel = scheme[SchemeNorm][ColFg].pixel;
+ 	wa.background_pixel = scheme[SchemeNorm][ColBg].pixel;
+ 	win = XCreateWindow(dpy, root, wx, wy, ww, wh, 0,

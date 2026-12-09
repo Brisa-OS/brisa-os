@@ -1,0 +1,29 @@
+#!/bin/sh
+# OpenTTD: configuração para o tablet (português, tela cheia, mapa arrasta com o dedo, interface maior).
+# Sem aceleração por GPU (o Mali-400 não tem o OpenGL 3.2 que o OpenTTD pede: avisava "nenhuma GPU compatível")
+# e sem a pergunta da pesquisa automatizada. Reaplicada uma vez por versão (marca .brisa-N, já que o OpenTTD
+# reescreve o openttd.cfg e apaga comentários).
+C="${XDG_CONFIG_HOME:-$HOME/.config}/openttd"
+if [ ! -f "$C/.brisa-2" ]; then
+  mkdir -p "$C"
+  cat > "$C/openttd.cfg" <<FIM
+[misc]
+language = brazilian_portuguese.lng
+videodriver = sdl
+video_hw_accel = false
+fullscreen = true
+resolution = 800,480
+gui_scale = 125
+
+[gui]
+scroll_mode = 3
+smooth_scroll = false
+autosave_interval = 10
+FIM
+  cat > "$C/private.cfg" <<FIM
+[network]
+participate_survey = 1
+FIM
+  : > "$C/.brisa-2"
+fi
+exec openttd "$@"

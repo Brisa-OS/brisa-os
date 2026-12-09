@@ -1,0 +1,7 @@
+PACOTE="mc"
+NOME="Midnight Commander"
+DESCRICAO="Gerenciador de arquivos em modo texto (avançado)."
+CATEGORIA="Utilitários"
+EXEC="xterm -fa DejaVuSansMono -fs 11 -e mc /root"
+ICONE="mc/icone.png"
+REV="1"

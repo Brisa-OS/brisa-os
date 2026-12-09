@@ -1,0 +1,56 @@
+#!/bin/sh
+# nas: pastas do NAS (SMB) no Arquivos (29/11). Cada compartilhamento vira /mnt/nas/<nome>.
+#   nas conectar     monta os compartilhamentos de /mnt/sd/nas.conf (tenta por até 60 s com "--espera")
+#   nas desconectar  desmonta tudo
+#   nas estado       conectado/desconectado + pastas
+#   nas salvar       grava a configuração (stdin: SERVIDOR=, USUARIO=, SENHA=, PASTAS=) e conecta
+# Configuração: /mnt/sd/nas.conf (permissão 600; a senha fica no tablet por decisão do autor, 29/11).
+# Exige no FortiGate a regra tablet → NAS TCP 445.
+C=/mnt/sd/nas.conf; B=/mnt/nas
+[ -n "${NAS_CONF:-}" ] && C=$NAS_CONF
+log() { echo "nas: $*" > /dev/kmsg 2>/dev/null; }
+montados() { awk -v b="$B/" 'index($2, b) == 1 && $3 == "cifs" { print $2 }' /proc/mounts; }
+conectar() {
+  [ -f "$C" ] || { echo "NAS não configurado"; return 1; }
+  . "$C"; [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || { echo "faltam servidor ou usuário"; return 1; }
+  modprobe cifs 2>/dev/null
+  # vírgula na senha precisa ser dobrada nas opções do mount
+  P=$(printf '%s' "$SENHA" | sed 's/,/,,/g'); R=0; OKS=""
+  for S in ${PASTAS:-Dados}; do
+    M="$B/$S"; grep -q " $M cifs " /proc/mounts && { OKS="$OKS $S"; continue; }
+    mkdir -p "$M"
+    if mount -t cifs "//$SERVIDOR/$S" "$M" -o "username=$USUARIO,password=$P,vers=3.0,iocharset=utf8,file_mode=0666,dir_mode=0777,noserverino,soft,echo_interval=10,actimeo=5" 2>/tmp/nas-erro.txt; then
+      OKS="$OKS $S"
+    else
+      rmdir "$M" 2>/dev/null; R=1
+      # pelo texto do erro (não por números soltos: "192.168.10.30" no texto casava com "*2*", 29/11)
+      E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
+        *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) E="NAS inacessível (rede ou firewall: porta 445 liberada?)";;
+        *"denied"*|*"not permitted"*) E="usuário ou senha recusados";;
+        *"No such file"*) E="compartilhamento \"$S\" não existe";;
+      esac
+      echo "erro em $S: $E"
+    fi
+  done
+  P=""; SENHA=""
+  [ -n "$OKS" ] && { echo "conectado:$OKS"; log "conectado:$OKS"; }
+  return $R
+}
+case "$1" in
+  conectar)
+    if [ "$2" = "--espera" ]; then   # boot: o Wi-Fi ainda pode estar subindo
+      for i in $(seq 12); do conectar > /tmp/nas-estado.txt 2>&1 && exit 0; sleep 5; done; exit 1
+    fi
+    conectar ;;
+  desconectar)
+    for M in $(montados); do umount -f "$M" 2>/dev/null || umount -l "$M"; rmdir "$M" 2>/dev/null; done; echo "desconectado" ;;
+  estado)
+    L=$(montados | sed "s|$B/||" | tr '\n' ' ')
+    [ -n "$L" ] && echo "conectado: $L" || { [ -f "$C" ] && echo "desconectado" || echo "não configurado"; } ;;
+  salvar)
+    umask 077; T=$(mktemp); grep -E '^(SERVIDOR|USUARIO|SENHA|PASTAS)=' > "$T"
+    # valores entre aspas simples (podem ter espaço e símbolos)
+    awk -F= '{ k=$1; sub(/^[^=]*=/, ""); gsub(/'"'"'/, "'"'"'\\'"'"''"'"'"); print k "='"'"'" $0 "'"'"'" }' "$T" > "$C"; rm -f "$T"; chmod 600 "$C"; sync
+    "$0" desconectar >/dev/null; conectar ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

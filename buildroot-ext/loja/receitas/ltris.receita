@@ -1,0 +1,8 @@
+PACOTE="ltris"
+CONFIG="BR2_PACKAGE_SDL_X11=y"
+NOME="LTris"
+DESCRICAO="Jogo de encaixar as peças que caem e completar linhas."
+CATEGORIA="Jogos"
+EXEC="jogar ltris ltris"
+ICONE="alvo:usr/share/icons/hicolor/apps/ltris.png alvo:usr/share/icons/hicolor/48x48/apps/ltris.png alvo:usr/share/pixmaps/ltris.png alvo:usr/share/pixmaps/ltris48.xpm /usr/share/icons/Pop/128x128/categories/applications-games.svg"
+REV="4"

@@ -1,0 +1,7 @@
+PACOTE="relogio"
+NOME="Relógio"
+DESCRICAO="Alarmes (tocam com o app fechado), cronômetro com voltas e temporizador. Avisa os compromissos do Calendário."
+CATEGORIA="Utilitários"
+EXEC="relogio"
+ICONE="relogio/icone.png"
+REV="1"

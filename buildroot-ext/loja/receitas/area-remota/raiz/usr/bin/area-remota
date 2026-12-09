@@ -1,0 +1,14 @@
+#!/bin/sh
+# Área remota (RDP): pergunta o servidor e o usuário e abre o rdesktop em tela cheia.
+# O último servidor fica lembrado em /root/.area-remota.
+U=/root/.area-remota; [ -f "$U" ] && . "$U"
+teclado mostrar
+xterm -fa DejaVuSansMono -fs 12 -geometry 60x8 -T "Área remota" -e env SERV="$SERV" USU="$USU" sh -c '
+  printf "Servidor RDP [%s]: " "$SERV"; read s; s=${s:-$SERV}
+  printf "Usuário [%s]: " "$USU"; read u; u=${u:-$USU}
+  [ -n "$s" ] || exit 0
+  printf "SERV=%s\nUSU=%s\n" "$s" "$u" > '"$U"'
+  # o teclado virtual ocupava metade da tela e o rdesktop abria cortado (29/11): fecha antes
+  teclado fechar 2>/dev/null; sleep 0.5
+  rdesktop -f -u "$u" -a 16 -x l "$s"' 
+teclado esconder

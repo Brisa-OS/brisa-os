@@ -1,0 +1,11 @@
+#!/bin/sh
+# jogar PERFIL COMANDO [ARGS...]: abre um jogo. Se o app "Controle virtual" estiver instalado e o
+# controle estiver ligado para este jogo (Configurações → Jogos; chave controle_PERFIL, padrão
+# ligado), abre o jogo junto com o controle na tela; senão, só o jogo.
+P="$1"; shift
+CONF=/mnt/sd/estacao.conf; [ -f $CONF ] || CONF=/tmp/estacao.conf
+USA=$(sed -n "s/^controle_$P=//p" $CONF 2>/dev/null | tail -1)
+if command -v controle >/dev/null 2>&1 && [ "${USA:-1}" != 0 ]; then
+  exec controle "${CONTROLE_PERFIL:-$P}" "$@"   # CONTROLE_PERFIL: caminho do perfil do jogo (DOS, 02/12)
+fi
+exec "$@"

@@ -1,0 +1,4 @@
+#!/bin/sh
+# Espera ter IP (até 60 s), acerta a hora pela internet e grava no RTC.
+for i in $(seq 60); do ip -4 addr show wlan0 2>/dev/null | grep -q inet && break; sleep 1; done
+chronyd -q 'pool pool.ntp.org iburst' >/tmp/hora.log 2>&1 && hwclock -w -u 2>/dev/null

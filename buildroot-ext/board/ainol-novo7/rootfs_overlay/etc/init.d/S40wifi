@@ -1,0 +1,14 @@
+#!/bin/sh
+# Wi-Fi (MT7601): só associa com /etc/wpa_supplicant.conf ou /tmp/wpa.conf explícito
+# (nunca a config padrão "qualquer rede aberta", que travava a placa). A associação fica no wifi-sobe
+# (TX a 10 dBm, power-save desligado, udhcpc, hora pela internet).
+# vigia-wifi (07/12): roda sempre, em segundo plano; publica o estado em /tmp/wifi-estado para os apps e, se o
+# módulo travar, reinicia só ele (desliga e religa a USB1/LDO3), sem reiniciar o tablet.
+case "$1" in
+start)
+  hwclock -s -u 2>/dev/null   # hora do RTC (PCF8563), se já foi acertada antes
+  ( setsid wifi-sobe ) >/dev/null 2>&1 &
+  ( sleep 15; exec setsid nice -n 5 vigia-wifi ) >/dev/null 2>&1 </dev/null &
+  ;;
+stop) killall vigia-wifi udhcpc wpa_supplicant 2>/dev/null ;;
+esac

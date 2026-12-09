@@ -1,0 +1,10 @@
+#!/bin/sh
+# Alterna o toque entre clique esquerdo e direito. Com o modo ligado, o botão do mouse
+# fica laranja (botoes-tela olha /tmp/estado-mouse) e o próximo toque vira clique direito.
+export DISPLAY=${DISPLAY:-:0}
+D=silead_ts
+if [ "$(xinput get-button-map $D | cut -d' ' -f1)" = "1" ]; then
+  xinput set-button-map $D 3 2 1; touch /tmp/estado-mouse
+else
+  xinput set-button-map $D 1 2 3; rm -f /tmp/estado-mouse
+fi

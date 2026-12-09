@@ -1,0 +1,37 @@
+#!/bin/sh
+# pendrive: pendrives e cartões USB (29/11). Montados em /mnt/pendrive/<nome do volume>.
+#   pendrive montar sdX1   (udev, ao conectar)
+#   pendrive sumiu sdX1    (udev, ao desconectar sem ejetar)
+#   pendrive ejetar        grava o que falta e desmonta todos (depois pode tirar)
+#   pendrive lista         ponto de montagem<TAB>sistema de arquivos<TAB>dispositivo
+B=/mnt/pendrive
+log() { echo "pendrive: $*" > /dev/kmsg 2>/dev/null; }
+case "$1" in
+  montar)
+    D=/dev/$2; grep -q "^$D " /proc/mounts && exit 0
+    TIPO=$(blkid -o value -s TYPE "$D" 2>/dev/null); ROT=$(blkid -o value -s LABEL "$D" 2>/dev/null)
+    [ -n "$TIPO" ] || TIPO=$(blkid "$D" | sed -n 's/.*TYPE="\([^"]*\)".*/\1/p')
+    [ -n "$ROT" ] || ROT=$(blkid "$D" | sed -n 's/.*LABEL="\([^"]*\)".*/\1/p')
+    N=$(echo "${ROT:-$2}" | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//'); [ -n "$N" ] || N=$2
+    [ -d "$B/$N" ] && grep -q " $B/$N " /proc/mounts && N="$N-$2"
+    mkdir -p "$B/$N"
+    case "$TIPO" in
+      vfat) OPC="-t vfat -o noatime,utf8,umask=000,shortname=mixed" ;;
+      exfat) modprobe exfat 2>/dev/null; OPC="-t exfat -o noatime,umask=000" ;;
+      ntfs) modprobe ntfs3 2>/dev/null; OPC="-t ntfs3 -o noatime,umask=000" ;;
+      ext2|ext3|ext4) OPC="-t $TIPO -o noatime" ;;
+      *) rmdir "$B/$N"; log "$2: sistema de arquivos '$TIPO' não suportado"; exit 1 ;;
+    esac
+    if mount $OPC "$D" "$B/$N"; then log "$2 ($TIPO) montado em $B/$N"; else rmdir "$B/$N"; log "$2: falha ao montar"; exit 1; fi ;;
+  sumiu)
+    M=$(awk -v d="/dev/$2" '$1 == d { print $2 }' /proc/mounts)
+    [ -n "$M" ] && { umount -l "$M"; rmdir "$M" 2>/dev/null; log "$2 removido sem ejetar"; } ;;
+  ejetar)
+    sync; R=0
+    for M in $(awk -v b="$B/" 'index($2, b) == 1 { print $2 }' /proc/mounts); do
+      umount "$M" 2>/dev/null && rmdir "$M" || { echo "em uso: $M (feche os arquivos abertos dele)"; R=1; }
+    done
+    [ $R = 0 ] && echo "pode tirar o pendrive"; exit $R ;;
+  lista) awk -v b="$B/" 'index($2, b) == 1 { print $2 "\t" $3 "\t" $1 }' /proc/mounts ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

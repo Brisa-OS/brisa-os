@@ -1,0 +1,4 @@
+#!/bin/sh
+# Brogue CE: os saves e recordes ficam na pasta corrente; tela cheia, com os blocos gráficos.
+mkdir -p "$HOME/.brogue" && cd "$HOME/.brogue" || exit 1
+exec brogue --full-screen --graphics "$@"

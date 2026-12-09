@@ -1,0 +1,13 @@
+#!/bin/sh
+# energia acesa|apagada: perfil de energia (chamado pelo standby-tela e pelas Configurações).
+#   apagada  CPU limitada a 432 MHz (música em segundo plano continua; SSH responde)
+#   acesa    CPU até 1008 MHz, ou até 624 MHz com o "Modo economia" (chave economia=1)
+# O Wi-Fi NÃO entra em power_save: ficou desligado de propósito na correção dos travamentos
+# (diário, 25/11); a potência já é 10 dBm.
+CPU=/sys/devices/system/cpu/cpu0/cpufreq
+eco=$(sed -n 's/^economia=//p' /mnt/sd/estacao.conf 2>/dev/null | tail -1)
+case "$1" in
+  apagada) echo 432000 > $CPU/scaling_max_freq ;;
+  *) if [ "$eco" = 1 ]; then echo 624000 > $CPU/scaling_max_freq
+     else cat $CPU/cpuinfo_max_freq > $CPU/scaling_max_freq; fi ;;
+esac

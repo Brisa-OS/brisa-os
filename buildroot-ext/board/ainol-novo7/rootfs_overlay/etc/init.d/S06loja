@@ -1,0 +1,31 @@
+#!/bin/sh
+# Loja de aplicativos: recria os links /usr/... dos apps instalados no microSD (ver lojactl)
+# e instala, UMA vez por app, os apps padrão (PADRAO do /etc/loja.conf) quando houver rede.
+# Marca em /mnt/sd/loja/.padrao/<id>: se o usuário remover depois, não volta sozinho;
+# um app padrão novo numa imagem futura é instalado uma vez também.
+case "$1" in start)
+  lojactl ativar
+  mountpoint -q /mnt/sd || exit 0
+  . /etc/loja.conf
+  M=/mnt/sd/loja/.padrao; mkdir -p $M
+  [ -f /mnt/sd/loja/.padrao-ok ] && for id in navegador pdf musica; do touch $M/$id; done   # formato antigo (ALFA 0.7a)
+  # atualização automática dos apps: 5 min depois do boot e a cada 6 h (lojactl auto respeita a
+  # chave loja_auto das Configurações e não briga com a loja aberta: usa a mesma trava)
+  ( mkdir -p /mnt/sd/logs; exec >> /mnt/sd/logs/loja-auto.log 2>&1
+    sleep 300
+    while :; do
+      ip -4 addr show wlan0 2>/dev/null | grep -q inet && nice -n 10 lojactl auto
+      tail -n 200 /mnt/sd/logs/loja-auto.log > /tmp/loja-auto.$$ 2>/dev/null && cat /tmp/loja-auto.$$ > /mnt/sd/logs/loja-auto.log; rm -f /tmp/loja-auto.$$
+      sleep 21600
+    done ) &
+  falta=""; for id in $PADRAO; do [ -f $M/$id ] || falta="$falta $id"; done
+  [ -n "$falta" ] || exit 0
+  ( mkdir -p /mnt/sd/logs; exec >> /mnt/sd/logs/loja-padrao.log 2>&1
+    echo "== $(date) apps padrão a instalar:$falta"
+    for i in $(seq 60); do ip -4 addr show wlan0 2>/dev/null | grep -q inet && break; sleep 5; done
+    lojactl atualizar || exit 0
+    for id in $falta; do
+      if [ -f /mnt/sd/loja/instalados/$id.lista ] || lojactl instalar "$id"; then touch $M/$id; fi
+    done
+    sync; echo "== fim" ) &
+;; esac

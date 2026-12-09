@@ -1,0 +1,9 @@
+config BR2_PACKAGE_SC_IM
+	bool "sc-im"
+	depends on BR2_USE_WCHAR
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_NCURSES
+	select BR2_PACKAGE_NCURSES_WCHAR
+	help
+	  Planilha leve em modo texto (sc-im): fórmulas, gráficos simples, CSV/TSV. Vai pela loja.
+	  https://github.com/andmarti1424/sc-im

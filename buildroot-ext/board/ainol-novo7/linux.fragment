@@ -1,0 +1,102 @@
+# Touch Silead GSL1680 (módulo: o firmware vem do rootfs)
+CONFIG_INPUT_TOUCHSCREEN=y
+CONFIG_TOUCHSCREEN_SILEAD=m
+CONFIG_INPUT_EVDEV=y
+# Wi-Fi MT7601UN (USB)
+CONFIG_WLAN=y
+CONFIG_CFG80211=m
+CONFIG_MAC80211=m
+CONFIG_WLAN_VENDOR_MEDIATEK=y
+CONFIG_MT7601U=m
+# Wi-Fi Realtek RTL8188EUS (troca planejada do módulo, 08/12): driver rtl8xxxu (8188EU suportado, não "untested")
+CONFIG_WLAN_VENDOR_REALTEK=y
+CONFIG_RTL8XXXU=m
+CONFIG_RFKILL=y
+# Vídeo / backlight
+CONFIG_DRM=y
+CONFIG_DRM_SUN4I=y
+CONFIG_DRM_PANEL_SIMPLE=y
+CONFIG_DRM_FBDEV_EMULATION=y
+CONFIG_FRAMEBUFFER_CONSOLE=y
+CONFIG_BACKLIGHT_PWM=y
+CONFIG_PWM=y
+CONFIG_PWM_SUN4I=y
+# PMIC / bateria
+CONFIG_MFD_AXP20X_I2C=y
+CONFIG_REGULATOR_AXP20X=y
+CONFIG_AXP20X_POWER=y
+CONFIG_BATTERY_AXP20X=y
+CONFIG_CHARGER_AXP20X=y
+CONFIG_INPUT_AXP20X_PEK=y
+# Áudio
+CONFIG_SND=y
+CONFIG_SND_SOC=y
+CONFIG_SND_SUN4I_CODEC=y
+# USB host + OTG
+CONFIG_USB_MUSB_HDRC=y
+CONFIG_USB_MUSB_SUNXI=y
+CONFIG_USB_EHCI_HCD=y
+CONFIG_USB_OHCI_HCD=y
+CONFIG_USB_EHCI_HCD_PLATFORM=y
+CONFIG_USB_OHCI_HCD_PLATFORM=y
+CONFIG_PHY_SUN4I_USB=y
+# Firmware no rootfs
+CONFIG_FW_LOADER=y
+CONFIG_FW_LOADER_USER_HELPER=n
+# initramfs (teste via FEL)
+CONFIG_BLK_DEV_INITRD=y
+# GPIOs do AXP209 (GPIO0 = power do LCD, GPIO1 = enable do backlight). Sem isso o LCD fica apagado.
+CONFIG_PINCTRL_AXP209=y
+# framebuffer herdado do U-Boot (mensagens de boot no LCD antes do sun4i-drm)
+CONFIG_FB=y
+CONFIG_FB_SIMPLE=y
+# console serial pelo USB OTG (aparece como /dev/ttyACM0 no PC)
+CONFIG_USB_GADGET=y
+CONFIG_USB_MUSB_DUAL_ROLE=y
+CONFIG_USB_G_SERIAL=y
+CONFIG_U_SERIAL_CONSOLE=y
+# cpufreq: governadores para testar a estabilidade do CPU degrau a degrau
+CONFIG_CPU_FREQ_GOV_POWERSAVE=y
+CONFIG_CPU_FREQ_GOV_USERSPACE=y
+CONFIG_CPU_FREQ_STAT=y
+# Diagnóstico de travamentos (24/11/2026): detectores de lockup e SysRq
+CONFIG_DEBUG_KERNEL=y
+CONFIG_LOCKUP_DETECTOR=y
+CONFIG_SOFTLOCKUP_DETECTOR=y
+CONFIG_DETECT_HUNG_TASK=y
+CONFIG_DEFAULT_HUNG_TASK_TIMEOUT=30
+CONFIG_WQ_WATCHDOG=y
+CONFIG_MAGIC_SYSRQ=y
+CONFIG_PRINTK_TIME=y
+# RTC PCF8563 (I2C1 0x51): guarda a hora entre os boots
+CONFIG_RTC_DRV_PCF8563=y
+# PPP: VPN SSL do FortiGate (openfortivpn usa o pppd sobre um pty), 28/11
+CONFIG_PPP=y
+CONFIG_PPP_ASYNC=y
+# NAND interna (Hynix H27UBG8T2BTR, MLC 4 GB), 28/11 — fase 1: só leitura (partição read-only no DTS);
+# UBI/UBIFS já entram para a fase 3 (sistema na NAND em modo SLC emulado, propriedade slc-mode no DTS)
+CONFIG_MTD=y
+CONFIG_MTD_OF_PARTS=y
+CONFIG_MTD_RAW_NAND=y
+CONFIG_MTD_NAND_SUNXI=y
+CONFIG_MTD_UBI=y
+CONFIG_UBIFS_FS=y
+# swap comprimido na RAM (zram): a NAND MLC não aguenta swap (28/11)
+CONFIG_ZRAM=y
+CONFIG_ZSMALLOC=y
+CONFIG_CRYPTO_LZO=y
+CONFIG_CRYPTO_LZ4=y
+# kernel 6.12: o zram tem backends próprios de compressão (lz4 é o mais rápido no Cortex-A8)
+CONFIG_ZRAM_BACKEND_LZ4=y
+CONFIG_ZRAM_BACKEND_LZO=y
+CONFIG_ZRAM_DEF_COMP_LZ4=y
+# pendrives pelo OTG (29/11, app Armazenamento): módulos, para o zImage não passar de 7 MB (o U-Boot lê
+# 0x700000 da NAND); o udev carrega o usb-storage sozinho
+CONFIG_USB_STORAGE=m
+CONFIG_EXFAT_FS=m
+CONFIG_NTFS3_FS=m
+CONFIG_NLS_UTF8=y
+# pastas do NAS (SMB) no Arquivos (29/11): módulo
+CONFIG_CIFS=m
+# servidores por SFTP no Arquivos (app Ponte, 29/11): módulo
+CONFIG_FUSE_FS=m

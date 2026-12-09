@@ -1,0 +1,33 @@
+Tamanho da fonte por MBKBD_FONTSIZE (padrão 14; era 5) e modo flutuante/arrastável por MBKBD_FLUTUANTE=1.
+--- a/src/matchbox-keyboard.c	2026-11-24 09:34:20.756345660 -0300
++++ b/src/matchbox-keyboard.c	2026-11-24 09:34:20.783126516 -0300
+@@ -51,7 +51,7 @@
+   kb->row_spacing = 5;
+ 
+   kb->font_family  = strdup("sans");
+-  kb->font_pt_size = 5;
++  kb->font_pt_size = getenv("MBKBD_FONTSIZE") ? atoi(getenv("MBKBD_FONTSIZE")) : 14;
+   kb->font_variant = strdup("bold");
+ 
+   for (i = 1; i < argc; i++) 
+--- a/src/matchbox-keyboard-ui.c	2026-11-24 09:34:20.756431713 -0300
++++ b/src/matchbox-keyboard-ui.c	2026-11-24 09:34:20.783381546 -0300
+@@ -807,10 +807,17 @@
+ 	  
+ 	  if (have_matchbox_wm)
+ 	    {
++	      /* MBKBD_FLUTUANTE=1: tipo diálogo, que o Matchbox deixa arrastar pela barra de título */
++	      Atom tipo = atom_NET_WM_WINDOW_TYPE_TOOLBAR;
++	      if (getenv("MBKBD_FLUTUANTE"))
++		{
++		  tipo = XInternAtom(ui->xdpy, "_NET_WM_WINDOW_TYPE_DIALOG", False);
++		  XStoreName(ui->xdpy, ui->xwin, "Teclado");
++		}
+ 	      XChangeProperty(ui->xdpy, ui->xwin, 
+ 			      atom_NET_WM_WINDOW_TYPE, XA_ATOM, 32, 
+ 			      PropModeReplace, 
+-			      (unsigned char *) &atom_NET_WM_WINDOW_TYPE_TOOLBAR, 1);
++			      (unsigned char *) &tipo, 1);
+ 	    }
+ 	  else
+ 	    {

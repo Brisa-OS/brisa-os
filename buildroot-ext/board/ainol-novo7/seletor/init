@@ -1,0 +1,43 @@
+#!/bin/sh
+# Seletor de boot A/B da Estação A13 (29/11) — é o /sbin/init do volume UBI "sistema" (16 MiB, só BusyBox).
+# O kernel monta ubi0:sistema (U-Boot fixo); este script escolhe sistema-a ou sistema-b e passa o controle
+# (pivot_root). Arquivos aqui no seletor:
+#   /ativo      "a" ou "b": versão a usar
+#   /pendente   existe enquanto a versão ativa (nova) não completou um boot; o sistema apaga ao terminar o
+#               boot (S99). Mais de 3 tentativas sem confirmar → volta sozinho para a outra versão.
+#   /em-uso     a versão que este boot realmente usou
+PATH=/bin:/sbin:/usr/bin:/usr/sbin
+mount -t proc proc /proc
+grep -q " /dev " /proc/mounts || mount -t devtmpfs dev /dev
+log() { echo "seletor: $*" > /dev/kmsg; }
+outra() { [ "$1" = a ] && echo b || echo a; }
+A=$(cat /ativo 2>/dev/null); [ "$A" = b ] || A=a
+if [ -f /pendente ]; then
+  N=$(( $(cat /pendente 2>/dev/null || echo 0) + 1 )); echo $N > /pendente; sync
+  if [ $N -gt 3 ]; then
+    log "sistema-$A não completou o boot em 3 tentativas: voltando para sistema-$(outra $A)"
+    A=$(outra $A); echo $A > /ativo; rm -f /pendente; sync
+  fi
+fi
+mkdir -p /novo
+for s in $A $(outra $A); do
+  if mount -t ubifs -o rw ubi0:sistema-$s /novo 2>/dev/null; then
+    if [ -e /novo/sbin/init ] || [ -L /novo/sbin/init ]; then OK=$s; break; fi
+    umount /novo
+  fi
+  log "sistema-$s não serve (não montou ou sem /sbin/init)"
+done
+if [ -z "$OK" ]; then log "nenhum sistema utilizável: shell de emergência no console"; exec /bin/sh; fi
+echo $OK > /em-uso; sync
+log "iniciando sistema-$OK"
+mkdir -p /novo/mnt/seletor
+mount --move /dev /novo/dev 2>/dev/null
+umount /proc
+cd /novo
+pivot_root . mnt/seletor
+# depois do pivot_root o /bin e o /sbin já são os do sistema novo (onde o chroot fica em /usr/sbin): usa o
+# BusyBox do próprio seletor, que continua em mnt/seletor (29/11: "exec chroot" deu 127 = kernel panic)
+exec mnt/seletor/bin/busybox chroot . /sbin/init < dev/console > dev/console 2>&1
+# só chega aqui se o exec falhar: shell de emergência em vez de kernel panic
+echo "seletor: falhou ao iniciar o sistema-$OK" > /dev/kmsg
+exec mnt/seletor/bin/busybox sh

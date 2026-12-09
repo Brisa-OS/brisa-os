@@ -1,0 +1,19 @@
+#!/bin/sh
+# ponte-sftp: monta o servidor do app Ponte por SFTP em /mnt/remoto/<nome> (29/11). Dados pelo ambiente:
+# PONTE_NOME, PONTE_HOST, PONTE_DEST (usuário@host), PONTE_PORTA, PONTE_SENHA (opcional).
+# Saída (última linha): "OK <pasta>" ou a mensagem de erro.
+modprobe fuse 2>/dev/null
+[ -e /dev/fuse ] || { echo "Falta o FUSE no kernel: precisa da próxima atualização pelo cabo"; exit 1; }
+N=$(echo "$PONTE_NOME" | tr -c 'A-Za-z0-9._-' '_' | sed 's/_*$//'); [ -n "$N" ] || N=remoto
+M=/mnt/remoto/$N
+grep -q " $M fuse.sshfs " /proc/mounts && { echo "OK $M"; exit 0; }
+mkdir -p "$M"
+O="port=$PONTE_PORTA,reconnect,ServerAliveInterval=15,StrictHostKeyChecking=accept-new,UserKnownHostsFile=/root/.ssh/known_hosts"
+if [ -n "$PONTE_SENHA" ]; then printf '%s\n' "$PONTE_SENHA" | sshfs "$PONTE_DEST:" "$M" -o "$O,password_stdin" 2>/tmp/ponte-sftp.log
+else sshfs "$PONTE_DEST:" "$M" -o "$O,BatchMode=yes" 2>/tmp/ponte-sftp.log; fi
+if grep -q " $M fuse.sshfs " /proc/mounts; then echo "OK $M"; exit 0; fi
+rmdir "$M" 2>/dev/null
+E=$(tail -1 /tmp/ponte-sftp.log)
+case "$E" in *ermission*|*denied*) echo "Usuário ou senha recusados (para arquivos, salve a senha no servidor)";;
+  *refused*|*timed*|*route*|*resolve*) echo "Servidor inacessível: $E";; *) echo "Não conectou: ${E:-sem detalhes}";; esac
+exit 1

@@ -1,0 +1,7 @@
+PACOTE="sobre"
+NOME="Sobre o tablet"
+DESCRICAO="Processador, memória, bateria, Wi-Fi, GPU e armazenamento ao vivo (estilo CPU-Z)."
+CATEGORIA="Diagnóstico"
+EXEC="sobre"
+ICONE="sobre/icone.png"
+REV="1"

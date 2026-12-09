@@ -1,0 +1,7 @@
+PACOTE="htop"
+NOME="htop"
+DESCRICAO="Processos, CPU e memória ao vivo, em modo texto (toque funciona)."
+CATEGORIA="Diagnóstico"
+EXEC="xterm -fa DejaVuSansMono -fs 11 -T htop -e htop"
+ICONE="htop/icone.png"
+REV="1"

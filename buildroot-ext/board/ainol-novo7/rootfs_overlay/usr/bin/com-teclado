@@ -1,0 +1,6 @@
+#!/bin/sh
+# com-teclado CMD...: abre o app já com o teclado virtual e fecha o teclado quando o app termina
+# (terminal, SSH, RDP, editor — apps em que sempre se digita).
+teclado mostrar
+"$@"
+teclado esconder

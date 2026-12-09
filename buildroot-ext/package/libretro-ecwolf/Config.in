@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_ECWOLF
+	bool "libretro-ecwolf"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro ecwolf_libretro.so: Wolfenstein 3D (ECWolf) (https://github.com/libretro/ecwolf.git).

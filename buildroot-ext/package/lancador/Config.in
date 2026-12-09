@@ -1,0 +1,12 @@
+config BR2_PACKAGE_LANCADOR
+	bool "lancador"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXFT
+	select BR2_PACKAGE_CAIRO
+	# papel de parede (/root/.fundo) — antes vinha junto com o feh, que foi para a loja
+	select BR2_PACKAGE_IMLIB2
+	select BR2_PACKAGE_IMLIB2_PNG
+	select BR2_PACKAGE_IMLIB2_JPEG
+	help
+	  Lançador touch minimalista (grade de botões a partir de .desktop).

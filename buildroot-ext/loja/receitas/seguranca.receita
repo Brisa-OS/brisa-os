@@ -1,0 +1,8 @@
+PACOTE="nmap painel arp-scan tcpdump ngrep mtr whois iperf3"
+CONFIG="BR2_PACKAGE_BUSYBOX_SHOW_OTHERS=y BR2_PACKAGE_LIBCURL_CURL=y BR2_PACKAGE_NMAP_NMAP=y BR2_PACKAGE_ARP_SCAN_DATA=y"
+NOME="Ferramentas de rede"
+DESCRICAO="Descobrir aparelhos e portas (nmap, arp-scan), detectar WAF, whois, rota (mtr), captura de pacotes (tcpdump) e velocidade (iperf3), com botões para toque."
+CATEGORIA="Segurança"
+EXEC="painel /usr/share/estacao/paineis/seguranca.painel"
+ICONE="seguranca/raiz/usr/share/estacao/icones/seguranca.png"
+REV="1"

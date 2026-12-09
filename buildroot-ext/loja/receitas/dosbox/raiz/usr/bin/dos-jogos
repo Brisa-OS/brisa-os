@@ -1,0 +1,30 @@
+#!/bin/sh
+# dos-jogos: o app DOSBox (02/12). Lista os jogos de Início/DOS (uma pasta = um jogo) num painel de toque;
+# tocar abre o jogo direto (dos-roda). "Prompt do DOS" abre o DOSBox no C: com o teclado, como antes.
+# Cada pasta pode ter um jogo.ini:  NOME=Prince of Persia  EXE=prince.exe  MODO=controle|mouse|teclado
+#   DESCRICAO=...   e, para MODO=controle, um controle.conf (teclas: cima, baixo, esquerda, direita, x,
+#   circulo, quadrado, triangulo, select, start = keysym do X; ver controle.c).
+B=/root/DOS; P=/tmp/dos-jogos.painel
+mkdir -p "$B"
+{
+  echo "TITULO=Jogos de DOS"
+  echo "AVISO=Cada pasta de Início/DOS é um jogo. Toque para jogar; ✕ do controle ou Ctrl+F9 fecha."
+  echo "=Jogos"
+  n=0
+  for d in "$B"/*/; do
+    [ -d "$d" ] || continue; p=$(basename "$d")
+    nome=$(sed -n 's/^NOME=//p' "$d/jogo.ini" 2>/dev/null | tr -d '\r' | tail -1)
+    desc=$(sed -n 's/^DESCRICAO=//p' "$d/jogo.ini" 2>/dev/null | tr -d '\r' | tail -1)
+    modo=$(sed -n 's/^MODO=//p' "$d/jogo.ini" 2>/dev/null | tr -d '\r' | tail -1)
+    exe=$(sed -n 's/^EXE=//p' "$d/jogo.ini" 2>/dev/null | tr -d '\r' | tail -1)
+    [ -n "$exe" ] || exe=$(dos-acha-exe "$d")
+    [ -n "$exe" ] || continue
+    case "${modo:-controle}" in controle) m="controle na tela";; mouse) m="toque = mouse";; *) m="teclado";; esac
+    echo "${nome:-$p}|${desc:-$exe} · $m|!dos-roda '$p'"
+    n=$((n + 1))
+  done
+  [ $n = 0 ] && echo "Nenhum jogo ainda|Copie a pasta do jogo para Início/DOS (app Arquivos)|!arquivos /root/DOS"
+  echo "=DOS"
+  echo "Prompt do DOS|O C: é Início/DOS; digite os comandos com o teclado|!com-teclado dosbox -conf /usr/share/estacao/dosbox.conf"
+} > "$P"
+exec painel "$P"

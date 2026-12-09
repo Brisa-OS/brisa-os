@@ -1,0 +1,32 @@
+#!/bin/sh
+# vigia-boot: confere a área de boot da NAND (U-Boot e kernel, fora do UBI) a cada boot — só leitura (07/12).
+# Motivo: em 07/12 o U-Boot da NAND ficou ilegível (ECC incorrigível) ~9 dias depois de gravado e o tablet não ligava
+# mais. Logo depois de regravar, uma página já saiu com 30 de 40 bits corrigidos: a degradação é rápida nesta NAND MLC.
+# O que faz: lê as partições "uboot" e "kernel" (nanddump), anota a pior página (bits corrigidos) e as falhas de ECC
+# em /root/.estacao/vigia-boot.log e, se passar do limite, mostra um aviso pedindo manutenção pelo cabo (scripts/14).
+# Limites: ECC deste controlador = 40 bits por 1 KiB; aviso a partir de 20 (50%) ou qualquer falha. Normal com a área
+# de boot gravada em blocos cheios (scripts/14, 07/12): pior página 3–6. (Antes, a última página de um bloco incompleto
+# saía com 27–31 e o U-Boot ficou ilegível em ~9 dias.)
+LOG=/root/.estacao/vigia-boot.log; mkdir -p /root/.estacao
+LIM=${VB_LIMITE:-20}
+export DISPLAY=${DISPLAY:-:0}
+mtd_de() { sed -n "s/^\(mtd[0-9]*\): .*\"$1\"$/\1/p" /proc/mtd; }
+resumo=""; alerta=0
+for p in uboot kernel; do
+  m=$(mtd_de $p); [ -n "$m" ] || continue
+  case $p in uboot) tam=0x100000;; kernel) tam=0x600000;; esac   # só a parte usada (U-Boot ~0,55 MiB; kernel ~6 MiB)
+  f0=$(cat /sys/class/mtd/$m/ecc_failures 2>/dev/null || echo 0)
+  pior=$(nice -n 19 nanddump -q -l $tam -f /dev/null /dev/$m 2>&1 | sed -n 's/^ECC: \([0-9]*\) corrected.*/\1/p' | sort -n | tail -1)
+  f1=$(cat /sys/class/mtd/$m/ecc_failures 2>/dev/null || echo 0)
+  falhas=$((f1 - f0)); pior=${pior:-0}
+  resumo="$resumo $p=pior:$pior/40,falhas:$falhas"
+  { [ "$pior" -ge "$LIM" ] || [ "$falhas" -gt 0 ]; } && alerta=1
+done
+echo "$(date '+%F %T')$resumo$( [ $alerta = 1 ] && echo ' ALERTA')" >> $LOG
+[ $(wc -l < $LOG) -gt 2000 ] && { tail -n 1500 $LOG > $LOG.n && mv $LOG.n $LOG; }
+if [ $alerta = 1 ]; then
+  echo "vigia-boot: ALERTA:$resumo" > /dev/kmsg
+  # espera a interface subir para o aviso aparecer
+  for i in $(seq 1 60); do pidof lancador >/dev/null && break; sleep 2; done
+  aviso "Manutenção do boot" "A área de boot da memória interna está se degradando ($resumo ). Conecte o tablet ao notebook pelo cabo para regravar o boot antes que ele deixe de ligar." 0 &
+fi

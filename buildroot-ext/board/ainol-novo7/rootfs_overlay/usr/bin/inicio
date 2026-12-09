@@ -1,0 +1,9 @@
+#!/bin/sh
+# Botão de cima (Início): fecha todos os apps e volta à tela inicial ("reset de interface").
+for p in stress-ng x11perf estresse netsurf-gtk netsurf xterm feh mupdf-x11 mupdf svkbd-mobile-intl svkbd xvkbd calibra-toque mc htop ssh configuracoes calculadora menu-iniciar alternador loja; do
+  killall "$p" 2>/dev/null
+done
+for f in /tmp/musica-barra.pid /tmp/imagens-menu.pid; do [ -f $f ] && kill "$(cat $f)" 2>/dev/null; rm -f $f; done
+pkill -f "botoes-tela 0 420" 2>/dev/null   # botão de menu do visualizador
+# modo clique direito volta ao normal
+DISPLAY=${DISPLAY:-:0} xinput set-button-map silead_ts 1 2 3 2>/dev/null; rm -f /tmp/estado-mouse

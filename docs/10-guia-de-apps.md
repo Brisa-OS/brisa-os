@@ -1,0 +1,128 @@
+# Guia de apps da Estação A13 — premissas e checklist
+
+Este é o documento de referência para **qualquer app novo** (nosso ou de terceiros empacotado na loja). Ele junta as premissas do autor (27–28/11/2026) e as lições dos testes. Leia antes de começar e confira o checklist no fim antes de publicar.
+
+## 1. Premissas do projeto (valem para tudo)
+
+1. **Leveza em primeiro lugar.**
+   - Entre duas soluções, a mais leve é a primeira opção: C + cairo antes de GTK, shell do BusyBox antes de Python.
+   - Nada fica rodando em segundo plano sem necessidade (dormir em `select`/`poll`, nunca em laço com `usleep`).
+   - Software pesado vai para a **loja** (instalado no microSD); só o essencial fica na imagem (que roda em RAM).
+2. **Pensado para toque.**
+   - Alvos com **44 px ou mais**, e a área de toque maior que o desenho (as bordas do touch são imprecisas; `zona()` já soma 6 px).
+   - **A faixa de baixo da tela (~3–4 cm) é imprecisa**: o dedo deriva 10–36 px entre apertar e soltar (medido em 28/11). Botões importantes lá embaixo precisam ser grandes. A ação acontece no *soltar* dentro da mesma zona do *apertar*, com tolerância.
+   - Nada depende de mouse, de botão do meio, de clique duplo ou de teclado físico.
+   - Retorno visual imediato ao tocar (`est_realca` no ButtonPress).
+3. **Tela cheia / maximizado.**
+   - Apps normais abrem maximizados **abaixo da barra de status**, com título e ✕ na barra do Matchbox (`est_janela_app`).
+   - Tela cheia só para telas de sistema, jogos e vídeo.
+4. **Sempre duas alternativas quando fizer sentido.**
+   - A versão **super leve** (Xorg + Matchbox) é a principal; a "mobile" (Weston) é a segunda opção.
+   - Na loja, oferecer também a versão **modo texto** quando ela for útil (ex.: VPN gráfica + VPN modo texto).
+5. **Visual "profissional".**
+   - Tela inicial limpa, só com os essenciais; o resto fica no menu iniciar, por categoria.
+   - Seguir o tema claro/escuro e a fonte global (ver §3).
+6. **Português do Brasil** em tudo que o usuário vê.
+
+## 2. Regras de comportamento (decididas em 28/11)
+
+| Regra | Como aplicar |
+|---|---|
+| **Nenhum app abre 2x** | Tocar de novo traz a janela existente para a frente. App nativo: `est_ja_aberto(d, "classe")` logo após o `XOpenDisplay`. App da loja: o atalho passa pelo `unico` automaticamente. |
+| Visualizador chamado com **outro arquivo** | Troca pelo novo: `est_unico(d, "classe", argc > 1)`. |
+| Exceções à instância única | Editor de texto, terminal, SSH, Área remota, janelas de ferramentas dos painéis. Na receita: `UNICO="0"`. |
+| **Formulário = app nativo** | Entrada de dados (servidor, usuário, senha...) é tela nativa com campos, não perguntas num xterm (lição da VPN). |
+| **Campo visível acima do teclado** | O teclado virtual (dock, 230 px) encolhe a janela. Mesmo assim, ao focar um campo, mostre-o no alto (modo compacto) e chame `teclado mostrar` / `teclado esconder`. |
+| **Colar** | Todo campo de texto aceita a tecla "Colar" (Shift+Insert) e Ctrl+V: `if (est_tecla_colar(&e.xkey)) est_cola(d, win, buf, sizeof buf);` |
+| **Toque longo no campo** (29/11) | Segurar o dedo abre Copiar / Colar / Selecionar tudo: `est_mt_abre` no botão 3, `est_mt_desenha` no fim do desenho, `est_mt_toque` no toque, `est_mt_substitui` ao digitar. Campo de senha: sem Copiar. Ignorar o ButtonRelease que vem logo depois de abrir o menu. |
+| **Foco do teclado** (29/11) | Ao abrir um campo: `est_foca(d, win)` antes do `teclado mostrar`. Sem isso o X pode ficar em PointerRoot e as teclas do teclado virtual vão para o próprio teclado. |
+| **Senha** (29/11) | Mascarada, com o botão de olho `est_olho` (zona própria, alterna `est_ver_senha`; zerar ao fechar o campo). |
+| **Leveza no desenho** (29/11) | A função de desenho não cria processos (`popen`, `system`, `est_sistema`): leia estados de fora num cache (ao abrir e num temporizador) e só desenhe. Use buffer duplo (`cairo_push_group`). Não grave na NAND a cada movimento do dedo (só ao soltar). |
+| **Menu universal** (29/11) | Apps de fora (terminal, NetSurf, GTK): o `toque-longo` mostra Copiar (Ctrl+C) / Colar (Shift+Insert) / Selecionar tudo (Ctrl+A) / Mais… (clique direito). Um app nativo novo com menu próprio ou sem texto entra na lista `NATIVOS` do `toque-longo.c`. |
+| **Senhas nunca gravadas** | Senha só na memória e zerada depois (`memset`); campo mascarado (•). Configurações sensíveis no SD com permissão 600; nunca no projeto. |
+| **Abrir outro programa** | `est_executa(cmd)` (fork duplo: sem zumbis). Nunca `fork()` + `exec` direto sem recolher o filho. |
+| **Rodar comando e esperar** | `est_sistema(cmd)` (funciona com SIGCHLD ignorado; `system()` puro devolve -1). |
+| **Configurações do usuário** | `conf_le` / `conf_le_int` / `conf_grava` (em `/mnt/sd/estacao.conf`), sem `sync()` a cada gravação. |
+| **Apps de terminal** | Viram **painel**: arquivo `.painel` (botões grandes) que roda cada ferramenta via `painel-roda`; dados de entrada com `$(pergunta "Texto" [padrão])`; rede da Wi-Fi com `$(rede-local)`. |
+
+## 3. Base técnica dos apps nativos
+
+- **Cabeçalho comum:** `buildroot-ext/package/comum/estacao.h`. Ele traz:
+  - tema claro/escuro (`tema_carrega()` a cada redesenho) e fonte global (`EST_FONTE`, aplicada no `est_texto`);
+  - desenho: `est_fundo`, `est_cartao`, `est_botao`, `est_texto` (reduz a fonte até caber), `est_cabecalho`, `est_faixa`;
+  - toque: `zona()`, `zona_em()`, `est_realca()`, `est_marca_toque()`;
+  - janela e processo: `est_janela_app()`, `est_pediu_fechar()`, `est_ja_aberto()`, `est_unico()`, `est_executa()`, `est_sistema()`, `est_cola()`.
+- **Modelo mínimo** (ver `package/calculadora` ou `package/sobre`):
+  1. `XOpenDisplay` → `if (est_ja_aberto(d, "meuapp")) return 0;`
+  2. Janela do tamanho da tela + `est_janela_app(d, win, "Nome", "meuapp")`.
+  3. Superfície cairo; desenhar com `cairo_push_group` → `cairo_pop_group_to_source` (sem piscar).
+  4. Laço de eventos tratando:
+     - `Expose` e `ConfigureNotify` (redimensionar a superfície);
+     - `ButtonPress` com realce, `ButtonRelease` executando a ação se a zona for a mesma;
+     - `KeyPress` com Esc, colar e campos;
+     - `est_pediu_fechar`.
+  5. Atualizações periódicas com `select` e timeout (ex.: 1 s), nunca laço ocupado.
+- **Pacote Buildroot local:** `package/<app>/Config.in` + `<app>.mk` (`SITE_METHOD = local`, compila com `$(TARGET_CC)` e `-I.../package/comum`) e um `source` em `buildroot-ext/Config.in`.
+- **Teste de compilação rápido** (sem build completo): compilar com o `arm-*-gcc` de `~/build/ainol-a13/br-out-weston/host/bin`, usando o `pkg-config` dele.
+
+## 4. App na loja (receita)
+
+- Arquivo `buildroot-ext/loja/receitas/<id>.receita`:
+
+```
+PACOTE="pacote-principal outros-pacotes"   # pacotes do Buildroot (o 1º dá a versão)
+CONFIG="BR2_PACKAGE_..._OPCAO=y"            # opções extras (mudou opção? <pkg>-dirclean)
+NOME="Nome no menu"
+DESCRICAO="Uma frase clara do que faz."
+CATEGORIA="Internet|Multimídia|Escritório|Utilitários|Jogos|Diagnóstico|Segurança"
+EXEC="comando"                              # sem "unico": o loja.py acrescenta
+ICONE="<id>/icone.png"                      # PNG 128x128 próprio (quadrado arredondado colorido + símbolo branco)
+REV="1"                                     # suba a cada mudança da receita/raiz
+# opcionais: JANELA="classe ou título"  UNICO="0"  SEM_DESKTOP="1"
+```
+
+- **Arquivos extras** em `loja/receitas/<id>/raiz/` (scripts em `usr/bin`, painéis em `usr/share/estacao/paineis`).
+- **Bibliotecas:** pacotes usados por 2+ apps viram `bib-*` sozinhos. Não duplique bibliotecas à mão.
+- **Atualização:** a assinatura do conteúdo muda sozinha; os tablets atualizam automaticamente. Subir o `REV` deixa a versão visível.
+- **Nada da loja na imagem:** o build tira da imagem tudo o que só a loja usa. Confira o aviso "já faz parte da imagem" no log.
+- **Ícone e categoria obrigatórios:** app sem categoria fica perdido.
+
+## 5. Processo
+
+1. **Medir antes de corrigir.** Ferramentas por SSH:
+   - `xdotool` para janelas;
+   - `evtest` para o touch;
+   - `captura` para ver a tela;
+   - console USB `/dev/ttyACM0` com o tablet fora da rede.
+
+   Mostrar os números ao autor.
+2. **Testar scripts numa área isolada** antes da imagem (ex.: `LOJA_BASE`/`LOJA_SISTEMA`/`LOJA_TRAVA` no `lojactl`; BusyBox do notebook com cuidado: o do tablet tem outros recursos).
+3. **Mudança = imagem nova + boot**, ou pacote novo na loja. Nunca trocar binários ao vivo.
+4. **BusyBox não é GNU:**
+   - sem `date +%N`;
+   - `tar` sem `-z` (use `gzip -dc |`);
+   - `wget` sem HTTPS (use `curl`).
+
+   Conferir antes de usar.
+5. **Variáveis do sh são globais**: em funções de scripts, use nomes próprios (bug do `lojactl` em 28/11).
+6. **Registrar tudo**:
+   - diário em `docs/03`;
+   - lista em `docs/08`;
+   - visão geral em `docs/09`;
+   - loja em `docs/07`;
+   - este guia, se surgir regra nova.
+7. **Primeiro o geral, depois cada app:** a revisão fina de cada app vem depois que a base está estável.
+
+## 6. Checklist antes de publicar
+
+- [ ] Alvos ≥ 44 px; nada essencial pequeno na faixa de baixo; ação no soltar, com realce no apertar.
+- [ ] Maximizado abaixo da barra (`est_janela_app`), ✕ funciona (`est_pediu_fechar`), Esc fecha ou volta.
+- [ ] Tema claro e escuro conferidos; fonte global (Pequeno a Muito grande) não quebra o layout.
+- [ ] Instância única (`est_ja_aberto`/`est_unico` ou `unico`), ou exceção justificada (`UNICO="0"`).
+- [ ] Campos de texto: teclado abre e fecha, campo visível acima dele, colar funciona, senha mascarada e nunca gravada.
+- [ ] Sem laço ocupado; CPU parada em repouso (conferir com `top` por SSH).
+- [ ] Processos filhos com `est_executa`/`est_sistema` (sem zumbis).
+- [ ] Textos em PT-BR; mensagens de erro claras.
+- [ ] Receita com NOME, DESCRICAO, CATEGORIA, ícone 128 px próprio e REV; versão modo texto, se fizer sentido.
+- [ ] Compila com o toolchain do Buildroot; build passou; o app aparece na loja/menu.
+- [ ] Testado no tablet por toque, pelo autor; resultado registrado em `docs/03` e `docs/08`.

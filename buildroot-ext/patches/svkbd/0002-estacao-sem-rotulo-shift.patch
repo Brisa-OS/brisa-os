@@ -1,0 +1,11 @@
+--- a/svkbd.c	2026-11-27 20:54:04.356533266 -0300
++++ b/svkbd.c	2026-11-27 20:54:04.359355285 -0300
+@@ -358,7 +358,7 @@
+ 	w = TEXTW(l);
+ 	x = k->x + (k->w / 2) - (w / 2);
+ 	drw_text(drw, x, y, w, h, 0, l, 0);
+-	if (k->label2) {
++	if (0 && k->label2) {   /* Estação A13: sem o 2º rótulo (parecia risco azul em tela pequena) */
+ 		if (use_scheme == SchemeNorm)
+ 			use_scheme = SchemeNormShift;
+ 		else if (use_scheme == SchemeNormABC)

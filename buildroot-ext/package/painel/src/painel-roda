@@ -1,0 +1,12 @@
+#!/bin/sh
+# painel-roda "TÍTULO" "COMANDO": roda o comando de um botão do painel num terminal e, no fim,
+# segura a janela aberta até o usuário fechar (✕ da barra ou Enter).
+export DISPLAY=${DISPLAY:-:0}
+T="$1"; C="$2"
+exec xterm -fa DejaVuSansMono -fs 11 -T "$T" -e sh -c '
+  printf "\033[1;34m▶ %s\033[0m\n\n" "$1"
+  sh -c "$2"; r=$?
+  teclado esconder 2>/dev/null
+  [ $r = 0 ] && printf "\n\033[1;32m✔ Concluído.\033[0m" || printf "\n\033[1;31m✖ Terminou com erro (%s).\033[0m" "$r"
+  printf " Toque no ✕ da barra para fechar.\n"
+  read x' painel "$T" "$C"

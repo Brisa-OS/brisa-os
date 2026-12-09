@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_NXENGINE
+	bool "libretro-nxengine"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro nxengine_libretro.so: Cave Story (NXEngine) (https://github.com/libretro/nxengine-libretro.git).

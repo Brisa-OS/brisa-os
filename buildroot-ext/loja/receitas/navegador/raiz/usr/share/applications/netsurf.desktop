@@ -1,0 +1,7 @@
+[Desktop Entry]
+X-Categoria=Internet
+Name=NetSurf
+Exec=netsurf-gtk2 file:///usr/share/estacao/favoritos.html
+Icon=mbdesktop.png
+Type=Application
+Categories=Network;

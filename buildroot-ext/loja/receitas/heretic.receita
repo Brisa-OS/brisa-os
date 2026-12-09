@@ -1,0 +1,8 @@
+PACOTE="chocolate-doom heretic-shareware"
+NOME="Heretic"
+DESCRICAO="Tiro e fantasia medieval (1994), episódio shareware. Motor Chocolate Heretic; ✕ atira, ○ abre portas, □ troca o item, △ usa."
+CATEGORIA="Jogos"
+EXEC="jogar heretic chocolate-heretic -iwad /usr/share/games/doom/heretic1.wad -fullscreen"
+ICONE="heretic/icone.png"
+REV="1"
+JANELA="chocolate-heretic"

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_ARQUIVOS
+	bool "arquivos"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Gerenciador de arquivos touch da Estação A13.

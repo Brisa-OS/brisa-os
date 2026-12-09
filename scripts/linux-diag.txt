@@ -1,0 +1,18 @@
+# Diagnóstico no Linux via console USB (scripts/04-fel-boot-linux.sh)
+dmesg -n 8
+uname -a
+cat /proc/cmdline
+free -m
+dmesg | grep -iE "drm|xorg|silead|error|fail" | tail -20
+ls /sys/class/backlight/ /sys/class/drm/ /dev/fb* /dev/input/
+cat /sys/class/backlight/*/brightness /sys/class/backlight/*/bl_power
+cat /sys/kernel/debug/devices_deferred 2>/dev/null || (mount -t debugfs none /sys/kernel/debug && cat /sys/kernel/debug/devices_deferred)
+lsmod
+cat /sys/class/power_supply/*/voltage_now /sys/class/power_supply/*/status 2>/dev/null
+cat /tmp/touch-teste.log
+lsusb 2>/dev/null || cat /sys/bus/usb/devices/*/product
+ls /sys/bus/usb/devices/
+ip link
+sleep 15; tail -25 /tmp/xorg-sessao.log
+grep -E "\(EE\)|\(WW\)" /var/log/Xorg.0.log | head -20
+ps | grep -E "Xorg|matchbox" | grep -v grep

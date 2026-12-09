@@ -1,0 +1,7 @@
+PACOTE="irssi"
+NOME="Irssi (IRC)"
+DESCRICAO="Bate-papo IRC no terminal."
+CATEGORIA="Internet"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T Irssi -e irssi"
+ICONE="/usr/share/icons/Pop/128x128/apps/internet-chat.svg"
+REV="1"

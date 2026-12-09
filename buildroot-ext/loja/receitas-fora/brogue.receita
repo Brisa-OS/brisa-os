@@ -1,0 +1,8 @@
+PACOTE="brogue-ce"
+NOME="Brogue"
+DESCRICAO="RPG de masmorra (roguelike): cada partida é um labirinto novo. Jogue por toque: toque onde quer ir; em inglês."
+CATEGORIA="Jogos"
+EXEC="jogo-brogue"
+ICONE="brogue/icone.png"
+REV="2"
+JANELA="brogue"

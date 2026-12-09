@@ -1,0 +1,8 @@
+config BR2_PACKAGE_ALTERNADOR
+	bool "alternador"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+
+	help
+	  Apps abertos em cartões (botão Home).

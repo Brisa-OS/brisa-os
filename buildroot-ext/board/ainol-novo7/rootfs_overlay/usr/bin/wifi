@@ -1,0 +1,55 @@
+#!/bin/sh
+# wifi (Brisa Wi-Fi, 08/12): liga/desliga o Wi-Fi e aplica as preferências do rádio. Um lugar só para o painel
+# rápido, as Configurações, o wifi-sobe e o vigia-wifi. Os apps chamam este comando e nunca o iw direto (com o
+# módulo travado o iw fica preso no kernel): o iw roda aqui em segundo plano.
+#
+#   wifi liga | desliga | alterna       liga/desliga (fica gravado: vale depois de reiniciar)
+#   wifi potencia 0|5..20               potência de transmissão em dBm; 0 = automática (o máximo do módulo/país)
+#   wifi economia 0|1                   economia de energia do rádio (power save)
+#   wifi aplica                         reaplica tudo (sem mudar nada)
+#   wifi radio                          só potência e economia (uso interno: wifi-sobe e vigia-wifi)
+#
+# Preferências em /mnt/sd/estacao.conf (wifi_ligado, wifi_potencia, wifi_economia); cópia de leitura rápida em
+# /tmp/wifi-pref (o vigia lê com "read", sem processos).
+# Histórico: com o MT7601 a potência ficava fixa em 10 dBm (travava em potência alta, 24–27/11). Com o RTL8188EUS
+# (08/12) o padrão passou a ser automático.
+C=${WIFI_CONF:-/mnt/sd/estacao.conf}; P=${WIFI_PREF:-/tmp/wifi-pref}   # WIFI_*: teste isolado
+
+le() {   # $1 chave, $2 padrão (builtins: este comando é chamado pelo vigia)
+  _v=""; [ -f $C ] && while IFS='=' read -r _k _x; do [ "$_k" = "$1" ] && _v=$_x; done < $C
+  echo "${_v:-$2}"
+}
+grava() {
+  [ -f $C ] || : > $C
+  if grep -q "^$1=" $C; then sed -i "s/^$1=.*/$1=$2/" $C; else echo "$1=$2" >> $C; fi
+}
+pref() {
+  L=$(le wifi_ligado 1); T=$(le wifi_potencia 0); E=$(le wifi_economia 0)
+  printf 'ligado=%s\ntx=%s\neco=%s\n' "$L" "$T" "$E" > $P.n && mv $P.n $P
+}
+radio() {   # em segundo plano: se o módulo travar, quem fica preso é o subshell
+  [ -d /sys/class/net/wlan0 ] || return 0
+  ( if [ "$T" = 0 ]; then iw dev wlan0 set txpower auto; else iw dev wlan0 set txpower fixed "${T}00"; fi
+    if [ "$E" = 1 ]; then iw dev wlan0 set power_save on; else iw dev wlan0 set power_save off; fi ) >/dev/null 2>&1 &
+}
+
+case "$1" in
+  liga) grava wifi_ligado 1 ;;
+  desliga) grava wifi_ligado 0 ;;
+  alterna) if [ "$(le wifi_ligado 1)" = 1 ]; then grava wifi_ligado 0; else grava wifi_ligado 1; fi ;;
+  potencia) case "$2" in 0|5|6|7|8|9|1[0-9]|20) grava wifi_potencia "$2" ;; *) echo "potência: 0 (automática) ou 5..20 dBm"; exit 1 ;; esac ;;
+  economia) case "$2" in 0|1) grava wifi_economia "$2" ;; *) echo "economia: 0 ou 1"; exit 1 ;; esac ;;
+  radio) pref; radio; exit 0 ;;
+  pref) pref; exit 0 ;;
+  aplica|"") ;;
+  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
+esac
+pref
+if [ "$L" = 0 ]; then
+  killall wpa_supplicant udhcpc hora-internet 2>/dev/null
+  ( ip link set wlan0 down ) >/dev/null 2>&1 &
+  exit 0
+fi
+# ligado: se a conexão não está de pé (acabou de ligar), sobe tudo; senão só ajusta o rádio
+if pidof wpa_supplicant >/dev/null; then radio; else ( wifi-sobe ) >/dev/null 2>&1 & fi
+exit 0

@@ -1,0 +1,48 @@
+Sem input method do X (imagem enxuta, sem dados de locale do Xlib) o RetroArch abortava com double free.
+Segue sem XIM/XIC e usa XLookupString. (Ainol Novo 7, 02/12/2026)
+
+diff -ru a/gfx/common/x11_common.c b/gfx/common/x11_common.c
+--- a/gfx/common/x11_common.c	2026-12-02 21:40:34.888202766 -0300
++++ b/gfx/common/x11_common.c	2026-12-02 21:40:34.917644795 -0300
+@@ -425,17 +425,22 @@
+ 
+    g_x11_has_focus = true;
+ 
++   /* Estação/Ainol (02/12): sem input method (imagem enxuta, sem dados de locale do Xlib) o RetroArch
++    * abortava (double free no caminho de erro). Segue sem XIM/XIC: as teclas usam XLookupString. */
+    if (!(*xim = XOpenIM(dpy, NULL, NULL, NULL)))
+    {
+-      RARCH_ERR("[X11]: Failed to open input method.\n");
+-      return false;
++      RARCH_WARN("[X11]: Failed to open input method (seguindo sem).\n");
++      *xic = NULL;
++      return true;
+    }
+ 
+    if (!(*xic = XCreateIC(*xim, XNInputStyle,
+          XIMPreeditNothing | XIMStatusNothing, XNClientWindow, win, NULL)))
+    {
+-      RARCH_ERR("[X11]: Failed to create input context.\n");
+-      return false;
++      RARCH_WARN("[X11]: Failed to create input context (seguindo sem).\n");
++      XCloseIM(*xim);
++      *xim = NULL;
++      return true;
+    }
+ 
+    XSetICFocus(*xic);
+@@ -531,8 +536,12 @@
+ #ifdef X_HAVE_UTF8_STRING
+          status = 0;
+          /* XwcLookupString doesn't seem to work. */
+-         num = Xutf8LookupString(ic, &event->xkey, keybuf,
+-               ARRAY_SIZE(keybuf), &keysym, &status);
++         if (ic)
++            num = Xutf8LookupString(ic, &event->xkey, keybuf,
++                  ARRAY_SIZE(keybuf), &keysym, &status);
++         else
++            num = XLookupString(&event->xkey, keybuf,
++                  ARRAY_SIZE(keybuf), &keysym, NULL);
+          /* libc functions need UTF-8 locale to work properly,
+           * which makes mbrtowc a bit impractical.
+           *

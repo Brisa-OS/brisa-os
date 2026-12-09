@@ -1,0 +1,18 @@
+#!/bin/sh
+# dos-roda PASTA [EXE] [MODO]: abre um jogo de Início/DOS direto no DOSBox, sem prompt (02/12).
+#   PASTA = nome da pasta em Início/DOS; EXE e MODO vêm do jogo.ini da pasta (ou dos argumentos).
+#   MODO: controle (controle virtual na tela, teclas no controle.conf da pasta), mouse (toque = mouse)
+#         ou teclado (teclado virtual aberto). Ao sair do jogo o DOSBox fecha.
+B=/root/DOS; P="$1"; D="$B/$P"
+[ -d "$D" ] || { echo "dos-roda: não achei $D" >&2; exit 1; }
+ini() { sed -n "s/^$1=//p" "$D/jogo.ini" 2>/dev/null | tr -d '\r' | tail -1; }
+EXE="${2:-$(ini EXE)}"; MODO="${3:-$(ini MODO)}"
+[ -n "$EXE" ] || EXE=$(dos-acha-exe "$D")
+[ -n "$EXE" ] || { echo "dos-roda: nenhum executável em $D" >&2; exit 1; }
+[ -n "$MODO" ] || MODO=controle
+set -- dosbox -conf /usr/share/estacao/dosbox-jogo.conf -c "cd \\$P" -c "$EXE" -c exit
+case "$MODO" in
+  controle) [ -f "$D/controle.conf" ] && export CONTROLE_PERFIL="$D/controle.conf"; exec jogar dos "$@" ;;
+  teclado)  exec com-teclado "$@" ;;
+  *)        exec "$@" ;;
+esac

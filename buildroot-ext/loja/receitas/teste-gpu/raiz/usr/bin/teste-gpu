@@ -1,0 +1,8 @@
+#!/bin/sh
+# Teste de GPU: roda o glxgears (OpenGL) e o es2gears (OpenGL ES) por 10 s cada e mostra os FPS.
+export DISPLAY=${DISPLAY:-:0}
+R=/tmp/teste-gpu.txt
+{ echo "== Teste de GPU ($(date +%d/%m %H:%M))"; glxinfo -B 2>/dev/null | grep -E "renderer|OpenGL version"
+  echo; echo "glxgears (OpenGL):"; timeout 10 glxgears -geometry 800x400+0+40 2>&1 | grep -i fps
+  echo; echo "es2gears (OpenGL ES 2):"; timeout 10 es2gears_x11 2>&1 | grep -iE "fps|frames"; } > $R 2>&1
+exec xterm -fa DejaVuSansMono -fs 12 -T "Teste de GPU" -e sh -c "cat $R; echo; echo 'Toque no X para fechar.'; sleep 600"

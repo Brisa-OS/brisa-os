@@ -1,0 +1,41 @@
+#!/bin/sh
+# Interface gráfica no LCD (tty1) sem login. Sessão pelo cmdline: sessao=fluxbox|openbox|weston
+# (padrão: matchbox, /root/.xinitrc). "memtest" no cmdline = não sobe interface.
+case "$1" in
+start)
+  grep -qw memtest /proc/cmdline && exit 0
+  # crashes de qualquer programa vão para /mnt/sd/logs/cores (salva-core, 08/12). Pipe: vale mesmo com "ulimit -c 0"
+  echo "|/usr/sbin/salva-core %e %p %s %t" > /proc/sys/kernel/core_pattern
+  S=$(sed -n 's/.*sessao=\([a-z]*\).*/\1/p' /proc/cmdline)
+  if [ "$S" = weston ] && command -v weston > /dev/null; then   # sessão Wayland (GPU lima)
+    mkdir -p /tmp/xdg-root /tmp/.X11-unix; chmod 700 /tmp/xdg-root; chmod 1777 /tmp/.X11-unix   # socket do Xwayland
+    # o seatd já roda como serviço (S*seatd do Buildroot): o weston conecta nele (seatd-launch abriria um 2º e falharia)
+    ( for i in 1 2 3 4 5; do [ -S /run/seatd.sock ] && break; sleep 1; done
+      HOME=/root XDG_RUNTIME_DIR=/tmp/xdg-root LIBSEAT_BACKEND=seatd weston --log=/tmp/weston.log > /tmp/weston-sessao.log 2>&1 ) &
+    exit 0
+  fi
+  # GPU no X (glamor/lima): gpu=0 desliga; prof=16 usa 16 bits (padrão 24; GLX só funciona em 24)
+  C=/etc/X11/xorg.conf.d/10-ainol.conf
+  grep -qw gpu=0 /proc/cmdline && sed -i 's/"AccelMethod" "glamor"/"AccelMethod" "none"/' $C
+  P=$(sed -n 's/.*prof=\([0-9]*\).*/\1/p' /proc/cmdline)
+  [ -n "$P" ] && sed -i "s/DefaultDepth 24/DefaultDepth $P/; s/Depth 24/Depth $P/" $C
+  X=/root/.xinitrc; [ -n "$S" ] && [ -x "/root/.xinitrc-$S" ] && X="/root/.xinitrc-$S"
+  # 07/12: a interface volta sozinha se o X (ou o Matchbox) cair — no travamento do Wi-Fi de 07/12 a tela ficou no
+  # console de texto até reiniciar. Cada queda guarda o log do X em /mnt/sd/logs/xorg-caiu-*.log. 5 quedas em menos
+  # de 1 min cada = desiste (algo errado de verdade; o console fica acessível). "stop" cria /tmp/.x-parar.
+  rm -f /tmp/.x-parar
+  ( sleep 1; rapidas=0
+    while :; do
+      ini=$(date +%s)
+      HOME=/root startx "$X" -- vt1 -nolisten tcp > /tmp/xorg-sessao.log 2>&1
+      [ -e /tmp/.x-parar ] && break
+      d=/mnt/sd/logs; [ -d $d ] || d=/tmp
+      { echo "== interface caiu em $(date '+%F %T') após $(( $(date +%s) - ini )) s"; tail -40 /tmp/xorg-sessao.log
+        echo "== Xorg.0.log"; tail -80 /var/log/Xorg.0.log; echo "== dmesg"; dmesg | tail -40; } > $d/xorg-caiu-$(date +%m%d-%H%M%S).log 2>&1
+      echo "S99estacao: interface caiu, reiniciando o X" > /dev/kmsg
+      if [ $(( $(date +%s) - ini )) -lt 60 ]; then rapidas=$((rapidas + 1)); else rapidas=0; fi
+      [ $rapidas -ge 5 ] && { echo "S99estacao: X caiu 5x seguidas, desisto" > /dev/kmsg; break; }
+      sleep 3
+    done ) & ;;
+stop) : > /tmp/.x-parar; killall Xorg 2>/dev/null ;;
+esac

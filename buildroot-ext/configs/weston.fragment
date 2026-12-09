@@ -1,0 +1,10 @@
+# Vertente MOBILE: sessão Weston (sessao=weston). Compilada sempre no mesmo build; na vertente
+# leve os pacotes que só ela usa saem da imagem (03-build-linux.sh, VERTENTE=leve).
+BR2_PACKAGE_SEATD=y
+BR2_PACKAGE_WESTON=y
+BR2_PACKAGE_WESTON_DRM=y
+BR2_PACKAGE_WESTON_DEFAULT_DRM=y
+BR2_PACKAGE_WESTON_SHELL_DESKTOP=y
+BR2_PACKAGE_WESTON_XWAYLAND=y
+BR2_PACKAGE_XWAYLAND=y
+BR2_PACKAGE_WESTON_DEMO_CLIENTS=y

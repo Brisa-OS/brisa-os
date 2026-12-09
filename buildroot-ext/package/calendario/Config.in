@@ -1,0 +1,7 @@
+config BR2_PACKAGE_CALENDARIO
+	bool "calendario"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Calendário da Estação: mês em grade, feriados nacionais e compromissos (app da loja).

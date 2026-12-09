@@ -1,0 +1,17 @@
+config BR2_PACKAGE_XMOTO
+	bool "xmoto"
+	depends on BR2_PACKAGE_HAS_LIBGL
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_SDL2_NET
+	select BR2_PACKAGE_SDL2_TTF
+	select BR2_PACKAGE_LIBCURL
+	select BR2_PACKAGE_JPEG
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_LIBXML2
+	select BR2_PACKAGE_SQLITE
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_LIBGLU
+	help
+	  X-Moto: trial de moto em 2D com física (OpenGL + SDL2).

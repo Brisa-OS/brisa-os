@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-ecwolf wolf3d-shareware painel"
+NOME="Wolfenstein 3D"
+DESCRICAO="O avô dos jogos de tiro em primeira pessoa (1992), episódio shareware. Motor ECWolf; controle virtual na tela."
+CATEGORIA="Jogos"
+EXEC="jogo-wolf3d"
+ICONE="wolf3d/icone.png"
+REV="1"
+JANELA="retroarch"

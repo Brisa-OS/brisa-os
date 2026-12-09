@@ -1,0 +1,7 @@
+PACOTE="mutt"
+NOME="Mutt (e-mail)"
+DESCRICAO="Cliente de e-mail no terminal (IMAP/SMTP)."
+CATEGORIA="Internet"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T Mutt -e mutt"
+ICONE="/usr/share/icons/Pop/128x128/apps/internet-mail.svg"
+REV="2"

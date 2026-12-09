@@ -1,0 +1,4 @@
+# pendrives pelo OTG (29/11): monta sozinho em /mnt/pendrive/<nome> (script pendrive); o usb-storage é
+# carregado pelo próprio udev (modalias)
+ACTION=="add", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", ENV{ID_FS_USAGE}=="filesystem", RUN+="/usr/bin/pendrive montar %k"
+ACTION=="remove", SUBSYSTEM=="block", KERNEL=="sd[a-z]*", RUN+="/usr/bin/pendrive sumiu %k"

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_MENU_INICIAR
+	bool "menu-iniciar"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Menu iniciar touch com categorias (tela cheia), lido dos .desktop.

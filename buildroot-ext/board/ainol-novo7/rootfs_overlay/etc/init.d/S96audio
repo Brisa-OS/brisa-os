@@ -1,0 +1,9 @@
+#!/bin/sh
+# Codec interno do A13 (sun4i-codec) sobe mudo: libera DAC -> amplificador -> saída.
+# (Alto-falante desconectado internamente em 24/11/2026: validar quando for reconectado.)
+case "$1" in start)
+  for c in "Power Amplifier DAC" "Power Amplifier Mute" "Left Mixer Left DAC" "Right Mixer Right DAC" "Right Mixer Left DAC"; do
+    amixer -c0 -q set "$c" on 2>/dev/null
+  done
+  amixer -c0 -q set "Power Amplifier" 80% unmute 2>/dev/null ;;
+esac

@@ -1,0 +1,8 @@
+PACOTE="flare-engine flare-game"
+NOME="Flare"
+DESCRICAO="RPG de ação (estilo Diablo), jogo completo e livre: Empyrean Campaign. Controles de toque do próprio jogo."
+CATEGORIA="Jogos"
+EXEC="jogo-flare"
+ICONE="flare/icone.png"
+REV="1"
+JANELA="flare"

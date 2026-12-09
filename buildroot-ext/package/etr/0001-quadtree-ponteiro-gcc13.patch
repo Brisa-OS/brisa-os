@@ -1,0 +1,12 @@
+Comparação ordenada de ponteiro com zero: o GCC 13 recusa (erro). Equivale a "!= NULL".
+
+--- a/quadtree.cpp
++++ b/quadtree.cpp
+@@ -857,7 +857,7 @@
+ 			}
+ 
+ 			for (size_t j=0; j<numTerrains; j++) {
+-				if (TerrList[j].texture > 0) {
++				if (TerrList[j].texture != NULL) {
+ 					Course.TerrList[j].texture->Bind();
+ 

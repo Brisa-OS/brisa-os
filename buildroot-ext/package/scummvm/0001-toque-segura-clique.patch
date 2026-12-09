@@ -1,0 +1,88 @@
+Toque no tablet: o soltar do botão esquerdo que chega < 150 ms depois do apertar fica retido e sai
+num pollEvent seguinte. Motores que leem o botão por quadro (Drascula) perdiam o clique do toque.
+(Ainol Novo 7, 02/12/2026)
+
+diff -ru a/backends/events/sdl/sdl-events.cpp b/backends/events/sdl/sdl-events.cpp
+--- a/backends/events/sdl/sdl-events.cpp	2026-12-02 19:58:51.181999732 -0300
++++ b/backends/events/sdl/sdl-events.cpp	2026-12-02 19:58:51.201745826 -0300
+@@ -71,7 +71,7 @@
+ #endif
+ 
+ SdlEventSource::SdlEventSource()
+-	: EventSource(), _scrollLock(false), _joystick(nullptr), _lastScreenID(0), _graphicsManager(nullptr), _queuedFakeMouseMove(false),
++	: EventSource(), _scrollLock(false), _joystick(nullptr), _lastScreenID(0), _graphicsManager(nullptr), _queuedFakeMouseMove(false), _heldLeftUp(false), _lastLeftDownTime(0),
+ 	  _lastHatPosition(SDL_HAT_CENTERED), _mouseX(0), _mouseY(0), _engineRunning(false)
+ #if SDL_VERSION_ATLEAST(2, 0, 0)
+ 	  , _queuedFakeKeyUp(false), _fakeKeyUp(), _controller(nullptr)
+@@ -401,6 +401,8 @@
+ 	}
+ }
+ 
++#define TOQUE_MIN_MS 150
++
+ bool SdlEventSource::pollEvent(Common::Event &event) {
+ 
+ #if SDL_VERSION_ATLEAST(2, 0, 0)
+@@ -421,6 +423,12 @@
+ 		return true;
+ 	}
+ 
++	if (_heldLeftUp && SDL_GetTicks() - _lastLeftDownTime >= TOQUE_MIN_MS) {
++		event = _heldLeftUpEvent;
++		_heldLeftUp = false;
++		return true;
++	}
++
+ 	if (_queuedFakeMouseMove) {
+ 		event = _fakeMouseMove;
+ 		_queuedFakeMouseMove = false;
+@@ -688,8 +696,17 @@
+ }
+ 
+ bool SdlEventSource::handleMouseButtonDown(SDL_Event &ev, Common::Event &event) {
+-	if (ev.button.button == SDL_BUTTON_LEFT)
++	if (ev.button.button == SDL_BUTTON_LEFT && _heldLeftUp) {
++		/* novo toque com o soltar anterior ainda retido: solta agora e reprocessa este apertar depois */
++		event = _heldLeftUpEvent;
++		_heldLeftUp = false;
++		SDL_PushEvent(&ev);
++		return true;
++	}
++	if (ev.button.button == SDL_BUTTON_LEFT) {
+ 		event.type = Common::EVENT_LBUTTONDOWN;
++		_lastLeftDownTime = SDL_GetTicks();
++	}
+ 	else if (ev.button.button == SDL_BUTTON_RIGHT)
+ 		event.type = Common::EVENT_RBUTTONDOWN;
+ #if defined(SDL_BUTTON_WHEELUP) && defined(SDL_BUTTON_WHEELDOWN)
+@@ -736,7 +753,13 @@
+ 	else
+ 		return false;
+ 
+-	return processMouseEvent(event, ev.button.x, ev.button.y);
++	bool r = processMouseEvent(event, ev.button.x, ev.button.y);
++	if (r && event.type == Common::EVENT_LBUTTONUP && SDL_GetTicks() - _lastLeftDownTime < TOQUE_MIN_MS) {
++		_heldLeftUpEvent = event;   /* toque rápido: retém o soltar (sai num pollEvent seguinte) */
++		_heldLeftUp = true;
++		return false;
++	}
++	return r;
+ }
+ 
+ bool SdlEventSource::handleSysWMEvent(SDL_Event &ev, Common::Event &event) {
+diff -ru a/backends/events/sdl/sdl-events.h b/backends/events/sdl/sdl-events.h
+--- a/backends/events/sdl/sdl-events.h	2026-12-02 19:58:51.182050494 -0300
++++ b/backends/events/sdl/sdl-events.h	2026-12-02 19:58:51.201521176 -0300
+@@ -196,6 +196,12 @@
+ 	 */
+ 	bool _queuedFakeMouseMove;
+ 
++	/* Toque (tablet): o "soltar" do botão esquerdo que chega logo depois do "apertar" fica retido até
++	 * TOQUE_MIN_MS, para motores que leem o botão uma vez por quadro (ex.: Drascula) verem o clique. */
++	bool _heldLeftUp;
++	Common::Event _heldLeftUpEvent;
++	uint32 _lastLeftDownTime;
++
+ 	/**
+ 	 * A fake mouse motion event sent when the graphics manager is told to warp
+ 	 * the mouse but the system mouse is unable to be warped (e.g. because the

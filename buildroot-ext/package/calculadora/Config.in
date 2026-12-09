@@ -1,0 +1,8 @@
+config BR2_PACKAGE_CALCULADORA
+	bool "calculadora"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+
+	help
+	  Calculadora touch com botões grandes.

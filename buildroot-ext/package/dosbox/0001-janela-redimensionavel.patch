@@ -1,0 +1,31 @@
+--- a/src/gui/sdlmain.cpp	2026-12-02 17:49:36.915325187 -0300
++++ b/src/gui/sdlmain.cpp	2026-12-02 17:49:36.938561117 -0300
+@@ -462,7 +462,13 @@
+ 	} else {
+ 		fixedWidth = sdl.desktop.window.width;
+ 		fixedHeight = sdl.desktop.window.height;
+-		sdl_flags |= SDL_HWSURFACE;
++		sdl_flags |= SDL_HWSURFACE | SDL_RESIZABLE;
++	}
++	if (!sdl.desktop.fullscreen && fixedWidth && fixedHeight) {
++		/* Estacao: janela redimensionavel que ocupa a area dada pelo gerenciador (acima do teclado), esticada */
++		sdl.clip.x = 0; sdl.clip.y = 0; sdl.clip.w = fixedWidth; sdl.clip.h = fixedHeight;
++		sdl.surface = SDL_SetVideoMode_Wrap(fixedWidth, fixedHeight, bpp, sdl_flags);
++		return sdl.surface;
+ 	}
+ 	if (fixedWidth && fixedHeight) {
+ 		double ratio_w=(double)fixedWidth/(sdl.draw.width*sdl.draw.scalex);
+@@ -1558,7 +1564,12 @@
+ 			HandleMouseButton(&event.button);
+ 			break;
+ 		case SDL_VIDEORESIZE:
+-//			HandleVideoResize(&event.resize);
++			if (!sdl.desktop.fullscreen && sdl.desktop.window.width && sdl.desktop.window.height &&
++			    (event.resize.w != sdl.desktop.window.width || event.resize.h != sdl.desktop.window.height)) {
++				sdl.desktop.window.width = (Bit16u)event.resize.w;
++				sdl.desktop.window.height = (Bit16u)event.resize.h;
++				GFX_ResetScreen();
++			}
+ 			break;
+ 		case SDL_QUIT:
+ 			throw(0);

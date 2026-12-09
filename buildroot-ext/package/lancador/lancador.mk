@@ -1,0 +1,12 @@
+LANCADOR_VERSION = 2.2
+LANCADOR_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/lancador/src
+LANCADOR_SITE_METHOD = local
+LANCADOR_DEPENDENCIES = xlib_libX11 cairo imlib2
+define LANCADOR_BUILD_CMDS
+	$(TARGET_CC) $(TARGET_CFLAGS) -std=gnu99 -O2 -I$(BR2_EXTERNAL_AINOL_PATH)/package/comum -o $(@D)/lancador $(@D)/lancador.c \
+		$$($(PKG_CONFIG_HOST_BINARY) --cflags --libs cairo cairo-xlib x11 imlib2) -lm $(TARGET_LDFLAGS)
+endef
+define LANCADOR_INSTALL_TARGET_CMDS
+	$(INSTALL) -D -m 0755 $(@D)/lancador $(TARGET_DIR)/usr/bin/lancador
+endef
+$(eval $(generic-package))

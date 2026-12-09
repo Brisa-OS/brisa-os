@@ -1,0 +1,6 @@
+[Desktop Entry]
+X-Categoria=Sistema
+Type=Application
+Name=Loja
+Comment=Loja de aplicativos
+Exec=loja

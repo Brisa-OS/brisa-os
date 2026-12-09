@@ -1,0 +1,8 @@
+PACOTE="links"
+CONFIG="BR2_PACKAGE_LINKS_GRAPHICS=y"
+NOME="Links (gráfico)"
+DESCRICAO="Navegador Links em modo gráfico: muito leve, com imagens e HTTPS."
+CATEGORIA="Internet"
+EXEC="com-teclado links -g https://lite.duckduckgo.com/lite/"
+ICONE="/usr/share/icons/Pop/128x128/apps/internet-web-browser.svg /usr/share/icons/Pop/128x128/apps/web-browser.svg navegador/raiz/usr/share/estacao/icones/netsurf.png"
+REV="2"

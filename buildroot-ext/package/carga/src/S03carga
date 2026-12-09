@@ -1,0 +1,5 @@
+#!/bin/sh
+# Tela de carga (06/12): se o tablet foi ligado pelo carregador (não pelo botão Power), mostra só a bateria e
+# segura o boot aqui até o Power ser segurado (segue o boot) ou o carregador sair (desliga). Ver modo-carga.
+# "semcarga" no cmdline desliga. Mensagens no dmesg ("modo-carga:").
+case "$1" in start) modo-carga 2>/dev/kmsg ;; esac

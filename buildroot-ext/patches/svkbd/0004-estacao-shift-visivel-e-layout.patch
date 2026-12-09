@@ -1,0 +1,298 @@
+--- a/svkbd.c	2026-11-28 10:15:23.967470245 -0300
++++ b/svkbd.c	2026-11-28 10:15:23.990846896 -0300
+@@ -20,6 +20,7 @@
+ #include <X11/Xutil.h>
+ #include <X11/Xproto.h>
+ #include <X11/extensions/XTest.h>
++#include <X11/XKBlib.h>
+ #include <X11/Xft/Xft.h>
+ #include <X11/Xresource.h>
+ #ifdef XINERAMA
+@@ -304,6 +305,28 @@
+ 	return nkeys;
+ }
+ 
++/* Estação A13: Shift visível. Com um Shift preso, as letras aparecem maiúsculas e as teclas com
++   2º rótulo mostram o símbolo que vão digitar (antes nada mudava e parecia que o Shift não funcionava). */
++static int
++shift_ativo(void)
++{
++	int i;
++	for (i = 0; i < numkeys; i++)
++		if (keys[i].pressed && (keys[i].keysym == XK_Shift_L || keys[i].keysym == XK_Shift_R || keys[i].keysym == XK_Shift_Lock))
++			return 1;
++	return 0;
++}
++/* Estação A13: tecla de símbolo que, no mapa do X, fica no nível do Shift (@ ! : ? ...): o teclado
++   aperta o Shift sozinho, para dar para ter @ e : direto, sem Shift. */
++static int
++precisa_shift(KeySym ks)
++{
++	KeyCode kc = XKeysymToKeycode(dpy, ks);
++	if (!kc || (ks >= XK_a && ks <= XK_z))
++		return 0;
++	return XkbKeycodeToKeysym(dpy, kc, 0, 0) != ks && XkbKeycodeToKeysym(dpy, kc, 0, 1) == ks;
++}
++
+ void
+ drawkeyboard(void)
+ {
+@@ -348,8 +371,14 @@
+ 		} else {
+ 			l = "≇";
+ 		}
++	} else if (shift_ativo() && k->label2 && k->label2[0] && !IsModifierKey(k->keysym)) {
++		l = k->label2;   /* Estação A13: mostra o que o Shift vai digitar */
+ 	} else if (k->label) {
+ 		l = k->label;
++	} else if (shift_ativo() && k->keysym >= XK_a && k->keysym <= XK_z) {
++		static char maiuscula[2];
++		maiuscula[0] = 'A' + (k->keysym - XK_a); maiuscula[1] = 0;
++		l = maiuscula;
+ 	} else {
+ 		l = XKeysymToString(k->keysym);
+ 	}
+@@ -475,7 +504,10 @@
+ 			}
+ 		}
+ 	}
+-	drawkey(k, True);
++	if (k->keysym == XK_Shift_L || k->keysym == XK_Shift_R || k->keysym == XK_Shift_Lock)
++		drawkeyboard();   /* Estação A13: letras maiúsculas / símbolos aparecem */
++	else
++		drawkey(k, True);
+ }
+ 
+ int
+@@ -550,6 +582,8 @@
+ 	code = XKeysymToKeycode(dpy, keysym);
+ 	if (code == 0)
+ 		code = tmp_remap(keysym);
++	if (precisa_shift(keysym))   /* Estação A13: @ : ? etc. direto */
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, XK_Shift_L), True, 0);
+ 	XTestFakeKeyEvent(dpy, code, True, 0);
+ }
+ 
+@@ -565,6 +599,8 @@
+ 	if (code == 0)
+ 		code = tmp_remap(keysym);
+ 	XTestFakeKeyEvent(dpy, code, False, 0);
++	if (precisa_shift(keysym))
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, XK_Shift_L), False, 0);
+ }
+ 
+ double
+@@ -584,6 +620,7 @@
+ {
+ 	int i;
+ 	Bool neutralizebuttonmod = False;
++	int tinha_shift = shift_ativo();   /* Estação A13 */
+ 
+ 	if (k) {
+ 		switch(k->keysym) {
+@@ -661,6 +698,8 @@
+ 			hideoverlay();
+ 		}
+ 	}
++	if (tinha_shift && !shift_ativo())
++		drawkeyboard();   /* Estação A13: volta às minúsculas */
+ }
+ 
+ void
+--- a/layout.mobile-intl.h	2026-11-28 10:15:23.967525493 -0300
++++ b/layout.mobile-intl.h	2026-11-28 10:15:23.991261562 -0300
+@@ -1,7 +1,6 @@
+ #define KEYS 57
+ 
+-static Key keys_en[KEYS] = {
+-	{ "Esc", "", XK_Escape, 1 },
++static Key keys_en[KEYS] = {   /* Estação A13: QWERTY com números, ç, @ : / direto; Shift visível */
+ 	{ "1", "!", XK_1, 1 },
+ 	{ "2", "@", XK_2, 1 },
+ 	{ "3", "#", XK_3, 1 },
+@@ -12,12 +11,9 @@
+ 	{ "8", "*", XK_8, 1 },
+ 	{ "9", "(", XK_9, 1 },
+ 	{ "0", ")", XK_0, 1 },
+-	{ "-", "_", XK_minus, 1 },
+-
++	{ "⌫", 0, XK_BackSpace, 1.5 },
+ 	{ 0 }, /* New row */
+-
+-	{ "↹", 0, XK_Tab, 0.75 },
+-	{ 0, "☺", XK_q, 1 },
++	{ 0, 0, XK_q, 1 },
+ 	{ 0, 0, XK_w, 1 },
+ 	{ 0, 0, XK_e, 1 },
+ 	{ 0, 0, XK_r, 1 },
+@@ -27,11 +23,8 @@
+ 	{ 0, 0, XK_i, 1 },
+ 	{ 0, 0, XK_o, 1 },
+ 	{ 0, 0, XK_p, 1 },
+-	{ "/", "?", XK_slash, .75 },
+-
++	{ "-", "_", XK_minus, 1 },
+ 	{ 0 }, /* New row */
+-
+-	{ "^", 0, XK_Control_L, 1 },
+ 	{ 0, 0, XK_a, 1 },
+ 	{ 0, 0, XK_s, 1 },
+ 	{ 0, 0, XK_d, 1 },
+@@ -41,12 +34,10 @@
+ 	{ 0, 0, XK_j, 1 },
+ 	{ 0, 0, XK_k, 1 },
+ 	{ 0, 0, XK_l, 1 },
+-	{ ";", ":", XK_colon, 1 },
++	{ "ç", "Ç", XK_ccedilla, 1 },
+ 	{ "'", "\"", XK_apostrophe, 1 },
+-
+ 	{ 0 }, /* New row */
+-
+-	{ "⇧", 0, XK_Shift_L, 1.5 },
++	{ "⇧ Shift", 0, XK_Shift_L, 1.5 },
+ 	{ 0, 0, XK_z, 1 },
+ 	{ 0, 0, XK_x, 1 },
+ 	{ 0, 0, XK_c, 1 },
+@@ -56,15 +47,14 @@
+ 	{ 0, 0, XK_m, 1 },
+ 	{ ",", "<", XK_comma, 1 },
+ 	{ ".", ">", XK_period, 1 },
+-	{ "⌫", 0, XK_BackSpace, 1 },
+-
++	{ "/", "?", XK_slash, 1 },
+ 	{ 0 }, /* New row */
+-	{ "↺", 0, XK_Cancel, 1},
+-	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
++	{ "?123", 0, XK_Cancel, 1.5 },
++	{ "@", 0, XK_at, 1 },
++	{ ":", 0, XK_colon, 1 },
+ 	{ "", 0, XK_space, 4 },
+-	{ "↓", 0, XK_Down, 1 },
+-	{ "↑", 0, XK_Up, 1 },
+-	{ "↲ Enter", 0, XK_Return, 2 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado */
++	{ "↲ Enter", 0, XK_Return, 2.5 },
+ };
+ 
+ static Key keys_dvorak[KEYS] = {
+@@ -410,68 +400,59 @@
+ 	{ 0, 0, XK_Cancel }, /* XK_Cancel signifies  overlay boundary */
+ };
+ 
+-static Key keys_symbols[KEYS] = {
+-	{ "Esc", 0, XK_Escape, 1 },
+-	{ "F1", 0, XK_F1, 1 },
+-	{ "F2", 0, XK_F2, 1 },
+-	{ "F3", 0, XK_F3, 1 },
+-	{ "F4", 0, XK_F4, 1 },
+-	{ "F5", 0, XK_F5, 1 },
+-	{ "F6", 0, XK_F6, 1 },
+-	{ "F7", 0, XK_F7, 1 },
+-	{ "F8", 0, XK_F8, 1 },
+-	{ "F9", 0, XK_F9, 1 },
+-	{ "F10", 0, XK_F10, 1 },
+-	{ 0 }, /* New row */
+-
+-	{ "'\"", 0, XK_apostrophe, 1 },
+-	{ "1", "!", XK_1, 1 },
+-	{ "2", "@", XK_2, 1 },
+-	{ "3", "#", XK_3, 1 },
+-	{ "4", "$", XK_4, 1 },
+-	{ "5", "%", XK_5, 1 },
+-	{ "6", "^", XK_6, 1 },
+-	{ "7", "&", XK_7, 1 },
+-	{ "8", "*", XK_8, 1 },
+-	{ "9", "(", XK_9, 1 },
+-	{ "0", ")", XK_0, 1 },
+-
+-	{ 0 }, /* New row */
+-
+-	{ ".", ">", XK_period, 1 },
+-	{ ",", "<", XK_comma, 1 },
+-	{ "`", "~", XK_grave, 1 },
+-	{ "-", "_", XK_minus, 1 },
+-	{ "=", "+", XK_plus, 1 },
+-	{ "\\", "|", XK_backslash, 1 },
+-	{ ";", ":", XK_colon, 1 },
+-	{ "/", "?", XK_slash, 1 },
+-	{ "[", "{", XK_bracketleft, 1 },
+-	{ "]", "}", XK_bracketright, 1 },
+-	{ "Del", 0, XK_Delete, 1 },
+-
+-	{ 0 }, /* New row */
+-
+-	{ "abc", 0, XK_Mode_switch, 1 },
+-	{ "☺", 0, 0x101f642, 1 },
+-	{ "⇤", 0, XK_Home, 1 },
+-	{ "←", 0, XK_Left, 1 },
+-	{ "→", 0, XK_Right, 1 },
+-	{ "⇥", 0, XK_End, 1 },
+-	{ "⇊", 0, XK_Next, 1 },
+-	{ "⇈", 0, XK_Prior, 1 },
+-	{ "Tab", 0, XK_Tab, 1 },
+-	{ "⌫Bksp", 0, XK_BackSpace, 2 },
+-
++static Key keys_symbols[KEYS] = {   /* Estação A13: símbolos e acentos, todos direto */
++	{ "!", 0, XK_exclam, 1 },
++	{ "@", 0, XK_at, 1 },
++	{ "#", 0, XK_numbersign, 1 },
++	{ "$", 0, XK_dollar, 1 },
++	{ "%", 0, XK_percent, 1 },
++	{ "&", 0, XK_ampersand, 1 },
++	{ "*", 0, XK_asterisk, 1 },
++	{ "(", 0, XK_parenleft, 1 },
++	{ ")", 0, XK_parenright, 1 },
++	{ "⌫", 0, XK_BackSpace, 1.5 },
+ 	{ 0 }, /* New row */
+-	{ "↺", 0, XK_Cancel, 1},
+-	{ "Shift", 0, XK_Shift_L, 2 },
+-	{ "Ctrl", 0, XK_Control_L, 1 },
+-	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+-	{ "", 0, XK_space, 2 },
+-	{ "↓", 0, XK_Down, 1 },
+-	{ "↑", 0, XK_Up, 1 },
+-	{ "↲ Enter", 0, XK_Return, 2 },
++	{ "-", 0, XK_minus, 1 },
++	{ "_", 0, XK_underscore, 1 },
++	{ "=", 0, XK_equal, 1 },
++	{ "+", 0, XK_plus, 1 },
++	{ "[", 0, XK_bracketleft, 1 },
++	{ "]", 0, XK_bracketright, 1 },
++	{ "{", 0, XK_braceleft, 1 },
++	{ "}", 0, XK_braceright, 1 },
++	{ "\\", 0, XK_backslash, 1 },
++	{ "|", 0, XK_bar, 1 },
++	{ 0 }, /* New row */
++	{ ";", 0, XK_semicolon, 1 },
++	{ ":", 0, XK_colon, 1 },
++	{ "'", 0, XK_apostrophe, 1 },
++	{ "\"", 0, XK_quotedbl, 1 },
++	{ ",", 0, XK_comma, 1 },
++	{ ".", 0, XK_period, 1 },
++	{ "/", 0, XK_slash, 1 },
++	{ "?", 0, XK_question, 1 },
++	{ "<", 0, XK_less, 1 },
++	{ ">", 0, XK_greater, 1 },
++	{ 0 }, /* New row */
++	{ "~", 0, XK_asciitilde, 1 },
++	{ "^", 0, XK_asciicircum, 1 },
++	{ "á", 0, XK_aacute, 1 },
++	{ "é", 0, XK_eacute, 1 },
++	{ "í", 0, XK_iacute, 1 },
++	{ "ó", 0, XK_oacute, 1 },
++	{ "ú", 0, XK_uacute, 1 },
++	{ "ã", 0, XK_atilde, 1 },
++	{ "õ", 0, XK_otilde, 1 },
++	{ "ç", 0, XK_ccedilla, 1 },
++	{ 0 }, /* New row */
++	{ "abc", 0, XK_Cancel, 1.5 },
++	{ "â", 0, XK_acircumflex, 1 },
++	{ "ê", 0, XK_ecircumflex, 1 },
++	{ "ô", 0, XK_ocircumflex, 1 },
++	{ "à", 0, XK_agrave, 1 },
++	{ "", 0, XK_space, 2.5 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado */
++	{ "↲", 0, XK_Return, 1.5 },
+ };
+ 
+ static Key keys_functions[KEYS] = {

@@ -1,0 +1,19 @@
+#!/bin/sh
+# unico JANELA COMANDO...: abre o app só se ainda não houver uma janela dele; se houver, traz a
+# existente para a frente (padrão da estação: cada app abre uma vez só, 28/11).
+# JANELA = classe da janela ou título (expressão regular, sem diferença de maiúsculas).
+# Os atalhos da Loja usam isto (loja.py); exceções na receita com UNICO="0" (editor, terminal, SSH...).
+J="$1"; shift
+export DISPLAY=${DISPLAY:-:0}
+# jogos da loja instalam em /usr/games (prboom): fora do PATH da sessão (02/12, DOOM não abria)
+case ":$PATH:" in *:/usr/games:*) ;; *) export PATH="$PATH:/usr/games" ;; esac
+w=""
+for modo in --classname --class --name; do
+  w=$(xdotool search --onlyvisible $modo "^$J\$" 2>/dev/null | head -1)
+  [ -n "$w" ] && break
+done
+if [ -n "$w" ]; then
+  xdotool windowactivate "$w" 2>/dev/null || xdotool windowraise "$w" 2>/dev/null
+  exit 0
+fi
+exec "$@"

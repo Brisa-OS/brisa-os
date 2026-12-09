@@ -1,0 +1,7 @@
+PACOTE="lynx"
+NOME="Lynx (texto)"
+DESCRICAO="Navegador em modo texto, o mais leve de todos: só o conteúdo, sem imagens."
+CATEGORIA="Internet"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T Lynx -e lynx https://lite.duckduckgo.com/lite/"
+ICONE="/usr/share/icons/Pop/128x128/apps/utilities-terminal.svg"
+REV="1"

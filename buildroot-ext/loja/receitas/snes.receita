@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-snes9x2005 painel"
+NOME="Super Nintendo"
+DESCRICAO="Emulador de Super Nintendo (Snes9x 2005, o mais leve). Coloque as ROMs em Início/ROMs/SNES. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+CATEGORIA="Emuladores"
+EXEC="retroarch-sistema SNES snes9x2005 snes"
+ICONE="snes/icone.png"
+REV="5"
+JANELA="painel-roms-snes"

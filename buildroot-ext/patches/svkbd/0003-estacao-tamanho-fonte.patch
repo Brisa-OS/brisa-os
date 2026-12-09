@@ -1,0 +1,18 @@
+--- a/config.def.h	2026-11-27 21:24:13.825555603 -0300
++++ b/config.def.h	2026-11-27 21:24:13.832727555 -0300
+@@ -1,5 +1,5 @@
+ static const Bool wmborder = False;
+-static int fontsize = 22;
++static int fontsize = 16;   /* Estação A13: = tamanho da fonte do -fn (com 22 o fundo do rótulo invadia os vãos: "riscos azuis") */
+ /* overlay delay in seconds */
+ static double overlay_delay = 1.0;
+ /* repeat delay in seconds, will not work on keys with overlays */
+@@ -11,7 +11,7 @@
+ static int xspacing = 3;
+ static int yspacing = 3;
+ static const char *defaultfonts[] = {
+-	"DejaVu Sans:bold:size=22"
++	"DejaVu Sans:bold:size=16"
+ };
+ static const char *defaultcolors[SchemeLast][2] = {
+ 	/*     fg         bg       (cores da Estação A13) */

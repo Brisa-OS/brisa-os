@@ -1,0 +1,8 @@
+PACOTE="opentyrian opentyrian-data"
+NOME="Tyrian"
+DESCRICAO="Nave de tiro vertical (1995), versão livre OpenTyrian com o jogo completo."
+CATEGORIA="Jogos"
+EXEC="jogar tyrian opentyrian"
+ICONE="tyrian/icone.png"
+REV="1"
+JANELA="opentyrian"

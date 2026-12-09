@@ -1,0 +1,23 @@
+#!/bin/sh
+# Teste longo (madrugada): ciclos de 5 min de estresse (CPU+memória+vídeo) e 2 min ocioso,
+# para exercitar as trocas de frequência do cpufreq dinâmico. Log a cada 30 s no SD.
+# Uso: teste-noturno [horas] (padrão 8). Pare com: killall teste-noturno stress-ng x11perf
+export DISPLAY=${DISPLAY:-:0} HOME=/root
+H=${1:-8}; FIM=$(( $(date +%s) + H * 3600 ))
+L=/mnt/sd/logs/noturno.log; [ -d /mnt/sd/logs ] || L=/tmp/noturno.log
+C=/sys/devices/system/cpu/cpu0/cpufreq
+log() { echo "$(date '+%d/%m %T') $* | f=$(cat $C/scaling_cur_freq) carga=$(cut -d' ' -f1 /proc/loadavg) mem=$(awk '/MemAvailable/{print int($2/1024)}' /proc/meminfo)M" >> $L; sync; }
+log "=== inicio ($H h) $(cat /proc/cmdline)"
+n=0
+while [ "$(date +%s)" -lt "$FIM" ]; do
+  n=$((n+1)); log "ciclo $n: estresse"
+  stress-ng --cpu 1 --cpu-method all --vm 1 --vm-bytes 96M --cache 1 --timeout 300 > /dev/null 2>&1 &
+  S=$!
+  ( while kill -0 $S 2>/dev/null; do x11perf -repeat 1 -time 4 -copywinwin500 -rect100 -line500 > /dev/null 2>&1; done ) &
+  for i in 1 2 3 4 5 6 7 8 9 10; do sleep 30; log "ciclo $n: estresse"; done
+  wait $S 2>/dev/null
+  log "ciclo $n: ocioso"
+  for i in 1 2 3 4; do sleep 30; log "ciclo $n: ocioso"; done
+  echo "$(date +%T) trocas de frequencia: $(cat $C/stats/total_trans 2>/dev/null)" >> $L; sync
+done
+log "=== fim: $n ciclos sem travar"

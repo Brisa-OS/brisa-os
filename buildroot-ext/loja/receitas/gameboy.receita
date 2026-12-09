@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-gambatte painel"
+NOME="Game Boy e Color"
+DESCRICAO="Emulador de Game Boy e Game Boy Color (Gambatte). Coloque as ROMs em Início/ROMs/GameBoy. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+CATEGORIA="Emuladores"
+EXEC="retroarch-sistema GameBoy gambatte gameboy"
+ICONE="gameboy/icone.png"
+REV="5"
+JANELA="painel-roms-gameboy"

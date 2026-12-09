@@ -1,0 +1,12 @@
+#!/bin/sh
+# salva-core (08/12): chamado pelo kernel quando um programa cai (core_pattern "|/usr/sbin/salva-core %e %p %s %t").
+# Guarda o core em /mnt/sd/logs/cores/ (compactado, até 30 MB, os 5 mais recentes) para analisar no notebook com o
+# arm-linux-gdb e o binário com símbolos do build (~/build/ainol-a13/br-out-weston/build/<pacote>/).
+# Motivo: o lançador caía com SIGSEGV só no boot (08/12) e não deixava rastro.
+D=/mnt/sd/logs/cores; [ -d /mnt/sd/logs ] || D=/tmp/cores
+mkdir -p $D
+N=$D/core.$1.$2.sig$3.$(date -d @$4 +%m%d-%H%M%S 2>/dev/null || echo $4).gz
+head -c 31457280 | gzip -1 > $N
+echo "$(date '+%F %T') $1 (pid $2) caiu com o sinal $3 -> $N" >> $D/indice.log
+ls -t $D/core.* 2>/dev/null | tail -n +6 | xargs rm -f 2>/dev/null
+exit 0

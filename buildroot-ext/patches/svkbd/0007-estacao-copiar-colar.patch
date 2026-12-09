@@ -1,0 +1,78 @@
+--- a/svkbd.c	2026-11-28 11:52:36.342543303 -0300
++++ b/svkbd.c	2026-11-28 11:52:36.369853850 -0300
+@@ -579,6 +579,13 @@
+ 	if (!simulateoutput)
+ 		return;
+ 
++	/* Estação A13: Copiar = Ctrl+Insert, Colar = Shift+Insert (funcionam no xterm, GTK e NetSurf;
++	   Ctrl+C no terminal interromperia o programa) */
++	if (keysym == XF86XK_Copy || keysym == XF86XK_Paste) {
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, keysym == XF86XK_Copy ? XK_Control_L : XK_Shift_L), True, 0);
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, XK_Insert), True, 0);
++		return;
++	}
+ 	code = XKeysymToKeycode(dpy, keysym);
+ 	if (code == 0)
+ 		code = tmp_remap(keysym);
+@@ -595,6 +602,11 @@
+ 	if (!simulateoutput)
+ 		return;
+ 
++	if (keysym == XF86XK_Copy || keysym == XF86XK_Paste) {   /* Estação A13 */
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, XK_Insert), False, 0);
++		XTestFakeKeyEvent(dpy, XKeysymToKeycode(dpy, keysym == XF86XK_Copy ? XK_Control_L : XK_Shift_L), False, 0);
++		return;
++	}
+ 	code = XKeysymToKeycode(dpy, keysym);
+ 	if (code == 0)
+ 		code = tmp_remap(keysym);
+--- a/layout.mobile-intl.h	2026-11-28 11:52:36.342595419 -0300
++++ b/layout.mobile-intl.h	2026-11-28 11:52:36.370175207 -0300
+@@ -400,7 +400,7 @@
+ 	{ 0, 0, XK_Cancel }, /* XK_Cancel signifies  overlay boundary */
+ };
+ 
+-static Key keys_symbols[KEYS] = {   /* Estação A13: símbolos e acentos, todos direto */
++static Key keys_symbols[KEYS] = {   /* Estação A13: símbolos, acentos, Copiar e Colar — todos direto */
+ 	{ "!", 0, XK_exclam, 1 },
+ 	{ "@", 0, XK_at, 1 },
+ 	{ "#", 0, XK_numbersign, 1 },
+@@ -410,6 +410,7 @@
+ 	{ "*", 0, XK_asterisk, 1 },
+ 	{ "(", 0, XK_parenleft, 1 },
+ 	{ ")", 0, XK_parenright, 1 },
++	{ "~", 0, XK_asciitilde, 1 },
+ 	{ "⌫", 0, XK_BackSpace, 1.5 },
+ 	{ 0 }, /* New row */
+ 	{ "-", 0, XK_minus, 1 },
+@@ -434,7 +435,6 @@
+ 	{ "<", 0, XK_less, 1 },
+ 	{ ">", 0, XK_greater, 1 },
+ 	{ 0 }, /* New row */
+-	{ "~", 0, XK_asciitilde, 1 },
+ 	{ "^", 0, XK_asciicircum, 1 },
+ 	{ "á", 0, XK_aacute, 1 },
+ 	{ "é", 0, XK_eacute, 1 },
+@@ -444,15 +444,17 @@
+ 	{ "ã", 0, XK_atilde, 1 },
+ 	{ "õ", 0, XK_otilde, 1 },
+ 	{ "ç", 0, XK_ccedilla, 1 },
+-	{ 0 }, /* New row */
+-	{ "abc", 0, XK_Cancel, 1.5 },
+ 	{ "â", 0, XK_acircumflex, 1 },
++	{ 0 }, /* New row */
++	{ "abc", 0, XK_Cancel, 1.3 },
+ 	{ "ê", 0, XK_ecircumflex, 1 },
+ 	{ "ô", 0, XK_ocircumflex, 1 },
+ 	{ "à", 0, XK_agrave, 1 },
+-	{ "", 0, XK_space, 2.5 },
+-	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado */
+-	{ "↲", 0, XK_Return, 1.5 },
++	{ "Copiar", 0, XF86XK_Copy, 1.7 },
++	{ "Colar", 0, XF86XK_Paste, 1.7 },
++	{ "", 0, XK_space, 1.6 },
++	{ "✕", 0, XK_Break, 1 },
++	{ "↲", 0, XK_Return, 1.3 },
+ };
+ 
+ static Key keys_functions[KEYS] = {

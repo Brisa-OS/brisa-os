@@ -1,0 +1,26 @@
+#!/bin/sh
+# Teste de estresse duplo: CPU + memória (stress-ng) e desenho no X (x11perf) ao mesmo tempo.
+# Registra a cada 30 s em /mnt/sd/logs/estresse.log (sobrevive a travamento). Sai pelo botão Início.
+export DISPLAY=${DISPLAY:-:0}
+L=/mnt/sd/logs/estresse.log; [ -d /mnt/sd/logs ] || L=/tmp/estresse.log
+F=$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)
+echo "=== $(date '+%d/%m %T') inicio  CPU ${F} kHz  $(cat /proc/cmdline)" >> $L; sync
+stress-ng --cpu 1 --cpu-method all --vm 1 --vm-bytes 96M --cache 1 --timeout 0 > /dev/null 2>&1 &
+( while true; do x11perf -repeat 1 -time 4 -copywinwin500 -rect100 -line500 -ftext -putimage100 > /dev/null 2>&1; done ) &
+X=$!
+I=$(date +%s)
+xterm -fa DejaVuSansMono -fs 12 -geometry 46x12+0+0 -T "Teste de estresse" -e sh -c "
+  while true; do
+    T=\$(( \$(date +%s) - $I ))
+    F=\$(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null)
+    M=\$(awk '/MemAvailable/{print int(\$2/1024)}' /proc/meminfo)
+    clear; echo 'TESTE DE ESTRESSE (CPU+memoria+video)'; echo
+    echo \"tempo:   \$((T/60)) min \$((T%60)) s\"; echo \"CPU:     \$((F/1000)) MHz\"
+    echo \"RAM:     \$M MB livres\"; echo \"carga:   \$(cut -d' ' -f1-3 /proc/loadavg)\"
+    echo; echo 'Botao Inicio (em cima) encerra.'
+    [ \$((T%30)) -lt 2 ] && { echo \"\$(date +%T) t=\${T}s cpu=\$F mem=\${M}M carga=\$(cut -d' ' -f1 /proc/loadavg)\" >> $L; sync; }
+    sleep 2
+  done"
+# saiu (janela fechada ou Início): encerra tudo
+kill $X 2>/dev/null; killall stress-ng x11perf 2>/dev/null
+echo "=== $(date '+%d/%m %T') fim após $(( $(date +%s) - I )) s" >> $L; sync

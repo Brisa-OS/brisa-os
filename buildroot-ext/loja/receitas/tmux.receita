@@ -1,0 +1,7 @@
+PACOTE="tmux"
+NOME="tmux"
+DESCRICAO="Várias sessões de terminal numa janela; a sessão continua se o terminal fechar."
+CATEGORIA="Desenvolvimento"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T tmux -e tmux new -A -s principal"
+ICONE="tmux/icone.png"
+REV="1"

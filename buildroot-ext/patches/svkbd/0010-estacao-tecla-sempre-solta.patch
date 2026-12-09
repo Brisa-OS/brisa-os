@@ -1,0 +1,25 @@
+--- a/svkbd.c	2026-11-28 12:41:57.082551514 -0300
++++ b/svkbd.c	2026-11-28 12:41:57.148199107 -0300
+@@ -487,7 +487,13 @@
+ 	int i;
+ 	int overlayidx = -1;
+ 
+-	k->pressed = !k->pressed;
++	/* Estação A13: modificador (Shift/Ctrl) alterna; tecla normal sempre fica apertada. O touch às vezes
++	   manda 2 apertos seguidos: a inversão "soltava" a tecla, o X recebia o aperto sem o soltar e
++	   autorrepetia ("iiii...", 28/11). */
++	if (IsModifierKey(k->keysym))
++		k->pressed = !k->pressed;
++	else
++		k->pressed = 1;
+ 
+ 	printdbg("Begin click: %ld\n", k->keysym);
+ 	pressbegin.tv_sec = 0;
+@@ -695,6 +701,7 @@
+ 			simulate_keypress(buttonmod);
+ 		}
+ 		simulate_keypress(k->keysym);
++		k->pressed = 1;   /* Estação A13: garante o "soltar" logo abaixo (senão o X autorrepetia) */
+ 		pressbegin.tv_sec = 0;
+ 		pressbegin.tv_usec = 0;
+ 	}

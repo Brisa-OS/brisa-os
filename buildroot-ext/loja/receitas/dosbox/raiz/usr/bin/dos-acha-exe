@@ -1,0 +1,8 @@
+#!/bin/sh
+# dos-acha-exe PASTA: adivinha o executável de um jogo de DOS (sem jogo.ini). Prefere o que tem o nome da
+# pasta, depois o único .exe/.com/.bat que não é instalação/configuração.
+D="$1"; N=$(basename "$D" | tr 'A-Z' 'a-z')
+L=$(cd "$D" && ls | grep -iE '\.(exe|com|bat)$' | grep -viE '^(install|setup|config|uninst|autodet|list|readme|help|1start|go32|dos4gw|cwsdpmi|pkunzip|lha)' )
+for e in $L; do b=$(echo "$e" | tr 'A-Z' 'a-z'); case "$b" in "$N".*|"$N"[0-9]*.*) echo "$e"; exit 0;; esac; done
+for t in exe com bat; do x=$(echo "$L" | grep -iE "\.$t\$"); [ "$(echo "$x" | grep -c .)" = 1 ] && { echo "$x"; exit 0; }; done
+echo "$L" | head -1

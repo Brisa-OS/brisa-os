@@ -1,0 +1,4 @@
+#!/bin/sh
+# quake pelo RetroArch, com o Controle virtual (perfil quake); saves em Início/ROMs/salvos
+mkdir -p /root/ROMs/salvos /root/ROMs/bios
+exec jogar quake retroarch -L /usr/lib/libretro/tyrquake_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/quake.cfg "/usr/share/games/quake/id1/pak0.pak"

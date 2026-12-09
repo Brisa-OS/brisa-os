@@ -1,0 +1,12 @@
+Corrige segfault com --bg: memset zerava só sizeof(ponteiro) da estrutura MBDesktopBG.
+--- a/src/mbdesktop.c	2026-11-24 09:58:55.367571920 -0300
++++ b/src/mbdesktop.c	2026-11-24 09:58:55.369452925 -0300
+@@ -531,7 +531,7 @@
+   if (mb->bg != NULL) mbdesktop_bg_free_config(mb);
+ 
+   mb->bg = malloc(sizeof(MBDesktopBG));
+-  memset(mb->bg, 0, sizeof(mb->bg));
++  memset(mb->bg, 0, sizeof(MBDesktopBG));
+ 
+   if (spec == NULL)
+     {

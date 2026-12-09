@@ -1,0 +1,4 @@
+config BR2_PACKAGE_WOLF3D_SHAREWARE
+	bool "wolf3d-shareware"
+	help
+	  Wolfenstein 3D 1.4, episódio shareware, para o núcleo ECWolf.

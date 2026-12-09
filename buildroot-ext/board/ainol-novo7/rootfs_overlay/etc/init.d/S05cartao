@@ -1,0 +1,101 @@
+#!/bin/sh
+# Armazenamento persistente da estação (/mnt/sd = área de dados, mesmo caminho para todos os apps):
+#   1) NAND interna (28/11): partição MTD "ubi" (modo SLC emulado) → UBI com volumes "sistema" e "dados";
+#      "dados" (UBIFS) é montado em /mnt/sd. No 1º boot cria os volumes sozinho e migra o conteúdo do SD.
+#      Com SD presente: swap do SD (p2) e dados do SD (p3) em /mnt/cartao (armazenamento extra).
+#   2) Sem NAND preparada: microSD como antes (p2 swap, p3 dados → /mnt/sd).
+#   Sempre: swap comprimido na RAM (zram, ativado antes: prioridade maior que a do SD).
+# Logs contínuos: na NAND vão para a RAM (/tmp/logs) — sync a cada 2 s gastaria a MLC; no SD, como antes.
+D=/dev/mmcblk0
+log() { echo "armazenamento: $*"; }
+
+zram_swap() {
+  [ -b /dev/zram0 ] || return 0
+  grep -q zram0 /proc/swaps && return 0
+  echo lz4 > /sys/block/zram0/comp_algorithm 2>/dev/null || echo lzo > /sys/block/zram0/comp_algorithm 2>/dev/null
+  # o swapon do BusyBox não tem -p: quem é ativado primeiro (zram) fica com prioridade maior que o SD
+  echo 192M > /sys/block/zram0/disksize && mkswap /dev/zram0 >/dev/null && swapon /dev/zram0 && log "zram 192 MB"
+}
+
+# monta o UBI da NAND; devolve 0 se o volume "dados" foi montado em /mnt/sd
+nand_dados() {
+  MTD=$(sed -n 's/^mtd\([0-9]*\):.*"ubi"$/\1/p' /proc/mtd)
+  [ -n "$MTD" ] || return 1
+  [ -e /dev/ubi0 ] || ubiattach -p /dev/mtd$MTD >/dev/null 2>&1 || { log "UBI: falha ao anexar mtd$MTD"; return 1; }
+  # 1º boot: volumes (UBI formata blocos vazios sozinho; UBIFS formata o volume vazio ao montar)
+  # layout A/B (29/11): sistema = seletor de boot (16 MiB), sistema-a/sistema-b = versões, dados = resto
+  if ! ubinfo -d 0 -N dados >/dev/null 2>&1; then
+    ubinfo -d 0 -N sistema >/dev/null 2>&1 || ubimkvol /dev/ubi0 -N sistema -s 16MiB >/dev/null
+    ubinfo -d 0 -N sistema-a >/dev/null 2>&1 || ubimkvol /dev/ubi0 -N sistema-a -s 300MiB >/dev/null
+    ubinfo -d 0 -N sistema-b >/dev/null 2>&1 || ubimkvol /dev/ubi0 -N sistema-b -s 300MiB >/dev/null
+    ubimkvol /dev/ubi0 -N dados -m >/dev/null && log "volumes criados na NAND"
+  fi
+  mkdir -p /mnt/sd
+  mount -t ubifs -o noatime ubi0:dados /mnt/sd || { log "falha ao montar ubi0:dados"; return 1; }
+  # marcador: a loja e as Configurações reconhecem a área de dados por ele
+  mkdir -p /mnt/sd/lost+found
+  return 0
+}
+
+case "$1" in start)
+  zram_swap
+  for i in 1 2 3; do [ -b ${D}p3 ] && break; sleep 1; done
+  NA_NAND=0
+  if nand_dados; then
+    NA_NAND=1
+    if [ -b ${D}p3 ]; then
+      [ -b ${D}p2 ] && swapon ${D}p2 2>/dev/null
+      mkdir -p /mnt/cartao; mount -t ext4 -o noatime ${D}p3 /mnt/cartao 2>/dev/null
+      # migração única do SD para a NAND (configurações, /root, apps da loja, logs)
+      if [ ! -f /mnt/sd/.migrado-do-sd ] && mountpoint -q /mnt/cartao && [ -d /mnt/cartao/root ]; then
+        log "migrando os dados do SD para a NAND..."
+        cp -a /mnt/cartao/. /mnt/sd/ 2>/dev/null
+        date > /mnt/sd/.migrado-do-sd; sync; log "migração concluída"
+      fi
+    fi
+    log "dados na NAND (ubi0:dados)"
+  else
+    [ -b ${D}p3 ] || { log "sem NAND preparada e sem SD: tudo em RAM"; exit 0; }
+    [ -b ${D}p2 ] && swapon ${D}p2
+    mkdir -p /mnt/sd
+    mount -t ext4 -o noatime ${D}p3 /mnt/sd || { log "falha ao montar o SD"; exit 0; }
+    log "dados no microSD"
+  fi
+  echo 10 > /proc/sys/vm/swappiness
+  # /root persistente: na 1ª vez copia o /root da imagem; depois só monta por cima
+  if [ ! -d /mnt/sd/root ]; then cp -a /root /mnt/sd/root; fi
+  # arquivos de configuração novos da imagem entram, os do usuário (já existentes) ficam
+  cp -an /root/. /mnt/sd/root/ 2>/dev/null
+  # arquivos de sessão são da imagem: sempre atualizados (os dados do usuário não são tocados)
+  for a in .xinitrc .xinitrc-fluxbox .xinitrc-openbox .fluxbox .ssh; do [ -e /root/$a ] && cp -a /root/$a /mnt/sd/root/; done
+  mkdir -p /mnt/sd/root/.config; [ -f /root/.config/weston.ini ] && cp /root/.config/weston.ini /mnt/sd/root/.config/
+  mount --bind /mnt/sd/root /root
+  # Wi-Fi salvo pelas Configurações volta sozinho no boot
+  [ -f /mnt/sd/wpa.conf ] && cp /mnt/sd/wpa.conf /tmp/wpa.conf && chmod 600 /tmp/wpa.conf
+  # fuso horário escolhido nas Configurações (chave "fuso"; padrão America/Sao_Paulo, UTC−3)
+  F=$(sed -n 's/^fuso=//p' /mnt/sd/estacao.conf 2>/dev/null)
+  [ -n "$F" ] && [ -e "/usr/share/zoneinfo/$F" ] && ln -sf "../usr/share/zoneinfo/$F" /etc/localtime
+  # calibração do toque salva pelo calibra-toque (vale antes do X subir)
+  [ -f /mnt/sd/calibracao-toque.conf ] && cp /mnt/sd/calibracao-toque.conf /etc/X11/xorg.conf.d/99-calibracao-toque.conf
+  # mesma calibração para o Weston (libinput via udev)
+  M=$(sed -n 's/.*CalibrationMatrix" "\([0-9. -]*\) 0 0 1".*/\1/p' /etc/X11/xorg.conf.d/99-calibracao-toque.conf 2>/dev/null)
+  [ -n "$M" ] && echo "ENV{ID_INPUT_TOUCHSCREEN}==\"1\", ENV{LIBINPUT_CALIBRATION_MATRIX}=\"$M\"" > /etc/udev/rules.d/99-calibracao-toque.rules
+  # logs: o do boot é salvo uma vez; os contínuos ficam na RAM se os dados estiverem na NAND
+  mkdir -p /mnt/sd/logs
+  N=$(ls /mnt/sd/logs | grep -c '^boot-')
+  L=/mnt/sd/logs/boot-$(printf %03d $((N+1))).log
+  ( cat /proc/cmdline; dmesg ) > "$L"
+  if [ $NA_NAND = 1 ]; then
+    mkdir -p /tmp/logs; LK=/tmp/logs/kernel.log; LE=/tmp/logs/estado.log
+    cat /dev/kmsg >> $LK &
+    ( while true; do echo "$(date +%T) $(cut -d' ' -f1-3 /proc/loadavg) $(grep -E 'MemAvailable|SwapFree' /proc/meminfo | tr -s ' ' | tr '\n' ' ')" >> $LE; sleep 30; done ) &
+  else
+    sync
+    cat /dev/kmsg >> "$L" &
+    ( while sleep 2; do sync; done ) &
+    ( while true; do echo "$(date +%T) $(cut -d' ' -f1-3 /proc/loadavg) $(grep -E 'MemAvailable|SwapFree' /proc/meminfo | tr -s ' ' | tr '\n' ' ')" >> /mnt/sd/logs/estado.log; sync; sleep 30; done ) &
+  fi
+  log "ok ($L)"
+  ;;
+stop) sync; umount /root 2>/dev/null; umount /mnt/cartao 2>/dev/null; umount /mnt/sd 2>/dev/null; swapoff -a ;;
+esac

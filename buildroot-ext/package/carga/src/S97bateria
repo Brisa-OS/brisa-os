@@ -1,0 +1,6 @@
+#!/bin/sh
+# Guarda da bateria (06/12): aviso com 5% e desligamento limpo com 3% (ver guarda-bateria).
+case "$1" in
+start) guarda-bateria > /dev/null 2>&1 & ;;
+stop) killall guarda-bateria 2>/dev/null ;;
+esac

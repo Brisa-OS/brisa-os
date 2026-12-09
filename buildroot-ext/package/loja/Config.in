@@ -1,0 +1,7 @@
+config BR2_PACKAGE_LOJA
+	bool "loja"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Loja de aplicativos da Estação A13 (touch). Instala no microSD via lojactl.

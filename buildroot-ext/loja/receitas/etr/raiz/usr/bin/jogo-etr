@@ -1,0 +1,38 @@
+#!/bin/sh
+# Extreme Tux Racer 0.6.0: opções leves para o tablet + vigia de memória.
+# A 0.8.4 travou o tablet (08/12); se a memória livre cair abaixo de 40 MB, o vigia encerra o jogo antes de o
+# sistema congelar (o motivo fica em /tmp/jogo-etr.log).
+C="$HOME/.etr"
+if [ ! -f "$C/options.txt" ] || ! grep -q "brisa-0.6" "$C/options.txt"; then
+  mkdir -p "$C"
+  cat > "$C/options.txt" <<FIM
+  [fullscreen] 1
+  [res_type] 0
+  [bpp_mode] 1
+  [detail_level] 1
+  [forward_clip_distance] 40
+  [backward_clip_distance] 10
+  [fov] 60
+  [tree_detail_distance] 10
+  [tux_sphere_divisions] 6
+  [tux_shadow_sphere_div] 3
+  [course_detail_level] 30
+  [use_papercut_font] 0
+  [full_skybox] 0
+  [music_volume] 20
+  [sound_volume] 80
+  [audio_freq] 22050
+# brisa-0.6
+FIM
+fi
+jogar etr etr "$@" &
+J=$!
+while kill -0 $J 2>/dev/null; do
+  sleep 1
+  while read -r k v _; do [ "$k" = "MemAvailable:" ] && break; done < /proc/meminfo
+  if [ "${v:-99999}" -lt 40000 ]; then
+    echo "$(date '+%F %T') memória livre ${v} kB: encerrando o etr" >> /tmp/jogo-etr.log
+    killall -9 etr 2>/dev/null; break
+  fi
+done
+wait $J 2>/dev/null

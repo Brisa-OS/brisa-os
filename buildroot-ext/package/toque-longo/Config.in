@@ -1,0 +1,8 @@
+config BR2_PACKAGE_TOQUE_LONGO
+	bool "toque-longo"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBXTST
+	help
+	  Segurar o dedo = clique direito.

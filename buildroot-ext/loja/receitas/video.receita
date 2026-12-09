@@ -1,0 +1,7 @@
+PACOTE="mpv"
+NOME="mpv (alternativo)"
+DESCRICAO="Player de vídeo e áudio leve. Abra pelo gerenciador de arquivos ou pela linha de comando."
+CATEGORIA="Multimídia"
+EXEC="mpv --player-operation-mode=pseudo-gui --vo=x11 --hwdec=no"
+ICONE="/usr/share/icons/Pop/128x128/apps/multimedia-video-player.svg"
+REV="2"

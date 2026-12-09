@@ -1,0 +1,93 @@
+--- a/layout.mobile-intl.h	2026-11-27 18:55:50.952242721 -0300
++++ b/layout.mobile-intl.h	2026-11-27 18:55:50.954744201 -0300
+@@ -60,7 +60,7 @@
+ 
+ 	{ 0 }, /* New row */
+ 	{ "↺", 0, XK_Cancel, 1},
+-	{ "Alt", 0, XK_Alt_L, 1 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+ 	{ "", 0, XK_space, 4 },
+ 	{ "↓", 0, XK_Down, 1 },
+ 	{ "↑", 0, XK_Up, 1 },
+@@ -127,7 +127,7 @@
+ 
+ 	{ 0 }, /* New row */
+ 	{ "↺", 0, XK_Cancel, 1},
+-	{ "Alt", 0, XK_Alt_L, 1 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+ 	{ "", 0, XK_space, 4 },
+ 	{ "↓", 0, XK_Down, 1 },
+ 	{ "↑", 0, XK_Up, 1 },
+@@ -467,7 +467,7 @@
+ 	{ "↺", 0, XK_Cancel, 1},
+ 	{ "Shift", 0, XK_Shift_L, 2 },
+ 	{ "Ctrl", 0, XK_Control_L, 1 },
+-	{ "Alt", 0, XK_Alt_L, 1 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+ 	{ "", 0, XK_space, 2 },
+ 	{ "↓", 0, XK_Down, 1 },
+ 	{ "↑", 0, XK_Up, 1 },
+@@ -505,7 +505,7 @@
+ 	{ "↺", 0, XK_Cancel, 1},
+ 	{ "Shift", 0, XK_Shift_L, 2 },
+ 	{ "Ctrl", 0, XK_Control_L, 1 },
+-	{ "Alt", 0, XK_Alt_L, 1 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+ 	{ "", 0, XK_space, 2 },
+ 	{ "↓", 0, XK_Down, 1 },
+ 	{ "↑", 0, XK_Up, 1 },
+@@ -661,7 +661,7 @@
+ 	{ "↺", 0, XK_Cancel, 1},
+ 	{ "Shift", 0, XK_Shift_L, 2 },
+ 	{ "Ctrl", 0, XK_Control_L, 1 },
+-	{ "Alt", 0, XK_Alt_L, 1 },
++	{ "✕", 0, XK_Break, 1 }, /* fecha o teclado (Estação A13) */
+ 	{ "", 0, XK_space, 2 },
+ 	{ "↓", 0, XK_Down, 1 },
+ 	{ "↑", 0, XK_Up, 1 },
+--- a/config.def.h	2026-11-27 18:55:50.952283839 -0300
++++ b/config.def.h	2026-11-27 18:55:50.974113475 -0300
+@@ -1,4 +1,4 @@
+-static const Bool wmborder = True;
++static const Bool wmborder = False;
+ static int fontsize = 22;
+ /* overlay delay in seconds */
+ static double overlay_delay = 1.0;
+@@ -8,23 +8,23 @@
+ static int scan_rate = 50;
+ /* one row of keys takes up 1/x of the screen height */
+ static int heightfactor = 14;
+-static int xspacing = 1;
+-static int yspacing = 1;
++static int xspacing = 3;
++static int yspacing = 3;
+ static const char *defaultfonts[] = {
+ 	"DejaVu Sans:bold:size=22"
+ };
+ static const char *defaultcolors[SchemeLast][2] = {
+-	/*     fg         bg       */
+-	[SchemeNorm] = { "#bbbbbb", "#132a33" },
+-	[SchemeNormShift] = { "#008ac0", "#132a33" },
+-	[SchemeNormABC] = { "#ffffff", "#14313d" },
+-	[SchemeNormABCShift] = { "#008ac0", "#14313d" },
+-	[SchemePress] = { "#ffffff", "#259937" },
+-	[SchemePressShift] = { "#00c001", "#259937" },
+-	[SchemeHighlight] = { "#58a7c6", "#005577" },
+-	[SchemeHighlightShift] = { "#008ac0", "#005577" },
+-	[SchemeOverlay] = { "#ffffff", "#2b3313" },
+-	[SchemeOverlayShift] = { "#008ac0", "#2b3313" },
+-	[SchemeWindow] = { "#bbbbbb", "#132a33" },
++	/*     fg         bg       (cores da Estação A13) */
++	[SchemeNorm] = { "#e6eef6", "#243445" },
++	[SchemeNormShift] = { "#7fb3ff", "#243445" },
++	[SchemeNormABC] = { "#ffffff", "#2d5a87" },
++	[SchemeNormABCShift] = { "#bcd6ff", "#2d5a87" },
++	[SchemePress] = { "#ffffff", "#2d6cdf" },
++	[SchemePressShift] = { "#ffffff", "#2d6cdf" },
++	[SchemeHighlight] = { "#ffffff", "#3b82f6" },
++	[SchemeHighlightShift] = { "#ffffff", "#3b82f6" },
++	[SchemeOverlay] = { "#ffffff", "#1f3b57" },
++	[SchemeOverlayShift] = { "#bcd6ff", "#1f3b57" },
++	[SchemeWindow] = { "#e6eef6", "#16212c" },
+ };
+ 

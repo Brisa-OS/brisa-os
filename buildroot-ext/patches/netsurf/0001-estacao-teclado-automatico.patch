@@ -1,0 +1,22 @@
+--- a/netsurf/frontends/gtk/window.c	2026-11-27 18:56:07.510055660 -0300
++++ b/netsurf/frontends/gtk/window.c	2026-11-27 18:56:07.546398005 -0300
+@@ -1088,6 +1088,8 @@
+ 		return;
+ 
+ 	g->careth = 0;
++	/* Estação A13: saiu do campo de texto -> esconde o teclado virtual */
++	g_spawn_command_line_async("teclado esconder", NULL);
+ 
+ 	gui_window_get_scroll(g, &sx, &sy);
+ 
+@@ -1300,6 +1302,10 @@
+ 		height = clip->y1 - y + 1;
+ 	}
+ 
++	/* Estação A13: cursor apareceu num campo de texto -> abre o teclado virtual */
++	if (g->careth == 0)
++		g_spawn_command_line_async("teclado mostrar", NULL);
++
+ 	g->caretx = x;
+ 	g->carety = y;
+ 	g->careth = height;

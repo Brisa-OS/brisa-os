@@ -1,0 +1,9 @@
+#!/bin/sh
+# Standby da tela: 30 s sem toque apaga; botão Power acende/apaga. Log em /tmp/standby.log
+case "$1" in
+start) # tempo vem das Configurações (standby=segundos no /mnt/sd/estacao.conf; 0 = nunca)
+  S=$(sed -n 's/^standby=//p' /mnt/sd/estacao.conf 2>/dev/null); S=${S:-30}; [ "$S" = 0 ] && S=999999
+  energia acesa   # perfil de CPU (modo economia das Configurações)
+  standby-tela $S > /tmp/standby.log 2>&1 & ;;
+stop) killall standby-tela 2>/dev/null ;;
+esac

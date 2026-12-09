@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Navegador
+Comment=Abre o navegador padrão (Configurações → Apps padrão)
+Exec=navegador
+NoDisplay=true

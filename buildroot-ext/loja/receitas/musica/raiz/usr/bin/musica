@@ -1,0 +1,12 @@
+#!/bin/sh
+# Liga/desliga a barra de controle de música (ícones) acima dos botões flutuantes.
+P=/tmp/musica-barra.pid
+if [ -f $P ] && kill "$(cat $P)" 2>/dev/null; then rm -f $P; exit 0; fi
+# o MPD vem da loja: se o serviço não subiu no boot, inicia aqui
+pidof mpd >/dev/null || { mkdir -p /tmp/mpd-playlists; mpd /etc/mpd.conf >/dev/null 2>&1; sleep 1; }
+# playlist vazia: carrega tudo de /root/Musica em ordem aleatória e toca
+if [ -z "$(mpc -q playlist 2>/dev/null)" ]; then
+  mpc -q update --wait; mpc -q add /; mpc -q random on; mpc -q play
+fi
+BOTAO_L=48 BOTAO_A=44 BOTAO_M=6 botoes-tela 498 364 "@anterior|mpc -q prev" "@tocar|mpc -q toggle" "@proxima|mpc -q next" "@parar|mpc -q stop" "@fechar|musica" > /dev/null 2>&1 &
+echo $! > $P

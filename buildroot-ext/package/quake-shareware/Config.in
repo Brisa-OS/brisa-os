@@ -1,0 +1,4 @@
+config BR2_PACKAGE_QUAKE_SHAREWARE
+	bool "quake-shareware"
+	help
+	  Quake, episódio shareware (pak0.pak 1.06), para o núcleo TyrQuake.

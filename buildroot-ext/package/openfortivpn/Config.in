@@ -1,0 +1,9 @@
+config BR2_PACKAGE_OPENFORTIVPN
+	bool "openfortivpn"
+	depends on BR2_USE_MMU
+	depends on !BR2_STATIC_LIBS # pppd
+	select BR2_PACKAGE_OPENSSL
+	select BR2_PACKAGE_PPPD
+	help
+	  Cliente da VPN SSL do FortiGate (compatível com o FortiClient). Vai pela loja.
+	  https://github.com/adrienverge/openfortivpn

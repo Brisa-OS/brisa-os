@@ -1,0 +1,7 @@
+[Desktop Entry]
+X-Categoria=Diagnóstico
+Name=Calibrar toque
+Exec=calibra-toque
+Icon=minisys.png
+Type=Application
+Categories=Settings;

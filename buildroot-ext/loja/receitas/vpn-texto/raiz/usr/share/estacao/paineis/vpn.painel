@@ -1,0 +1,9 @@
+# Painel "VPN Fortinet (modo texto)" — mesmo script "vpn" do app gráfico
+TITULO=VPN Fortinet (texto)
+=Conexão
+Conectar|Pede a senha (e o código do FortiToken, se tiver) e liga a VPN|vpn conectar
+Desconectar|Desliga a VPN|vpn desconectar
+Estado|Mostra se está ligada, o IP na VPN, as rotas e o DNS|vpn status
+=Ajustes
+Configurar servidor|Servidor (pode colar https://host:porta), porta e usuário|vpn configurar
+Ver o log|Mensagens detalhadas da última conexão|tail -60 /tmp/vpn.log

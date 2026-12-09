@@ -1,0 +1,18 @@
+--- a/svkbd.c	2026-11-28 11:45:24.132797537 -0300
++++ b/svkbd.c	2026-11-28 11:45:24.160733264 -0300
+@@ -720,10 +720,13 @@
+ 	XFlush(dpy);
+ 
+ 	while (running) {
+-		usleep(100000L); /* 100ms */
++		/* Estação A13: antes era usleep(100 ms) + select com 50 µs (quase 0): cada toque esperava até
++		   100 ms. Agora o select espera o evento (resposta imediata), com 50 ms para o toque longo. */
+ 		FD_ZERO(&fds);
+ 		FD_SET(xfd, &fds);
+-		r = select(xfd + 1, &fds, NULL, NULL, &tv);
++		tv.tv_sec = 0;
++		tv.tv_usec = 50000;
++		r = XPending(dpy) ? 1 : select(xfd + 1, &fds, NULL, NULL, &tv);
+ 		if (r) {
+ 			while (XPending(dpy)) {
+ 				XNextEvent(dpy, &ev);

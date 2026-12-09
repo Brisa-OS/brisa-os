@@ -1,0 +1,7 @@
+PACOTE="ranger"
+NOME="Ranger"
+DESCRICAO="Gerenciador de arquivos em colunas, no terminal (estilo vim)."
+CATEGORIA="Utilitários"
+EXEC="xterm -fa DejaVuSansMono -fs 11 -T Ranger -e ranger /root"
+ICONE="/usr/share/icons/Pop/128x128/apps/system-file-manager.svg"
+REV="1"

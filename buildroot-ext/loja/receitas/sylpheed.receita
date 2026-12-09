@@ -1,0 +1,8 @@
+PACOTE="sylpheed"
+NOME="Sylpheed (e-mail)"
+DESCRICAO="Cliente de e-mail gráfico, leve (GTK2)."
+CATEGORIA="Internet"
+EXEC="sylpheed"
+ICONE="alvo:usr/share/pixmaps/sylpheed.png /usr/share/icons/Pop/128x128/apps/internet-mail.svg"
+REV="1"
+JANELA="sylpheed"

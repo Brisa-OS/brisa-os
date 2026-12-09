@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_TYRQUAKE
+	bool "libretro-tyrquake"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro tyrquake_libretro.so: Quake (TyrQuake) (https://github.com/libretro/tyrquake.git).

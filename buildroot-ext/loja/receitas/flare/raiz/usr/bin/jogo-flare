@@ -1,0 +1,21 @@
+#!/bin/sh
+# Flare: na primeira vez grava as configurações para o tablet (tela cheia 800x480, controles de toque do jogo).
+C="${XDG_CONFIG_HOME:-$HOME/.config}/flare"
+if [ ! -f "$C/settings.txt" ]; then
+  mkdir -p "$C"
+  cat > "$C/settings.txt" <<FIM
+fullscreen=1
+resolution_w=800
+resolution_h=480
+mouse_move=1
+touch_controls=1
+touch_scale=1.2
+hwsurface=1
+vsync=1
+max_fps=30
+parallax_layers=0
+texture_filter=0
+language=pt_BR
+FIM
+fi
+exec flare "$@"

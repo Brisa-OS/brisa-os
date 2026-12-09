@@ -1,0 +1,31 @@
+diff --git a/board/sunxi/board.c b/board/sunxi/board.c
+index 961cdcde..e1077cbe 100644
+--- a/board/sunxi/board.c
++++ b/board/sunxi/board.c
+@@ -12,6 +12,7 @@
+ 
+ #include <clock_legacy.h>
+ #include <dm.h>
++#include <usb.h>
+ #include <env.h>
+ #include <hang.h>
+ #include <image.h>
+@@ -643,6 +644,18 @@ void sunxi_board_init(void)
+ }
+ #endif /* CONFIG_SPL_BUILD */
+ 
++#if defined(CONFIG_USB_MUSB_GADGET) && !CONFIG_IS_ENABLED(DM_USB_GADGET)
++/* Ainol/SC3076N: o caminho legado do gadget (ACM, fastboot, ums) chama
++ * board_usb_init(); garante que o sunxi-musb (UCLASS_USB_GADGET_GENERIC) seja
++ * probado antes de g_dnl_register(), senão dá "Controller uninitialized". */
++int board_usb_init(int index, enum usb_init_type init)
++{
++	struct udevice *dev;
++
++	return uclass_get_device(UCLASS_USB_GADGET_GENERIC, index, &dev);
++}
++#endif
++
+ #ifdef CONFIG_USB_GADGET
+ int g_dnl_board_usb_cable_connected(void)
+ {

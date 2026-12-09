@@ -1,0 +1,11 @@
+#!/bin/sh
+command -v memtester >/dev/null || exit 0   # memtester vem da loja (Estresse)
+# Teste de RAM: só roda com "memtest" na linha de comando do kernel (e aí a interface não sobe).
+# Mostra o andamento no LCD (tty1) e grava em /tmp/memtest.log.
+case "$1" in start)
+  grep -qw memtest /proc/cmdline || exit 0
+  ( clear > /dev/tty1; echo "=== TESTE DE MEMORIA (memtester 60% da RAM livre) ===" > /dev/tty1
+    n=0; while true; do n=$((n+1)); echo "--- passada $n $(cut -d' ' -f1 /proc/uptime)s" | tee -a /tmp/memtest.log > /dev/tty1
+      M=$(awk "/MemAvailable/{print int(\$2*0.6/1024)}" /proc/meminfo); echo "tamanho ${M}M" >> /tmp/memtest.log; memtester ${M}M 1 2>&1 | tr '\b' ' ' | tee -a /tmp/memtest.log | grep -E "FAILURE|ok$|Done" > /dev/tty1; done ) &
+  ;;
+esac

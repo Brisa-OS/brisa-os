@@ -1,0 +1,7 @@
+PACOTE="openfortivpn pppd painel"
+NOME="VPN Fortinet (modo texto)"
+DESCRICAO="A mesma VPN SSL do FortiGate, em versão de terminal (mais leve): botões que abrem o terminal e perguntam a senha e o código do FortiToken."
+CATEGORIA="Internet"
+EXEC="painel /usr/share/estacao/paineis/vpn.painel"
+ICONE="vpn-texto/icone.png"
+REV="3"

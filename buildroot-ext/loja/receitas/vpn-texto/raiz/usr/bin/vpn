@@ -1,0 +1,133 @@
+#!/bin/sh
+# vpn: VPN SSL do FortiGate pelo openfortivpn (compatível com o FortiClient).
+#   vpn configurar     servidor, porta e usuário (em /mnt/sd/vpn.conf; a senha NUNCA é gravada)
+#   vpn conectar       pede a senha (sem eco), conecta em segundo plano e espera o túnel subir
+#   vpn desconectar
+#   vpn status
+# Certificado próprio do FortiGate: na 1ª conexão mostra a impressão digital e pergunta se confia
+# (grava "trusted-cert" no vpn.conf). Log: /tmp/vpn.log
+C=/mnt/sd/vpn.conf; L=/tmp/vpn.log
+mountpoint -q /mnt/sd || C=/tmp/vpn.conf
+campo() { sed -n "s/^$1 *= *//p" "$C" 2>/dev/null | tail -1; }
+configurar() {
+  echo "Pode colar o endereço do FortiClient (ex.: https://vpn.exemplo.com:10443)."
+  h=$(pergunta "Servidor da VPN" "$(campo host)") || exit 1
+  # aceita "https://host:porta/caminho": separa a porta e tira o resto
+  h=${h#*://}; h=${h%%/*}; pp=""
+  case "$h" in *:*) pp=${h##*:}; h=${h%:*} ;; esac
+  p=$(pergunta "Porta" "${pp:-$(campo port | grep . || echo 443)}") || exit 1
+  u=$(pergunta "Usuário" "$(campo username)") || exit 1
+  t=$(campo trusted-cert)
+  { echo "host = $h"; echo "port = $p"; echo "username = $u"; [ -n "$t" ] && [ "$(campo host)" = "$h" ] && echo "trusted-cert = $t"; } > "$C.novo"
+  mv "$C.novo" "$C"; chmod 600 "$C"; echo "Configuração salva em $C (sem senha)."
+}
+# lê a senha mostrando um * por caractere (29/11: com "stty -echo" nada aparecia e parecia que o teclado não
+# funcionava); ⌫ apaga; Enter termina. Resultado na variável S.
+ler_senha() {
+  S=""; stty -echo -icanon min 1 2>/dev/null
+  while :; do
+    c=$(dd bs=1 count=1 2>/dev/null)
+    case "$c" in
+      "") break ;;                                   # Enter (o dd devolve vazio no \n)
+      "$(printf '\177')"|"$(printf '\b')") [ -n "$S" ] && { S=${S%?}; printf '\b \b'; } ;;
+      *) S="$S$c"; printf '*' ;;
+    esac
+  done
+  stty echo icanon 2>/dev/null; echo
+}
+ligada() { ip link show ppp0 >/dev/null 2>&1 && pidof openfortivpn >/dev/null; }
+status() {
+  if ligada; then
+    echo "VPN CONECTADA ($(campo host))"; ip -4 addr show ppp0 | awk '/inet /{print "  IP na VPN: "$2}'
+    echo "  Rotas pela VPN:"; ip route | grep ppp0 | sed 's/^/    /'
+    grep -m3 nameserver /etc/resolv.conf | sed 's/^/  DNS: /'
+  else echo "VPN desligada"; fi
+}
+conectar() {
+  ligada && { status; exit 0; }
+  [ -s "$C" ] || configurar
+  teclado mostrar 2>/dev/null
+  printf "Senha da VPN de %s@%s: " "$(campo username)" "$(campo host)"; ler_senha
+  printf "Código do FortiToken (Enter se usa aprovação no celular ou não tem): "; read -r OTP
+  teclado esconder 2>/dev/null
+  [ -z "$OTP" ] && echo "Se o FortiGate usa FortiToken, APROVE a notificação no celular."
+  for tentativa in 1 2; do
+    killall openfortivpn 2>/dev/null; : > $L
+    # setsid: a VPN continua quando a janela do terminal fecha
+    if [ -n "$OTP" ]; then printf '%s\n' "$S" | setsid openfortivpn -v -c "$C" --otp="$OTP" >> $L 2>&1 &
+    else printf '%s\n' "$S" | setsid openfortivpn -v -c "$C" >> $L 2>&1 & fi
+    echo "Conectando... (até 3 min; com FortiToken, aprove no celular)"
+    # 180 s (antes 90: com a aprovação no celular o túnel subia depois do prazo, 29/11) e mostra a etapa
+    E=""
+    for i in $(seq 180); do
+      grep -q "Tunnel is up and running" $L && { S=""; echo; status; exit 0; }
+      pidof openfortivpn >/dev/null || break
+      N=""; grep -q "Connected to gateway" $L && N="  servidor encontrado, autenticando..."
+      grep -q "Authenticated" $L && N="  autenticado, abrindo o túnel..."
+      grep -q "Negotiation complete" $L && N="  túnel aberto, configurando rotas..."
+      [ -n "$N" ] && [ "$N" != "$E" ] && { echo "$N"; E="$N"; }
+      sleep 1
+    done
+    killall openfortivpn 2>/dev/null
+    # certificado não confiável: oferece confiar (só na 1ª tentativa)
+    hash=$(grep -oE -- '--trusted-cert [0-9a-f]{64}' $L | head -1 | awk '{print $2}')
+    if [ -n "$hash" ] && [ $tentativa = 1 ]; then
+      echo; echo "O FortiGate usa um certificado próprio. Impressão digital (SHA256):"; echo "  $hash"
+      printf "Confere com o certificado do seu FortiGate? Confiar (s/n)? "; teclado mostrar 2>/dev/null; read -r r; teclado esconder 2>/dev/null
+      case "$r" in s|S|sim) echo "trusted-cert = $hash" >> "$C"; continue ;; esac
+    fi
+    break
+  done
+  S=""; echo; echo "Não conectou. Últimas mensagens:"; grep -E "ERROR|WARN|error" $L | tail -6
+  exit 1
+}
+# ---- comandos sem interação (usados pelo app "VPN Fortinet") ----
+# vpn salvar HOST PORTA USUARIO   (mantém o trusted-cert se o servidor for o mesmo)
+salvar() {
+  t=""; [ "$(campo host)" = "$1" ] && t=$(campo trusted-cert)
+  { echo "host = $1"; echo "port = $2"; echo "username = $3"; [ -n "$t" ] && echo "trusted-cert = $t"; } > "$C.novo"
+  mv "$C.novo" "$C"; chmod 600 "$C"
+}
+# vpn ligar  (senha numa linha no stdin) → "OK <ip>" | "CERT <sha256>" | "ERRO <mensagem>"
+ligar() {
+  ligada && { echo "OK $(ip -4 addr show ppp0 | awk '/inet /{print $2; exit}')"; return 0; }
+  [ -s "$C" ] || { echo "ERRO falta configurar o servidor"; return 1; }
+  read -r S; read -r OTP
+  killall openfortivpn 2>/dev/null; : > $L
+  # -v: log detalhado; código 2FA (se veio) vai como --otp; sem código, o FortiGate pode usar o push
+  # do FortiToken (o openfortivpn espera a aprovação no celular sem escrever nada no log)
+  if [ -n "$OTP" ]; then printf '%s\n' "$S" | setsid openfortivpn -v -c "$C" --otp="$OTP" >> $L 2>&1 &
+  else printf '%s\n' "$S" | setsid openfortivpn -v -c "$C" >> $L 2>&1 & fi
+  S=""; OTP=""
+  for i in $(seq 180); do
+    grep -q "Tunnel is up and running" $L && { echo "OK $(ip -4 addr show ppp0 | awk '/inet /{print $2; exit}')"; return 0; }
+    pidof openfortivpn >/dev/null || break
+    sleep 1
+  done
+  killall openfortivpn 2>/dev/null
+  h=$(grep -oE -- '--trusted-cert [0-9a-f]{64}' $L | head -1 | awk '{print $2}')
+  [ -n "$h" ] && { echo "CERT $h"; return 3; }
+  if grep -q "No token specified\|No OTP specified" $L; then echo "ERRO o FortiGate pediu o código do FortiToken: preencha o campo Código"; return 1; fi
+  if grep -q "Connected to gateway" $L && ! grep -q "Authenticated" $L && ! grep -q "ERROR" $L; then
+    echo "ERRO o FortiGate não respondeu à autenticação: se usa FortiToken, aprove a notificação no celular (ou digite o código)"; return 1
+  fi
+  m=$(grep -E "ERROR" $L | tail -1 | sed 's/^ERROR: *//')
+  echo "ERRO ${m:-não conectou (veja /tmp/vpn.log)}"; return 1
+}
+estado() {
+  if ligada; then echo "ligada $(ip -4 addr show ppp0 | awk '/inet /{print $2; exit}')"
+  elif pidof openfortivpn >/dev/null; then echo "conectando"
+  else echo "desligada"; fi
+}
+case "$1" in
+  salvar) salvar "$2" "$3" "$4" ;;
+  ligar) ligar ;;
+  confiar) [ -n "$2" ] && { grep -v '^trusted-cert' "$C" > "$C.novo"; echo "trusted-cert = $2" >> "$C.novo"; mv "$C.novo" "$C"; chmod 600 "$C"; } ;;
+  estado) estado ;;
+  campo) campo "$2" ;;
+  configurar) configurar ;;
+  conectar) conectar ;;
+  desconectar) killall openfortivpn 2>/dev/null && echo "VPN desconectada" || echo "A VPN não estava ligada" ;;
+  status) status ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

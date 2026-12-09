@@ -1,0 +1,7 @@
+PACOTE="sc-im"
+NOME="Planilha (sc-im)"
+DESCRICAO="Planilha leve: fórmulas, somas, ordenação e gráficos simples; abre e salva CSV. Toque seleciona a célula; = digita uma fórmula."
+CATEGORIA="Escritório"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 12 -T Planilha -e sc-im"
+ICONE="planilha/icone.png"
+REV="1"

@@ -1,0 +1,4 @@
+# toque = próxima imagem; botão direito (modo "Clique dir") = anterior
+next_img 1
+prev_img 3
+zoom 2

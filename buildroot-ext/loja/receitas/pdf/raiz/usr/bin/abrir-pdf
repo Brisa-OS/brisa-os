@@ -1,0 +1,4 @@
+#!/bin/sh
+# Abre o PDF mais recente de /root/Documentos no MuPDF (sem PDF: abre o gerenciador de arquivos).
+f=$(ls -t /root/Documentos/*.pdf 2>/dev/null | head -1)
+if [ -n "$f" ]; then exec mupdf-x11 "$f"; else exec xterm -fa DejaVuSansMono -fs 11 -e mc /root/Documentos; fi

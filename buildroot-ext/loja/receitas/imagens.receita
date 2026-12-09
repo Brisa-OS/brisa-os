@@ -1,0 +1,8 @@
+PACOTE="galeria"
+NOME="Imagens"
+DESCRICAO="Galeria de fotos com miniaturas, deslizar para trocar, zoom, girar e \"Definir como fundo\"."
+CATEGORIA="Multimídia"
+EXEC="imagens"
+SEM_DESKTOP="1"
+ICONE="imagens/raiz/usr/share/estacao/icones/imagens.png"
+REV="2"

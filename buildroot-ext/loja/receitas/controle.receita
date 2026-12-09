@@ -1,0 +1,8 @@
+PACOTE="controle"
+NOME="Controle virtual"
+DESCRICAO="Controle de videogame na tela, por cima dos jogos: direcional ou joystick, 2/4/6 botões, tamanho e teclas configuráveis por jogo."
+CATEGORIA="Jogos"
+EXEC="controle --config"
+ICONE="/usr/share/icons/Pop/128x128/devices/input-gaming.svg /usr/share/icons/Pop/128x128/categories/applications-games.svg"
+REV="3"
+JANELA="controle-config"

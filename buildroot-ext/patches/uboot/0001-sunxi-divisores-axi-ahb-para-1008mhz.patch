@@ -1,0 +1,21 @@
+diff --git a/arch/arm/mach-sunxi/clock_sun4i.c b/arch/arm/mach-sunxi/clock_sun4i.c
+index 6458d066..65655838 100644
+--- a/arch/arm/mach-sunxi/clock_sun4i.c
++++ b/arch/arm/mach-sunxi/clock_sun4i.c
+@@ -129,8 +129,14 @@ void clock_set_pll1(unsigned int hz)
+ 		hz = 384000000;
+ 
+ 	/* Calculate system clock divisors */
+-	axi = DIV_ROUND_UP(hz, 432000000);	/* Max 450MHz */
+-	ahb = DIV_ROUND_UP(hz/axi, 204000000);	/* Max 250MHz */
++	/*
++	 * Divisores calculados para a frequência MÁXIMA que o Linux usa (1008 MHz), não para a
++	 * do boot: o cpufreq do Linux só muda o PLL1 e não mexe em AXI/AHB. Com os divisores do
++	 * boot a 384 MHz (AXI=CPU, AHB=CPU/2), subir para >624 MHz estoura AXI (450) e AHB (250)
++	 * e a placa trava na troca de frequência (Ainol Novo 7, 24/11/2026).
++	 */
++	axi = DIV_ROUND_UP(1008000000, 432000000);	/* 3: AXI <= 336 MHz */
++	ahb = DIV_ROUND_UP(1008000000 / axi, 204000000);	/* 2: AHB <= 168 MHz */
+ 	apb0 = 2;				/* Max 150MHz */
+ 
+ 	printf("CPU: %uHz, AXI/AHB/APB: %d/%d/%d\n", hz, axi, ahb, apb0);

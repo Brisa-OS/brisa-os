@@ -1,0 +1,8 @@
+config BR2_PACKAGE_TOCADOR
+	bool "tocador"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_MPG123
+	help
+	  Tocador de música touch (usa o mpg123 em modo remoto). Vai pela loja.

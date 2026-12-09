@@ -1,0 +1,7 @@
+config BR2_PACKAGE_BOTOES_TELA
+	bool "botoes-tela"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXFT
+	help
+	  Botões flutuantes sempre visíveis (teclado, clique direito).

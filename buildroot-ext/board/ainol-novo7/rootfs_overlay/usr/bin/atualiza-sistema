@@ -1,0 +1,98 @@
+#!/bin/sh
+# atualiza-sistema: atualização do sistema pela rede (A/B na NAND, com seletor de boot), 29/11.
+#   atualiza-sistema verificar   versão instalada x disponível no NAS (saída 0 = há atualização)
+#   atualiza-sistema instalar    baixa, confere o SHA256, grava no volume inativo, confere e ativa no próximo boot
+#   atualiza-sistema voltar      volta para a outra versão no próximo boot
+#   atualiza-sistema estado      resumo (para as Configurações)
+# Volumes UBI: "sistema" = seletor (montado em /mnt/seletor depois do boot), "sistema-a"/"sistema-b" = versões,
+# "dados" = dados do usuário (não é tocado). Volta automática: ver o init do seletor.
+# Manifesto no NAS: <espelho>/sistema/manifesto.txt (build=, versao=, arquivo=, sha256=, bytes=, kernel=)
+ESPELHOS="http://192.168.10.30:8088"; [ -f /etc/loja.conf ] && . /etc/loja.conf
+S=/mnt/seletor; T=/tmp/atualiza-sistema; L=/tmp/atualiza-sistema.log
+msg() { echo "$*"; echo "$(date +%T) $*" >> $L; }
+erro() { msg "ERRO: $*"; exit 1; }
+vol_id() { ubinfo -d 0 -N "$1" 2>/dev/null | sed -n 's/^Volume ID: *\([0-9]*\).*/\1/p'; }
+em_uso() { cat $S/em-uso 2>/dev/null; }
+outra() { [ "$1" = a ] && echo b || echo a; }
+manifesto() {
+  mkdir -p $T
+  for m in $ESPELHOS; do
+    wget -q -T 10 -O $T/manifesto.txt "$m/sistema/manifesto.txt" 2>/dev/null && [ -s $T/manifesto.txt ] && { echo "$m" > $T/espelho; return 0; }
+  done
+  return 1
+}
+campo() { sed -n "s/^$1=//p" $T/manifesto.txt | head -1; }
+instalado() { cat /etc/estacao-build 2>/dev/null || echo "?"; }
+# bateria mínima para gravar o sistema (autor, 29/11): mais de 60%, mesmo na tomada (queda de energia no meio
+# da gravação deixaria o volume novo pela metade; o seletor protege, mas não vale arriscar)
+BAT_MIN=60
+bateria() { cat /sys/class/power_supply/axp20x-battery/capacity 2>/dev/null; }
+confere_bateria() {
+  B=$(bateria); [ -n "$B" ] || erro "não consegui ler a bateria"
+  [ "$B" -gt $BAT_MIN ] || erro "bateria em $B%: carregue acima de $BAT_MIN% para atualizar o sistema"
+}
+pronto() { [ -f $S/sbin/init ] && [ -n "$(vol_id sistema-a)" ] && [ -n "$(vol_id sistema-b)" ] && [ -n "$(em_uso)" ]; }
+
+verificar() {
+  manifesto || { msg "sem conexão com o NAS"; return 2; }
+  B=$(campo build); V=$(campo versao)
+  # o build é a data (AAAAMMDD-HHMM): só oferece se o do NAS for MAIS NOVO (29/11: um tablet atualizado pelo
+  # cabo via a versão antiga do NAS como "disponível")
+  I=$(instalado)
+  if [ "$B" = "$I" ]; then msg "em dia: $V ($B)"; return 1; fi
+  if [ "$I" != "?" ] && [ "$(printf '%s\n%s\n' "$B" "$I" | sort | tail -1)" = "$I" ]; then
+    msg "em dia: a versão instalada ($I) é mais nova que a do NAS ($B)"; return 1
+  fi
+  if [ "$(campo kernel)" != "$(cat /proc/sys/kernel/version)" ]; then
+    msg "disponível: $V ($B), mas exige kernel novo: atualize pelo cabo"; return 3
+  fi
+  msg "disponível: $V ($B)"; return 0
+}
+
+instalar() {
+  pronto || erro "A/B não preparado (falta o seletor ou os volumes sistema-a/sistema-b)"
+  confere_bateria
+  verificar; r=$?; [ $r = 0 ] || exit $r
+  U=$(em_uso); X=$(outra $U); A=$(campo arquivo); SH=$(campo sha256); N=$(campo bytes); M=$(cat $T/espelho)
+  msg "baixando $A ($((N/1048576)) MB)..."
+  wget -q -T 30 -O $T/sistema.cpio.gz "$M/sistema/$A" || erro "falha no download"
+  echo "$SH  $T/sistema.cpio.gz" | sha256sum -c -s || { rm -f $T/sistema.cpio.gz; erro "SHA256 não confere"; }
+  gzip -t $T/sistema.cpio.gz || erro "arquivo corrompido"
+  confere_bateria
+  msg "gravando em sistema-$X (a versão em uso, sistema-$U, não é tocada)..."
+  V=$(vol_id sistema-$X); D=/mnt/novo-sistema
+  umount $D 2>/dev/null; ubiupdatevol /dev/ubi0_$V -t || erro "não consegui esvaziar sistema-$X"
+  mkdir -p $D; mount -t ubifs ubi0:sistema-$X $D || erro "não montei sistema-$X"
+  ( cd $D && gzip -dc $T/sistema.cpio.gz | cpio -idmu 2>/dev/null )
+  rm -f $T/sistema.cpio.gz
+  cd $D; mkdir -p proc sys dev tmp run mnt/sd mnt/cartao mnt/seletor root
+  OK=1; for f in sbin/init bin/sh etc/inittab etc/estacao-build; do [ -e "$f" ] || [ -L "$f" ] || OK=0; done
+  [ "$(cat etc/estacao-build 2>/dev/null)" = "$(campo build)" ] || OK=0
+  echo "$(campo versao) ($(campo build)) — instalada pela rede em $(date "+%d/%m/%Y %H:%M")" > etc/estacao-instalacao
+  cd /; sync; umount $D
+  [ $OK = 1 ] || erro "o sistema baixado não passou na conferência (nada foi ativado)"
+  # ativa no próximo boot; "pendente" = volta sozinho para sistema-$U se o boot novo falhar 3x
+  echo 0 > $S/pendente; echo $X > $S/ativo; sync
+  msg "OK: $(campo versao) ($(campo build)) instalada em sistema-$X. Reinicie para usar (volta sozinho se falhar)."
+}
+
+voltar() {
+  pronto || erro "A/B não preparado"
+  X=$(outra $(em_uso)); [ -n "$(vol_id sistema-$X)" ] || erro "não há outra versão"
+  rm -f $S/pendente; echo $X > $S/ativo; sync
+  msg "OK: no próximo boot volta para sistema-$X. Reinicie."
+}
+
+estado() {
+  echo "instalado: $(cat /etc/estacao-instalacao 2>/dev/null || echo "$(cat /etc/estacao-versao) ($(instalado))")"
+  if pronto; then echo "versão em uso: sistema-$(em_uso); próximo boot: sistema-$(cat $S/ativo)$( [ -f $S/pendente ] && echo ' (nova, aguardando confirmação)')"
+  else echo "A/B: não preparado"; fi
+}
+
+case "$1" in
+  verificar) verificar ;;
+  instalar) : > $L; instalar ;;
+  voltar) voltar ;;
+  estado) estado; echo "bateria: $(bateria)% (mínimo para atualizar: mais de $BAT_MIN%)" ;;
+  *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

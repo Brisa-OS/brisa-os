@@ -1,0 +1,8 @@
+PACOTE="armazenamento"
+NOME="Armazenamento"
+DESCRICAO="Espaço e saúde da memória interna, cartão SD, pendrives, NAS, apps e RAM/swap."
+CATEGORIA="Diagnóstico"
+EXEC="armazenamento"
+ICONE="armazenamento/icone.png"
+REV="1"
+JANELA="armazenamento"

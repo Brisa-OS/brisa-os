@@ -1,0 +1,7 @@
+#!/bin/sh
+# Confirma o boot da versão do sistema (A/B, 29/11): o seletor marca /pendente ao trocar de versão e volta
+# sozinho para a anterior se o boot não chegar até aqui em 3 tentativas.
+case "$1" in start)
+  S=/mnt/seletor
+  if [ -f $S/pendente ]; then rm -f $S/pendente; sync; echo "sistema-$(cat $S/em-uso 2>/dev/null): boot confirmado" > /dev/kmsg; fi
+  ;; esac

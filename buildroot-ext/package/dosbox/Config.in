@@ -1,0 +1,9 @@
+config BR2_PACKAGE_DOSBOX
+	bool "dosbox"
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_SDL
+	select BR2_PACKAGE_SDL_X11
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_ZLIB
+	help
+	  DOSBox 0.74-3: emulador de PC/DOS para jogos antigos (núcleo dinâmico ARM).

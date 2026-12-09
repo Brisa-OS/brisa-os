@@ -1,0 +1,29 @@
+#!/bin/sh
+# detecta-waf SITE: procura sinais de WAF/CDN nos cabeçalhos HTTP(S) de um site (curl; o wget do
+# BusyBox não tem HTTPS). Faz um pedido normal e um com "carga suspeita"; se o segundo for bloqueado (403/406/429/
+# 5xx) e o primeiro não, provavelmente há um WAF.
+S="${1#http://}"; S="${S#https://}"; S="${S%%/*}"
+[ -z "$S" ] && { echo "uso: detecta-waf site"; exit 1; }
+cab() { curl -s -k -L -o /dev/null -D - -m 10 -A "Mozilla/5.0" "$1" 2>/dev/null | tr -d "\r"; }
+echo "Site: $S"; echo
+P=https; H=$(cab "https://$S/"); [ -z "$H" ] && { P=http; H=$(cab "http://$S/"); }
+[ -z "$H" ] && { echo "O site não respondeu."; exit 1; }
+echo "$H" | grep -iE '^(HTTP/|server:|via:|x-cache|cf-ray|x-sucuri|x-akamai|x-cdn|x-amz-cf|x-iinfo|x-powered-by)' | head -12
+echo
+achou=""
+for p in "cloudflare|cf-ray:Cloudflare" "sucuri:Sucuri" "akamai:Akamai" "incapsula|x-iinfo|visid_incap:Imperva Incapsula" \
+         "x-amz-cf|cloudfront:Amazon CloudFront" "awselb|x-amzn:AWS WAF/ELB" "bigip|f5-|x-wa-info|ts01[0-9a-f]{4}=:F5 BIG-IP" \
+         "barracuda:Barracuda" "fortiweb|fortigate:Fortinet" "mod_security|modsecurity:ModSecurity" "varnish:Varnish (cache)" \
+         "fastly:Fastly" "azure|x-azure-ref:Azure Front Door" "stackpath:StackPath" "wordfence:Wordfence"; do
+  padrao="${p%%:*}"; nome="${p#*:}"
+  echo "$H" | grep -qiE "$padrao" && achou="$achou\n  • $nome"
+done
+C1=$(echo "$H" | grep -oE 'HTTP/[0-9.]+ [0-9]+' | tail -1 | awk '{print $2}')
+C2=$(cab "$P://$S/?id=1%27%20OR%20%271%27=%271&q=<script>alert(1)</script>" | grep -oE 'HTTP/[0-9.]+ [0-9]+' | tail -1 | awk '{print $2}')
+echo "Pedido normal: ${C1:-sem resposta}   Pedido com carga suspeita: ${C2:-sem resposta/bloqueado}"
+case "$C2" in
+  403|406|419|429|5*) [ "$C1" != "$C2" ] && achou="$achou\n  • Bloqueio de carga suspeita (comportamento de WAF)";;
+  "") achou="$achou\n  • A conexão caiu com a carga suspeita (possível WAF/IPS)";;
+esac
+echo
+if [ -n "$achou" ]; then printf "Sinais encontrados:$achou\n"; else echo "Nenhum sinal claro de WAF/CDN (pode existir um que não se identifica)."; fi

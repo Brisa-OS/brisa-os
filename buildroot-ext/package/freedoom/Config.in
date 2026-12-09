@@ -1,0 +1,4 @@
+config BR2_PACKAGE_FREEDOOM
+	bool "freedoom"
+	help
+	  Freedoom 1 e 2: WADs livres e completos (BSD) para motores de DOOM (PrBoom).

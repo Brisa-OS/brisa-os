@@ -1,0 +1,35 @@
+#!/bin/sh
+# $1 = TARGET_DIR
+set -e
+BOARD="$(dirname "$0")"
+install -D -m 0644 "$BOARD/extlinux.conf" "$1/boot/extlinux/extlinux.conf"
+# candidatos do touch: espelha o overlay (o Buildroot não remove arquivos antigos do target)
+rsync -a --delete "$BOARD/rootfs_overlay/lib/firmware/silead/cand/" "$1/lib/firmware/silead/cand/"
+# firmware padrão do touch (link criado aqui porque o NAS não suporta symlink)
+ln -sfn cand/16-hero-q8-v2.6-A13_gslX680-GSL1680E_FW.fw "$1/lib/firmware/silead/gsl1680-ainol-novo7.fw"
+# só UM getty no console USB (linha antiga minha sobrava no target) e sem o S40xorg do
+# Buildroot (sobe um X sem gerenciador = tela preta; a sessão é o S99estacao)
+sed -i '/ttyGS0::respawn:\/sbin\/getty -n -l \/bin\/sh -L ttyGS0 115200/d' "$1/etc/inittab"
+rm -f "$1/etc/init.d/S40xorg"
+# lançador: só os apps de verdade (tira os .desktop internos dos applets do Matchbox)
+rm -f "$1"/usr/share/applications/mb-applet-*.desktop "$1"/usr/share/applications/mb-show-desktop.desktop "$1"/usr/share/applications/mb-launcher-term.desktop
+[ -f "$1/usr/share/applications/htop.desktop" ] && sed -i 's|^Exec=.*|Exec=xterm -fa DejaVuSansMono -fs 11 -e htop|; s|^Name=.*|Name=Monitor (htop)|' "$1/usr/share/applications/htop.desktop"
+# SSH (autorizado pelo autor em 24/11/2026): chave pública do PC dele; dropbear exige permissões restritas
+chmod 700 "$1/root/.ssh" 2>/dev/null; chmod 600 "$1/root/.ssh/authorized_keys" 2>/dev/null
+# SEM o wpa_supplicant.conf padrão do Buildroot: ele conecta em QUALQUER rede aberta, e a
+# associação do MT7601 (TX a 20-30 dBm) trava a placa (24/11/2026). O Wi-Fi só sobe com config
+# explícita (gravada no microSD ou enviada pelo console).
+rm -f "$1/etc/wpa_supplicant.conf"
+# ALFA 0.2: fora o matchbox-keyboard antigo (o pacote saiu do defconfig, mas os arquivos ficavam
+# no target) e o applet de teclado do painel. O teclado é o xvkbd, pelo botão flutuante "Teclado".
+rm -f "$1/usr/bin/matchbox-keyboard" "$1/usr/bin/mb-applet-kbd-wrapper.sh" "$1/usr/share/pixmaps/matchbox-keyboard.png"
+rm -rf "$1/usr/share/matchbox-keyboard" "$1/usr/lib/libmatchbox-keyboard"*
+rm -f "$1/usr/share/applications/inputmethods/matchbox-keyboard.desktop"
+# ALFA 0.7: calculadora própria substitui o xcalc (o pacote saiu da loja; arquivos velhos ficavam no target)
+rm -f "$1/usr/bin/xcalc" "$1/usr/share/X11/app-defaults/XCalc" "$1/usr/share/X11/app-defaults/XCalc-color"
+# botões flutuantes saíram da tela inicial (o botoes-tela continua para a barra da Música)
+# identidade do build para a atualização pela rede (29/11): id do build e kernel exigido (o sistema só
+# é aceito por um tablet com o mesmo kernel; kernel novo ainda vai pelo cabo)
+date +%Y%m%d-%H%M > "$1/etc/estacao-build"
+U=$(ls "$BUILD_DIR"/linux-*/include/generated/utsversion.h 2>/dev/null | head -1)
+[ -n "$U" ] && sed -n 's/^#define UTS_VERSION "\(.*\)"/\1/p' "$U" > "$1/etc/estacao-kernel"

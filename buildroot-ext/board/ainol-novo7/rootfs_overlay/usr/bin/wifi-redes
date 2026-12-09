@@ -1,0 +1,74 @@
+#!/bin/sh
+# wifi-redes: redes Wi-Fi salvas (várias), usado pelas Configurações (29/11).
+#   wifi-redes salvar SSID     senha no stdin (vazia = rede aberta); a mais recente ganha prioridade maior
+#   wifi-redes preferir SSID   passa a rede salva para a frente (prioridade maior) e reconecta
+#   wifi-redes esquecer SSID   apaga a rede salva e reconecta nas que sobrarem
+#   wifi-redes lista           SSIDs salvos, um por linha (o de maior prioridade primeiro)
+#   wifi-redes aplicar         reinicia o wpa_supplicant com todas as redes salvas
+# Arquivo: /mnt/sd/wpa.conf (área de dados persistente). Só a PSK derivada é gravada, nunca a senha.
+# Antes (até 28/11) conectar numa rede apagava as outras: o tablet ficava sem Wi-Fi fora daquela rede.
+C=/mnt/sd/wpa.conf; mountpoint -q /mnt/sd || C=/tmp/wpa-salvas.conf
+[ -n "${WIFI_CONF:-}" ] && C=$WIFI_CONF   # teste isolado
+[ -f "$C" ] || : > "$C"
+chmod 600 "$C"
+
+blocos_sem() {   # todos os blocos network={...} menos o do SSID $1, separados por linha em branco
+  awk -v alvo="ssid=\"$1\"" '
+    /^network=\{/ { b = $0 "\n"; dentro = 1; achou = 0; next }
+    dentro { b = b $0 "\n"; t = $0; gsub(/^[ \t]+/, "", t); if (t == alvo) achou = 1
+             if ($0 ~ /^\}/) { dentro = 0; if (!achou) printf "%s\n", b } }' "$C"
+}
+bloco_de() {     # o bloco do SSID $1 (sem a linha priority)
+  awk -v alvo="ssid=\"$1\"" '
+    /^network=\{/ { b = $0 "\n"; dentro = 1; achou = 0; next }
+    dentro { t = $0; gsub(/^[ \t]+/, "", t); if (t == alvo) achou = 1
+             if (t !~ /^priority=/) b = b $0 "\n"
+             if ($0 ~ /^\}/) { dentro = 0; if (achou) printf "%s", b } }' "$C"
+}
+prox_prioridade() { n=$(sed -n 's/^[[:space:]]*priority=\([0-9]*\).*/\1/p' "$C" | sort -n | tail -1); echo $(( ${n:-0} + 1 )); }
+com_prioridade() { sed "s/^}$/\tpriority=$1\n}/"; }   # põe a prioridade antes do "}" final
+grava() { umask 077; cat > "$C.novo" && mv "$C.novo" "$C"; sync; }
+
+aplicar() {
+  [ -n "${WIFI_TESTE:-}" ] && return 0   # teste isolado: não mexe na rede
+  cp "$C" /tmp/wpa.conf; chmod 600 /tmp/wpa.conf
+  cp "$C" /etc/wpa_supplicant.conf 2>/dev/null; chmod 600 /etc/wpa_supplicant.conf 2>/dev/null
+  # 07/12: módulo sendo reiniciado pelo vigia-wifi → só grava; o vigia associa com a lista nova quando voltar
+  grep -qs '^estado=\(reiniciando\|travado\)' /tmp/wifi-estado && { echo "Wi-Fi reiniciando: aplico quando voltar"; return 0; }
+  if [ ! -s "$C" ]; then
+    killall wpa_supplicant udhcpc 2>/dev/null
+    ( ip addr flush dev wlan0 ) >/dev/null 2>&1 &
+    echo "nenhuma rede salva"; return 0
+  fi
+  # em segundo plano: se o módulo travar no meio, quem fica preso é o wifi-sobe, não as Configurações
+  ( setsid wifi-sobe ) >/dev/null 2>&1 </dev/null &
+}
+
+case "$1" in
+  salvar)
+    [ -n "$2" ] || { echo "uso: echo SENHA | wifi-redes salvar SSID"; exit 1; }
+    read -r PW
+    P=$(prox_prioridade)
+    if [ -n "$PW" ]; then
+      NOVO=$(printf '%s\n' "$PW" | wpa_passphrase "$2" 2>/dev/null | grep -v '^[[:space:]]*#' | grep -v 'reading passphrase')
+      PW=""
+      echo "$NOVO" | grep -q '^[[:space:]]*psk=' || { echo "senha inválida (8 a 63 caracteres)"; exit 1; }
+    else
+      NOVO=$(printf 'network={\n\tssid="%s"\n\tkey_mgmt=NONE\n}' "$2")
+    fi
+    { blocos_sem "$2"; echo "$NOVO" | com_prioridade "$P"; echo; } | grava
+    aplicar; echo "salva: $2" ;;
+  preferir)
+    B=$(bloco_de "$2"); [ -n "$B" ] || { echo "rede não salva: $2"; exit 1; }
+    P=$(prox_prioridade)
+    { blocos_sem "$2"; echo "$B" | com_prioridade "$P"; echo; } | grava
+    aplicar; echo "preferida: $2" ;;
+  esquecer)
+    blocos_sem "$2" | grava
+    aplicar; echo "esquecida: $2" ;;
+  lista)
+    awk '/^network=\{/{s="";p=0} /^[ \t]*ssid="/{s=$0; sub(/^[ \t]*ssid="/,"",s); sub(/"$/,"",s)}
+         /^[ \t]*priority=/{p=$0; sub(/^[ \t]*priority=/,"",p)} /^\}/{if(s!="")print p+0 "\t" s}' "$C" | sort -rn | cut -f2- ;;
+  aplicar) aplicar ;;
+  *) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

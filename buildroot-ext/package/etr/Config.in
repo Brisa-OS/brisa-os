@@ -1,0 +1,10 @@
+config BR2_PACKAGE_ETR
+	bool "etr (Extreme Tux Racer)"
+	depends on BR2_PACKAGE_HAS_LIBGL
+	select BR2_PACKAGE_SDL
+	select BR2_PACKAGE_SDL_IMAGE
+	select BR2_PACKAGE_SDL_MIXER
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_LIBGLU
+	help
+	  Extreme Tux Racer 0.6.0: corrida de descida com o Tux (OpenGL + SDL 1.2).

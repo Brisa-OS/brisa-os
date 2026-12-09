@@ -1,0 +1,20 @@
+#!/bin/sh
+# Watchdog (06/12): se o sistema travar (kernel em pânico, travamento total), o watchdog do A13 reinicia o tablet
+# em ~15 s, em vez de ele ficar parado com a tela ligada até zerar a bateria. Depois de um sistema novo, o reinício
+# conta como tentativa no seletor A/B (volta sozinho para o anterior). O máximo do watchdog do sun5i é 16 s.
+# "semwatchdog" no cmdline desliga.
+case "$1" in
+start)
+  grep -qw semwatchdog /proc/cmdline && exit 0
+  [ -e /dev/watchdog ] || exit 0
+  watchdog -T 15 -t 5 /dev/watchdog
+  for p in $(pidof watchdog); do
+    echo -1000 > /proc/$p/oom_score_adj   # o OOM nunca o mata
+    chrt -f -p 50 $p 2>/dev/null          # tempo real (07/12): carga pesada não o atrasa a ponto de reiniciar à toa
+  done
+  # o watchdog só age em travamento TOTAL. Tarefa presa no kernel (ex.: Wi-Fi travado, 07/12) não deve reiniciar o
+  # tablet: quem cuida do Wi-Fi é o vigia-wifi (reinicia só o módulo). Garantia explícita:
+  echo 0 > /proc/sys/kernel/hung_task_panic 2>/dev/null
+  ;;
+stop) killall watchdog 2>/dev/null ;;   # o BusyBox fecha com "V": o watchdog para sem reiniciar
+esac

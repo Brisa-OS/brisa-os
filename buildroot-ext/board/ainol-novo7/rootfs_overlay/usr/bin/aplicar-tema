@@ -1,0 +1,46 @@
+#!/bin/sh
+# aplicar-tema: aplica o modo claro/escuro (chave "tema" do /mnt/sd/estacao.conf) no sistema todo,
+# com a sessão aberta: barras de título (tema do Matchbox), terminal (xrdb), lançador e barra de
+# status (SIGHUP). Os nossos apps leem o tema a cada redesenho. Apps GTK (Navegador, Editor)
+# mudam na próxima sessão (GTK2_RC_FILES no .xinitrc).
+export DISPLAY=${DISPLAY:-:0}
+if grep -qs '^tema=escuro' /mnt/sd/estacao.conf /tmp/estacao.conf; then
+  TEMA=EstacaoEscuro
+  xrdb -nocpp -merge <<'EOF'
+XTerm*background: #0e151d
+XTerm*foreground: #e6eef6
+XTerm*cursorColor: #3b82f6
+XTerm*scrollbar.background: #16212c
+XTerm*scrollbar.foreground: #3b82f6
+EOF
+else
+  TEMA=Estacao
+  xrdb -nocpp -merge <<'EOF'
+XTerm*background: #ffffff
+XTerm*foreground: #1d3550
+XTerm*cursorColor: #2d6cdf
+XTerm*scrollbar.background: #d5e2ef
+XTerm*scrollbar.foreground: #2d6cdf
+EOF
+fi
+# terminal: barra de rolagem larga à direita, arrastável com o dedo (a do xterm só arrasta com o botão
+# do meio, que não existe no toque), 2000 linhas de histórico (28/11)
+xrdb -nocpp -merge <<'EOF'
+XTerm*scrollBar: true
+XTerm*rightScrollBar: true
+XTerm*scrollbar.thickness: 24
+XTerm*saveLines: 2000
+XTerm*scrollTtyOutput: false
+XTerm*scrollKey: true
+XTerm*scrollbar.translations: #override \n\
+	<Btn1Down>: StartScroll(Continuous) MoveThumb() NotifyThumb() \n\
+	<Btn1Motion>: MoveThumb() NotifyThumb() \n\
+	<Btn1Up>: NotifyScroll(Proportional) EndScroll()
+EOF
+# tamanho do texto (chave fonte=90|100|115|125): GTK usa DejaVu Sans 12 × fator (vale ao abrir o app)
+F=$(sed -n 's/^fonte=//p' /mnt/sd/estacao.conf 2>/dev/null | tail -1); F=${F:-100}
+echo "gtk-font-name = \"DejaVu Sans $(( (12 * F + 50) / 100 ))\"" > /tmp/gtkrc-fonte
+[ "$1" = "--so-xrdb" ] && exit 0
+matchbox-remote -t $TEMA 2>/dev/null
+killall -HUP lancador 2>/dev/null
+exit 0

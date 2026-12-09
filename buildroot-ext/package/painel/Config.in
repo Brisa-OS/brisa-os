@@ -1,0 +1,8 @@
+config BR2_PACKAGE_PAINEL
+	bool "painel"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Painel de comandos touch: lê um arquivo .painel e mostra botões grandes que rodam
+	  ferramentas de terminal (Segurança, Diagnóstico). Vai pela loja, junto com os kits.

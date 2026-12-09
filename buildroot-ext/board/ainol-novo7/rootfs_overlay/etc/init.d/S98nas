@@ -1,0 +1,7 @@
+#!/bin/sh
+# Pastas do NAS (29/11): conecta em segundo plano no boot (espera o Wi-Fi) e desconecta ao desligar,
+# antes da rede cair (os scripts param em ordem inversa: S98 sai antes do S40 da rede).
+case "$1" in
+  start) [ -f /mnt/sd/nas.conf ] && ( nas conectar --espera >/dev/null 2>&1 & ) ;;
+  stop) nas desconectar >/dev/null 2>&1 ;;
+esac

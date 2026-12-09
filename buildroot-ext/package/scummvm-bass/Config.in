@@ -1,0 +1,4 @@
+config BR2_PACKAGE_SCUMMVM_BASS
+	bool "scummvm-bass"
+	help
+	  Jogo gratuito oficial do ScummVM (downloads.scummvm.org/frs/extras).

@@ -1,0 +1,8 @@
+PACOTE="openttd"
+NOME="OpenTTD"
+DESCRICAO="Estratégia de transportes: construa ferrovias, estradas, portos e aeroportos e faça sua empresa crescer. Em português; arraste o mapa com o dedo."
+CATEGORIA="Jogos"
+EXEC="jogo-openttd"
+ICONE="openttd/icone.png"
+REV="3"
+JANELA="openttd"

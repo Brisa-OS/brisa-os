@@ -1,0 +1,10 @@
+# Boot sem interação
+CONFIG_BOOTDELAY=0
+# exige libgnutls-dev no host e não é usado no sunxi
+# CONFIG_TOOLS_MKEFICAPSULE is not set
+# Por enquanto CPU baixo (o SPL padrão de 1008 MHz/1,4 V travou em 23/11; ver diário)
+CONFIG_SYS_CLK_FREQ=384000000
+CONFIG_AXP_DCDC2_VOLT=1250
+# DRAM a 384 MHz (24/11 noite: memtest+DRM 10 min ok; 408 passou mas falhou 1 envio FEL)
+CONFIG_DRAM_CLK=384
+CONFIG_DRAM_MBUS_CLK=200

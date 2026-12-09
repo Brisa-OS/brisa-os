@@ -1,0 +1,8 @@
+PACOTE="stress-ng xapp_x11perf memtester"
+NOME="Estresse"
+DESCRICAO="Teste de estabilidade: CPU, memória e vídeo (stress-ng, x11perf, memtester) + teste noturno."
+CATEGORIA="Diagnóstico"
+EXEC="estresse"
+SEM_DESKTOP="1"
+ICONE="estresse/raiz/usr/share/estacao/icones/estresse.png"
+REV="1"

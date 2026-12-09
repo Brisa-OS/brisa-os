@@ -1,0 +1,11 @@
+config BR2_PACKAGE_SVKBD
+	bool "svkbd"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXFT
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXINERAMA
+	select BR2_PACKAGE_FONTCONFIG
+	help
+	  Teclado virtual simples do suckless (layout mobile para touch).
+	  https://tools.suckless.org/x/svkbd/

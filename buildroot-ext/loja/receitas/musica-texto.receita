@@ -1,0 +1,7 @@
+PACOTE="mpg123"
+NOME="Música (modo texto)"
+DESCRICAO="Toca MP3 no terminal (mpg123): espaço pausa, f próxima, d anterior, q sai. Levíssimo."
+CATEGORIA="Multimídia"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 12 -T Música -e sh -c 'cd /root/Musica && mpg123 -C -Z *.mp3'"
+ICONE="/usr/share/icons/Pop/128x128/apps/utilities-terminal.svg musica/raiz/usr/share/estacao/icones/musica.png"
+REV="1"

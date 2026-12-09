@@ -1,0 +1,8 @@
+config BR2_PACKAGE_CARGA
+	bool "carga"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Energia: tela de carga com o tablet desligado (modo-carga), aviso na tela, guarda da bateria
+	  (aviso 5%, desliga 3%), comando desligar e watchdog.

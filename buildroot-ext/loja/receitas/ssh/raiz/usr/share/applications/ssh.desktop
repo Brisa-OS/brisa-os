@@ -1,0 +1,5 @@
+[Desktop Entry]
+X-Categoria=Internet
+Name=Cliente SSH
+Exec=com-teclado xterm -fa DejaVuSansMono -fs 11 -e sh -c 'printf "Servidor (usuario@host): "; read h; ssh "$h"; printf "\nFim. Enter para fechar."; read x'
+Type=Application

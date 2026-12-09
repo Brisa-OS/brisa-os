@@ -1,0 +1,573 @@
+/*
+ * Brisa Controle 3.0 (08/12): controle de videogame na tela, POR CIMA do jogo (até em tela cheia).
+ *   controle                          avulso: por cima do que estiver na tela (emulador, qualquer app)
+ *   controle PERFIL                   avulso, com as teclas do perfil
+ *   controle PERFIL COMANDO [ARGS...] abre o jogo junto e fecha com ele (comando "jogar" dos jogos)
+ *   controle --config [PERFIL]        tela de configuração (app "Controle virtual" da loja)
+ * - Esquerda: direcionais OU joystick (modo=direcional|joystick). Direita: 2 (✕ ○), 4 (△ ○ ✕ □) ou 6 (+ L e R)
+ *   botões (botoes=2|4|6). Meio: SELECT e START. Canto: ✕ vermelho fecha tudo. tamanho=80..130 (%).
+ * - Joystick: o dedo que começa na base é dono dele até soltar (pode escorregar para fora); 8 direções (diagonal =
+ *   duas teclas juntas), zona morta de 30% do raio; só a região do joystick é redesenhada (leve).
+ * - Janela recortada no formato dos botões (extensão Shape do X): só os botões cobrem o jogo.
+ * - O toque vem direto do /dev/input (multitoque), com a calibração do X, e o touch fica PRESO ao controle enquanto
+ *   o jogo roda. Quando o alternador (botão Home) abre, o controle solta o touch.
+ * - Teclas padrão: setas, ✕=z ○=x □=a △=s L=q R=w SELECT=Tab START=Return.
+ * - Perfis (cada um sobrepõe o anterior): /usr/share/estacao/controles/PERFIL.conf (do jogo) → CONTROLES/padrao.conf
+ *   (padrão do usuário para todos) → CONTROLES/PERFIL.conf (ajuste do usuário para o jogo); CONTROLES =
+ *   /mnt/sd/controles (sem a área de dados: ~/.estacao/controles). Chaves: cima baixo esquerda direita x circulo
+ *   quadrado triangulo l r select start (=Keysym), modo, botoes, tamanho, prender_toque=0/1, nome=.
+ *   PERFIL também pode ser o caminho de um .conf (jogos de DOS, 02/12).
+ * - Com o touch preso, o standby-tela não vê os toques: o controle avisa (SIGUSR1, no máx. a cada 5 s).
+ */
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
+#include <X11/Xutil.h>
+#include <X11/keysym.h>
+#include <X11/extensions/XTest.h>
+#include <X11/extensions/shape.h>
+#include <cairo/cairo-xlib.h>
+#include <dirent.h>
+#include <fcntl.h>
+#include <linux/input.h>
+#include <sys/ioctl.h>
+#include <sys/prctl.h>
+#include <sys/select.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
+#include <signal.h>
+#include <time.h>
+#include "estacao.h"
+
+enum { CIMA, BAIXO, ESQ, DIREITA, BX, BCIRC, BQUAD, BTRI, BL, BR, SELECT, START, FECHAR, NB };
+#define NTECLAS FECHAR
+static const char *CHAVE[NB] = {"cima", "baixo", "esquerda", "direita", "x", "circulo", "quadrado", "triangulo", "l", "r", "select", "start", ""};
+static const char *ROTULO[NB] = {"Cima", "Baixo", "Esquerda", "Direita", "✕", "○", "□", "△", "L", "R", "SELECT", "START", ""};
+static const char *PADRAO[NB] = {"Up", "Down", "Left", "Right", "z", "x", "a", "s", "q", "w", "Tab", "Return", ""};
+typedef struct { char tecla[NB][32]; int joystick, botoes, tamanho, prender; char nome[64]; } Perfil;
+static Perfil pf;
+static Display *d; static Window win; static int W = 800, H = 480, scr;
+static cairo_surface_t *sup; static cairo_t *cr;
+static int estado[NB];          /* botão apertado agora (por algum dedo) */
+static KeyCode kc[NB];
+
+/* ---------- perfis ---------- */
+static const char *dir_usuario(void) {
+    static char p[128];
+    if (access("/mnt/sd/lost+found", F_OK) == 0) snprintf(p, sizeof p, "/mnt/sd/controles");
+    else { const char *h = getenv("HOME"); snprintf(p, sizeof p, "%s/.estacao/controles", h ? h : "/root"); }
+    return p;
+}
+static void le_arquivo(Perfil *p, const char *arq) {
+    FILE *f = fopen(arq, "r"); char l[160]; if (!f) return;
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0; char *eq = strchr(l, '='); if (!eq || l[0] == '#') continue; *eq = 0; const char *v = eq + 1;
+        if (!strcmp(l, "prender_toque")) p->prender = atoi(v);
+        else if (!strcmp(l, "modo")) p->joystick = !strcmp(v, "joystick");
+        else if (!strcmp(l, "botoes")) { int b = atoi(v); p->botoes = b == 2 || b == 6 ? b : 4; }
+        else if (!strcmp(l, "tamanho")) { int t = atoi(v); p->tamanho = t < 80 ? 80 : t > 130 ? 130 : t; }
+        else if (!strcmp(l, "nome")) snprintf(p->nome, sizeof p->nome, "%s", v);
+        else for (int i = 0; i < NTECLAS; i++) if (!strcmp(l, CHAVE[i])) snprintf(p->tecla[i], sizeof p->tecla[i], "%s", v);
+    }
+    fclose(f);
+}
+static void carrega_perfil(Perfil *p, const char *perfil, int com_usuario) {
+    memset(p, 0, sizeof *p); p->botoes = 4; p->tamanho = 100; p->prender = 1;
+    for (int i = 0; i < NTECLAS; i++) snprintf(p->tecla[i], sizeof p->tecla[i], "%s", PADRAO[i]);
+    char a[300];
+    if (strchr(perfil, '/')) { le_arquivo(p, perfil); }
+    else { snprintf(a, sizeof a, "/usr/share/estacao/controles/%s.conf", perfil); le_arquivo(p, a); }
+    if (com_usuario) {
+        snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(p, a);
+        if (!strchr(perfil, '/')) { snprintf(a, sizeof a, "%s/%s.conf", dir_usuario(), perfil); le_arquivo(p, a); }
+    }
+}
+/* grava só o que difere do perfil de base (sistema + padrão do usuário) */
+static int grava_perfil(const char *perfil, const Perfil *p) {
+    Perfil base; mkdir(dir_usuario(), 0755);
+    int padrao = !strcmp(perfil, "padrao");
+    carrega_perfil(&base, padrao ? "/nao/existe" : perfil, 0);
+    if (!padrao) { char a[300]; snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(&base, a); }
+    char arq[300], tmp[310]; snprintf(arq, sizeof arq, "%s/%s.conf", dir_usuario(), perfil); snprintf(tmp, sizeof tmp, "%s.novo", arq);
+    FILE *f = fopen(tmp, "w"); if (!f) return -1;
+    fprintf(f, "# Brisa Controle: ajustes do usuário (%s)\n", padrao ? "padrão para todos os jogos" : perfil);
+    if (p->joystick != base.joystick || padrao) fprintf(f, "modo=%s\n", p->joystick ? "joystick" : "direcional");
+    if (p->botoes != base.botoes || padrao) fprintf(f, "botoes=%d\n", p->botoes);
+    if (p->tamanho != base.tamanho || padrao) fprintf(f, "tamanho=%d\n", p->tamanho);
+    for (int i = 0; i < NTECLAS; i++) if (strcmp(p->tecla[i], base.tecla[i])) fprintf(f, "%s=%s\n", CHAVE[i], p->tecla[i]);
+    fflush(f); fsync(fileno(f)); fclose(f);
+    return rename(tmp, arq);
+}
+
+/* ---------- geometria ---------- */
+typedef struct { double x, y, a, b; int circ; } Geo;
+static Geo g[NB];
+static int visivel[NB];
+static double joy_x, joy_y, joy_r, joy_k;   /* joystick: centro, raio da base, raio da bolinha */
+static void geometria_em(const Perfil *p, double w, double h, Geo *gg, int *vis, double esc_extra) {
+    double e = p->tamanho / 100.0 * esc_extra;
+    for (int b = 0; b < NB; b++) vis[b] = 1;
+    double dx = 125 * esc_extra + (e - esc_extra) * 40, dy = h - 140 * esc_extra - (e - esc_extra) * 40, t = 50 * e;   /* direcionais */
+    gg[CIMA] = (Geo){dx, dy - t, 26 * e, 30 * e, 0}; gg[BAIXO] = (Geo){dx, dy + t, 26 * e, 30 * e, 0};
+    gg[ESQ] = (Geo){dx - t, dy, 30 * e, 26 * e, 0};  gg[DIREITA] = (Geo){dx + t, dy, 30 * e, 26 * e, 0};
+    if (p->joystick) for (int b = CIMA; b <= DIREITA; b++) vis[b] = 0;
+    joy_x = dx; joy_y = dy; joy_r = 78 * e; joy_k = 32 * e;
+    double fx = w - dx, fy = dy, r = 33 * e, s = 58 * e;   /* botões de ação */
+    if (p->botoes == 2) {
+        gg[BX] = (Geo){fx - 40 * e, fy + 26 * e, r * 1.1, 0, 1}; gg[BCIRC] = (Geo){fx + 42 * e, fy - 30 * e, r * 1.1, 0, 1};
+        vis[BQUAD] = vis[BTRI] = 0;
+    } else {
+        gg[BTRI] = (Geo){fx, fy - s, r, 0, 1}; gg[BX] = (Geo){fx, fy + s, r, 0, 1};
+        gg[BQUAD] = (Geo){fx - s, fy, r, 0, 1}; gg[BCIRC] = (Geo){fx + s, fy, r, 0, 1};
+    }
+    gg[BL] = (Geo){70 * esc_extra, 112 * esc_extra, 46 * e, 22 * e, 0}; gg[BR] = (Geo){w - 70 * esc_extra, 112 * esc_extra, 46 * e, 22 * e, 0};
+    if (p->botoes != 6) vis[BL] = vis[BR] = 0;
+    gg[SELECT] = (Geo){w / 2.0 - 70 * esc_extra, h - 40 * esc_extra, 50 * esc_extra, 18 * esc_extra, 0};
+    gg[START] = (Geo){w / 2.0 + 70 * esc_extra, h - 40 * esc_extra, 50 * esc_extra, 18 * esc_extra, 0};
+    gg[FECHAR] = (Geo){w - 32 * esc_extra, 32 * esc_extra, 22 * esc_extra, 0, 1};
+}
+static void forma_g(cairo_t *c, const Geo *q, double cresce) {
+    if (q->circ) { cairo_new_sub_path(c); cairo_arc(c, q->x, q->y, q->a + cresce, 0, 2 * M_PI); }
+    else est_ret(c, q->x - q->a - cresce, q->y - q->b - cresce, 2 * (q->a + cresce), 2 * (q->b + cresce), 10);
+}
+static int dentro(int b, double x, double y) {   /* alvo 12 px maior que o desenho */
+    Geo *q = &g[b];
+    if (q->circ) return (x - q->x) * (x - q->x) + (y - q->y) * (y - q->y) <= (q->a + 12) * (q->a + 12);
+    return x >= q->x - q->a - 12 && x <= q->x + q->a + 12 && y >= q->y - q->b - 12 && y <= q->y + q->b + 12;
+}
+static const char *cor_de(int b) {
+    switch (b) { case BX: return "#5b8def"; case BCIRC: return "#e05a5a"; case BQUAD: return "#d76ee0"; case BTRI: return "#3fbf8f";
+                 case BL: case BR: return "#e0a32e"; case FECHAR: return "#d9534f"; default: return "#c8d3df"; }
+}
+static void simbolo_g(cairo_t *c, int b, const Geo *q, double e) {
+    double x = q->x, y = q->y;
+    cairo_set_line_width(c, 3 * e); cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND); cairo_new_path(c);
+    switch (b) {
+    case CIMA: cairo_move_to(c, x, y - 10 * e); cairo_line_to(c, x - 10 * e, y + 7 * e); cairo_line_to(c, x + 10 * e, y + 7 * e); cairo_close_path(c); cairo_fill(c); break;
+    case BAIXO: cairo_move_to(c, x, y + 10 * e); cairo_line_to(c, x - 10 * e, y - 7 * e); cairo_line_to(c, x + 10 * e, y - 7 * e); cairo_close_path(c); cairo_fill(c); break;
+    case ESQ: cairo_move_to(c, x - 10 * e, y); cairo_line_to(c, x + 7 * e, y - 10 * e); cairo_line_to(c, x + 7 * e, y + 10 * e); cairo_close_path(c); cairo_fill(c); break;
+    case DIREITA: cairo_move_to(c, x + 10 * e, y); cairo_line_to(c, x - 7 * e, y - 10 * e); cairo_line_to(c, x - 7 * e, y + 10 * e); cairo_close_path(c); cairo_fill(c); break;
+    case BX: cairo_move_to(c, x - 11 * e, y - 11 * e); cairo_line_to(c, x + 11 * e, y + 11 * e); cairo_move_to(c, x + 11 * e, y - 11 * e); cairo_line_to(c, x - 11 * e, y + 11 * e); cairo_stroke(c); break;
+    case BCIRC: cairo_arc(c, x, y, 12 * e, 0, 2 * M_PI); cairo_stroke(c); break;
+    case BQUAD: cairo_rectangle(c, x - 11 * e, y - 11 * e, 22 * e, 22 * e); cairo_stroke(c); break;
+    case BTRI: cairo_move_to(c, x, y - 13 * e); cairo_line_to(c, x - 12 * e, y + 9 * e); cairo_line_to(c, x + 12 * e, y + 9 * e); cairo_close_path(c); cairo_stroke(c); break;
+    case BL: est_texto(c, "L", x, y + 6 * e, 15 * e, 1, 1, 0); break;
+    case BR: est_texto(c, "R", x, y + 6 * e, 15 * e, 1, 1, 0); break;
+    case SELECT: est_texto(c, "SELECT", x, y + 5 * e, 12 * e, 1, 1, 0); break;
+    case START: est_texto(c, "START", x, y + 5 * e, 12 * e, 1, 1, 0); break;
+    case FECHAR: cairo_move_to(c, x - 8 * e, y - 8 * e); cairo_line_to(c, x + 8 * e, y + 8 * e); cairo_move_to(c, x + 8 * e, y - 8 * e); cairo_line_to(c, x - 8 * e, y + 8 * e); cairo_stroke(c); break;
+    }
+}
+/* desenha o controle inteiro num contexto (overlay e prévia da configuração) */
+static double kx, ky;   /* bolinha do joystick (deslocamento do centro) */
+static void desenha_controle(cairo_t *c, const Geo *gg, const int *vis, const int *est, int joystick, double e, int miolo_escuro) {
+    for (int b = 0; b < NB; b++) {
+        if (!vis[b]) continue;
+        int ap = (est && est[b]) || b == FECHAR;
+        forma_g(c, &gg[b], 0);
+        if (ap) { est_cor(c, cor_de(b), b == FECHAR ? 0.95 : 0.9); cairo_fill_preserve(c); }
+        else if (miolo_escuro) { est_cor(c, "#0e151d", 1); cairo_fill_preserve(c); }
+        est_cor(c, cor_de(b), 1); cairo_set_line_width(c, 3 * e); cairo_stroke(c);
+        est_cor(c, ap ? "#ffffff" : cor_de(b), 1); simbolo_g(c, b, &gg[b], e);
+    }
+    if (joystick) {
+        if (miolo_escuro) { est_cor(c, "#0e151d", 1); cairo_arc(c, joy_x, joy_y, joy_r, 0, 2 * M_PI); cairo_fill(c); }
+        est_cor(c, "#c8d3df", 0.9); cairo_set_line_width(c, 3 * e); cairo_arc(c, joy_x, joy_y, joy_r - 1.5 * e, 0, 2 * M_PI); cairo_stroke(c);
+        est_cor(c, "#c8d3df", 0.35); cairo_set_line_width(c, 1.5 * e);
+        for (int i = 0; i < 4; i++) { double a = i * M_PI / 2; cairo_move_to(c, joy_x + cos(a) * joy_r * 0.62, joy_y + sin(a) * joy_r * 0.62);
+            cairo_line_to(c, joy_x + cos(a) * joy_r * 0.8, joy_y + sin(a) * joy_r * 0.8); cairo_stroke(c); }
+        int mex = fabs(kx) > 1 || fabs(ky) > 1;
+        est_cor(c, mex ? "#5b8def" : "#c8d3df", mex ? 0.95 : 0.8); cairo_arc(c, joy_x + kx, joy_y + ky, joy_k, 0, 2 * M_PI); cairo_fill(c);
+        est_cor(c, "#ffffff", 0.35); cairo_arc(c, joy_x + kx - joy_k * 0.25, joy_y + ky - joy_k * 0.3, joy_k * 0.45, 0, 2 * M_PI); cairo_fill(c);
+    }
+}
+
+/* ---------- overlay (por cima do jogo) ---------- */
+static void aplica_recorte(void) {
+    Pixmap m = XCreatePixmap(d, win, W, H, 1);
+    cairo_surface_t *ms = cairo_xlib_surface_create_for_bitmap(d, m, DefaultScreenOfDisplay(d), W, H);
+    cairo_t *mc = cairo_create(ms);
+    cairo_set_operator(mc, CAIRO_OPERATOR_CLEAR); cairo_paint(mc);
+    cairo_set_operator(mc, CAIRO_OPERATOR_OVER); cairo_set_source_rgba(mc, 1, 1, 1, 1);
+    for (int b = 0; b < NB; b++) if (visivel[b]) { forma_g(mc, &g[b], 1); cairo_fill(mc); }
+    if (pf.joystick) { cairo_arc(mc, joy_x, joy_y, joy_r + 1, 0, 2 * M_PI); cairo_fill(mc); }
+    cairo_destroy(mc); cairo_surface_flush(ms); cairo_surface_destroy(ms);
+    XShapeCombineMask(d, win, ShapeBounding, 0, 0, m, ShapeSet);
+    XShapeCombineRectangles(d, win, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted);   /* o X não manda toque para cá */
+    XFreePixmap(d, m);
+}
+static void desenha(void) {
+    cairo_push_group(cr);
+    cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);   /* fora do recorte nada aparece */
+    desenha_controle(cr, g, visivel, estado, pf.joystick, pf.tamanho / 100.0, 1);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+}
+static void desenha_joystick(void) {   /* só a região do joystick */
+    cairo_save(cr); cairo_rectangle(cr, joy_x - joy_r - 2, joy_y - joy_r - 2, 2 * joy_r + 4, 2 * joy_r + 4); cairo_clip(cr);
+    cairo_push_group(cr); cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);
+    int vis0[NB] = {0}; desenha_controle(cr, g, vis0, NULL, 1, pf.tamanho / 100.0, 1);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_restore(cr); cairo_surface_flush(sup); XFlush(d);
+}
+/* ---- touch direto (multitoque tipo B) ---- */
+#define DEDOS 5
+static int dx_[DEDOS], dy_[DEDOS], ativo[DEDOS], ativo_ant[DEDOS], slot, joy_dono = -1;
+static int t_min[2] = {0, 0}, t_max[2] = {1, 1}; static double cal[6] = {1, 0, 0, 0, 1, 0};
+static int abre_touch(void) {
+    DIR *dir = opendir("/sys/class/input"); struct dirent *e; char p[300], nome[128]; int fd = -1;
+    if (!dir) return -1;
+    while ((e = readdir(dir)) && fd < 0) {
+        if (strncmp(e->d_name, "event", 5)) continue;
+        snprintf(p, sizeof p, "/sys/class/input/%s/device/name", e->d_name);
+        FILE *f = fopen(p, "r"); if (!f) continue;
+        int ok = fgets(nome, sizeof nome, f) && strstr(nome, "silead"); fclose(f);
+        if (ok) { snprintf(p, sizeof p, "/dev/input/%s", e->d_name); fd = open(p, O_RDONLY | O_NONBLOCK); }
+    }
+    closedir(dir); if (fd < 0) return -1;
+    struct input_absinfo a;
+    if (!ioctl(fd, EVIOCGABS(ABS_MT_POSITION_X), &a) && a.maximum > a.minimum) { t_min[0] = a.minimum; t_max[0] = a.maximum; }
+    if (!ioctl(fd, EVIOCGABS(ABS_MT_POSITION_Y), &a) && a.maximum > a.minimum) { t_min[1] = a.minimum; t_max[1] = a.maximum; }
+    FILE *f = fopen("/etc/X11/xorg.conf.d/99-calibracao-toque.conf", "r"); char l[256];
+    while (f && fgets(l, sizeof l, f)) { char *m = strstr(l, "CalibrationMatrix\" \"");
+        if (m) sscanf(m + 20, "%lf %lf %lf %lf %lf %lf", &cal[0], &cal[1], &cal[2], &cal[3], &cal[4], &cal[5]); }
+    if (f) fclose(f);
+    return fd;
+}
+static void para_tela(int rx, int ry, double *x, double *y) {
+    double nx = (double)(rx - t_min[0]) / (t_max[0] - t_min[0]), ny = (double)(ry - t_min[1]) / (t_max[1] - t_min[1]);
+    *x = (cal[0] * nx + cal[1] * ny + cal[2]) * W; *y = (cal[3] * nx + cal[4] * ny + cal[5]) * H;
+}
+static void mantem_acordado(void) {
+    static time_t ult; time_t t = time(NULL);
+    if (t - ult < 5) return; ult = t;
+    FILE *f = fopen("/tmp/standby-tela.pid", "r"); int pid = 0;
+    if (f) { if (fscanf(f, "%d", &pid) != 1) pid = 0; fclose(f); }
+    if (pid > 1) kill(pid, SIGUSR1);
+}
+/* recalcula os botões apertados a partir dos dedos e manda as teclas que mudaram */
+static int fechar_pedido;
+static void atualiza_botoes(void) {
+    int novo[NB] = {0}; double nkx = 0, nky = 0;
+    for (int k = 0; k < DEDOS; k++) {
+        if (!ativo[k]) { if (joy_dono == k) joy_dono = -1; ativo_ant[k] = 0; continue; }
+        double x, y; para_tela(dx_[k], dy_[k], &x, &y);
+        if (pf.joystick && !ativo_ant[k] && joy_dono < 0 && hypot(x - joy_x, y - joy_y) <= joy_r + 24) joy_dono = k;   /* dedo novo na base */
+        ativo_ant[k] = 1;
+        if (pf.joystick && joy_dono == k) {
+            double vx = x - joy_x, vy = y - joy_y, len = hypot(vx, vy), lim = joy_r - joy_k * 0.6;
+            if (len > lim) { vx *= lim / len; vy *= lim / len; }
+            nkx = vx; nky = vy;
+            if (len > joy_r * 0.3) {   /* 8 setores de 45° */
+                double a = atan2(vy, vx);   /* 0 = direita, +90° = baixo */
+                int s = (int)floor((a + M_PI / 8) / (M_PI / 4)); s = (s + 8) % 8;
+                if (s == 7 || s == 0 || s == 1) novo[DIREITA] = 1;
+                if (s >= 1 && s <= 3) novo[BAIXO] = 1;
+                if (s >= 3 && s <= 5) novo[ESQ] = 1;
+                if (s >= 5 && s <= 7) novo[CIMA] = 1;
+            }
+            continue;
+        }
+        for (int b = 0; b < NB; b++) if (visivel[b] && dentro(b, x, y)) { novo[b] = 1; break; }
+    }
+    int mudou = 0;
+    for (int b = 0; b < NB; b++) {
+        if (novo[b] == estado[b]) continue;
+        mudou = 1; estado[b] = novo[b];
+        if (b == FECHAR) { if (!novo[b]) fechar_pedido = 1; continue; }   /* fecha ao soltar */
+        if (kc[b]) XTestFakeKeyEvent(d, kc[b], novo[b], 0);
+    }
+    int joy_mexeu = pf.joystick && (fabs(nkx - kx) > 3 || fabs(nky - ky) > 3 || ((nkx == 0) != (kx == 0)));
+    if (joy_mexeu) { kx = nkx; ky = nky; }
+    if (mudou) { XFlush(d); desenha(); }
+    else if (joy_mexeu) desenha_joystick();
+}
+static int processo_existe(const char *nome, int ignorar_pid, int prefixo) {
+    DIR *p = opendir("/proc"); struct dirent *e; char c[64], n[64]; int r = 0;
+    while (p && (e = readdir(p)) && !r) {
+        if (e->d_name[0] < '0' || e->d_name[0] > '9' || atoi(e->d_name) == ignorar_pid) continue;
+        snprintf(c, sizeof c, "/proc/%s/comm", e->d_name); FILE *f = fopen(c, "r");
+        if (f) { if (fgets(n, sizeof n, f)) { n[strcspn(n, "\n")] = 0; if (prefixo ? !strncmp(n, nome, strlen(nome)) : !strcmp(n, nome)) r = 1; } fclose(f); }
+    }
+    if (p) closedir(p);
+    return r;
+}
+static int overlay_main(int argc, char **argv) {
+    carrega_perfil(&pf, argc > 1 ? argv[1] : "padrao", 1);
+    if (argc <= 2 && processo_existe("controle", getpid(), 0)) return 0;   /* um controle avulso por vez */
+    if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();
+    scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
+    for (int b = 0; b < NTECLAS; b++) { KeySym ks = XStringToKeysym(pf.tecla[b]); kc[b] = ks != NoSymbol ? XKeysymToKeycode(d, ks) : 0; }
+    geometria_em(&pf, W, H, g, visivel, 1.0);
+    XSetWindowAttributes at; at.override_redirect = True; at.background_pixel = BlackPixel(d, scr);
+    win = XCreateWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel, &at);
+    XStoreName(d, win, "Controle");
+    XClassHint ch = {"controle", "Controle"}; XSetClassHint(d, win, &ch);
+    XSelectInput(d, win, ExposureMask);
+    aplica_recorte();
+    sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
+    int tfd = abre_touch();
+    if (tfd < 0) fprintf(stderr, "controle: touch não encontrado\n");
+    pid_t jogo = 0;   /* 0 = modo avulso (sem jogo; fecha só pelo ✕) */
+    if (argc > 2) { jogo = fork(); if (jogo == 0) { execvp(argv[2], argv + 2); _exit(127); } sleep(1); }
+    XMapRaised(d, win); XFlush(d);
+    int preso = 0, conta_alt = 0;
+    for (;;) {
+        if (jogo > 0 && waitpid(jogo, NULL, WNOHANG) == jogo) break;   /* o jogo fechou: fecha junto */
+        if (fechar_pedido) { if (jogo > 0) { kill(jogo, SIGTERM); usleep(500000); kill(jogo, SIGKILL); } break; }
+        if (++conta_alt >= 3) { conta_alt = 0;
+            int alt = processo_existe("alternador", 0, 1);
+            if (tfd >= 0 && pf.prender && !alt && !preso) { preso = !ioctl(tfd, EVIOCGRAB, 1); }
+            if (tfd >= 0 && preso && alt) { ioctl(tfd, EVIOCGRAB, 0); preso = 0; memset(ativo, 0, sizeof ativo); atualiza_botoes(); }
+            XRaiseWindow(d, win); XFlush(d);   /* continua por cima do jogo */
+        }
+        fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); int mx = ConnectionNumber(d);
+        if (tfd >= 0) { FD_SET(tfd, &fs); if (tfd > mx) mx = tfd; }
+        struct timeval tv = {0, 100000};
+        select(mx + 1, &fs, NULL, NULL, &tv);
+        while (XPending(d)) { XEvent e; XNextEvent(d, &e); if (e.type == Expose && e.xexpose.count == 0) desenha(); }
+        if (tfd >= 0 && FD_ISSET(tfd, &fs)) {
+            struct input_event ev; int sinc = 0;
+            while (read(tfd, &ev, sizeof ev) == sizeof ev) {
+                if (ev.type == EV_ABS) {
+                    if (ev.code == ABS_MT_SLOT) slot = ev.value >= 0 && ev.value < DEDOS ? ev.value : 0;
+                    else if (ev.code == ABS_MT_TRACKING_ID) ativo[slot] = ev.value >= 0;
+                    else if (ev.code == ABS_MT_POSITION_X) dx_[slot] = ev.value;
+                    else if (ev.code == ABS_MT_POSITION_Y) dy_[slot] = ev.value;
+                } else if (ev.type == EV_SYN) sinc = 1;
+            }
+            if (sinc) { atualiza_botoes(); mantem_acordado(); }
+        }
+    }
+    for (int b = 0; b < NTECLAS; b++) if (estado[b] && kc[b]) XTestFakeKeyEvent(d, kc[b], False, 0);   /* solta tudo */
+    if (tfd >= 0) ioctl(tfd, EVIOCGRAB, 0);
+    XFlush(d); return 0;
+}
+
+/* ---------- tela de configuração (controle --config) ---------- */
+#define ESQ_W 200
+#define MAXJ 40
+static char jid[MAXJ][48], jnome[MAXJ][64]; static int nj, jsel, rol_l, picker = -1, cfg_rol, cfg_rol_max; static char aviso[120];
+static Perfil cp;   /* perfil em edição */
+static const char *TECLAS_OPC[][2] = {
+    {"Up", "Seta ↑"}, {"Down", "Seta ↓"}, {"Left", "Seta ←"}, {"Right", "Seta →"}, {"Return", "Enter"}, {"Escape", "Esc"},
+    {"space", "Espaço"}, {"Control_L", "Ctrl"}, {"Alt_L", "Alt"}, {"Shift_L", "Shift"}, {"Tab", "Tab"}, {"BackSpace", "Apagar"},
+    {"z", "Z"}, {"x", "X"}, {"a", "A"}, {"s", "S"}, {"q", "Q"}, {"w", "W"}, {"e", "E"}, {"d", "D"}, {"c", "C"}, {"y", "Y"}, {"n", "N"},
+    {"1", "1"}, {"2", "2"}, {"3", "3"}, {"4", "4"}, {"F1", "F1"}, {"F2", "F2"}, {"F5", "F5"}, {"F9", "F9"}, {"F10", "F10"},
+    {"bracketleft", "["}, {"bracketright", "]"}, {"Page_Up", "PgUp"}, {"Page_Down", "PgDn"}, {"Home", "Home"}, {"End", "End"},
+    {"Insert", "Ins"}, {"Delete", "Del"}, {"p", "P"}};
+#define NOPC ((int)(sizeof TECLAS_OPC / sizeof TECLAS_OPC[0]))
+static const char *nome_tecla(const char *ks) { for (int i = 0; i < NOPC; i++) if (!strcmp(TECLAS_OPC[i][0], ks)) return TECLAS_OPC[i][1]; return ks; }
+static void nome_do_jogo(const char *id, char *o, size_t n) {
+    Perfil p; carrega_perfil(&p, id, 0);
+    if (p.nome[0]) { snprintf(o, n, "%s", p.nome); return; }
+    /* procura o atalho do jogo: Exec com "jogar ID " ou "jogo-ID" */
+    DIR *dp = opendir("/usr/share/applications"); struct dirent *e; char a[400], l[400], nm[64] = "", j1[64], j2[64];
+    snprintf(j1, sizeof j1, "jogar %s ", id); snprintf(j2, sizeof j2, "jogo-%s", id);
+    while (dp && (e = readdir(dp)) && !nm[0]) {
+        if (!strstr(e->d_name, ".desktop")) continue;
+        snprintf(a, sizeof a, "/usr/share/applications/%s", e->d_name); FILE *f = fopen(a, "r"); if (!f) continue;
+        char nome_l[64] = ""; int casa = 0;
+        while (fgets(l, sizeof l, f)) { l[strcspn(l, "\n")] = 0;
+            if (!strncmp(l, "Name=", 5)) snprintf(nome_l, sizeof nome_l, "%s", l + 5);
+            if (!strncmp(l, "Exec=", 5) && (strstr(l, j1) || strstr(l, j2) || (!strcmp(id, "retroarch") && strstr(l, "retroarch-sistema")))) casa = 1; }
+        fclose(f); if (casa && nome_l[0]) snprintf(nm, sizeof nm, "%s", !strcmp(id, "retroarch") ? "Emuladores (RetroArch)" : nome_l);
+    }
+    if (dp) closedir(dp);
+    if (nm[0]) snprintf(o, n, "%s", nm); else { snprintf(o, n, "%s", id); if (o[0] >= 'a' && o[0] <= 'z') o[0] -= 32; }
+}
+static char (*ord_nome)[64];   /* nomes usados pelo qsort */
+static int cmp_j(const void *a, const void *b) { return strcasecmp(ord_nome[*(const int *)a], ord_nome[*(const int *)b]); }
+static void le_jogos(void) {
+    nj = 0; snprintf(jid[nj], 48, "padrao"); snprintf(jnome[nj], 64, "Padrão (todos)"); nj++;
+    char tid[MAXJ][48], tnome[MAXJ][64]; int idx[MAXJ], nt = 0;
+    DIR *dp = opendir("/usr/share/estacao/controles"); struct dirent *e;
+    while (dp && (e = readdir(dp)) && nt < MAXJ - 1) {
+        char *ext = strstr(e->d_name, ".conf"); if (!ext || ext[5] || !strcmp(e->d_name, "padrao.conf")) continue;
+        snprintf(tid[nt], 48, "%.*s", (int)(ext - e->d_name), e->d_name); nome_do_jogo(tid[nt], tnome[nt], 64); nt++;
+    }
+    if (dp) closedir(dp);
+    for (int i = 0; i < nt; i++) idx[i] = i;
+    ord_nome = tnome;
+    qsort(idx, nt, sizeof(int), cmp_j);
+    for (int i = 0; i < nt; i++) { snprintf(jid[nj], 48, "%s", tid[idx[i]]); snprintf(jnome[nj], 64, "%s", tnome[idx[i]]); nj++; }
+}
+static void seleciona(int i) {
+    jsel = i; picker = -1; cfg_rol = 0;
+    if (!strcmp(jid[i], "padrao")) { carrega_perfil(&cp, "/nao/existe", 0); char a[300]; snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(&cp, a); }
+    else carrega_perfil(&cp, jid[i], 1);
+}
+static void salva(void) { if (grava_perfil(jid[jsel], &cp)) snprintf(aviso, sizeof aviso, "Não consegui gravar."); else snprintf(aviso, sizeof aviso, "Salvo."); }
+static int usa_controle(void) { if (!strcmp(jid[jsel], "padrao")) return 1; char k[64]; snprintf(k, sizeof k, "controle_%s", jid[jsel]); return conf_le_int(k, 1); }
+static void pilula_opc(double x, double y, double w, const char *rot, int sel, int id) {
+    est_pilula(cr, x, y, w, 36, rot, sel ? T.destaque : "#5b7894", !sel, 13); zona(x - 3, y - 6, w + 6, 48, id);
+}
+static void desenha_cfg(void) {
+    cairo_push_group(cr); zonas_limpa(); tema_carrega();
+    est_fundo(cr, W, H);
+    double X = ESQ_W + 16, CWd = W - ESQ_W - 32, y = 8 - cfg_rol;
+    /* cabeçalho */
+    est_cor(cr, "#2d6cdf", 1); est_ret(cr, X, y + 10, 42, 42, 12); cairo_fill(cr); est_glifo(cr, "controle", X + 21, y + 31, 24, "#ffffff", 1);
+    est_cor(cr, T.texto, 1); est_texto(cr, jnome[jsel], X + 56, y + 29, 18, 1, 0, CWd - 210);
+    est_cor(cr, T.texto2, 1); est_texto(cr, !strcmp(jid[jsel], "padrao") ? "vale para os jogos sem ajuste próprio" : "ajustes deste jogo", X + 56, y + 48, 12, 0, 0, CWd - 210);
+    est_pilula(cr, X + CWd - 128, y + 13, 128, 38, "Testar", T.ok, 0, 13.5); zona(X + CWd - 132, y + 6, 136, 52, 5);
+    y += 66;
+    /* prévia (escala 0.42) */
+    double pw = CWd, ph = pw * 480.0 / 800.0 * 0.62; if (ph > 190) ph = 190; double esc = ph / 480.0, pwr = 800 * esc;
+    est_cartao(cr, X, y, CWd, ph + 16, 0);
+    cairo_save(cr); cairo_translate(cr, X + (CWd - pwr) / 2, y + 8);
+    est_cor(cr, "#1b2733", 1); est_ret(cr, 0, 0, pwr, ph, 8); cairo_fill(cr);
+    { Geo gg[NB]; int vis[NB]; double ojx = joy_x, ojy = joy_y, ojr = joy_r, ojk = joy_k; double okx = kx, oky = ky; kx = ky = 0;
+      geometria_em(&cp, pwr, ph, gg, vis, esc); desenha_controle(cr, gg, vis, NULL, cp.joystick, cp.tamanho / 100.0 * esc, 1);
+      if (!usa_controle()) { est_cor(cr, "#000000", 0.55); est_ret(cr, 0, 0, pwr, ph, 8); cairo_fill(cr);
+          est_cor(cr, "#ffffff", 1); est_texto(cr, "controle desligado neste jogo", pwr / 2, ph / 2 + 5, 14, 1, 1, 0); }
+      joy_x = ojx; joy_y = ojy; joy_r = ojr; joy_k = ojk; kx = okx; ky = oky; }
+    cairo_restore(cr);
+    y += ph + 30;
+    /* opções */
+    if (strcmp(jid[jsel], "padrao")) {
+        est_cartao(cr, X, y, CWd, 58, 0);
+        est_cor(cr, T.texto, 1); est_texto(cr, "Usar o controle neste jogo", X + 18, y + 25, 14.5, 1, 0, CWd - 120);
+        est_cor(cr, T.texto2, 1); est_texto(cr, "abre junto com o jogo", X + 18, y + 44, 11.5, 0, 0, CWd - 120);
+        int lig = usa_controle(); double sx = X + CWd - 72, cy = y + 29;
+        est_cor(cr, lig ? T.ok : (T.escuro ? "#4a5d72" : "#b8c6d4"), 1); est_ret(cr, sx, cy - 16, 54, 32, 16); cairo_fill(cr);
+        est_cor(cr, "#ffffff", 1); cairo_arc(cr, lig ? sx + 38 : sx + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(cr); zona(sx - 20, cy - 28, 90, 56, 6);
+        y += 70;
+    }
+    est_cartao(cr, X, y, CWd, 3 * 58, 0);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Esquerda", X + 18, y + 34, 14.5, 1, 0, 0);
+    pilula_opc(X + CWd - 296, y + 11, 136, "Direcional", !cp.joystick, 10); pilula_opc(X + CWd - 150, y + 11, 136, "Joystick", cp.joystick, 11);
+    est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 58, CWd - 32, 1); cairo_fill(cr);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Botões", X + 18, y + 92, 14.5, 1, 0, 0);
+    pilula_opc(X + CWd - 296, y + 69, 88, "2", cp.botoes == 2, 12); pilula_opc(X + CWd - 198, y + 69, 88, "4", cp.botoes == 4, 13); pilula_opc(X + CWd - 100, y + 69, 88, "6", cp.botoes == 6, 14);
+    est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 116, CWd - 32, 1); cairo_fill(cr);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Tamanho", X + 18, y + 150, 14.5, 1, 0, 0);
+    { char v[16]; snprintf(v, sizeof v, "%d%%", cp.tamanho); double sw = 176, sx = X + CWd - 14 - sw, cy = y + 145;
+      est_cor(cr, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(cr, sx, cy - 19, sw, 38, 19); cairo_fill(cr);
+      for (int k = 0; k < 2; k++) { double bx = k ? sx + sw - 19 : sx + 19; est_cor(cr, T.destaque, 1); cairo_arc(cr, bx, cy, 17, 0, 2 * M_PI); cairo_fill(cr);
+          est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 2.8); cairo_move_to(cr, bx - 6.5, cy); cairo_line_to(cr, bx + 6.5, cy);
+          if (k) { cairo_move_to(cr, bx, cy - 6.5); cairo_line_to(cr, bx, cy + 6.5); } cairo_stroke(cr); zona(bx - 25, cy - 25, 50, 50, 15 + k); }
+      est_cor(cr, T.texto, 1); est_texto(cr, v, sx + sw / 2, cy + 5, 14, 1, 1, 0); }
+    y += 3 * 58 + 16;
+    /* teclas */
+    est_cor(cr, T.texto2, 1); est_texto(cr, "TECLAS (toque para trocar)", X + 6, y + 14, 11.5, 1, 0, 0); y += 22;
+    int lista[NTECLAS], nl = 0;
+    for (int b = 0; b < NTECLAS; b++) {
+        if ((b == BQUAD || b == BTRI) && cp.botoes == 2) continue;
+        if ((b == BL || b == BR) && cp.botoes != 6) continue;
+        lista[nl++] = b;
+    }
+    int col = 3, lin = (nl + col - 1) / col; double cw = (CWd - 2 * 10) / col, chh = 50;
+    for (int i = 0; i < nl; i++) {
+        int b = lista[i]; double bx = X + (i % col) * (cw + 10), by = y + (i / col) * (chh + 8);
+        est_cartao(cr, bx, by, cw, chh, 0);
+        est_cor(cr, (b <= DIREITA || b >= SELECT) ? T.texto : cor_de(b), 1); est_texto(cr, ROTULO[b], bx + 14, by + 31, b >= SELECT || b <= DIREITA ? 13 : 16, 1, 0, 80);
+        est_cor(cr, T.texto, 1); est_texto(cr, nome_tecla(cp.tecla[b]), bx + cw - 14, by + 31, 14, 0, 2, cw - 90);
+        zona(bx, by, cw, chh, 100 + b);
+    }
+    y += lin * (chh + 8) + 8;
+    { const char *r = "Restaurar o padrão deste jogo"; double bw = 300; est_pilula(cr, X + (CWd - bw) / 2, y, bw, 40, r, T.perigo, 1, 13); zona(X + (CWd - bw) / 2, y - 4, bw, 48, 7); y += 56; }
+    cfg_rol_max = (int)(y + cfg_rol - H + 6); if (cfg_rol_max < 0) cfg_rol_max = 0;
+    if (aviso[0]) { cairo_select_font_face(cr, "DejaVu Sans", 0, 0); cairo_set_font_size(cr, 12.5 * EST_FONTE);
+        cairo_text_extents_t te; cairo_text_extents(cr, aviso, &te); double aw = te.x_advance + 36, ax = X + (CWd - aw) / 2, ay = H - 52;
+        est_cor(cr, "#0b1219", 0.88); est_ret(cr, ax, ay, aw, 38, 19); cairo_fill(cr); est_cor(cr, "#ffffff", 1); est_texto(cr, aviso, ax + aw / 2, ay + 24, 12.5, 0, 1, 0); }
+    /* lateral: jogos */
+    est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ_W, H); cairo_fill(cr);
+    est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ_W, 0, 3, H); cairo_fill(cr);
+    for (int i = 0; i < nj; i++) {
+        double cy = 8 + i * 44 - rol_l; if (cy < -44 || cy > H) continue;
+        est_item_lateral(cr, 8, cy, ESQ_W - 16, 38, i == jsel, i ? "controle" : "estrela", i ? "#2d6cdf" : "#e0a32e", jnome[i], -1, 0);
+        zona(0, cy, ESQ_W, 40, 1000 + i);
+    }
+    /* seletor de tecla */
+    if (picker >= 0) {
+        est_cor(cr, "#000000", 0.55); cairo_paint(cr); zonas_limpa();
+        double fx = 24, fy = 10, fw = W - 48, fh = H - 20;
+        est_cartao(cr, fx, fy, fw, fh, 0);
+        char t[80]; snprintf(t, sizeof t, "Tecla do botão %s", ROTULO[picker]);
+        est_cor(cr, T.texto, 1); est_texto(cr, t, fx + 20, fy + 30, 16, 1, 0, 0);
+        est_pilula(cr, fx + fw - 140, fy + 10, 120, 34, "Cancelar", "#8a9bb0", 1, 13); zona(fx + fw - 144, fy + 4, 128, 46, 8);
+        int cols = 7; double bw = (fw - 40 - (cols - 1) * 8) / cols, bh = 42;
+        for (int i = 0; i < NOPC; i++) {
+            double bx = fx + 20 + (i % cols) * (bw + 8), by = fy + 58 + (i / cols) * (bh + 8);
+            int s = !strcmp(cp.tecla[picker], TECLAS_OPC[i][0]);
+            est_pilula(cr, bx, by, bw, bh, TECLAS_OPC[i][1], s ? T.destaque : "#5b7894", !s, 13); zona(bx, by, bw, bh, 2000 + i);
+        }
+    }
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
+}
+static void toque_cfg(int z) {
+    aviso[0] = 0;
+    if (picker >= 0) {
+        if (z >= 2000 && z < 2000 + NOPC) { snprintf(cp.tecla[picker], sizeof cp.tecla[picker], "%s", TECLAS_OPC[z - 2000][0]); salva(); }
+        if (z == 8 || z >= 2000) picker = -1;
+        return;
+    }
+    if (z >= 1000 && z < 1000 + nj) { seleciona(z - 1000); return; }
+    if (z >= 100 && z < 100 + NTECLAS) { picker = z - 100; return; }
+    switch (z) {
+    case 5: { char c[128]; snprintf(c, sizeof c, "controle %s", jid[jsel]); est_executa(c); break; }
+    case 6: { char k[64], v[4]; snprintf(k, sizeof k, "controle_%s", jid[jsel]); snprintf(v, sizeof v, "%d", !usa_controle()); conf_grava(k, v); break; }
+    case 7: { char a[300]; snprintf(a, sizeof a, "%s/%s.conf", dir_usuario(), jid[jsel]); unlink(a); seleciona(jsel); snprintf(aviso, sizeof aviso, "Padrão restaurado."); break; }
+    case 10: cp.joystick = 0; salva(); break;
+    case 11: cp.joystick = 1; salva(); break;
+    case 12: case 13: case 14: cp.botoes = z == 12 ? 2 : z == 13 ? 4 : 6; salva(); break;
+    case 15: if (cp.tamanho > 80) cp.tamanho -= 10; salva(); break;
+    case 16: if (cp.tamanho < 130) cp.tamanho += 10; salva(); break;
+    }
+}
+static int config_main(int argc, char **argv) {
+    prctl(PR_SET_NAME, "controle-cfg");   /* o overlay (comm "controle") não confunde com esta tela */
+    le_jogos(); jsel = 0;
+    if (argc > 2) for (int i = 0; i < nj; i++) if (!strcmp(jid[i], argv[2])) jsel = i;
+    seleciona(jsel);
+    if (getenv("CTRL_PNG")) {   /* pré-visualização sem X */
+        tema_carrega(); H = 414; if (getenv("CTRL_JOY")) cp.joystick = 1; if (getenv("CTRL_B")) cp.botoes = atoi(getenv("CTRL_B"));
+        if (getenv("CTRL_PICK")) picker = BX; if (getenv("CTRL_ROL")) cfg_rol = atoi(getenv("CTRL_ROL"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha_cfg();
+        cairo_surface_write_to_png(sup, getenv("CTRL_PNG")); return 0;
+    }
+    if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();
+    if (est_ja_aberto(d, "controle-config")) return 0;
+    signal(SIGCHLD, SIG_IGN);
+    scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
+    win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
+    est_janela_app(d, win, "Controle virtual", "controle-config");
+    XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
+    XMapRaised(d, win);
+    sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
+    int alvo = -1, px = 0, py = 0, r0 = 0, apertado = 0, arrastou = 0; XEvent e;
+    for (;;) {
+        XNextEvent(d, &e);
+        if (est_pediu_fechar(&e)) break;
+        if (e.type == Expose && e.xexpose.count == 0) desenha_cfg();
+        else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
+            W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha_cfg();
+        } else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) { if (picker >= 0) { picker = -1; desenha_cfg(); } else break; }
+        else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            alvo = zona_em(e.xbutton.x, e.xbutton.y); px = e.xbutton.x; py = e.xbutton.y; apertado = 1; arrastou = 0;
+            r0 = px < ESQ_W ? rol_l : cfg_rol;
+            est_realca(cr, sup, px, py); XFlush(d);
+        } else if (e.type == MotionNotify && apertado && picker < 0) {
+            while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
+            int dy = e.xmotion.y - py;
+            if (arrastou || abs(dy) > 12) {
+                arrastou = 1;
+                if (px < ESQ_W) { int mx = nj * 44 + 16 - H; if (mx < 0) mx = 0; rol_l = r0 - dy; if (rol_l < 0) rol_l = 0; if (rol_l > mx) rol_l = mx; }
+                else { cfg_rol = r0 - dy; if (cfg_rol < 0) cfg_rol = 0; if (cfg_rol > cfg_rol_max) cfg_rol = cfg_rol_max; }
+                desenha_cfg();
+            }
+        } else if (e.type == ButtonRelease && e.xbutton.button == 1 && apertado) {
+            apertado = 0;
+            if (arrastou) { desenha_cfg(); continue; }
+            int z = zona_em(e.xbutton.x, e.xbutton.y);
+            if (z >= 0 && z == alvo) toque_cfg(z);
+            desenha_cfg();
+        }
+    }
+    return 0;
+}
+
+int main(int argc, char **argv) {
+    if (argc > 1 && !strcmp(argv[1], "--config")) return config_main(argc, argv);
+    return overlay_main(argc, argv);
+}

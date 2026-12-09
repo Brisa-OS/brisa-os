@@ -1,0 +1,7 @@
+PACOTE="ncdu"
+NOME="ncdu"
+DESCRICAO="O que ocupa espaço, pasta por pasta (modo texto)."
+CATEGORIA="Diagnóstico"
+EXEC="xterm -fa DejaVuSansMono -fs 11 -T ncdu -e ncdu /mnt/sd"
+ICONE="/usr/share/icons/Pop/128x128/apps/disk-usage-analyzer.svg"
+REV="1"

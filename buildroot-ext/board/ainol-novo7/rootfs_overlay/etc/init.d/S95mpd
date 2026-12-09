@@ -1,0 +1,4 @@
+#!/bin/sh
+# MPD (música) em segundo plano
+command -v mpd >/dev/null || exit 0   # MPD vem da loja (app Música)
+case "$1" in start) mkdir -p /tmp/mpd-playlists; mpd /etc/mpd.conf >/dev/null 2>&1 & ;; stop) killall mpd 2>/dev/null ;; esac

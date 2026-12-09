@@ -1,0 +1,8 @@
+PACOTE="calculadora"
+NOME="Calculadora"
+DESCRICAO="Calculadora com botões grandes para toque (+ − × ÷, %, ±)."
+CATEGORIA="Utilitários"
+EXEC="calculadora"
+SEM_DESKTOP="1"
+ICONE="calculadora/raiz/usr/share/estacao/icones/calculadora.png"
+REV="1"

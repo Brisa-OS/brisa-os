@@ -1,0 +1,22 @@
+# Tema GTK2 claro e touch (NetSurf, Editor): fonte maior, cantos e cores da estação
+gtk-font-name = "DejaVu Sans 12"
+gtk-touchscreen-mode = 1
+gtk-button-images = 0
+style "estacao" {
+  xthickness = 2
+  ythickness = 2
+  GtkWidget::focus-line-width = 0
+  GtkRange::slider-width = 22
+  GtkScrollbar::min-slider-length = 40
+  bg[NORMAL]      = "#e8eff6"
+  bg[PRELIGHT]    = "#cfe0f2"
+  bg[ACTIVE]      = "#b9d0e8"
+  bg[SELECTED]    = "#2d5a87"
+  fg[NORMAL]      = "#1d3550"
+  fg[SELECTED]    = "#ffffff"
+  base[NORMAL]    = "#ffffff"
+  base[SELECTED]  = "#2d5a87"
+  text[NORMAL]    = "#1d3550"
+  text[SELECTED]  = "#ffffff"
+}
+class "GtkWidget" style "estacao"

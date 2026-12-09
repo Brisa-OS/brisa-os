@@ -1,0 +1,4 @@
+config BR2_PACKAGE_SCUMMVM_DRASCULA
+	bool "scummvm-drascula"
+	help
+	  Jogo gratuito oficial do ScummVM (downloads.scummvm.org/frs/extras).

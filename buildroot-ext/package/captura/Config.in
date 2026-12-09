@@ -1,0 +1,8 @@
+config BR2_PACKAGE_CAPTURA
+	bool "captura"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Captura de tela segura (pelo X, sem ler o /dev/fb0): PNG em /root/Imagens/Capturas.
+	  Atalho: Home + Volume − (daemon teclas).

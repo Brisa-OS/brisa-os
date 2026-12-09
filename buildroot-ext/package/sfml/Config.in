@@ -1,0 +1,16 @@
+config BR2_PACKAGE_SFML
+	bool "sfml"
+	depends on BR2_PACKAGE_HAS_LIBGL
+	depends on BR2_PACKAGE_XORG7
+	depends on BR2_PACKAGE_HAS_UDEV
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXRANDR
+	select BR2_PACKAGE_XLIB_LIBXCURSOR
+	select BR2_PACKAGE_XLIB_LIBXI
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_OPENAL
+	select BR2_PACKAGE_FLAC
+	select BR2_PACKAGE_LIBVORBIS
+	help
+	  SFML 2.6 (Simple and Fast Multimedia Library): janela, gráficos, áudio. Usada pelo Extreme Tux Racer.

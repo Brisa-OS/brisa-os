@@ -1,0 +1,7 @@
+PACOTE="htop"
+NOME="Monitor (htop)"
+DESCRICAO="Processos, uso de CPU e de memória em tempo real."
+CATEGORIA="Diagnóstico"
+EXEC="xterm -fa DejaVuSansMono -fs 11 -e htop"
+ICONE="monitor/icone.png"
+REV="1"

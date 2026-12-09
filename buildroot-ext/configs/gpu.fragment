@@ -1,0 +1,9 @@
+# GPU Mali-400 (lima): usado pelas DUAS vertentes (Xorg/Matchbox com glamor e Weston).
+BR2_PACKAGE_MESA3D=y
+BR2_PACKAGE_MESA3D_GALLIUM_DRIVER_LIMA=y
+BR2_PACKAGE_MESA3D_OPENGL_EGL=y
+BR2_PACKAGE_MESA3D_OPENGL_ES=y
+# GLX = libGL desktop: o Buildroot só liga o glamor do Xorg com ele
+BR2_PACKAGE_MESA3D_OPENGL_GLX=y
+BR2_PACKAGE_LIBEPOXY=y
+BR2_TARGET_ROOTFS_EXT2_SIZE="384M"

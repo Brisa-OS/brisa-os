@@ -1,0 +1,224 @@
+#!/bin/sh
+# lojactl: instalador da Loja de aplicativos da Estação A13 (usado pelo app "loja").
+#   lojactl atualizar          baixa o catálogo (loja.lista) e os ícones do primeiro espelho que responder
+#   lojactl lista              mostra o catálogo: id, versão no catálogo, versão instalada, nome
+#   lojactl instalar ID        baixa, confere o SHA256 e instala no microSD (bibliotecas antes)
+#   lojactl remover ID         remove (arquivos/bibliotecas que outro app usa ficam)
+#   lojactl pendentes          apps instalados com versão nova no catálogo
+#   lojactl atualizar-todos    catálogo + instala todos os pendentes (progresso "[i/n] Nome")
+#   lojactl auto               atualização automática: catálogo + apps pendentes (se loja_auto≠0)
+#   lojactl ativar             recria os links do sistema para os apps instalados (roda no boot)
+#   (ao atualizar o catálogo, remove sozinho os apps aposentados: retirados.lista do espelho, 29/11)
+#
+# Os apps ficam no microSD: /mnt/sd/loja/raiz/usr/... ; o sistema (em RAM) recebe só links
+# simbólicos /usr/... -> raiz, recriados a cada boot pelo S06loja. Arquivo da imagem nunca é
+# sobrescrito. Espelhos em /etc/loja.conf (ESPELHOS="url1 url2"), o primeiro que responder vale.
+# Catálogo (TSV): id versão nome categoria bytes kb sha256 arquivo descrição adicionado depende assinatura
+#   depende = bibliotecas "bib-*" (categoria Bibliotecas, escondidas na loja); assinatura = hash do
+#   conteúdo: se a instalada for diferente, o app (ou uma biblioteca dele) mudou → atualizar.
+ESPELHOS="http://192.168.10.30:8088"
+[ -f /etc/loja.conf ] && . /etc/loja.conf
+# LOJA_BASE / LOJA_SISTEMA: só para teste numa área isolada (ex.: /tmp), sem tocar o sistema
+B=${LOJA_BASE:-/mnt/sd/loja}; R=$B/raiz; I=$B/instalados; C=$B/cache; S=${LOJA_SISTEMA:-}
+LISTA=$C/loja.lista
+TRAVA=${LOJA_TRAVA:-/tmp/lojactl.trava}
+CONF=/mnt/sd/estacao.conf; [ -n "$LOJA_BASE" ] && CONF=$B/estacao.conf
+
+erro() { echo "ERRO: $*"; exit 1; }
+precisa_sd() {
+  [ -n "$LOJA_BASE" ] || mountpoint -q /mnt/sd || erro "sem cartão SD (os apps são instalados nele)"
+  mkdir -p "$R" "$I" "$C/icones"
+}
+campo() { awk -F'\t' -v id="$1" -v n="$2" '$1==id {print $n; exit}' "$LISTA"; }
+deps() { campo "$1" 11 | tr ',' ' ' | sed 's/^-$//'; }
+# uma operação por vez (app da loja x atualização automática): espera até 10 min pela trava
+trava() {
+  n=0; while ! mkdir "$TRAVA" 2>/dev/null; do
+    # trava velha (processo morreu)?
+    p=$(cat "$TRAVA/pid" 2>/dev/null); [ -n "$p" ] && ! kill -0 "$p" 2>/dev/null && { rm -rf "$TRAVA"; continue; }
+    n=$((n+1)); [ $n -gt 600 ] && erro "outra operação da loja está demorando demais"
+    [ "$1" = "-n" ] && exit 0; sleep 1
+  done
+  echo $$ > "$TRAVA/pid"; trap 'rm -rf "$TRAVA"' EXIT INT TERM
+}
+
+# cria /caminho -> $R/caminho para cada arquivo da lista do app
+ligar() {
+  while IFS= read -r f; do
+    [ -n "$f" ] || continue
+    d="$S/$f"
+    if [ -L "$d" ]; then ln -sfn "$R/$f" "$d"
+    elif [ -e "$d" ]; then continue          # arquivo da imagem: não mexe
+    else mkdir -p "${d%/*}" && ln -s "$R/$f" "$d"; fi
+  done < "$I/$1.lista"
+}
+
+# instalado e igual ao catálogo? (assinatura; catálogo antigo sem assinatura: compara a versão)
+em_dia() {
+  [ -f "$I/$1.lista" ] || return 1
+  a=$(campo "$1" 12)
+  if [ -n "$a" ]; then [ "$(cat "$I/$1.assinatura" 2>/dev/null)" = "$a" ]
+  else [ "$(cat "$I/$1.versao" 2>/dev/null)" = "$(campo "$1" 2)" ]; fi
+}
+# o app precisa atualizar? (ele ou alguma biblioteca dele)
+precisa() {
+  em_dia "$1" || return 0
+  for b in $(deps "$1"); do em_dia "$b" || return 0; done
+  return 1
+}
+
+atualizar() {
+  precisa_sd
+  for m in $ESPELHOS; do
+    if wget -q -T 10 -O "$C/loja.lista.novo" "$m/loja.lista" && [ -s "$C/loja.lista.novo" ]; then
+      mv "$C/loja.lista.novo" "$LISTA"; echo "$m" > "$C/espelho"
+      # ícones: baixa o que falta e o de apps cuja assinatura mudou
+      awk -F'\t' '$4!="Bibliotecas" {print $1"\t"$12}' "$LISTA" | while IFS="$(printf '\t')" read -r id a; do
+        if [ ! -s "$C/icones/$id.png" ] || [ "$(cat "$C/icones/$id.ass" 2>/dev/null)" != "$a" ]; then
+          wget -q -T 10 -O "$C/icones/$id.png" "$m/icones/$id.png" && echo "$a" > "$C/icones/$id.ass" || rm -f "$C/icones/$id.png"
+        fi
+      done
+      # app instalado com conteúdo novo: a versão instalada ganha "*" e a loja mostra "Atualizar"
+      for l in "$I"/*.lista; do
+        [ -f "$l" ] || continue; id=${l##*/}; id=${id%.lista}
+        case "$id" in bib-*) continue ;; esac
+        v=$(cat "$I/$id.versao" 2>/dev/null); v=${v%\*}
+        if precisa "$id"; then echo "$v*" > "$I/$id.versao"; else echo "$v" > "$I/$id.versao"; fi
+      done
+      # apps aposentados (saíram do catálogo, ex.: Área remota e Cliente SSH → Ponte, 29/11): remove do tablet
+      if wget -q -T 10 -O "$C/retirados.lista" "$m/retirados.lista" 2>/dev/null; then
+        n=0; while read -r rid; do
+          [ -n "$rid" ] && [ -f "$I/$rid.lista" ] && [ -z "$(campo "$rid" 8)" ] || continue
+          remover_um "$rid"; rm -f "$I/$rid.depende"; n=$((n+1)); echo "aposentado, removido: $rid"
+        done < "$C/retirados.lista"
+        [ $n -gt 0 ] && { bibs_orfas >/dev/null; find "$R" -depth -type d -empty -exec rmdir {} \; 2>/dev/null; killall -HUP lancador menu-iniciar 2>/dev/null; }
+      fi
+      sync; echo "OK: catálogo atualizado ($(awk -F'\t' '$4!="Bibliotecas"' "$LISTA" | wc -l) apps) de $m"; return 0
+    fi
+  done
+  rm -f "$C/loja.lista.novo"; erro "nenhum espelho respondeu ($ESPELHOS)"
+}
+
+# baixa e instala UM pacote (app ou biblioteca)
+instalar_um() {
+  id="$1"
+  arq=$(campo "$id" 8); sha=$(campo "$id" 7); ver=$(campo "$id" 2); nome=$(campo "$id" 3); ass=$(campo "$id" 12)
+  [ -n "$arq" ] || erro "'$id' não está no catálogo"
+  m=$(cat "$C/espelho" 2>/dev/null); [ -n "$m" ] || m=${ESPELHOS%% *}
+  echo "baixando $nome $ver..."
+  wget -q -T 20 -O "$C/$arq" "$m/pacotes/$arq" || { rm -f "$C/$arq"; erro "falha ao baixar $arq"; }
+  echo "$sha  $C/$arq" | sha256sum -c -s || { rm -f "$C/$arq"; erro "SHA256 não confere ($arq)"; }
+  # o tar do BusyBox não tem -z: descompacta com gzip -dc
+  gzip -t "$C/$arq" 2>/dev/null || { rm -f "$C/$arq"; erro "pacote corrompido ($arq)"; }
+  # se é atualização, tira a versão antiga primeiro (os links são refeitos abaixo); as bibliotecas
+  # do app ficam (só sai o que é dele)
+  [ -f "$I/$id.lista" ] && remover_um "$id" >/dev/null
+  gzip -dc "$C/$arq" | tar -tf - | grep -v '/$' | sed 's|^\./||' > "$I/$id.lista.novo"
+  [ -s "$I/$id.lista.novo" ] || { rm -f "$I/$id.lista.novo"; erro "pacote vazio ($arq)"; }
+  gzip -dc "$C/$arq" | tar -xf - -C "$R" || { rm -f "$I/$id.lista.novo"; erro "falha ao extrair"; }
+  find "$R" -type d ! -perm 755 -exec chmod 755 {} +   # o tar cria as pastas pai com 700
+  mv "$I/$id.lista.novo" "$I/$id.lista"; echo "$ver" > "$I/$id.versao"; echo "$ass" > "$I/$id.assinatura"
+  rm -f "$C/$arq"; ligar "$id"
+}
+
+instalar() {
+  # (variáveis do sh são globais: o instalar_um usa "id"; aqui o app fica em "app")
+  precisa_sd; app="$1"; [ -n "$app" ] || erro "uso: lojactl instalar ID"
+  [ -f "$LISTA" ] || atualizar >/dev/null || erro "sem catálogo"
+  [ -n "$(campo "$app" 8)" ] || erro "app '$app' não está no catálogo"
+  dd=$(deps "$app")
+  for bb in $dd; do em_dia "$bb" || instalar_um "$bb"; done   # bibliotecas primeiro
+  instalar_um "$app"
+  echo "$dd" > "$I/$app.depende"
+  bibs_orfas; sync
+  killall -HUP lancador menu-iniciar 2>/dev/null
+  echo "OK: $(campo "$app" 3) instalado"
+}
+
+# remove UM pacote: arquivos que outro pacote instalado também usa ficam
+remover_um() {
+  id="$1"; [ -f "$I/$id.lista" ] || return 0
+  for l in "$I"/*.lista; do [ "$l" = "$I/$id.lista" ] || cat "$l"; done | sort -u > "$C/outros.tmp"
+  # uma passada só (antes era um grep por arquivo: lento com apps grandes, travava a fila da loja)
+  if [ -s "$C/outros.tmp" ]; then sort -u "$I/$id.lista" | grep -vxF -f "$C/outros.tmp"; else sort -u "$I/$id.lista"; fi |
+  while IFS= read -r f; do
+    [ -L "$S/$f" ] && [ "$(readlink "$S/$f")" = "$R/$f" ] && rm -f "$S/$f"
+    rm -f "$R/$f"
+  done
+  rm -f "$C/outros.tmp" "$I/$id.lista" "$I/$id.versao" "$I/$id.assinatura"
+}
+# bibliotecas que nenhum app instalado usa mais
+bibs_orfas() {
+  for l in "$I"/bib-*.lista; do
+    [ -f "$l" ] || continue; b=${l##*/}; b=${b%.lista}
+    cat "$I"/*.depende 2>/dev/null | tr ' ' '\n' | grep -qxF "$b" || { remover_um "$b"; echo "biblioteca $b removida"; }
+  done
+}
+
+remover() {
+  precisa_sd; app="$1"; [ -f "$I/$app.lista" ] || erro "app '$app' não está instalado"
+  remover_um "$app"; rm -f "$I/$app.depende"
+  bibs_orfas >/dev/null
+  find "$R" -depth -type d -empty -exec rmdir {} \; 2>/dev/null
+  sync; killall -HUP lancador menu-iniciar 2>/dev/null
+  echo "OK: $app removido"
+}
+
+pendentes() {
+  [ -f "$LISTA" ] || return 0
+  for l in "$I"/*.lista; do
+    [ -f "$l" ] || continue; id=${l##*/}; id=${id%.lista}
+    case "$id" in bib-*) continue ;; esac
+    [ -n "$(campo "$id" 8)" ] || continue          # saiu do catálogo: deixa como está
+    precisa "$id" && echo "$id"
+  done
+}
+
+# atualiza todos os apps pendentes (botão "Atualizar tudo" da loja, 08/12). Progresso em linhas "[i/n] Nome"
+# (a loja lê a última linha enquanto roda); um app que falha não para os outros; resumo na última linha.
+atualizar_todos() {
+  precisa_sd
+  echo "conferindo o catálogo..."
+  atualizar >/dev/null || erro "sem conexão com a loja"
+  p=$(pendentes); [ -n "$p" ] || { echo "OK: todos os apps já estão em dia"; return 0; }
+  t=$(echo $p | wc -w); i=0; ok=0; falhas=""
+  for pa in $p; do
+    i=$((i + 1)); echo "[$i/$t] $(campo "$pa" 3)"
+    if ( instalar "$pa" ) >/dev/null 2>&1; then ok=$((ok + 1)); else falhas="$falhas, $(campo "$pa" 3)"; fi
+  done
+  if [ -z "$falhas" ]; then echo "OK: $ok app(s) atualizado(s)"
+  else echo "ERRO: $ok de $t atualizado(s); falhou: ${falhas#, }"; fi
+}
+
+# atualização automática (S06loja, no boot e a cada 6 h): loja_auto=0 desliga
+auto() {
+  [ "$(sed -n 's/^loja_auto=//p' "$CONF" 2>/dev/null | tail -1)" = 0 ] && { echo "atualização automática desligada"; return 0; }
+  precisa_sd
+  atualizar >/dev/null || erro "sem conexão com a loja"
+  p=$(pendentes); [ -n "$p" ] || { echo "$(date '+%d/%m %H:%M') nada a atualizar"; return 0; }
+  for id in $p; do
+    if ( instalar "$id" ) >/dev/null 2>&1; then echo "$(date '+%d/%m %H:%M') atualizado: $id $(campo "$id" 2)"
+    else echo "$(date '+%d/%m %H:%M') FALHOU: $id"; fi
+  done
+}
+
+ativar() {
+  [ -n "$LOJA_BASE" ] || mountpoint -q /mnt/sd || return 0
+  [ -d "$I" ] || return 0
+  n=0; for l in "$I"/*.lista; do [ -f "$l" ] || continue; id=${l##*/}; ligar "${id%.lista}"; n=$((n+1)); done
+  echo "loja: $n pacote(s) ativado(s)"
+}
+
+case "$1" in
+  atualizar) trava; atualizar ;;
+  instalar) trava; instalar "$2" ;;
+  remover) trava; remover "$2" ;;
+  pendentes) pendentes ;;
+  atualizar-todos) trava; atualizar_todos ;;
+  auto) trava -n; auto ;;
+  ativar) ativar ;;
+  lista) [ -f "$LISTA" ] || { trava; atualizar >/dev/null; }
+         awk -F'\t' '$4!="Bibliotecas" {print $1"\t"$2"\t"$3}' "$LISTA" | while IFS="$(printf '\t')" read -r id v n; do
+           printf '%-14s %-12s %-12s %s\n' "$id" "$v" "$(cat "$I/$id.versao" 2>/dev/null || echo -)" "$n"; done ;;
+  *) sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

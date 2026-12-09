@@ -1,0 +1,7 @@
+PACOTE="painel"
+NOME="Backup no NAS"
+DESCRICAO="Cópia de segurança das configurações, do Wi-Fi, da lista de apps e da pasta pessoal no NAS; restaura com um toque."
+CATEGORIA="Utilitários"
+EXEC="painel /usr/share/estacao/paineis/backup.painel"
+ICONE="backup/icone.png"
+REV="1"

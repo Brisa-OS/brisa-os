@@ -1,0 +1,85 @@
+#!/usr/bin/env bash
+# Trilha A: Linux leve (Buildroot) para microSD + initramfs para teste via FEL.
+# Build em disco local; imagens copiadas para build/linux/.
+set -euo pipefail
+PROJ="$(cd "$(dirname "$0")/.." && pwd)"
+WORK="${WORK:-$HOME/build/ainol-a13}"
+BR_TAG="${BR_TAG:-2024.02.6}"
+OUT="${OUT:-$WORK/br-out-weston}"
+# VERTENTE=leve (padrão: Xorg+Matchbox+GPU, sem Weston na imagem) | mobile (com a sessão Weston).
+# As duas saem do MESMO build (disco pequeno): na leve, o que só o Weston usa sai da imagem.
+VERTENTE="${VERTENTE:-leve}"
+DEST="${DEST:-$PROJ/build/linux-$VERTENTE}"
+KVER="${KVER-6.12.119}"   # padrão desde a BETA 0.2; KVER= (vazio) volta ao 6.1 do defconfig
+# KVER=6.12.x  troca a versão do kernel (DTS em allwinner/ a partir do 6.5)
+mkdir -p "$WORK" "$PROJ/logs"
+LOG="$PROJ/logs/03-build-linux-$(date +%Y%m%d-%H%M%S).log"
+exec > >(tee "$LOG") 2>&1
+echo "== Buildroot $BR_TAG, saída $OUT"
+if [ ! -d "$WORK/buildroot/.git" ]; then
+  git clone --depth 1 --branch "$BR_TAG" https://gitlab.com/buildroot.org/buildroot.git "$WORK/buildroot"
+fi
+# external no disco local (o NAS CIFS não lida bem com os symlinks/timestamps do build)
+EXT="$WORK/buildroot-ext${KVER:+-k${KVER%.*}}"; EXT="${EXT//./}"
+rsync -a --delete "$PROJ/buildroot-ext/" "$EXT/"
+# kernel >= 6.5: DTS do sunxi mudou para arch/arm/boot/dts/allwinner/
+[ -n "${KVER:-}" ] && sed -i 's|#include "sun5i-a13-q8-tablet.dts"|#include "allwinner/sun5i-a13-q8-tablet.dts"|' "$EXT/board/ainol-novo7/sun5i-a13-ainol-novo7.dts"
+cd "$WORK/buildroot"
+make O="$OUT" BR2_EXTERNAL="$EXT" ainol_novo7_defconfig
+# FRAG=arquivo: acrescenta opções ao defconfig (ex.: buildroot-ext/configs/weston.fragment)
+FRAG="${FRAG-$PROJ/buildroot-ext/configs/gpu.fragment}"  # padrão: GPU (Mesa/lima) para as duas vertentes
+if [ -n "${FRAG:-}" ]; then cat "$FRAG" >> "$OUT/.config"; make O="$OUT" olddefconfig; fi
+if [ -n "${KVER:-}" ]; then
+  sed -i -e "s|^BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=.*|BR2_LINUX_KERNEL_CUSTOM_VERSION_VALUE=\"$KVER\"|" \
+         -e 's|^BR2_LINUX_KERNEL_INTREE_DTS_NAME=.*|BR2_LINUX_KERNEL_INTREE_DTS_NAME="allwinner/sun5i-a13-q8-tablet"|' "$OUT/.config"
+  make O="$OUT" olddefconfig
+fi
+# Vertentes: o Weston é sempre compilado; na leve, os pacotes que só ele usa saem da imagem
+make -s --no-print-directory O="$OUT" show-info > "$OUT/vertente-sem-weston.json"
+cat "$PROJ/buildroot-ext/configs/weston.fragment" >> "$OUT/.config"; make O="$OUT" olddefconfig
+make -s --no-print-directory O="$OUT" show-info > "$OUT/vertente-com-weston.json"
+if [ "$VERTENTE" = leve ]; then
+  python3 "$PROJ/scripts/loja.py" excluir "$OUT/vertente-sem-weston.json" "$OUT/vertente-com-weston.json" /nao-existe 2>&1 > "$OUT/vertente-excluir.txt" | sed 's/^loja:/vertente leve:/'
+else
+  : > "$OUT/vertente-excluir.txt"
+fi
+echo "== vertente $VERTENTE -> $DEST"
+# Loja de aplicativos (LOJA=0 desliga): os apps das receitas entram no build, mas saem da imagem
+# (post-fakeroot.sh) e viram pacotes em loja/ (scripts/loja.py)
+if [ "${LOJA:-1}" = 1 ]; then
+  make -s --no-print-directory O="$OUT" show-info > "$OUT/loja-info-base.json"
+  python3 "$PROJ/scripts/loja.py" fragmento "$EXT/loja/receitas" >> "$OUT/.config"
+  make O="$OUT" olddefconfig
+  make -s --no-print-directory O="$OUT" show-info > "$OUT/loja-info.json"
+  python3 "$PROJ/scripts/loja.py" excluir "$OUT/loja-info-base.json" "$OUT/loja-info.json" "$EXT/loja/receitas" > "$OUT/loja-excluir.txt"
+else
+  : > "$OUT/loja-excluir.txt"
+fi
+# pacotes que saíram da config mas deixaram arquivos no target (o Buildroot não apaga): fora da imagem
+INFO="$OUT/loja-info.json"; [ -f "$INFO" ] && [ "${LOJA:-1}" = 1 ] || INFO="$OUT/vertente-com-weston.json"
+[ -f "$OUT/build/packages-file-list.txt" ] && python3 "$PROJ/scripts/loja.py" orfaos "$OUT/build/packages-file-list.txt" "$INFO" > "$OUT/orfaos-excluir.txt"
+# pacotes locais (buildroot-ext/package): o Buildroot não percebe mudança no código-fonte deles,
+# então sempre recompila (segundos cada)
+# Recompila do zero: os pacotes com código nosso (SITE_METHOD local) sempre; os baixados (jogos, núcleos, dados)
+# só quando algo na pasta do pacote mudou desde a última instalação. Antes do dirclean apaga do target o que o
+# pacote instalou: reinstalar por cima deixa arquivos idênticos que o Buildroot não atribui ao pacote, e aí a
+# loja não os leva e eles vazam para a imagem (08/12: dados do XMoto/OpenTTD/Cave Story/Brogue na imagem de 64 MB).
+for p in $(ls "$EXT/package"); do
+  mk=$(ls "$EXT/package/$p"/*.mk 2>/dev/null | head -1 || true); [ -n "$mk" ] || continue
+  d=$(ls -d "$OUT/build/$p"-[0-9a-f]* "$OUT/build/$p-custom" 2>/dev/null | head -1 || true)
+  if ! grep -q "SITE_METHOD *= *local" "$mk" && [ -n "$d" ] && [ -f "$d/.stamp_target_installed" ] \
+     && [ -z "$(find "$EXT/package/$p" -newer "$d/.stamp_target_installed" -print -quit)" ]; then continue; fi
+  if [ -n "$d" ] && [ -f "$d/.files-list.txt" ]; then
+    sed 's/^[^,]*,//' "$d/.files-list.txt" | while IFS= read -r f; do rm -f "$OUT/target/$f"; done
+  fi
+  make -s O="$OUT" "$p-dirclean" >/dev/null 2>&1 || true
+done
+make O="$OUT" -j"$(nproc)" ${1:-}
+[ "${LOJA:-1}" = 1 ] && python3 "$PROJ/scripts/loja.py" empacotar "$OUT" "$EXT/loja/receitas" "$PROJ/loja"
+# apps aposentados (receitas movidas para receitas-fora): o lojactl remove dos tablets ao atualizar o catálogo (29/11)
+[ "${LOJA:-1}" = 1 ] && for r in "$EXT"/loja/receitas-fora/*.receita; do [ -f "$r" ] && basename "$r" .receita; done > "$PROJ/loja/retirados.lista"
+I="$OUT/images"
+ls -l "$I"
+mkdir -p "$DEST"; cp -v "$I"/{sdcard.img,zImage,sun5i-a13-ainol-novo7.dtb,rootfs.cpio.uboot,boot-fel.scr,u-boot-sunxi-with-spl.bin,sunxi-spl.bin} "$DEST/"
+( cd "$DEST" && sha256sum * > SHA256SUMS )
+echo "== OK"

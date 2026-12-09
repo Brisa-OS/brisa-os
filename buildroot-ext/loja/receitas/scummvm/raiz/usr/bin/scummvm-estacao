@@ -1,0 +1,13 @@
+#!/bin/sh
+# scummvm-estacao: abre o ScummVM com os jogos já na lista (02/12: a lista abria vazia).
+# Registra (uma vez) cada pasta de jogo instalada pela Loja (/usr/share/scummvm-jogos/*) e cada
+# subpasta de Dados/jogos (/mnt/sd/jogos/*, onde ficam os jogos do usuário).
+INI=/root/.config/scummvm/scummvm.ini
+mkdir -p /mnt/sd/jogos 2>/dev/null
+for d in /usr/share/scummvm-jogos/*/ /mnt/sd/jogos/*/; do
+  [ -d "$d" ] || continue
+  d=${d%/}
+  [ -n "$(ls -A "$d" 2>/dev/null)" ] || continue
+  grep -qxF "path=$d" "$INI" 2>/dev/null || scummvm --add --path="$d" >/dev/null 2>&1
+done
+exec scummvm "$@"

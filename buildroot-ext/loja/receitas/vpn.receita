@@ -1,0 +1,7 @@
+PACOTE="vpn-fortinet openfortivpn pppd painel"
+NOME="VPN Fortinet"
+DESCRICAO="Liga a VPN SSL do FortiGate (como o FortiClient) com botões para toque. A senha é pedida a cada conexão e nunca é gravada."
+CATEGORIA="Internet"
+EXEC="vpn-fortinet"
+ICONE="vpn/icone.png"
+REV="7"

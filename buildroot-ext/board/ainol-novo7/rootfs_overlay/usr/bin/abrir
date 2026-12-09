@@ -1,0 +1,59 @@
+#!/bin/sh
+# abrir ARQUIVO: abre com o app certo (usado pelo gerenciador de Arquivos).
+#   1) app escolhido pelo usuário para a extensão ("Sempre abrir .x com..."): /mnt/sd/abrir-com.conf
+#      (linhas "ext=comando"; o arquivo vai como último argumento)
+#   2) padrão do sistema pela extensão (se o app estiver instalado)
+# Saídas: 0 = abriu; 2 = sem app (1ª linha "SEM_APP: <mensagem>"; o Arquivos oferece "Abrir com...");
+#         3 = o app abriu e fechou na hora (erro). abrir --com "CMD" ARQUIVO usa CMD direto.
+export DISPLAY=${DISPLAY:-:0}
+if [ "$1" = "--com" ]; then CMD="$2"; shift 2; fi
+f="$1"; [ -e "$f" ] || { echo "Arquivo não encontrado"; exit 1; }
+ext=$(echo "${f##*.}" | tr 'A-Z' 'a-z'); [ "$ext" = "$(echo "$f" | tr 'A-Z' 'a-z')" ] && ext=""
+tem() { command -v "$1" >/dev/null 2>&1; }
+falta() { echo "SEM_APP: Para abrir .$ext instale \"$1\" na Loja ou escolha um app."; exit 2; }
+# roda o app em segundo plano e confere se ele não morreu logo de cara
+lanca() {
+  "$@" >/tmp/abrir.log 2>&1 &
+  p=$!; sleep 1
+  kill -0 $p 2>/dev/null && exit 0
+  wait $p; rc=$?
+  [ $rc = 0 ] && exit 0
+  echo "O app fechou ao abrir: $(tail -1 /tmp/abrir.log)"; exit 3
+}
+# mpv (alternativa): o mpv do Buildroot vem sem OSC/Lua — "--osc" fazia ele fechar na hora (27/11).
+# Toque direito (segurar) = pausa; o player "Vídeos" (VPU + GPU) é o padrão quando instalado.
+MPV="mpv --vo=x11 --force-window=yes --keep-open=no"
+
+[ -n "$CMD" ] && eval lanca $CMD '"$f"'
+if [ -n "$ext" ] && [ -f /mnt/sd/abrir-com.conf ]; then
+  c=$(sed -n "s/^$ext=//p" /mnt/sd/abrir-com.conf | tail -1)
+  [ -n "$c" ] && eval lanca $c '"$f"'
+fi
+case "$ext" in
+  pdf|epub|xps|cbz) tem mupdf-x11 && lanca mupdf-x11 "$f"; tem mupdf && lanca mupdf "$f"; falta "Documentos PDF" ;;
+  jpg|jpeg|png|gif|bmp|webp|tif|tiff|ppm) tem imagens && lanca imagens "$f"; falta "Imagens" ;;
+  mp4|mkv|avi|webm|mov|m4v|mpg|mpeg|3gp|ogv) tem videos && lanca videos "$f"; tem mpv && lanca $MPV "$f"; falta "Vídeos" ;;
+  mp3|mp2)
+    tem tocador && lanca tocador "$f"
+    tem mpg123 && lanca xterm -fa DejaVuSansMono -fs 12 -T "$(basename "$f")" -e mpg123 -C "$f"
+    tem mpv && lanca $MPV "$f"
+    falta "Tocador de música" ;;
+  ogg|oga|flac|wav|m4a|opus|aac)
+    tem mpv && lanca $MPV "$f"
+    [ "$ext" = wav ] && lanca aplay -q "$f"
+    falta "Vídeos (mpv)" ;;
+  htm|html) tem netsurf-gtk2 && lanca netsurf-gtk2 "file://$f"; falta "Navegador (NetSurf)" ;;
+  sc|csv|tsv)
+    tem sc-im && lanca com-teclado xterm -fa DejaVuSansMono -fs 12 -T "$(basename "$f")" -e sc-im "$f"
+    [ "$ext" = sc ] && falta "Planilha (sc-im)"
+    tem leafpad && lanca com-teclado leafpad "$f"
+    lanca xterm -fa DejaVuSansMono -fs 11 -T "$(basename "$f")" -e less "$f" ;;
+  txt|log|conf|cfg|ini|sh|md|json|xml|c|h|py|lista|receita|desktop)
+    tem leafpad && lanca com-teclado leafpad "$f"
+    lanca xterm -fa DejaVuSansMono -fs 11 -T "$(basename "$f")" -e less "$f" ;;
+esac
+# texto sem extensão conhecida? mostra no visualizador de texto
+if [ -z "$(head -c 512 "$f" 2>/dev/null | tr -d '\t\n\r -~')" ]; then
+  lanca xterm -fa DejaVuSansMono -fs 11 -T "$(basename "$f")" -e less "$f"
+fi
+echo "SEM_APP: Não há app padrão para arquivos .${ext:-sem extensão}. Escolha um app."; exit 2

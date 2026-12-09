@@ -1,0 +1,8 @@
+PACOTE="git"
+NOME="Git"
+DESCRICAO="Controle de versão (linha de comando): abre um terminal pronto para usar o git."
+CATEGORIA="Desenvolvimento"
+EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T Git -e sh -c 'git --version; cd /root; exec sh'"
+ICONE="git/icone.png"
+REV="1"
+UNICO="0"

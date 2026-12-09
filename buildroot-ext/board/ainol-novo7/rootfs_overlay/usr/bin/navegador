@@ -1,0 +1,23 @@
+#!/bin/sh
+# navegador [URL]: abre o navegador padrão (Configurações → Apps padrão, chave "navegador" = nome
+# do .desktop). Sem padrão: o primeiro instalado da lista. Sem nenhum: abre a Loja em "Internet".
+CONF=/mnt/sd/estacao.conf; [ -f $CONF ] || CONF=/tmp/estacao.conf
+APPS=/usr/share/applications
+CONHECIDOS="netsurf loja-dillo loja-links-grafico loja-lynx"   # .desktop dos navegadores da loja
+exec_de() { sed -n 's/^Exec=//p' "$APPS/$1.desktop" | head -1 | sed 's/ *%[uUfF]//g'; }
+P=$(sed -n 's/^navegador=//p' $CONF 2>/dev/null)
+[ -n "$P" ] && [ -f "$APPS/$P.desktop" ] || P=""
+if [ -z "$P" ]; then for c in $CONHECIDOS; do [ -f "$APPS/$c.desktop" ] && { P=$c; break; }; done; fi
+if [ -z "$P" ]; then
+  exec loja --categoria Internet --aviso "Nenhum navegador instalado: escolha um e toque em Instalar."
+fi
+C=$(exec_de "$P")
+# com URL: troca a página inicial (a última palavra do Exec de todos os navegadores) pela URL pedida
+[ -n "$1" ] && C="${C% *} '$1'"
+# instância única (28/11): sem URL, se o navegador já está aberto, só traz para a frente (os atalhos da
+# loja já vêm com "unico"; o do NetSurf vem do pacote dele). Com URL (link de outro app), abre mesmo assim.
+case "$C" in
+  unico\ *) [ -n "$1" ] && C="${C#unico * }" ;;
+  *) [ -z "$1" ] && C="unico '$(basename "${C%% *}")' $C" ;;
+esac
+eval exec $C

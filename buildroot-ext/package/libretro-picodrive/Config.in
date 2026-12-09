@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_PICODRIVE
+	bool "libretro-picodrive"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro picodrive_libretro.so (github.com/libretro/picodrive).

@@ -1,0 +1,43 @@
+#!/bin/sh
+# guarda-bateria: protege a bateria contra a descarga total (06/12; a bateria zerada deixou de carregar).
+# Fora da tomada, a cada minuto:
+#   ≤ 5% (ou < 3,55 V)                        → aviso na tela (uma vez por descarga)
+#   ≤ 3% (ou < 3,45 V) em 2 leituras seguidas → aviso e desligamento limpo ("desligar")
+# Log em /tmp/guarda-bateria.log. Parâmetros de teste: GB_INTERVALO (s).
+# Curva da bateria (06/12, para calibrar 0% e 100%; bateria de 2400 mAh): a cada 5 leituras grava uma linha em
+# /root/.estacao/bateria.csv (data;status;%AXP;tensão µV;corrente µA;tomada), sempre, na tomada ou não.
+B=/sys/class/power_supply/axp20x-battery
+P=/sys/class/power_supply
+INT=${GB_INTERVALO:-60}
+export DISPLAY=${DISPLAY:-:0}
+log() { echo "$(date +%T) $*" >> /tmp/guarda-bateria.log; }
+avisou=0; critica=0; n=0
+CSV=/root/.estacao/bateria.csv; mkdir -p /root/.estacao
+[ -s $CSV ] || echo "data;status;axp_pct;uV;uA;tomada" > $CSV
+log "início (intervalo ${INT}s)"
+while sleep "$INT"; do
+  n=$((n + 1))
+  if [ $((n % 5)) = 1 ]; then
+    t=0; grep -qx 1 $P/axp20x-ac/online $P/axp20x-usb/online 2>/dev/null && t=1
+    echo "$(date '+%F %T');$(cat $B/status 2>/dev/null);$(cat $B/capacity 2>/dev/null);$(cat $B/voltage_now 2>/dev/null);$(cat $B/current_now 2>/dev/null);$t" >> $CSV
+    [ $(wc -l < $CSV) -gt 20000 ] && { tail -n 15000 $CSV > $CSV.n && mv $CSV.n $CSV; }   # ~2 meses
+  fi
+  if grep -qx 1 $P/axp20x-ac/online $P/axp20x-usb/online 2>/dev/null; then avisou=0; critica=0; continue; fi
+  c=$(cat $B/capacity 2>/dev/null) || continue
+  v=$(cat $B/voltage_now 2>/dev/null); v=${v:-4000000}
+  c=$((c * 100 / 97)); [ $c -gt 100 ] && c=100     # este AXP para em ~97% (igual à barra)
+  if [ $c -le 3 ] || [ $v -lt 3450000 ]; then
+    critica=$((critica + 1)); log "crítica ($critica): ${c}% ${v}uV"
+    if [ $critica -ge 2 ]; then
+      log "desligando para proteger a bateria"
+      aviso "Bateria esgotada" "O tablet vai desligar agora para proteger a bateria. Conecte o carregador." 10 &
+      sleep 8; exec desligar
+    fi
+  else
+    critica=0
+    if [ $avisou = 0 ] && { [ $c -le 5 ] || [ $v -lt 3550000 ]; }; then
+      avisou=1; log "aviso: ${c}% ${v}uV"
+      aviso "Bateria muito baixa" "Restam ${c}%. Conecte o carregador: com 3% o tablet desliga sozinho para proteger a bateria." 60 &
+    fi
+  fi
+done

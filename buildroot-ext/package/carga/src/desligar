@@ -1,0 +1,7 @@
+#!/bin/sh
+# desligar: desliga o tablet pelo sistema (06/12). Apaga a marca de "boot normal" no AXP209 (ver modo-carga):
+# assim, se o carregador for conectado com o tablet desligado, ele mostra a tela de carga em vez de subir tudo.
+# Use este comando no lugar do "poweroff" (Configurações, guarda-bateria).
+modo-carga --desmarca 2>/dev/null
+sync
+exec poweroff

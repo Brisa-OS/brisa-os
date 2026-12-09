@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Todos os apps
+Comment=Menu iniciar com todos os aplicativos por categoria
+Exec=menu-iniciar
+NoDisplay=true

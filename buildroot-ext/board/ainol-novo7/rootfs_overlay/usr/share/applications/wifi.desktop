@@ -1,0 +1,5 @@
+[Desktop Entry]
+X-Categoria=Sistema
+Name=Wi-Fi
+Exec=configuracoes wifi
+Type=Application
