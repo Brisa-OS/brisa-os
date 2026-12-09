@@ -10,7 +10,7 @@ música, vídeo, calendário, jogos leves, terminal, SSH, área remota) e o proc
 - **Interface própria** em C + cairo, pensada para o dedo: tela inicial, menu iniciar por categorias, painel rápido,
   configurações, loja de aplicativos, teclado virtual adaptado.
 - **Loja de aplicativos:** os apps são compilados junto com o sistema, mas ficam fora da imagem e são instalados
-  sob demanda. Veja o [brisa-loja](https://github.com/themaxalan-dot/brisa-loja).
+  sob demanda. Veja o [brisa-loja](https://github.com/Brisa-OS/brisa-loja).
 
 ## Hardware
 
@@ -31,11 +31,11 @@ drivers e calibração do touch são deste tablet).
 | Botões | Liga, Volume −/+, Home (LRADC) |
 | Conectores | micro-USB OTG (também usado no modo FEL para gravação), microSD, carregador DC, fone |
 
-Detalhes, fotos da placa e o diário da engenharia reversa: [`docs/01-hardware.md`](https://github.com/themaxalan-dot/brisa-os/blob/main/docs/01-hardware.md).
+Detalhes, fotos da placa e o diário da engenharia reversa: [`docs/01-hardware.md`](https://github.com/Brisa-OS/brisa-os/blob/main/docs/01-hardware.md).
 
 ## Versões
 
-Na página [Releases](https://github.com/themaxalan-dot/brisa-os/releases) ficam sempre duas:
+Na página [Releases](https://github.com/Brisa-OS/brisa-os/releases) ficam sempre duas:
 
 | Versão | O que é |
 |---|---|

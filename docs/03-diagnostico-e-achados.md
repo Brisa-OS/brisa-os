@@ -1074,3 +1074,12 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   nenhuma ROM. Nossos pacotes ganharam `<PKG>_LICENSE = GPL-3.0+`.
 - **Antes de tornar público:** imagem sem a chave SSH do autor (o rootfs publicado ainda tem `authorized_keys` e o
   `loja.conf` do NAS), fontes de terceiros (`make legal-info`), `lojactl` com espelho HTTPS (curl).
+- **09/12 (tarde):** pedido do Alan: autor **Alan Grossi**, com os méritos divididos com o Claude ("criamos juntos");
+  hardware bem claro em todo o projeto; todos os repositórios como um projeto só. Feito: commits como "Alan Grossi"
+  (e-mail noreply) com o Claude como coautor; `AUTORES.md` e seções "Hardware" e "Autores" em todos os LEIA-ME
+  (`scripts/github/hardware.md`, `autores.md`); descrição com o hardware, página do projeto e tópicos iguais em todos
+  (`allwinner-a13`, `ainol-novo7`, `brisa-os`...); notas das versões com o hardware no topo. As trocas "Alan → autor"
+  saíram do `privado/github-sanitiza.sed` (o usuário do NAS continua trocado). Organização: nomes `brisa-os`,
+  `brisaos` e `brisa-linux` livres; o Alan cria a organização no site (a API não cria) e eu transfiro os repositórios
+  e publico o perfil (`scripts/github/README-perfil-org.md`, repositório `.github`).
+- **09/12:** organização **Brisa-OS** criada pelo Alan (github.com/Brisa-OS); os 11 repositórios transferidos (o GitHub redireciona os endereços antigos), o `17` usa `DONO=Brisa-OS`; perfil só para membros (`.github-private`, `scripts/github/publica-perfil.sh`; `REPO=.github` quando abrir).

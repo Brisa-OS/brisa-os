@@ -15,7 +15,7 @@
 # ENSAIO=1: exporta e confere numa pasta local, sem criar nem enviar nada (use com GH_TRABALHO=/tmp/...).
 set -euo pipefail
 P="$(cd "$(dirname "$0")/.." && pwd)"
-DONO=${GH_DONO:-themaxalan-dot}
+DONO=${GH_DONO:-Brisa-OS}   # organização do projeto (09/12); os commits seguem com a conta do autor
 W=${GH_TRABALHO:-$HOME/build/ainol-a13/github}
 CONF="$P/scripts/github/repos.conf"; MOD="$P/scripts/github"
 SAN="$P/privado/github-sanitiza.sed"; PROIB="$P/privado/github-proibidos.txt"
@@ -80,7 +80,8 @@ exporta() {   # linha do repos.conf
   done
   leia_me "$repo" "$nome" "$desc" "$lic" "$D"; licenca "$lic" "$D"
   if [ -z "${ENSAIO:-}" ]; then   # mesma vitrine em todos: descrição com o hardware, página do projeto e tópicos
-    gh repo edit "$DONO/$repo" --description "$desc · Brisa OS para o tablet Ainol Novo 7 Rainbow (Allwinner A13)" \
+    sufixo=" · Brisa OS para o tablet Ainol Novo 7 Rainbow (Allwinner A13)"; [ "$repo" = brisa-os ] && sufixo=""
+    gh repo edit "$DONO/$repo" --description "$desc$sufixo" \
       --homepage "https://github.com/$DONO/brisa-os" $(for t in $TOPICOS; do printf -- '--add-topic %s ' "$t"; done) >/dev/null || true
   fi
   [ "$repo" = brisa-os ] && cp "$MOD/gitignore-brisa-os" "$D/.gitignore"

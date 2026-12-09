@@ -27,7 +27,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
    quando fizer sentido); campo sempre visível acima do teclado; senha nunca gravada. Detalhes e
    checklist: `docs/10-guia-de-apps.md`.
 6. (08/12, revisada 09/12) **Todo programa desenvolvido por nós tem nome próprio e repositório próprio no GitHub**
-   (conta `themaxalan-dot`; o Bitbucket foi descartado: era confusão de nomes). **Nome do sistema: Brisa** ("Brisa OS");
+   (organização **`Brisa-OS`**, github.com/Brisa-OS, dona: conta `themaxalan-dot` do Alan; o Bitbucket foi descartado: era confusão de nomes). **Nome do sistema: Brisa** ("Brisa OS");
    programas = marca + função ("Brisa Arquivos"), repositório `brisa-<função>`; o `brisa-os` tem a árvore completa e
    as versões **estável** (Latest) e **instável** (`instavel`); o `brisa-loja` tem o guia "crie sua loja" e os apps
    compilados. Publicar: `scripts/17-publica-github.sh` (limpa com `privado/`, barra segredos; repos nascem privados).
