@@ -34,6 +34,17 @@ if [ -n "${KVER:-}" ]; then
          -e 's|^BR2_LINUX_KERNEL_INTREE_DTS_NAME=.*|BR2_LINUX_KERNEL_INTREE_DTS_NAME="allwinner/sun5i-a13-q8-tablet"|' "$OUT/.config"
   make O="$OUT" olddefconfig
 fi
+# Overlay privado (09/12): o que é só da casa do autor (chave SSH, loja.conf com o NAS, brisa-local.conf) fica em
+# privado/overlay/ (fora do GitHub) e entra por cima do overlay público. PUBLICO=1 compila sem ele. A imagem
+# publicada no GitHub sai deste mesmo build, sem esses arquivos (scripts/18-imagem-publica.py).
+if [ "${PUBLICO:-0}" != 1 ] && [ -d "$PROJ/privado/overlay" ]; then
+  rsync -a --delete "$PROJ/privado/overlay/" "$WORK/privado-overlay/"
+  sed -i "s|^BR2_ROOTFS_OVERLAY=.*|BR2_ROOTFS_OVERLAY=\"$EXT/board/ainol-novo7/rootfs_overlay $WORK/privado-overlay\"|" "$OUT/.config"
+  make O="$OUT" olddefconfig
+  echo "== overlay privado: $(cd "$WORK/privado-overlay" && find . -type f | tr '\n' ' ')"
+else
+  rm -f "$OUT/target/root/.ssh/authorized_keys" "$OUT/target/etc/brisa-local.conf"   # o Buildroot não apaga sozinho
+fi
 # Vertentes: o Weston é sempre compilado; na leve, os pacotes que só ele usa saem da imagem
 make -s --no-print-directory O="$OUT" show-info > "$OUT/vertente-sem-weston.json"
 cat "$PROJ/buildroot-ext/configs/weston.fragment" >> "$OUT/.config"; make O="$OUT" olddefconfig

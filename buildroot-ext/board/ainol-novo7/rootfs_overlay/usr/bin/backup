@@ -5,7 +5,7 @@
 #   backup restaurar [NOME]      restaura (padrão: o último) e reinstala os apps da Loja
 #   backup configurar            endereço, usuário e senha
 # Destino e senha: /mnt/sd/backup.conf (fica SÓ no tablet; nunca no projeto):
-#   URL="http://192.168.10.30:8088/backup/ainol-novo7"
+#   URL="http://192.168.0.10:8088/backup/tablet"
 #   USUARIO="..."
 #   SENHA="..."
 # O que vai: estacao.conf, abrir-com.conf, brilho, calibração do toque, wpa.conf (PSK derivado),
@@ -15,8 +15,9 @@ erro() { echo "ERRO: $*"; exit 1; }
 mountpoint -q /mnt/sd || erro "sem cartão SD"
 # backup configurar: endereço, usuário e senha (a senha fica só no SD, com permissão 600)
 configurar() {
+  [ -f /etc/brisa-local.conf ] && . /etc/brisa-local.conf   # BACKUP_URL: sugestão do lugar (09/12)
   [ -f $CONF ] && . $CONF
-  u=$(pergunta "Endereço" "${URL:-http://192.168.10.30:8088/backup/ainol-novo7}") || exit 1
+  u=$(pergunta "Endereço" "${URL:-${BACKUP_URL:-http://servidor:8088/backup/tablet}}") || exit 1
   us=$(pergunta "Usuário" "${USUARIO:-tablet}") || exit 1
   teclado mostrar 2>/dev/null; printf "Senha (criada no NAS pelo 16-nas-backup.sh): "
   stty -echo 2>/dev/null; read -r se; stty echo 2>/dev/null; echo; teclado esconder 2>/dev/null

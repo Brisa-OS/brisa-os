@@ -12,7 +12,7 @@ for i in $(seq 20); do [ -d /sys/class/net/wlan0 ] && break; sleep 1; done
 [ -d /sys/class/net/wlan0 ] || exit 1
 killall wpa_supplicant udhcpc 2>/dev/null; sleep 0.5
 # MAC fixo opcional (08/12): o módulo trocado (RTL8188EUS) usa o MAC do antigo, para manter a reserva DHCP
-# (192.168.23.69) e as regras do FortiGate. Arquivo /mnt/sd/wifi-mac com o endereço (ex.: 02:00:00:00:00:01).
+# e as regras do firewall. Arquivo /mnt/sd/wifi-mac com o endereço (ex.: 02:00:00:00:00:01).
 if [ -f /mnt/sd/wifi-mac ]; then read -r MAC < /mnt/sd/wifi-mac; ip link set wlan0 down; ip link set wlan0 address "$MAC" 2>/dev/null; fi
 ip link set wlan0 up
 wifi radio

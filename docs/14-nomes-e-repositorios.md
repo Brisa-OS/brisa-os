@@ -59,8 +59,8 @@ próprio; patches nossos ficam no `brisa-os`.
 
 ## Pendente
 - [x] Conta GitHub `themaxalan-dot` e acesso (`gh`, chave SSH) — 09/12.
-- [ ] Antes de tornar público: imagem "pública" sem a chave SSH do autor (`authorized_keys`) e com a loja do GitHub
-      no `loja.conf`; fontes de terceiros (`make legal-info`) junto dos apps compilados; `lojactl` com HTTPS (curl).
+- [x] Antes de tornar público (09/12): imagem pública (`scripts/18-imagem-publica.py`, overlay privado em `privado/overlay`),
+      fontes de terceiros (versão `fontes`), `lojactl` com HTTPS e Releases do GitHub.
 - [ ] Trocar "Estação" por "Brisa" na interface (Sobre, tela de boot, `/etc/estacao-versao` → `/etc/brisa-versao`,
       textos). Os nomes internos (`estacao.h`, `estacao.conf`) ficam por compatibilidade, até uma migração planejada.
 - [x] Licença de cada repositório: GPL-3.0 nos apps (`<PKG>_LICENSE` nos `.mk`), GPL-2.0 no `brisa-os`, MIT no teclado.

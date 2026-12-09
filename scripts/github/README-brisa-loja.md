@@ -90,15 +90,17 @@ server {
 }
 ```
 
-Os apps compilados também ficam na página de Releases deste repositório. O cliente atual baixa com o `wget` do
-BusyBox (só HTTP); o suporte a espelhos HTTPS (pelo `curl`), para usar o GitHub direto como loja, está a caminho.
+A própria página de Releases deste repositório funciona como loja (é o espelho padrão do Brisa): o `lojactl` baixa
+de espelhos `https://` pelo `curl` e entende o formato das Releases, onde tudo fica numa pasta só
+(`pacotes/X` → `X`, `icones/ID.png` → `icone-ID.png`). Para servir a sua loja no GitHub, publique os mesmos
+arquivos numa Release e use o endereço `https://github.com/<você>/<repo>/releases/download/<versão>`.
 
 ## Passo 4 — apontar o tablet para a sua loja
 
 No tablet, `/etc/loja.conf` lista os espelhos; vale o primeiro que responder:
 
 ```sh
-ESPELHOS="http://192.168.10.30:8088 http://outro-servidor/loja"
+ESPELHOS="http://192.168.0.10:8088 https://github.com/@DONO@/brisa-loja/releases/download/pacotes"
 ```
 
 Comandos do cliente:
@@ -125,8 +127,8 @@ A versão [`pacotes`](https://github.com/@DONO@/brisa-loja/releases/tag/pacotes)
 (`loja.lista`, `loja.json`), os ícones (`icones.tar`) e os pacotes `<id>-<versão>.tar.gz`, compilados para o
 Brisa OS (ARMv7, Cortex-A8, glibc). Eles só funcionam no sistema da mesma versão.
 
-Os programas de terceiros mantêm as licenças deles; o código-fonte de cada um vem do Buildroot
-(`make legal-info`). Os dados de jogos incluídos são versões de distribuição livre (shareware ou liberadas pelos
+Os programas de terceiros mantêm as licenças deles; o código-fonte e a licença de cada um (gerados pelo Buildroot,
+`make legal-info`) ficam na versão [`fontes`](https://github.com/@DONO@/brisa-os/releases/tag/fontes) do `brisa-os`. Os dados de jogos incluídos são versões de distribuição livre (shareware ou liberadas pelos
 autores).
 
 @AUTORES@

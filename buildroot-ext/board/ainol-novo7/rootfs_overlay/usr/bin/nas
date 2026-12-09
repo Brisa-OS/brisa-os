@@ -23,7 +23,7 @@ conectar() {
       OKS="$OKS $S"
     else
       rmdir "$M" 2>/dev/null; R=1
-      # pelo texto do erro (não por números soltos: "192.168.10.30" no texto casava com "*2*", 29/11)
+      # pelo texto do erro (não por números soltos: um IP como "192.168.20.30" no texto casava com "*2*", 29/11)
       E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
         *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) E="NAS inacessível (rede ou firewall: porta 445 liberada?)";;
         *"denied"*|*"not permitted"*) E="usuário ou senha recusados";;

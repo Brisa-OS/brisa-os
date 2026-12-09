@@ -16,7 +16,7 @@
 # Catálogo (TSV): id versão nome categoria bytes kb sha256 arquivo descrição adicionado depende assinatura
 #   depende = bibliotecas "bib-*" (categoria Bibliotecas, escondidas na loja); assinatura = hash do
 #   conteúdo: se a instalada for diferente, o app (ou uma biblioteca dele) mudou → atualizar.
-ESPELHOS="http://192.168.10.30:8088"
+ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"   # padrão: a loja pública no GitHub (o /etc/loja.conf manda)
 [ -f /etc/loja.conf ] && . /etc/loja.conf
 # LOJA_BASE / LOJA_SISTEMA: só para teste numa área isolada (ex.: /tmp), sem tocar o sistema
 B=${LOJA_BASE:-/mnt/sd/loja}; R=$B/raiz; I=$B/instalados; C=$B/cache; S=${LOJA_SISTEMA:-}
@@ -25,6 +25,22 @@ TRAVA=${LOJA_TRAVA:-/tmp/lojactl.trava}
 CONF=/mnt/sd/estacao.conf; [ -n "$LOJA_BASE" ] && CONF=$B/estacao.conf
 
 erro() { echo "ERRO: $*"; exit 1; }
+# Download (09/12): http pelo wget do BusyBox; https (loja do GitHub) pelo curl, que desiste se a velocidade
+# ficar abaixo de 1 KB/s por 30 s (pacote grande em Wi-Fi fraco não tem prazo total). $1 URL, $2 arquivo, $3 prazo
+baixa() {
+  case "$1" in
+    https://*) curl -fsSL --connect-timeout 10 --speed-time 30 --speed-limit 1000 -o "$2" "$1" ;;
+    *) wget -q -T "${3:-10}" -O "$2" "$1" ;;
+  esac
+}
+# endereço de um arquivo no espelho: numa loja normal, pastas (pacotes/, icones/); nas Releases do GitHub tudo
+# fica numa pasta só (pacotes/X → X, icones/ID.png → icone-ID.png)
+url() {
+  case "$1" in
+    */releases/download/*) case "$2" in pacotes/*) echo "$1/${2#pacotes/}" ;; icones/*) echo "$1/icone-${2#icones/}" ;; *) echo "$1/$2" ;; esac ;;
+    *) echo "$1/$2" ;;
+  esac
+}
 precisa_sd() {
   [ -n "$LOJA_BASE" ] || mountpoint -q /mnt/sd || erro "sem cartão SD (os apps são instalados nele)"
   mkdir -p "$R" "$I" "$C/icones"
@@ -70,12 +86,12 @@ precisa() {
 atualizar() {
   precisa_sd
   for m in $ESPELHOS; do
-    if wget -q -T 10 -O "$C/loja.lista.novo" "$m/loja.lista" && [ -s "$C/loja.lista.novo" ]; then
+    if baixa "$(url "$m" loja.lista)" "$C/loja.lista.novo" && [ -s "$C/loja.lista.novo" ]; then
       mv "$C/loja.lista.novo" "$LISTA"; echo "$m" > "$C/espelho"
       # ícones: baixa o que falta e o de apps cuja assinatura mudou
       awk -F'\t' '$4!="Bibliotecas" {print $1"\t"$12}' "$LISTA" | while IFS="$(printf '\t')" read -r id a; do
         if [ ! -s "$C/icones/$id.png" ] || [ "$(cat "$C/icones/$id.ass" 2>/dev/null)" != "$a" ]; then
-          wget -q -T 10 -O "$C/icones/$id.png" "$m/icones/$id.png" && echo "$a" > "$C/icones/$id.ass" || rm -f "$C/icones/$id.png"
+          baixa "$(url "$m" "icones/$id.png")" "$C/icones/$id.png" && echo "$a" > "$C/icones/$id.ass" || rm -f "$C/icones/$id.png"
         fi
       done
       # app instalado com conteúdo novo: a versão instalada ganha "*" e a loja mostra "Atualizar"
@@ -86,7 +102,7 @@ atualizar() {
         if precisa "$id"; then echo "$v*" > "$I/$id.versao"; else echo "$v" > "$I/$id.versao"; fi
       done
       # apps aposentados (saíram do catálogo, ex.: Área remota e Cliente SSH → Ponte, 29/11): remove do tablet
-      if wget -q -T 10 -O "$C/retirados.lista" "$m/retirados.lista" 2>/dev/null; then
+      if baixa "$(url "$m" retirados.lista)" "$C/retirados.lista" 2>/dev/null; then
         n=0; while read -r rid; do
           [ -n "$rid" ] && [ -f "$I/$rid.lista" ] && [ -z "$(campo "$rid" 8)" ] || continue
           remover_um "$rid"; rm -f "$I/$rid.depende"; n=$((n+1)); echo "aposentado, removido: $rid"
@@ -106,7 +122,7 @@ instalar_um() {
   [ -n "$arq" ] || erro "'$id' não está no catálogo"
   m=$(cat "$C/espelho" 2>/dev/null); [ -n "$m" ] || m=${ESPELHOS%% *}
   echo "baixando $nome $ver..."
-  wget -q -T 20 -O "$C/$arq" "$m/pacotes/$arq" || { rm -f "$C/$arq"; erro "falha ao baixar $arq"; }
+  baixa "$(url "$m" "pacotes/$arq")" "$C/$arq" 20 || { rm -f "$C/$arq"; erro "falha ao baixar $arq"; }
   echo "$sha  $C/$arq" | sha256sum -c -s || { rm -f "$C/$arq"; erro "SHA256 não confere ($arq)"; }
   # o tar do BusyBox não tem -z: descompacta com gzip -dc
   gzip -t "$C/$arq" 2>/dev/null || { rm -f "$C/$arq"; erro "pacote corrompido ($arq)"; }

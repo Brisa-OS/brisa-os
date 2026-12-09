@@ -1083,3 +1083,24 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   `brisaos` e `brisa-linux` livres; o Alan cria a organização no site (a API não cria) e eu transfiro os repositórios
   e publico o perfil (`scripts/github/README-perfil-org.md`, repositório `.github`).
 - **09/12:** organização **Brisa-OS** criada pelo Alan (github.com/Brisa-OS); os 11 repositórios transferidos (o GitHub redireciona os endereços antigos), o `17` usa `DONO=Brisa-OS`; perfil só para membros (`.github-private`, `scripts/github/publica-perfil.sh`; `REPO=.github` quando abrir).
+- **09/12:** organização completa: 27 repositórios + `.github-private` (perfil para membros), todos privados, sincronizados; nenhum envio barrado.
+
+### 09/12 — Ajustes para abrir o projeto ao público (pedido do Alan)
+
+- **Overlay privado:** `privado/overlay/` (fora do GitHub) com `root/.ssh/authorized_keys`, `etc/loja.conf` (NAS +
+  GitHub) e `etc/brisa-local.conf` (`NAS_PADRAO`, `BACKUP_URL`). O `03` o copia para `~/build/ainol-a13/privado-overlay`
+  e o põe por cima do overlay público (`BR2_ROOTFS_OVERLAY` com os dois); `PUBLICO=1` compila sem ele. A chave saiu
+  do overlay público.
+- **Padrões genéricos no código:** `lojactl`/`atualiza-sistema`/Armazenamento → loja do GitHub; Arquivos (NAS) e
+  `backup` leem `/etc/brisa-local.conf` (vazio no público); exemplos de IP 192.168.0.x (Ponte, painel).
+- **`lojactl` com HTTPS:** `baixa()` (https pelo curl, desiste abaixo de 1 KB/s por 30 s; http pelo wget) e `url()`
+  (Releases do GitHub: tudo numa pasta, `icone-<id>.png`). Testado no notebook em área isolada contra o NAS
+  (catálogo + instalar Calculadora). O `17 loja` sobe os ícones avulsos e a `retirados.lista`.
+- **Imagem pública:** `scripts/18-imagem-publica.py` refaz o cpio da imagem testada (sem extrair; donos/permissões/nós
+  intactos): tira os arquivos do overlay privado e a `authorized_keys`, põe a versão pública do `loja.conf`, aplica as
+  trocas de texto e as binárias de mesmo tamanho (`privado/github-binario.txt`) e barra padrões proibidos ("PRIVATE KEY"
+  só em texto: as bibliotecas de cripto têm a frase). BETA 0.7: 3441 → 3440 arquivos, ok. O `17 estavel/instavel`
+  sempre publica a variante pública (sem o `sdcard.img`, que leva a imagem do autor), com SHA256SUMS refeito.
+- **Fontes de terceiros:** `make legal-info` (243 pacotes; os nossos não entram, o código está nos repositórios) →
+  versão `fontes` do `brisa-os` (`17 fontes`, partes de 1,9 GB, sem as ferramentas do host).
+- Licenças dos nossos pacotes: `<PKG>_LICENSE = GPL-3.0+`.

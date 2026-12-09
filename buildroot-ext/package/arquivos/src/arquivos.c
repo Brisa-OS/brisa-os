@@ -42,7 +42,16 @@ static const char *NAS_ROT[4] = {"Servidor", "Usuário", "Senha", "Pastas (separ
 static char nas_v[4][128], nas_msg[200]; static int txt_nas = -1;
 static void nas_carrega(void) {   /* lê /mnt/sd/nas.conf: CHAVE='valor' (com '\'' para aspas) */
     static const char *K[4] = {"SERVIDOR=", "USUARIO=", "SENHA=", "PASTAS="};
-    snprintf(nas_v[0], 128, "192.168.10.30"); nas_v[1][0] = nas_v[2][0] = 0; snprintf(nas_v[3], 128, "Dados");
+    nas_v[0][0] = nas_v[1][0] = nas_v[2][0] = 0; snprintf(nas_v[3], 128, "Dados");
+    {   /* servidor sugerido: NAS_PADRAO do /etc/brisa-local.conf (09/12; antes fixo no código) */
+        FILE *lc = fopen("/etc/brisa-local.conf", "r"); char ll[200];
+        while (lc && fgets(ll, sizeof ll, lc)) if (!strncmp(ll, "NAS_PADRAO=", 11)) {
+            char *v = ll + 11; v[strcspn(v, "\r\n")] = 0; size_t n = strlen(v);
+            if (n >= 2 && v[0] == '"' && v[n - 1] == '"') { v[n - 1] = 0; v++; }
+            snprintf(nas_v[0], 128, "%s", v);
+        }
+        if (lc) fclose(lc);
+    }
     FILE *f = fopen("/mnt/sd/nas.conf", "r"); char l[300]; if (!f) return;
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\n")] = 0;

@@ -6,6 +6,7 @@
 #   scripts/17-publica-github.sh estavel <pasta> <tag> versão estável a partir de releases/<pasta> (ex.: beta-0.7)
 #   scripts/17-publica-github.sh instavel              versão instável (pré-lançamento "instavel") com build/linux-leve
 #   scripts/17-publica-github.sh loja                  apps compilados da loja (release "pacotes" do brisa-loja)
+#   scripts/17-publica-github.sh fontes                código-fonte e licenças de terceiros (make legal-info)
 #
 # Segurança: a exportação copia só os caminhos do repos.conf, nunca leva root/.ssh/authorized_keys, aplica as
 # trocas de privado/github-sanitiza.sed (rede de casa, MAC, nomes) e BARRA o envio se algum padrão de
@@ -116,15 +117,21 @@ case "${1:-}" in
     # arquivos com nomes únicos (pasta_sub_arquivo); fora o buildroot-ext.tar.gz (o código está no repositório)
     ( cd "$R" && find linux uboot seletor config -type f ! -name 'buildroot-ext.tar.gz' ) | while IFS= read -r f; do
       cp "$R/$f" "$T/$(echo "$f" | tr '/' '_')"; done
-    { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB, tela 800×480. Não serve para outros aparelhos."; echo; cat "$R/LEIA-ME.md"; } > "$T/LEIA-ME.md"
-    cp "$R/SHA256SUMS" "$T/SHA256SUMS"
+    { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB, tela 800×480. Não serve para outros aparelhos."; echo
+      echo "> **Imagem pública:** a mesma imagem testada, sem a chave SSH do autor; a loja aponta para o GitHub (a loja pelo GitHub precisa do \`lojactl\` com HTTPS, que entrou depois desta versão: até a próxima estável, use a versão instável ou uma loja própria). Código-fonte de terceiros: versão \`fontes\`."; echo
+      cat "$R/LEIA-ME.md"; } > "$T/LEIA-ME.md"
+    # imagem pública: a mesma imagem testada, sem a chave SSH e o loja.conf do autor (scripts/18)
+    python3 -I "$P/scripts/18-imagem-publica.py" "$T/linux_rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/linux_rootfs.cpio.uboot"
     limpa_e_confere "$T"
+    ( cd "$T" && sha256sum $(ls | grep -v -e '^LEIA-ME.md$' -e '^SHA256SUMS$') > SHA256SUMS )
     sobe_release brisa-os "$TAG" "Brisa ${TAG#beta-} beta (estável)" "$T/LEIA-ME.md" 0 "$T"/* ;;
   instavel)
     B="$P/build/linux-leve"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
     BUILD=$(sed -n 's/^build=//p' "$P/loja/sistema/manifesto.txt" 2>/dev/null)   # o último publicado pelo 16
     for f in zImage sun5i-a13-ainol-novo7.dtb rootfs.cpio.uboot boot-fel.scr u-boot-sunxi-with-spl.bin sunxi-spl.bin SHA256SUMS; do cp "$B/$f" "$T/"; done
-    [ -f "$B/sdcard.img" ] && gzip -c "$B/sdcard.img" > "$T/sdcard.img.gz"
+    # sem o sdcard.img: ele leva a imagem do autor dentro (a pública é só o rootfs.cpio.uboot abaixo)
+    python3 -I "$P/scripts/18-imagem-publica.py" "$T/rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/rootfs.cpio.uboot"
+    ( cd "$T" && sha256sum $(ls | grep -v SHA256SUMS) > SHA256SUMS )
     sed "s|@BUILD@|${BUILD:-?}|g; s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-instavel.md" > "$T/notas.md"
     limpa_e_confere "$T"
     sobe_release brisa-os instavel "Brisa — instável (build ${BUILD:-?})" "$T/notas.md" 1 $(ls "$T"/* | grep -v notas.md) ;;
@@ -137,12 +144,32 @@ case "${1:-}" in
       gh release create pacotes -R "$R" --target main --title "Apps compilados da loja" -F "$T/notas.md" --latest >/dev/null; fi
     gh release view pacotes -R "$R" --json assets --jq '.assets[].name' | sort > "$T/no-github"
     ( cd "$L/pacotes" && ls *.tar.gz ) | sort > "$T/local"
-    comm -13 "$T/no-github" "$T/local" > "$T/subir"; comm -23 "$T/no-github" "$T/local" | grep '\.tar\.gz$' > "$T/apagar" || true
+    comm -13 "$T/no-github" "$T/local" > "$T/subir"; comm -23 "$T/no-github" "$T/local" | grep -E '\.tar\.gz$|^icone-' | grep -v -F -x -f <(cd "$L/icones" && ls | sed 's/^/icone-/') > "$T/apagar" || true
     echo "loja: $(wc -l < "$T/subir") pacotes novos, $(wc -l < "$T/apagar") retirados"
     while IFS= read -r a; do gh release delete-asset pacotes "$a" -R "$R" --yes; done < "$T/apagar"
     [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" )
-    gh release upload pacotes -R "$R" --clobber "$T/loja.lista" "$T/loja.json" "$T/icones.tar"
+    # ícones avulsos (icone-<id>.png: o lojactl baixa um por um): os que faltam e os de apps com pacote novo
+    mkdir -p "$T/ic"; for f in "$L"/icones/*.png; do cp "$f" "$T/ic/icone-$(basename "$f")"; done
+    ( cd "$T/ic" && ls ) | sort > "$T/ic-local"; grep '^icone-' "$T/no-github" > "$T/ic-gh" || true
+    { comm -23 "$T/ic-local" "$T/ic-gh"
+      awk -F'\t' 'NR==FNR {sobe[$1]=1; next} ($8 in sobe) {print "icone-" $1 ".png"}' "$T/subir" "$L/loja.lista"; } \
+      | sort -u | while IFS= read -r i; do [ -f "$T/ic/$i" ] && echo "$T/ic/$i"; done > "$T/ic-subir"
+    [ -s "$T/ic-subir" ] && xargs -a "$T/ic-subir" -n 10 gh release upload pacotes -R "$R" --clobber
+    echo "loja: $(wc -l < "$T/ic-subir") ícones enviados"
+    [ -f "$L/retirados.lista" ] && cp "$L/retirados.lista" "$T/" || : > "$T/retirados.lista"
+    gh release upload pacotes -R "$R" --clobber "$T/loja.lista" "$T/loja.json" "$T/icones.tar" "$T/retirados.lista"
     gh release edit pacotes -R "$R" --title "Apps compilados da loja ($(date +%d/%m/%Y))" -F "$T/notas.md" >/dev/null
     echo "https://github.com/$R/releases/tag/pacotes" ;;
+  fontes)   # código-fonte e licenças de todos os pacotes (make legal-info), exigência da GPL para os binários
+    LI=${LEGAL_INFO:-$HOME/build/ainol-a13/br-out-weston/legal-info}; [ -f "$LI/manifest.csv" ] || { echo "rode antes: make O=... legal-info"; exit 1; }
+    T=$(mktemp -d -p "$HOME/build/ainol-a13"); trap 'rm -rf "$T"' EXIT
+    cp "$LI/manifest.csv" "$T/manifesto-pacotes.csv"; [ -f "$LI/host-manifest.csv" ] && cp "$LI/host-manifest.csv" "$T/manifesto-host.csv"
+    ( cd "$(dirname "$LI")" && tar -cf - --exclude host-sources --exclude host-licenses "$(basename "$LI")" ) | split -b 1900M -d - "$T/fontes.tar.parte-"
+    { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13. Fontes do Brisa OS."; echo
+      echo "Código-fonte, patches e licenças de **todos os pacotes de terceiros** das imagens e dos apps da loja,"
+      echo "gerados pelo Buildroot (\`make legal-info\`) em $(date +%d/%m/%Y). A lista com versão e licença de cada"
+      echo "pacote está em \`manifesto-pacotes.csv\`."; echo
+      echo "Para juntar as partes: \`cat fontes.tar.parte-* | tar -xf -\`"; } > "$T/notas.md"
+    sobe_release brisa-os fontes "Código-fonte de terceiros ($(date +%d/%m/%Y))" "$T/notas.md" 1 "$T"/manifesto-*.csv "$T"/fontes.tar.parte-* ;;
   *) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
