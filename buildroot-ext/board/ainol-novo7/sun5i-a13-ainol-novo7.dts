@@ -82,7 +82,7 @@
 };
 
 /* NAND interna Hynix H27UBG8T2BTR (MLC 4 GB, bloco 2 MiB, página 8 KiB, OOB 640 B). Apagada inteira
-   (scrub pelo U-Boot) em 28/11 com autorização do autor; 0 blocos ruins. Partições:
+   (scrub pelo U-Boot) em 28/11 com autorização do Alan; 0 blocos ruins. Partições:
      spl     0–8 MiB    SPL no formato da ROM (fase 4) — protegida por enquanto
      uboot   8–16 MiB   U-Boot (SYS_NAND_U_BOOT_OFFS = 0x800000) — protegida por enquanto
      kernel  16–32 MiB  zImage (0x1000000) + DTB (0x1800000), gravados pelo U-Boot — protegida

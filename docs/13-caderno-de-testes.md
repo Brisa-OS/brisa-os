@@ -95,7 +95,7 @@ na 1ª abertura de cada app.
 | J2 | Wolfenstein 3D: abre, anda e atira | ✅ (09/12) |
 | J3 | Heretic: abre em tela cheia, ✕ atira, ○ abre portas, □/△ itens | ✅ (09/12) |
 | J4 | Cave Story: abre, ✕ pula, □ atira | ✅ (09/12) |
-| O1 | OpenTTD: abre, interface 125%, arrasto do mapa | ✅ (autor, 08/12) |
+| O1 | OpenTTD: abre, interface 125%, arrasto do mapa | ✅ (Alan, 08/12) |
 | J5 | Flare: abre em tela cheia, toque anda/ataca, controles de toque do jogo | ✅ (09/12) |
 | C1 | Controle virtual (app): tela de configuração, prévia, Testar | |
 | C2 | Joystick num jogo (ex.: DOOM): diagonais, dedo escorregando, resposta | |

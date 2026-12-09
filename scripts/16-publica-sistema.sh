@@ -18,3 +18,9 @@ printf 'build=%s\nversao=%s\narquivo=%s\nsha256=%s\nbytes=%s\nkernel=%s\npublica
 mv "$D/manifesto.txt.tmp" "$D/manifesto.txt"
 for f in "$D"/sistema-*.cpio.gz; do [ "$(basename "$f")" = "$A" ] || rm -f "$f"; done
 echo "publicado: $VERSAO ($BUILD), $((BYTES/1048576)) MB"; cat "$D/manifesto.txt"
+# GitHub (09/12): a versão instável e os apps da loja acompanham cada publicação (GITHUB=0 desliga).
+# Falha no GitHub não desfaz a publicação no NAS (o tablet atualiza pelo NAS).
+if [ "${GITHUB:-1}" = 1 ] && command -v gh >/dev/null; then
+  "$(dirname "$0")/17-publica-github.sh" instavel >/dev/null 2>&1 && echo "GitHub: versão instável atualizada" || echo "AVISO: GitHub (instável) falhou"
+  "$(dirname "$0")/17-publica-github.sh" loja 2>&1 | tail -2 || echo "AVISO: GitHub (loja) falhou"
+fi

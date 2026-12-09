@@ -1,8 +1,8 @@
 /*
  * ponte 1.0 (29/11): conexões com outros computadores, para toque. Substitui os apps "Cliente SSH" e
- * "Área remota" (pedido do autor na revisão dos apps).
+ * "Área remota" (pedido do Alan na revisão dos apps).
  * - Lista de servidores salvos (/mnt/sd/ponte.conf, permissão 600; a senha é opcional e fica gravada por
- *   decisão do autor; vazia = o terminal/servidor pergunta).
+ *   decisão do Alan; vazia = o terminal/servidor pergunta).
  * - SSH: "Terminal" abre o xterm já conectado (dbclient do sistema); "Arquivos" monta o servidor por SFTP
  *   (sshfs, ponte-sftp) em /mnt/remoto/<nome> e abre no Arquivos (lugar "Remoto"), como um WinSCP.
  * - RDP: fecha o teclado (ele cobria metade da tela e o rdesktop ficava cortado) e abre em tela cheia.

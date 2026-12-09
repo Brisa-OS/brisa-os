@@ -29,14 +29,14 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Conclusão:** Fase 0 concluída. O touch é compatível com as imagens Q8 gsl1680 e com o driver mainline `silead`, mas depende do firmware específico do painel, que é a principal incógnita. Próximo passo: Fase 1 (FEL).
 
 ## 2026-11-23 21:00 — Início da execução (Claude do terminal)
-- **Ambiente:** dependências instaladas pelo autor (`gcc-arm-linux-gnueabihf`, bison, flex, swig, dtc). `sunxi-fel` funciona sem sudo (regra udev `MODE=0666` em `/lib/udev/rules.d/60-sunxi-tools.rules`).
+- **Ambiente:** dependências instaladas pelo Alan (`gcc-arm-linux-gnueabihf`, bison, flex, swig, dtc). `sunxi-fel` funciona sem sudo (regra udev `MODE=0666` em `/lib/udev/rules.d/60-sunxi-tools.rules`).
 - **Build:** feito em disco local (`~/build/ainol-a13`), porque o NAS é CIFS (lento e com symlinks problemáticos). Os binários vão para `build/` e os logs para `logs/`.
 - **U-Boot v2024.10 `q8_a13_tablet_defconfig`:** ✅ compilado (`scripts/01-build-uboot.sh`). `TOOLS_MKEFICAPSULE` foi desligado (exige libgnutls-dev e não é usado). Config de DRAM: clock de 384 MHz, ZQ 123, EMR1 4. LCD já configurado para 800×480 RGB, backlight no PB2 (PWM) e AXP GPIO1, alimentação no AXP GPIO0. Por isso, ao carregar o U-Boot via FEL, o console deve aparecer no LCD mesmo sem serial.
 - **Fase 1/2:** `scripts/02-fel-contato-e-dram.sh` fica em espera até a placa aparecer em FEL. Ele roda version, SID e dump da SRAM (→ `backups/`), depois o SPL e o teste de DRAM (12 blocos aleatórios de 256 KiB espalhados pelos 512 MiB, com detecção de aliasing, mais um padrão fixo) e por fim carrega o U-Boot completo no LCD.
 - **Trilha A:** árvore `buildroot-ext/` (BR2_EXTERNAL) com o DTS `sun5i-a13-ainol-novo7.dts` (base Q8, GSL1680 habilitado em I2C1 0x40, `firmware-name = silead/gsl1680-ainol-novo7.fw`), kernel 6.1.100 `sunxi_defconfig` + fragmento (silead e mt7601u como módulo), U-Boot com `BOOTDELAY=0`, rootfs mínimo com shell automático no tty1, imagem `sdcard.img` e initramfs para teste via FEL (`scripts/03-build-linux.sh`, `scripts/04-fel-boot-linux.sh`).
-- **Firmwares do NAS:** todos são LiveSuit `IMAGEWTY` **criptografados (RC6)**; os .rar/.7z/.zip só contêm o .img. Sem um desempacotador (ex.: `awutils`/`awimage`), não dá para extrair o `gslX680.ko` nem o `sys_config.fex`. O clone/compilação do `awutils` foi bloqueado pelo controle de permissões do Claude Code e aguarda decisão do autor.
+- **Firmwares do NAS:** todos são LiveSuit `IMAGEWTY` **criptografados (RC6)**; os .rar/.7z/.zip só contêm o .img. Sem um desempacotador (ex.: `awutils`/`awimage`), não dá para extrair o `gslX680.ko` nem o `sys_config.fex`. O clone/compilação do `awutils` foi bloqueado pelo controle de permissões do Claude Code e aguarda decisão do Alan.
 
-## 2026-11-23 21:20 — Tentativa de FEL (Claude do terminal + autor)
+## 2026-11-23 21:20 — Tentativa de FEL (Claude do terminal + Alan)
 - **Feito:** placa ligada ao PC pelo micro-USB OTG, com 2 cabos diferentes.
 - **Resultado:** nenhum evento USB no `journalctl -k` (nem erro de enumeração). Em seguida o tablet **parou de ligar**.
 - **Hipótese principal:** bateria em descarga profunda (o AXP209 desliga no pico de consumo do boot). Hipóteses secundárias: botão Power/AXP, ou um bootloader residual na NAND que impede o FEL.
@@ -47,7 +47,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
   3. Rodar de novo `scripts/02-fel-contato-e-dram.sh`.
 
 ## 2026-11-23 21:40 — Extração dos firmwares Android e build da Trilha A (Claude do terminal)
-- **awutils** (github.com/Ithamar/awutils, commit 3f1cbb2) foi aprovado pelo autor. O código foi revisado: sem rede nem `system()`. Compilado só o `awimage`, em `~/build/ainol-a13/tools/awutils`.
+- **awutils** (github.com/Ithamar/awutils, commit 3f1cbb2) foi aprovado pelo Alan. O código foi revisado: sem rede nem `system()`. Compilado só o `awimage`, em `~/build/ainol-a13/tools/awutils`.
 - **`scripts/05-extrair-firmwares.sh`** processa as imagens A13 do NAS → `firmwares/extraidos/<slug>/` (sys_config.fex, seções ctp/lcd/dram, build.prop, módulos .ko, firmwares GSL) e gera o `RESUMO.tsv`. Ferramentas próprias: `scripts/gsl_extract.py` (tabelas `fw_data` do gslX680.ko → formato `silead` mainline, pares u32 LE) e `scripts/simg2img.py` (Android sparse → raw, tolerante a imagem truncada).
 - **Resultado:**
 
@@ -65,16 +65,16 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Confirmação de pinagem** (`sys_config` da hero): touch em I2C1, INT em PG11, wake/power em PB03; LCD 800×480 RGB, PWM em PB2, power/backlight em AXP GPIO0/1. Bate 100% com o DT `sun5i-a13-q8-tablet` mainline.
 - **DRAM no Android:** 432 MHz, ZQ 0x7b, EMR1 0x0, EMR2 0x10, CAS 9, tpr0/1/2 = 0x42d899b7/0xa090/0x22a00. O U-Boot mainline usa 384 MHz e EMR1 4. Se o teste de DRAM falhar, testar esses valores.
 - **Buildroot 2024.02.6** ✅ compilado: kernel 6.1.100, rootfs de 16 MB, `sdcard.img` de 129 MB, initramfs de 9,9 MB (`build/linux/`). DTB conferido (GSL1680 habilitado). Os 13 firmwares estão em `/lib/firmware/silead/cand/`, com o padrão `04-hero…GSL1680E_FW`.
-- **Teste automático do touch:** com `touchteste` no cmdline (o boot via FEL já passa), o `/usr/bin/touch-teste` recarrega o `silead` com cada firmware e mostra no LCD por 15 s o nº de eventos e o min/max de X/Y. Basta o autor arrastar o dedo nos cantos e fotografar a tela final.
+- **Teste automático do touch:** com `touchteste` no cmdline (o boot via FEL já passa), o `/usr/bin/touch-teste` recarrega o `silead` com cada firmware e mostra no LCD por 15 s o nº de eventos e o min/max de X/Y. Basta o Alan arrastar o dedo nos cantos e fotografar a tela final.
 - **`scripts/00-sessao-fel.sh`:** com uma única ligação em FEL, faz a Fase 1/2 (DRAM) e em seguida o boot do Linux com o teste do touch. Ficou em espera por 12 h a partir das 21:40.
 
-## 2026-11-23 21:50 — Imagens .rar (Claude do terminal, após o autor instalar o `unrar`)
+## 2026-11-23 21:50 — Imagens .rar (Claude do terminal, após o Alan instalar o `unrar`)
 - **alphard-730** (Android **4.2.1**, `ctp_name = gsl1680_cob_yq`): `gslX680.ko` com 10 firmwares, entre eles os novos T733_QL, T733_ZD e uma variante diferente de COB_YQ e CZY.
 - **q8-v6.6-ococci** (4.0.4): **a única com `ctp_name = "gsl1680"` em 0x40**, igual ao DT. O `system` está truncado (256 de 512 MB) e foi lido com `debugfs -c`. O `gsl1680.ko` guarda os firmwares em `.rodata` sem símbolo; o `gsl_extract.py` ganhou um modo de varredura (pares com offset<0x100 começando no reg 0xf0, separados quando a página inicial se repete) → 2 tabelas (5709 e 4092 pares).
 - **q88-0309**: rar com cabeçalho corrompido. **a13-ktf2227p**: rar protegido por senha. Os dois foram descartados.
 - **Total: 19 firmwares GSL únicos** → `scripts/06-candidatos-touch.sh` monta o overlay (ococci primeiro, que também é o padrão). Rootfs recompilado (initramfs de 10 MB). Nenhuma imagem tem MT7601.
 
-## 2026-11-23 22:00 — Firmwares reunidos no projeto (Claude do terminal, pedido do autor)
+## 2026-11-23 22:00 — Firmwares reunidos no projeto (Claude do terminal, pedido do Alan)
 - Nova pasta `firmwares/` (índice em `firmwares/LEIA-ME.md`): `android/` (10 imagens de origem, 3,6 GB, SHA256 idênticos aos originais do NAS), `extraidos/` (antigo `build/firmwares/`), `touch-gsl1680/` (19 únicos + `ORIGEM.tsv`) e `wifi-mt7601u/`.
 - Os scripts 05 e 06 passaram a usar `firmwares/`; o novo script 07 copia as imagens de origem.
 
@@ -82,19 +82,19 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - O cabo deve ser micro-USB **normal**, de dados. Um adaptador OTG põe o tablet em modo host e impede o FEL.
 - Alternativa sem USB: subir o Linux direto do microSD (a BROM tenta o SD antes da NAND). `extlinux.conf` agora passa `touchteste`, então o teste dos 19 firmwares também roda no boot pelo cartão.
 - `touch-teste` passou a usar `firmware_class.path=/tmp/fw` (o rootfs do cartão é somente leitura).
-- `scripts/08-gravar-microsd.sh` grava o `sdcard.img` com travas (só removível/USB, <64 GB) e confere com `cmp`. Cartão alvo: `/dev/sdb` (1,9 GB, leitor USB "SD/MMC/MS PRO", antes com layout Android de 12 partições). O autor autorizou apagar, sem backup.
+- `scripts/08-gravar-microsd.sh` grava o `sdcard.img` com travas (só removível/USB, <64 GB) e confere com `cmp`. Cartão alvo: `/dev/sdb` (1,9 GB, leitor USB "SD/MMC/MS PRO", antes com layout Android de 12 partições). O Alan autorizou apagar, sem backup.
 
-## 2026-11-23 22:12 — ✅ Fase 1 e Fase 2 concluídas (Claude do terminal + autor)
+## 2026-11-23 22:12 — ✅ Fase 1 e Fase 2 concluídas (Claude do terminal + Alan)
 - **22:07 — 1ª ligação em FEL:** `1f3a:efe8` OK, `soc=00001625(A13)`, SID `16254288:504e5431:33303030:0c01aace` e SRAM salvos em `backups/`. O SPL padrão (CPU 1008 MHz, DCDC2 1,4 V) **travou** e a placa parou de responder.
 - **Diagnóstico:** pelo código (`board/sunxi/board.c`), o travamento só podia vir da DRAM (`hang()`) ou de queda de alimentação ao subir tensão e clock. A bateria estava fraca (a placa já tinha desligado sozinha antes).
 - **`scripts/09-build-spl-variantes.sh`:** 4 variantes, todas com CPU a 384 MHz e DCDC2 de 1250 mV: v0 (DRAM 384/EMR1 4), v1 (312/4), v2 (432/0), v3 (360/0). `02-fel-contato-e-dram.sh` ganhou a opção `--variante vN`.
 - **22:10 — v0:** SPL retornou, **DRAM OK, 512 MiB** (12 blocos aleatórios + padrão fixo, sem aliasing). Registrador DRAMC `tpr0 = 0x42d899b7`, igual ao do Android. **Conclusão: a causa era alimentação, não DRAM.** Até a bateria estar boa, usar CPU baixo.
-- **22:11 — Linux via FEL** com o U-Boot v0 + `cpufreq.off=1` (o kernel não sobe o clock): carregado em 28 s (~565 kB/s) e U-Boot iniciado. Aguardando o que o autor vê no LCD (boot + teste do touch).
+- **22:11 — Linux via FEL** com o U-Boot v0 + `cpufreq.off=1` (o kernel não sobe o clock): carregado em 28 s (~565 kB/s) e U-Boot iniciado. Aguardando o que o Alan vê no LCD (boot + teste do touch).
 - **Pendente:** levar CPU baixo + `cpufreq.off=1` também para o Buildroot (o U-Boot do `sdcard.img` ainda usa 1008 MHz).
 
-## 2026-11-23 22:25 — Console USB e diagnóstico pelo U-Boot (Claude do terminal + autor)
+## 2026-11-23 22:25 — Console USB e diagnóstico pelo U-Boot (Claude do terminal + Alan)
 - **Linux via FEL (22:11):** o LCD ficou apagado. Causa encontrada: `CONFIG_PINCTRL_AXP209` não estava ligado no `sunxi_defconfig`, então sem `axp_gpio` o panel/backlight ficam em probe adiado.
-- **U-Boot `dbg`** (v0 + MUSB em gadget + CDC-ACM + `BOOTDELAY=-1`). O primeiro teste deu `g_dnl_register failed`: no sunxi, o caminho legado do gadget chama um `board_usb_init()` vazio. Corrigido com `patches/u-boot/0001-sunxi-board_usb_init-probe-musb-gadget.patch`. **O console USB funciona** (`/dev/ttyACM0`, `scripts/uconsole.py`, `scripts/10-fel-uboot-dbg.sh`). **O LCD acende no U-Boot**, com console de texto (autor: "ligou a tela").
+- **U-Boot `dbg`** (v0 + MUSB em gadget + CDC-ACM + `BOOTDELAY=-1`). O primeiro teste deu `g_dnl_register failed`: no sunxi, o caminho legado do gadget chama um `board_usb_init()` vazio. Corrigido com `patches/u-boot/0001-sunxi-board_usb_init-probe-musb-gadget.patch`. **O console USB funciona** (`/dev/ttyACM0`, `scripts/uconsole.py`, `scripts/10-fel-uboot-dbg.sh`). **O LCD acende no U-Boot**, com console de texto (Alan: "ligou a tela").
 - **Leituras (AXP209 @ I2C0 0x34):** bateria **4,11 V** presente (sem carga), VBUS 4,84 V / 424 mA, ACIN 0 V (DC desconectado), DCDC2 = DCDC3 = 1,25 V, GPIO0 e GPIO1 em saída alta. **A bateria não estava fraca.** O travamento do SPL padrão (1008 MHz/1,4 V) segue sem explicação; manter 384 MHz até testar de novo.
 - **I2C1:** 0x4C (acelerômetro, provável MMA7660) e 0x51 (RTC PCF8563). O GSL1680 não aparece no `i2c probe`, mas com **PB3 em saída alta** o reg `0xFC` de 0x40 retorna `00 00 82 a0` = **ID 0xA0820000 do GSL1680** ✅.
 - **Correções no Linux:** `PINCTRL_AXP209`, `FB_SIMPLE`, `USB_G_SERIAL` + `U_SERIAL_CONSOLE` (shell em `ttyGS0`, console USB do Linux). U-Boot do Buildroot com 384 MHz/1250 mV. O `04-fel-boot-linux.sh` agora coleta diagnóstico pelo console USB (`scripts/linux-diag.txt`).
@@ -107,32 +107,32 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **DT mainline × Android (sys_config):** o Android usa DCDC2 1,40–1,45 V, DCDC3 1,2–1,3 V, LDO2 3,0 V, LDO3 3,3 V, LDO4 2,8–3,3 V. No mainline, `x-powers,dcdc-freq = 1500` (reg 0x37), LDO1 1,3 V, LDO3 3,3 V = `usb1_vbus-supply` (Wi-Fi MT7601 na USB1).
 - **`scripts/12-axp-bisect.sh`:** repete cada escrita, uma a uma, pelo console do U-Boot dbg (LDO3 tensão → LDO3 on → reg 0x37 → LDO4 → DCDC3 1,3 V → DCDC2 1,4 V) e para no passo em que o console some.
 
-## 2026-11-23 23:00 — ✅ Linux estável, shell pelo USB, touch funcionando (Claude do terminal + autor)
+## 2026-11-23 23:00 — ✅ Linux estável, shell pelo USB, touch funcionando (Claude do terminal + Alan)
 - **Causa do desligamento: LDO3 do AXP209.** Pelo console do U-Boot dbg (`scripts/12-axp-bisect.sh`): escrever a tensão do LDO3 é inofensivo, mas **ligar o LDO3 (reg 0x12 bit 6) desliga a placa na hora**. O reg 0x37 já era 0x0a por padrão. No DT de referência, o LDO3 é `usb1_vbus-supply` ("vcc-wifi"). Correção no nosso DTS: `&usbphy { usb1_vbus-supply = <&reg_vcc3v3>; }`, então o LDO3 nunca é ligado.
 - **Outras correções:** `rdinit=/sbin/init` removido do boot via FEL (pulava o `/init` do Buildroot, que monta o devtmpfs: sem `/dev/ttyGS0` nem `/dev/input/*`); `firmware-name` sem o prefixo `silead/` (o driver já o acrescenta); `uconsole.py` com escrita tolerante a EAGAIN.
 - **Linux rodando:** shell pelo USB (`/dev/ttyACM0` ↔ `ttyGS0`), 463 MB livres, bateria 4,15 V, VBUS 5,13 V. Vídeo via simplefb (o sun4i-drm fica em probe adiado: `display-backend: supplier 1c01000.dram-controller not ready`, pendente).
 - **Wi-Fi:** `mt7601u` carregado, mas nada na USB1 sem o LDO3. **Hipótese:** o módulo MT7601 (ou a linha do LDO3) está em curto. Próximo passo: medir a resistência LDO3→GND com a placa desligada, ou trocar o módulo Wi-Fi por um de sucata (RTL8188/8192, MT7601, RT5370).
-- **Touch:** varredura automática (IRQs por firmware, autor arrastando o dedo): 01–05 não rodam (status 0x00); 06–19 rodam (0x5A); só **16, 18 e 19** geraram interrupções. Teste guiado (`touch-guiado`, 5 s por canto, com horário):
+- **Touch:** varredura automática (IRQs por firmware, Alan arrastando o dedo): 01–05 não rodam (status 0x00); 06–19 rodam (0x5A); só **16, 18 e 19** geraram interrupções. Teste guiado (`touch-guiado`, 5 s por canto, com horário):
   - **16 (hero-q8-v2.6 GSL1680E_FW): ✅** 1 dedo, sem fantasmas nem ruído solto. Bruto: sup.esq (438,780), sup.dir (453,13), inf.dir (5,10), inf.esq (13,778), centro (236,387).
   - 18 (t730 COB_YQ): eixo X invertido em relação ao 16, centro errado (434,357), menos eventos. ❌
   - O GSL reporta em **retrato 480×800**. DT: `touchscreen-size-x=480`, `size-y=800`, `inverted-x`, `inverted-y`, `swapped-x-y` → paisagem 800×480.
 - **Firmware definitivo:** `firmwares/touch-gsl1680/gsl1680-ainol-novo7.fw` (= candidato 16, sha256 b8d4e9ee…). O `touchteste` saiu do cmdline. Pendente: verificar a orientação final num boot novo.
 
-## 2026-11-23 23:20 — ✅ Touch validado e ✅ Wi-Fi funcionando (Claude do terminal + autor)
+## 2026-11-23 23:20 — ✅ Touch validado e ✅ Wi-Fi funcionando (Claude do terminal + Alan)
 - **Validação do touch (DT com swap e inversões, firmware 16):** sup.esq (19,37), sup.dir (779,45), inf.dir (784,446), inf.esq (14,446), centro (416,245). Paisagem 800×480 correta ✅.
 - **O Wi-Fi não está com defeito.** O `axp20x-regulator.c` descreve exatamente o sintoma: *"On some boards, the LDO3 can be overloaded when turning on, causing the entire PMIC to shutdown without warning"*. A solução é `regulator-soft-start` (liga em 0,7 V e depois sobe).
 - **Teste ao vivo no Linux** (i2cset): 0x29=0x00 (0,7 V), 0x25=0x08 (rampa do LDO3), liga bit 6 de 0x12, 0x29=0x68 (3,3 V). A placa sobreviveu e o **MT7601 enumerou** (`148f:7601`, ASIC 76010001, FW 0.1.00 build 7640, EEPROM ver 0b), `wlan0` subiu e o scan achou ~10 redes (−79 a −87 dBm; o sinal fraco pode ser da antena).
-- **DTS:** removido o override de `usb1_vbus-supply`; `&reg_ldo3 { regulator-soft-start; regulator-ramp-delay = <1600>; }`. Pendente: validar num boot novo e testar conexão (precisa de SSID/senha do autor).
+- **DTS:** removido o override de `usb1_vbus-supply`; `&reg_ldo3 { regulator-soft-start; regulator-ramp-delay = <1600>; }`. Pendente: validar num boot novo e testar conexão (precisa de SSID/senha do Alan).
 
 ## 2026-11-23 23:35 — ✅ Wi-Fi conectado à internet (Claude do terminal)
 - **Boot limpo com o DTS novo (LDO3 com soft-start):** o MT7601 enumera sozinho em ~4 s e a placa não desliga ✅.
 - **Rede:** o PC só tinha salva a "MinhaRede 5G" (5 GHz; **o MT7601 é só 2,4 GHz**). Usamos a "MinhaRede" (2,4 GHz, canal de 2452 MHz, WPA2-PSK/CCMP) com a mesma senha. A senha foi lida do NetworkManager do PC e só a **PSK derivada** (PBKDF2) foi enviada ao tablet, em `/tmp/wpa.conf` (RAM, 600). Senha e PSK não ficam no projeto.
 - **Detalhe:** o `wpa_supplicant` do Buildroot foi compilado sem ctrl_iface, então a linha `ctrl_interface=` faz ele recusar o arquivo.
 - **Resultado:** associado (−65 dBm), DHCP OK (IP na rede 192.168.23.0/24), **ping 8.8.8.8: 3/3, ~14 ms** ✅.
-- **Pendente:** persistir a config de Wi-Fi na imagem do microSD (decidir com o autor onde guardar a PSK) e subir o Wi-Fi automaticamente no boot.
+- **Pendente:** persistir a config de Wi-Fi na imagem do microSD (decidir com o Alan onde guardar a PSK) e subir o Wi-Fi automaticamente no boot.
 
-## 2026-11-24 00:25 — Slot microSD: detecção OK, comunicação falha (Claude do terminal + autor)
-- **Slot original:** não travava o cartão. O autor **substituiu o conector** por um de sucata.
+## 2026-11-24 00:25 — Slot microSD: detecção OK, comunicação falha (Claude do terminal + Alan)
+- **Slot original:** não travava o cartão. O Alan **substituiu o conector** por um de sucata.
 - **Cartão 1** (1,9 GB, layout Android): passou a se apresentar com 25600 blocos (12,5 MiB) em qualquer leitor, com defeito. Descartado.
 - **Cartão 2** (1,83 GiB): OK no PC. Gravado com `08-gravar-microsd.sh --wifi` (ext4 `rootfs` de 128 MB + `/etc/wpa_supplicant.conf` 600). A PSK temporária foi apagada do scratchpad.
 - **No tablet (Linux via FEL):** o CD (PG0, gpio-192) funciona (hi sem cartão, lo com cartão), mas `mmc0: error -110 whilst initialising SD card` com os dois cartões (o 1 também com "card never left busy state"). **Boot pelo cartão 2:** a BROM não lê e cai em FEL.
@@ -140,7 +140,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Hipóteses:** pino aberto (solda fria) em CMD/CLK/D0, **falta de VDD no pino 4** ou pinagem do conector de sucata diferente do footprint. Próximo passo: multímetro (VDD pino 4 ↔ GND pino 6 ≈ 3,0–3,3 V; continuidade de cada pino até o pull-up/trilha).
 
 ## 2026-11-24 — DRM ativo e limite de CPU (Claude do terminal)
-- **DRM:** `fw_devlink=permissive` resolve a dependência do `dram-controller`; o `sun4i-drm` liga backend + TCON, painel conectado em 800×480, lima (Mali-400) ativo. Imagem conferida pelo autor ✅. Permanente nos bootargs.
+- **DRM:** `fw_devlink=permissive` resolve a dependência do `dram-controller`; o `sun4i-drm` liga backend + TCON, painel conectado em 800×480, lima (Mali-400) ativo. Imagem conferida pelo Alan ✅. Permanente nos bootargs.
 - **Ciclo sem intervenção:** `reboot` → BROM (SD ilegível) → FEL → `04-fel-boot-linux.sh`.
 - **CPU:** um degrau brusco do DCDC2 de 1,25 para 1,4 V não derruba a placa (testado ao vivo). Teste de estabilidade (md5 de 4 MB por 20 s por frequência, log em streaming): 432, 576 e 624 MHz com 0 erros; **720 MHz@1,35 V e 864 MHz@1,3 V = travamento duro** (repetido 2×). **Limite: 624 MHz** (tabela própria no DTS, `cpufreq.off` removido, governador schedutil). Pendente: testar 720–768 MHz com 1,45–1,5 V.
 
@@ -148,15 +148,15 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Sessão:** Xorg (modesetting em card1, libinput) + Matchbox WM (`-use_dialog_mode free`) + matchbox-panel (relógio, botões "Teclado" e "Clique direito") + **lançador próprio** (`buildroot-ext/package/lancador`, Xlib+Xft, fundo #dde8f3, botões a partir dos .desktop). RAM em repouso: **~27–30 MB**.
 - **Problemas resolvidos:** o S40xorg do Buildroot subia um X sem WM (tela preta) → removido; getty duplicado no ttyGS0 → removido; matchbox-desktop dá segfault (bug de memset corrigido em `patches/matchbox-desktop`, mas continua dando segfault) → trocado pelo lançador próprio; matchbox-keyboard (fixo, sem ocultar, por cima de tudo) → trocado por **xvkbd** liga/desliga (`/usr/bin/teclado`, forçado como diálogo flutuante).
 - **Touch:** calibrado com o `calibra-toque` próprio (`buildroot-ext/package/calibra-toque`): matriz `1.011077 0.004927 -0.008606 0.018490 1.094681 -0.050325` (erro em Y de até 28 px), em `/etc/X11/xorg.conf.d/99-calibracao-toque.conf`.
-- **Testado pelo autor:** Terminal, Navegador, Calibrar toque e htop abrem; o painel está ok.
+- **Testado pelo Alan:** Terminal, Navegador, Calibrar toque e htop abrem; o painel está ok.
 - **Travamentos:** 2 travamentos totais com a interface rodando a 624 MHz (o console USB também para; o tablet não tem botão RESET, então não dá para ler o log da RAM). **Mudança:** CPU limitada a **576 MHz@1,30 V** (+50 mV) e DCDC3 de 1,25 para **1,30 V**.
 
-## 2026-11-24 — 🏷️ ALFA 0.1: estação estável (Claude do terminal + autor)
+## 2026-11-24 — 🏷️ ALFA 0.1: estação estável (Claude do terminal + Alan)
 - **Causa dos travamentos: troca dinâmica de frequência do CPU** (cpufreq alternando 432↔576 MHz com mudança de tensão). Testes: travou com DRM e **sem** DRM (X fbdev sobre simplefb, que exigiu `Load "fbdevhw"` e `"shadow"` por causa do bind-now). **Com um único OPP fixo (576 MHz@1,30 V), não travou mais** (uso de vários minutos com todos os apps).
 - Obs.: sem `fw_devlink=permissive` o sun4i-drm sobe sozinho por volta de 20 s (timeout do deferred probe). O DRM foi mantido.
 - **Boot via FEL:** o U-Boot normal às vezes reseta ~8 s depois de iniciar (FEL fica pendurado). O `04-fel-boot-linux.sh` agora usa por padrão o **U-Boot dbg** e manda `source 0x43100000` pelo console ACM. Sem falhas desde então.
 - **Standby** (`package/standby-tela`, S98standby): 30 s sem toque apaga o backlight (`bl_power=4`) e faz EVIOCGRAB no touch; o botão Power (axp20x-pek, KEY_POWER) acende/apaga. ✅ Testado.
-- **Testado OK pelo autor:** Calibrar toque, Navegador, Terminal, htop, fechar janelas, standby.
+- **Testado OK pelo Alan:** Calibrar toque, Navegador, Terminal, htop, fechar janelas, standby.
 - **Não funciona:** botões "Teclado" (xvkbd) e "Clique direito" do painel. **Falta:** configurar o Wi-Fi pela interface.
 - **Release salvo:** `releases/alfa-0.1/` (imagens + SHA256SUMS + .config do Buildroot/kernel/U-Boot + tarball do buildroot-ext/patches).
 
@@ -182,24 +182,24 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - Revisão: a DRAM a 384 MHz e o DRM provavelmente não tinham culpa (ficou DRAM 312 + sem DRM só como configuração de teste).
 
 ## 2026-11-24 14:40 — 🎯 Segundo culpado: laço de eco no console USB + ModemManager do PC
-- O autor viu **CPU a 100% no htop** por causa de um `sh`. O log do console mostrava `/bin/sh: /: Permission denied` e `~ #` em rajada.
+- O Alan viu **CPU a 100% no htop** por causa de um `sh`. O log do console mostrava `/bin/sh: /: Permission denied` e `~ #` em rajada.
 - **Causa:** o `scripts/grava-console.py` (versão de ~10:20) abria `/dev/ttyACM0` **sem modo raw**. O tty do PC ecoava de volta o que o tablet mandava (prompt `~ # `), o shell do ttyGS0 tentava executar aquilo e respondia com mais texto → **laço infinito**, CPU 100% e USB inundado → "travamento". Corrigido (raw, sem eco).
-- **ModemManager ativo no PC:** ele "sonda" todo ttyACM novo mandando comandos AT, que caem no shell do tablet. Regra udev proposta ao autor: `ID_MM_DEVICE_IGNORE` para 0525:a4a7 e 1f3a:*.
+- **ModemManager ativo no PC:** ele "sonda" todo ttyACM novo mandando comandos AT, que caem no shell do tablet. Regra udev proposta ao Alan: `ID_MM_DEVICE_IGNORE` para 0525:a4a7 e 1f3a:*.
 - **Revisão:** vários "travamentos" desde as 10:20 podem ter sido esse laço (o gravador estava ligado). Os da manhã (cpufreq dinâmico) e os do Wi-Fi automático continuam sendo causas reais.
 - **Configuração atual (teste):** CPU 576 MHz@1,40 V, DCDC3 1,35 V, DRAM 312 MHz, MBUS 200 MHz, X em 16 bpp.
-- 24/11 15h: digitação com o xvkbd no Terminal validada pelo autor ✅.
+- 24/11 15h: digitação com o xvkbd no Terminal validada pelo Alan ✅.
 
 ## 2026-11-24 16:10 — 🏷️ ALFA 0.3: internet funcionando
 - NetSurf estava sem HTTP: o Buildroot só compila o fetcher se `BR2_PACKAGE_LIBCURL=y`. Adicionado (com OpenSSL). Relógio em 1970 impedia o HTTPS → `hora-internet` (chronyd -q após o IP) + RTC PCF8563 (`CONFIG_RTC_DRV_PCF8563`) + `hwclock -s` no boot.
 - Wi-Fi com TX 10 dBm + power-save off: **33+ min conectado sem travar** (monitor SSH), navegação Google/Wikipédia OK.
-- **Configurador `config-wifi`** (GTK2, `package/config-wifi`) testado pelo autor: procurar, escolher, senha, conectar ✅.
+- **Configurador `config-wifi`** (GTK2, `package/config-wifi`) testado pelo Alan: procurar, escolher, senha, conectar ✅.
 - Observação: desconectar o cabo USB com o tablet ligado travou uma vez (a investigar; pode ser o gadget musb).
 - Release: `releases/alfa-0.3/`.
-- 24/11 16h40: apps (svkbd, MuPDF, feh, mc, MPD+mpc, ssh). Áudio: mixer liberado (S96audio); alto-falante desconectado internamente pelo autor → validar no fim.
+- 24/11 16h40: apps (svkbd, MuPDF, feh, mc, MPD+mpc, ssh). Áudio: mixer liberado (S96audio); alto-falante desconectado internamente pelo Alan → validar no fim.
 
 ## 24/11 noite — memtest + DRM, microSD consertado
 - Testes memtester 300M + DRM (264/312/384 MHz) "travavam" em 3–8 min: **teste inválido** — rootfs em RAM cresceu (~120 MB), sobrava quase nada → afogamento por falta de memória. S97memtest agora usa 60% de MemAvailable.
-- microSD: **pino de GND mal soldado** no slot novo (achado pelo autor). Cartão 2 GB preparado por `scripts/15-preparar-sd-dados.sh`: p1 boot 64M, p2 swap 512M, p3 dados (ext4). `S05cartao` monta swap, /root persistente e grava log do kernel (/dev/kmsg, sync por linha) em /mnt/sd/logs. Área do SPL antigo zerada (wipefs não apaga).
+- microSD: **pino de GND mal soldado** no slot novo (achado pelo Alan). Cartão 2 GB preparado por `scripts/15-preparar-sd-dados.sh`: p1 boot 64M, p2 swap 512M, p3 dados (ext4). `S05cartao` monta swap, /root persistente e grava log do kernel (/dev/kmsg, sync por linha) em /mnt/sd/logs. Área do SPL antigo zerada (wipefs não apaga).
 - **312 MHz + DRM + memtest dimensionado: 29 min, 0 falhas** → DRM não é o culpado; travamentos de UI provavelmente eram falta de memória (feh 4K etc.). Próximo: 384 e 408 MHz.
 - Kernel 6.12.119 compilado em `build/linux-k612` (DTS em allwinner/), ainda não testado.
 - DRAM padrão agora 384 MHz (384: 10 min OK; 408: 9 min OK mas 1 falha no envio FEL).
@@ -219,24 +219,24 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **27/11 noite — 2º lote de correções (teste da ALFA 0.7):** (1) `system()` com SIGCHLD ignorado devolve -1 sempre → "não consegui copiar a imagem", "instale o Imagens" e ⌨ nunca verde; novo `est_sistema()` no estacao.h. (2) Relógio em UTC: a limpeza de fusos apagou o link `America → posix/America` do Buildroot; agora copia os arquivos reais (Brasil + UTC) e o fuso é escolhível nas Configurações (S05cartao aplica no boot). (3) Riscos azuis do teclado: o svkbd desenha o fundo do rótulo com altura 2×`fontsize` (fixo em 22) → invadia os vãos; patch 0003 (fontsize 16) + teclado 230 px. (4) Arquivos do overlay que foram para a loja continuavam no target/imagem (o Buildroot não apaga) → sobravam no menu após "Remover"; o post-fakeroot remove da imagem tudo o que as receitas trazem. (5) Loja com fila de ações; `lojactl remover` em uma passada (`grep -vxF -f`). (6) Retorno visual ao tocar (`est_realca`) em todos os apps; rolagem da coluna de categorias (menu e loja). (7) Tocador de música (mpg123 -R) e "Música (modo texto)" na loja; Calculadora foi para a loja.
 - **27/11 noite — vídeo:** mpv decodificava por software (CPU) e travava; além disso o mpv do Buildroot vem sem OSC (sem Lua) e `--osc` fazia ele fechar ("Error parsing option osc"). **O VPU do A13 já está ativo**: `cedrus 1c0e000.video-codec: Device registered as /dev/video0`; variante sun5i-a13 = MPEG-2 + H.264 + VP8. Novo app "Vídeos" (pacote `videos`): GStreamer 1.22 playbin com decodificadores v4l2codecs (v4l2slh264dec/vp8/mpeg2, rank elevado) + glimagesink (GLES2/lima) na nossa janela (GstVideoOverlay); fallback gst-libav. Mostra "hardware (VPU)"/"software (CPU)". mpv vira "alternativo".
 - **27/11 23h — vídeo, medições no tablet (Big Buck Bunny 360p H.264, 10 s):** decodificar só no VPU (v4l2slh264dec→fakesink) = **1,8 s** (0,5 s de CPU); no software (avdec_h264) = 13 s. O VPU do A13 entrega **NV12_32L32 (ladrilhado 32x32)**: o glimagesink recusa ("Unsupported bitdepth/chroma format") e o `videoconvert` desladrilha devagar demais (24 s só para desladrilhar; 30 s com xvimagesink). Solução: player `videos` 2.0 com appsink → desladrilha com memcpy de 32 bytes → texturas Y/UV → shader GLES2 (lima) converte YUV→RGB e escala. Exige o plugin `app` do gst1-plugins-base. Lição: no A13 o gargalo de vídeo é o formato ladrilhado do VPU, não a decodificação.
-- **28/11 — vídeo (despriorizado pelo autor):** `appsink`/`decodebin` + v4l2slh264dec → "Internal data stream error" ("Subclass failed to decide allocation"). Funciona com `filesrc ! parsebin` + decodificador explícito + `fakesink signal-handoffs`. Ficam **riscos verdes**: nos quadros crus do VPU há linhas de 32 B zeradas em posições fixas de cada bloco 32x32 (Y: linhas 12–15 e 28–31; UV: 4–7, 12–15, 20–23, 28–31), igual em todos os quadros. `DMA_BUF_IOCTL_SYNC` **não resolveu** (e subiu a CPU de sistema para ~41%); o tablet travou depois do teste ao vivo do binário em /tmp. Hipótese a investigar: o layout real não é NV12_32L32 simples (ou bug do cedrus/6.12 no A13). Código em `package/videos/src/videos.c` (não empacotado; a loja segue com videos-hw 1.0-3 com o bug do appsink). Padrão para vídeo continua sendo o mpv.
+- **28/11 — vídeo (despriorizado pelo Alan):** `appsink`/`decodebin` + v4l2slh264dec → "Internal data stream error" ("Subclass failed to decide allocation"). Funciona com `filesrc ! parsebin` + decodificador explícito + `fakesink signal-handoffs`. Ficam **riscos verdes**: nos quadros crus do VPU há linhas de 32 B zeradas em posições fixas de cada bloco 32x32 (Y: linhas 12–15 e 28–31; UV: 4–7, 12–15, 20–23, 28–31), igual em todos os quadros. `DMA_BUF_IOCTL_SYNC` **não resolveu** (e subiu a CPU de sistema para ~41%); o tablet travou depois do teste ao vivo do binário em /tmp. Hipótese a investigar: o layout real não é NV12_32L32 simples (ou bug do cedrus/6.12 no A13). Código em `package/videos/src/videos.c` (não empacotado; a loja segue com videos-hw 1.0-3 com o bug do appsink). Padrão para vídeo continua sendo o mpv.
 - **28/11 — armadilha do build:** o 03 copia o `buildroot-ext` com `rsync -a` (preserva a data). Mudança no `linux.fragment` feita durante outro build ficou com data anterior ao `.config` do kernel e **não entrou** (PPP faltando, zImage igual). Correção: `touch` no fragmento antes do build; conferir `CONFIG_*` no `.config` do kernel depois. `linux-reconfigure` manual usa a cópia local antiga (`~/build/ainol-a13/buildroot-ext-k612`).
-- **28/11 — backup no NAS:** site `loja-a13` (8088) ganhou `location /backup/` (WebDAV PUT/DELETE, `auth_basic`, usuário `tablet`, senha só com o autor e no SD do tablet). Pasta: `backups/tablet/` do projeto (ACL www-data + usuario). Testado: sem senha 401, PUT 201, DELETE 204; loja continua só leitura (PUT 403). Cópia do site antigo em `/root/loja-a13.antes-backup.*` no NAS. **`backups/tablet/` NÃO vai para o GitHub** (PSK do Wi-Fi e arquivos pessoais).
+- **28/11 — backup no NAS:** site `loja-a13` (8088) ganhou `location /backup/` (WebDAV PUT/DELETE, `auth_basic`, usuário `tablet`, senha só com o Alan e no SD do tablet). Pasta: `backups/tablet/` do projeto (ACL www-data + usuario). Testado: sem senha 401, PUT 201, DELETE 204; loja continua só leitura (PUT 403). Cópia do site antigo em `/root/loja-a13.antes-backup.*` no NAS. **`backups/tablet/` NÃO vai para o GitHub** (PSK do Wi-Fi e arquivos pessoais).
 - **28/11 — X não subiu na imagem com bibliotecas compartilhadas:** a 1ª correção do `fecho` (usar dependências da config base para todo pacote da base) tirou o `libwayland` (o Mesa do build real tem Wayland pelo weston.fragment; na config base não) → glamor não carregou → "no screens found". Correção: só o `busybox` (dependências de ordem) usa a config base (`SO_ORDEM` no loja.py). Lição: conferir no cpio as bibliotecas do X (libwayland-server, libglamoregl) quando mexer nas exclusões.
-- **28/11 — VPN "inusável" e teclado ruim (teste do autor):**
+- **28/11 — VPN "inusável" e teclado ruim (teste do Alan):**
   - Causa principal: o `teclado` usava `date +%s%N`; o BusyBox não tem `%N` → ficha com resolução de 1 s → um "mostrar" no mesmo segundo de um "esconder" não cancelava o fechamento: o teclado fechava no meio da digitação e o xterm redimensionava a cada pergunta. Corrigido (ficha = /proc/uptime + PID).
   - Perguntas campo a campo num xterm são ruins no toque: a VPN virou app nativo `vpn-fortinet` (campos Servidor/Usuário/Senha mascarada, Conectar/Desconectar, estado ao vivo, "confiar no certificado" em botões; modo compacto com o teclado aberto). O script `vpn` ganhou `salvar|ligar|confiar|estado`.
   - svkbd: o Shift funcionava, mas o desenho não mudava (rótulo = nome da tecla, sempre minúsculo; 2º rótulo escondido pelo patch 0002). Patch 0004: com Shift preso as letras ficam maiúsculas e as teclas mostram o símbolo do Shift; layout novo (números, ç, @ : / direto — Shift automático para símbolos do nível 2) e tela "?123" com todos os símbolos e acentos direto. Gerador: `scripts/gera-svkbd-0004.py`.
   - O tablet "sumiu" da rede porque estava no roteador do celular (10.166.97.x); o console USB (/dev/ttyACM0) serviu para diagnosticar.
-- **28/11 — VPN não conectava:** causa era da infraestrutura (um dos ADs do autor, usado na autenticação do FortiGate), não do tablet nem do 2FA. O comportamento no log ("Connected to gateway" sem "Authenticated" nem erro, até o timeout) é o mesmo de autenticação pendurada no servidor — vale lembrar no diagnóstico. Suporte a código 2FA e espera de 90 s ficaram no app.
+- **28/11 — VPN não conectava:** causa era da infraestrutura (um dos ADs do Alan, usado na autenticação do FortiGate), não do tablet nem do 2FA. O comportamento no log ("Connected to gateway" sem "Authenticated" nem erro, até o timeout) é o mesmo de autenticação pendurada no servidor — vale lembrar no diagnóstico. Suporte a código 2FA e espera de 90 s ficaram no app.
 - **28/11 — captura de tela não disparava:** Home + Volume − é impossível no A13: o LRADC é uma escada de resistores num único ADC (600/800/1150 mV); dois botões juntos dão outra tensão, não dois eventos. O `captura` em si funciona (testado por SSH: PNG correto, 40 KB). Novo gatilho: **segurar o Home ~1 s** (teclas) + botão **"Capturar tela"** no painel rápido (no lugar de "Teclado", que já tem ⌨ na barra).
 - **28/11 — teclado cobria o campo em todos os apps:** medido com xdotool: a janela do app ficava 792x414 com o teclado aberto (0,250 800x230). Causa: o svkbd cria a janela com override-redirect (`!wmborder`) mesmo no modo dock → o Matchbox nunca a gerencia nem reserva espaço. Patch svkbd 0005: dock = janela gerenciada (o Matchbox trata como dock SOUTH e encolhe os apps).
-- **28/11 — faixa de baixo do touch (teclado) "pouco sensível" (medido com evtest, 48 toques):** no meio da tela o dedo deriva 0–6 px entre apertar e soltar; na faixa de baixo, muitos toques derivam 10–36 px, com menos leituras (2–5). Tecla ≈ 72 px: o svkbd (a) trocava de tecla ao "deslizar" e (b) só digitava se o dedo soltasse na mesma tecla → toques perdidos. Patch svkbd 0009: tecla presa do aperto até soltar, digita a tecla apertada, e sem repetição de teclas (pedido do autor). Também: dois alternadores abertos ao mesmo tempo roubavam o toque do calibrador (pendência: instância única) e há processos zumbis de apps abertos pelo lançador (pendência).
+- **28/11 — faixa de baixo do touch (teclado) "pouco sensível" (medido com evtest, 48 toques):** no meio da tela o dedo deriva 0–6 px entre apertar e soltar; na faixa de baixo, muitos toques derivam 10–36 px, com menos leituras (2–5). Tecla ≈ 72 px: o svkbd (a) trocava de tecla ao "deslizar" e (b) só digitava se o dedo soltasse na mesma tecla → toques perdidos. Patch svkbd 0009: tecla presa do aperto até soltar, digita a tecla apertada, e sem repetição de teclas (pedido do Alan). Também: dois alternadores abertos ao mesmo tempo roubavam o toque do calibrador (pendência: instância única) e há processos zumbis de apps abertos pelo lançador (pendência).
 - **28/11 — documentação:** criado `docs/10-guia-de-apps.md` (premissas, regras de comportamento, base técnica, receita da loja, processo e checklist para apps novos); CLAUDE.md, docs/07, 08 e 09 atualizados com a ALFA 0.8.
-- **28/11 — tecla "i" repetindo sem parar:** o svkbd invertia o estado da tecla a cada aperto; 2 apertos seguidos do touch a deixavam "solta" e o aperto adiado ia ao X sem o soltar → autorrepetição do servidor X. Patch svkbd 0010 (tecla normal sempre apertada; aperto adiado sempre recebe o soltar) + `xset r off` no .xinitrc. Teste do autor: fileira de baixo melhorou; terminal encaixando no teclado e barra de rolagem aprovados.
+- **28/11 — tecla "i" repetindo sem parar:** o svkbd invertia o estado da tecla a cada aperto; 2 apertos seguidos do touch a deixavam "solta" e o aperto adiado ia ao X sem o soltar → autorrepetição do servidor X. Patch svkbd 0010 (tecla normal sempre apertada; aperto adiado sempre recebe o soltar) + `xset r off` no .xinitrc. Teste do Alan: fileira de baixo melhorou; terminal encaixando no teclado e barra de rolagem aprovados.
 - **28/11 — 🏷️ BETA 0.3** congelada em `releases/beta-0.3/` (= ALFA 0.8 + patch 0010): imagens, U-Boot FEL/SD, `config/` (buildroot.config, linux.config, buildroot-ext.tar.gz), catálogo da loja congelado, LEIA-ME e SHA256SUMS conferidos. Zumbis no tablet: 0.
 - **28/11 — limpeza do notebook:** removidos `buildroot-ext` antigo, `fw/` vazio, árvore `u-boot` original (as mudanças da `uboot-dbg` = patches 0001/0002 do NAS) e o scratchpad; `awutils` copiado para `ferramentas/` no NAS. Ficam só arquivos de trabalho (14 GB). **Início da frente NAND** — ver `docs/11-nand-interna.md`.
-- **28/11 — 🏷️ BETA 0.4 congelada** em `releases/beta-0.4/` (37 arquivos, SHA256 conferido): o tablet liga sozinho pela NAND, sem cabo e sem SD (teste do autor: "Funcionou lindamente"). LEIA-ME com instalação do zero.
+- **28/11 — 🏷️ BETA 0.4 congelada** em `releases/beta-0.4/` (37 arquivos, SHA256 conferido): o tablet liga sozinho pela NAND, sem cabo e sem SD (teste do Alan: "Funcionou lindamente"). LEIA-ME com instalação do zero.
 - **29/11 — Wi-Fi com várias redes salvas:**
   - script `wifi-redes` (salvar/preferir/esquecer/lista/aplicar; senha pelo stdin; prioridade = a mais recente;
     só a PSK) + Configurações → Wi-Fi:
@@ -250,7 +250,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
   - Causa 2: link USB físico — `journalctl -k` mostrou "device descriptor read/64, error -71" (EPROTO) já na
     enumeração, antes de qualquer comando. Não era a DRAM nem a bateria (100%), e o procedimento de gravação
     não tinha mudado.
-  - Trocar de porta ajudou; com o cabo único do autor bem encaixado e sem mexer, a gravação passou.
+  - Trocar de porta ajudou; com o cabo único do Alan bem encaixado e sem mexer, a gravação passou.
   - Diagnóstico rápido: `journalctl -k | grep "error -71"`.
 
 ## 29/11 — Atualização do sistema pela rede (A/B) ✅
@@ -275,8 +275,8 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Atualização pela rede:**
   - publica com `16-publica-sistema.sh`: cpio.gz + manifesto com build, SHA256 e kernel exigido;
   - o tablet baixa, confere, grava no volume livre e ativa;
-  - exige bateria > 60% (pedido do autor).
-- **Teste do autor:** atualizar (sistema-a → sistema-b, build 20261128-2042) e reverter: **"Funcionou lindamente"**.
+  - exige bateria > 60% (pedido do Alan).
+- **Teste do Alan:** atualizar (sistema-a → sistema-b, build 20261128-2042) e reverter: **"Funcionou lindamente"**.
 
 ## 29/11 (tarde) — BETA 0.5 em teste: Armazenamento, toque longo, NAS, pendrives
 
@@ -298,7 +298,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - **Senha do NAS não entrava pelo teclado:** foco do X em PointerRoot, então a tecla ia para a janela sob o dedo (o
   próprio svkbd). Correção: `est_foca` nos campos e `teclado` devolvendo o foco à janela ativa (`xdotool`).
   Aprovado.
-- **NAS:** sem a regra no FortiGate, o erro era -115 (EINPROGRESS) no socket. Com a regra criada pelo autor,
+- **NAS:** sem a regra no FortiGate, o erro era -115 (EINPROGRESS) no socket. Com a regra criada pelo Alan,
   conectou. A mensagem de erro dizia "compartilhamento não existe" porque "*2*" casava com o IP → agora é pelo texto.
 - Olho 👁 nas senhas (VPN, Wi-Fi, NAS): aprovado.
 - Pendrive: não testado (falta cabo OTG).
@@ -314,7 +314,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
   Resolvido religando o tablet e reencaixando o cabo; o 14 rodou sozinho, depois do 13, sem refazer o resto. Conferência OK.
 - **Resultado:** `sistema-a` = build 20261129-1925, kernel #3, `/dev/fuse` presente; publicado no NAS para a
   atualização pela rede.
-- **Cortina instável (teste do autor):** o lançador não caiu (o X não registrou erro). Era peso: cada redesenho
+- **Cortina instável (teste do Alan):** o lançador não caiu (o X não registrou erro). Era peso: cada redesenho
   criava 4 processos (`iw` ×2, `amixer`, `pidof`), ~0,5 s no A8; redesenhava a cada movimento do dedo, a cada passo
   da animação, a cada evento do X (o "a cada 5 s" estava fora do ramo do tempo esgotado). O brilho gravava na NAND
   a cada movimento. **Correção (build 20261129-2000):**
@@ -340,7 +340,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
   - Correção do achado anterior: o movimento sobre a barra **chega** (a abertura acontece antes de soltar); o
     "não abre" era esse fechamento imediato. A abertura ao soltar fica como reserva.
 
-## 29/11 (noite) — caderno de testes, 1ª rodada (autor)
+## 29/11 (noite) — caderno de testes, 1ª rodada (Alan)
 - **Aprovados (27):**
   - cortina: A1 a A11;
   - VPN gráfica: B1, B2, B4 (conecta, fecha sozinha, cadeado na barra, desliga), B6 (NAS cai com a VPN, esperado);
@@ -356,15 +356,15 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
     mostra `*` por caractere e aceita ⌫ (testado num pty com o BusyBox: "ab⌫c1" = "ac1").
 - **Conferido por print no tablet (build 20261129-2202):** barra do NetSurf com ← ▾ → ⟳ e ≡ (as setas tinham saído
   invertidas na 1ª versão do gerador: a ponta ficava do lado oposto). VPN e VPN texto atualizadas (1.0-6 e 1.22.1-3).
-- **Apps "do sistema" que não estavam na loja (pedido do autor):**
+- **Apps "do sistema" que não estavam na loja (pedido do Alan):**
   - **Atalho Google:** sobra no `target/` de builds antigos (o Buildroot não apaga) → removido, mais uma proteção no `post-fakeroot`.
   - **Área remota e Cliente SSH:** tinham saído do catálogo (Ponte), mas continuavam instalados e a loja não os mostrava.
-    O autor quer os dois **de volta na loja como alternativas** → receitas restauradas. A Área remota agora fecha o
+    O Alan quer os dois **de volta na loja como alternativas** → receitas restauradas. A Área remota agora fecha o
     teclado antes do `rdesktop` (REV 2).
   - **Mecanismo de apps aposentados:** o 03 gera `loja/retirados.lista` a partir de `receitas-fora/`; o `lojactl
     atualizar` remove dos tablets os apps dessa lista que não estão no catálogo. Testado em área isolada (servidor
     local): remove o aposentado e mantém o resto. Hoje a lista só tem python e ranger (nunca instalados).
-  - **Não era bug:** os apps "sumidos" tinham sido removidos pelo autor durante os testes.
+  - **Não era bug:** os apps "sumidos" tinham sido removidos pelo Alan durante os testes.
 
 ### 02/12/2026 — Caderno de testes, 3ª rodada (build 20261129-2239, atualizado pelo próprio tablet)
 - ✅ C1: ícones do NetSurf (nomes gtk-* em PNG) aparecem.
@@ -374,7 +374,7 @@ Formato: data, quem executou, o que foi feito, resultado e conclusão. Entradas 
 - Pendentes no caderno: Ponte (D2–D5, D7), jogos (F1–F8), emuladores (G1–G10), terminal (H2–H7), pendrive (cabo OTG).
 
 ### 02/12/2026 — Jogos da loja: 6 não abriam (Tyrian ✅)
-Relato do autor: ScummVM, Drascula, Stella, DOOM e Freedoom não abrem; DOSBox abre, mas o teclado cobre o prompt.
+Relato do Alan: ScummVM, Drascula, Stella, DOOM e Freedoom não abrem; DOSBox abre, mas o teclado cobre o prompt.
 Tyrian ok (engasgou um pouco com o tablet em economia de energia).
 - **DOOM/Freedoom:** o `prboom` fica em `/usr/games`, que não está no PATH da sessão (`/sbin:/usr/sbin:/bin:/usr/bin`).
   Correção: receitas com `/usr/games/prboom` (REV 2) e o `unico` acrescenta `/usr/games` ao PATH (vai na próxima imagem).
@@ -389,7 +389,7 @@ Tyrian ok (engasgou um pouco com o tablet em economia de energia).
   SDL 1.2 reconfigurado (`sdl-dirclean`) para ter GLX.
 
 ### 02/12/2026 — Jogos, 2ª rodada
-autor: DOOM, Freedoom 1 e 2 ✅. DOOM: a tela apagou no meio do jogo. ScummVM abre com a lista vazia. Stella abre e fecha.
+Alan: DOOM, Freedoom 1 e 2 ✅. DOOM: a tela apagou no meio do jogo. ScummVM abre com a lista vazia. Stella abre e fecha.
 Drascula não abre. DOSBox: fonte menor, mas o teclado ainda cobre o texto.
 - **Tela apagando nos jogos:** o `controle` faz EVIOCGRAB no touch, e o `standby-tela` deixa de ver os toques.
   Correção: o `standby-tela` grava o pid em `/tmp/standby-tela.pid` e reinicia a contagem com SIGUSR1; o `controle` manda
@@ -409,10 +409,10 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - ✅ **DOOM:** perfeito, a tela não apaga mais (correção do `standby-tela`/SIGUSR1).
 - ✅ **DOSBox:** perfeito (patch `dosbox/0001`, janela redimensionável acima do teclado).
 - ✅ **ScummVM:** abre e funciona; lista só o Drascula (o único jogo ScummVM instalado no tablet).
-- ✅ **Stella:** abre (o autor não relatou falha).
+- ✅ **Stella:** abre (o Alan não relatou falha).
 - ❌ **Drascula:** abre, mas **o toque não interage** e o controle virtual não aparece.
   - **Controle:** os jogos ScummVM (drascula, lure, fotaq, bass) não passam pelo `jogar`, por isso o controle não abre.
-    **Decisão (o autor delegou):** aventura de apontar e clicar **não usa o controle virtual**: o controle prende o touch
+    **Decisão (o Alan delegou):** aventura de apontar e clicar **não usa o controle virtual**: o controle prende o touch
     (EVIOCGRAB) e o jogo precisa do toque como mouse. Continua sem `jogar`.
   - **Causa do toque:** o motor do Drascula (`engines/drascula/drascula.cpp`, `updateEvents`) lê o botão por quadro:
     LBUTTONDOWN → `_leftMouseButton=1`, LBUTTONUP → `0`. No toque o SDL2 entrega o apertar e o soltar no mesmo
@@ -430,14 +430,14 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
     `scummvm-dirclean` + build em `logs/build-0212-toque-scummvm.log`.
   - **Build 20261202-2006 OK (rc=0):** patch aplicado; loja regerada às 20:09 (bib-scummvm, scummvm 2.8.1-4,
     drascula 2.8.1-4, lure/fotaq/bass 2.8.1-3). Imagem do sistema não publicada (sem mudança no sistema).
-    Aguardando o teste do autor (atualizar pela Loja → Drascula).
-- ✅ **Teste do autor (02/12, noite), após atualizar pela Loja:** Drascula perfeito; Flight of the Amazon Queen,
+    Aguardando o teste do Alan (atualizar pela Loja → Drascula).
+- ✅ **Teste do Alan (02/12, noite), após atualizar pela Loja:** Drascula perfeito; Flight of the Amazon Queen,
   Lure of the Temptress e Beneath a Steel Sky ok. O patch `scummvm/0001` resolveu o toque em todas as aventuras.
   **Lição:** jogos/engines que leem o botão por quadro perdem o toque rápido (apertar e soltar no mesmo poll) →
   segurar o "soltar" alguns quadros no backend.
-- ✅ **F8 (desempenho/som dos jogos):** ok, sem som picotado (autor, 02/12).
+- ✅ **F8 (desempenho/som dos jogos):** ok, sem som picotado (Alan, 02/12).
 
-### 02/12/2026 (noite) — ROMs para testar os emuladores (autorização do autor: ler `Jogos` do NAS e copiar por SSH)
+### 02/12/2026 (noite) — ROMs para testar os emuladores (autorização do Alan: ler `Jogos` do NAS e copiar por SSH)
 - Fontes (só leitura) em `//192.168.10.30/Dados/Jogos`: GBA em `4. Consoles/Game Boy Advance/GBA/*/*.zip`; NES, SNES,
   Mega Drive, Master System e Atari no pacote `4. Consoles/PlayStation 2/EMULADORES/SUPER NINTENDO/arcanjo.eb/`
   (pastas NINTENDO, SUPER NINTENDO, MEGA DRIVER, MASTER SYSTEM 01–06, ATARI); PC Engine dentro de
@@ -454,15 +454,15 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   - PC Engine: Bomberman '93, Bonk's Adventure, Blazing Lazers, Soldier Blade, Splatterhouse;
   - Atari 2600 (`/mnt/sd/roms/atari2600`): River Raid, Enduro, Pac-Man, Frogger, Pitfall II;
   - DOS (`/root/DOS` = C:): `KEEN1` (keen1.exe), `PRINCE` (prince.exe), `LEMMINGS` (lemmings.bat / vgalemmi.exe).
-- ❌ **Teste do autor (02/12, ~21h):** RetroArch não abre em nenhum núcleo (GBA, GB, Mega Drive, NES, PC Engine, SNES);
+- ❌ **Teste do Alan (02/12, ~21h):** RetroArch não abre em nenhum núcleo (GBA, GB, Mega Drive, NES, PC Engine, SNES);
   Stella abre, mas não achou a pasta do Atari; **DOSBox parou de abrir** (abria antes). Diagnóstico em andamento.
 - **Causa (02/12, 21h):** bibliotecas faltando. `retroarch` pede `libass.so.9` (não existe na loja); `dosbox` pede
   `libSDL_net-1.2.so.0` (a `bib-sdl_net` existe, mas o DOSBox não a declara: só `bib-sdl`). O configure dos dois
   **detecta sozinho** bibliotecas presentes no staging que o `.mk` não declara → a loja calcula as dependências pelos
   pacotes declarados e não as inclui. O DOSBox funcionava porque a `bib-sdl_net` estava instalada por outro app (DOOM?);
   quando ela saiu, o DOSBox quebrou. O RetroArch provavelmente nunca abriu no tablet.
-  Stella: o autor procurou o Atari em Início/ROMs (a pasta era Dados/roms/atari2600).
-- **Plano (pedido do autor: "não pode mais sumir"; depois ALFA → BETA 0.6):**
+  Stella: o Alan procurou o Atari em Início/ROMs (a pasta era Dados/roms/atari2600).
+- **Plano (pedido do Alan: "não pode mais sumir"; depois ALFA → BETA 0.6):**
   1. RetroArch `--disable-ssa` (legendas de vídeo, inútil aqui); DOSBox sem SDL_net (`ac_cv_header_SDL_net_h=no`, rede IPX);
   2. Stella com `-romdir /root/ROMs/Atari` (mesmo padrão dos outros) e ROMs movidas;
   3. **checagem obrigatória no `loja.py`:** todo ELF de todo app da loja tem cada NEEDED resolvido pelo sistema, pelo
@@ -478,8 +478,8 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - **ALFA 0.9 build 20261202-2117 OK:** "dependências conferidas" sem erros; retroarch/dosbox/mutt sem libass/SDL_net/sqlite;
   `i2cdetect` → busybox na imagem. **Publicada no NAS às 21:20** (`loja/sistema/sistema-20261202-2117.cpio.gz`, mesmo
   kernel #3). Loja: dosbox 0.74-3-4, stella 6.7.1-4, nes/snes/gba/gameboy/megadrive/pcengine 1.19.1-2, mutt 2.2.13-2.
-  Aguardando o autor: atualizar sistema + apps pela rede e testar.
-- **Teste da ALFA 0.9 (autor, 02/12 ~21h40):** ✅ DOSBox abre; ✅ Stella abre em ROMs/Atari e o Enduro roda.
+  Aguardando o Alan: atualizar sistema + apps pela rede e testar.
+- **Teste da ALFA 0.9 (Alan, 02/12 ~21h40):** ✅ DOSBox abre; ✅ Stella abre em ROMs/Atari e o Enduro roda.
   ❌ RetroArch continua sem abrir (GBA, GB/GBC, Mega Drive, NES, PC Engine, SNES). ❌ DOS: difícil achar o executável;
   `keen1.exe` mostrou caracteres estranhos e não abriu. Pedido: facilitar a execução dos jogos de DOS.
 - **Causa do RetroArch (2 problemas):** (1) os apps rodam `retroarch -L núcleo` sem jogo → "Libretro core requires content,
@@ -489,7 +489,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   + `--menu` nos 6 apps.
 - **DOS (diagnóstico com `captura` pelo SSH):** Prince of Persia ✅ roda. **Keen 1** (`keen1.exe`, LZEXE) imprime lixo e
   volta ao prompt também com `core=normal` e `loadfix` → arquivo da coleção corrompido; trocado pelo **Keen 4** ✅ (roda).
-- **Lançador de jogos de DOS (pedido do autor: "facilitar a execução"):** o app DOSBox abre `dos-jogos` = painel de toque
+- **Lançador de jogos de DOS (pedido do Alan: "facilitar a execução"):** o app DOSBox abre `dos-jogos` = painel de toque
   com um botão por pasta de Início/DOS + "Prompt do DOS". `dos-roda PASTA` abre o jogo direto (conf `dosbox-jogo.conf`,
   800x450, sai do DOSBox ao fechar o jogo). `jogo.ini` na pasta: NOME, DESCRICAO, EXE, MODO (controle | mouse | teclado);
   sem ele, `dos-acha-exe` adivinha. MODO=controle → `jogar` com `CONTROLE_PERFIL=<pasta>/controle.conf`.
@@ -497,17 +497,17 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   No tablet: jogo.ini/controle.conf de KEEN4 (✕ Ctrl, ○ Alt, □ espaço), PRINCE (✕ Shift, ○ cima), LEMMINGS (mouse, `lemvga.com /v`).
   É a base dos "jogos de DOS como apps" (`docs/08`): a receita de um jogo = pasta + jogo.ini + controle.conf.
 - **Build ALFA 0.9 (2ª):** retroarch 0001 + `--menu` (REV 3 nos 6 apps), dosbox REV 5 (lançador), painel/controle/jogar.
-- **2ª rodada OK:** build 20261202-2153, patch retroarch/0001 aplicado, dependências conferidas, **publicado** (22h). Loja: emuladores 1.19.1-3, dosbox 0.74-3-5 (com dos-jogos/dos-roda). Aguardando teste do autor.
+- **2ª rodada OK:** build 20261202-2153, patch retroarch/0001 aplicado, dependências conferidas, **publicado** (22h). Loja: emuladores 1.19.1-3, dosbox 0.74-3-5 (com dos-jogos/dos-roda). Aguardando teste do Alan.
 
 ### 03/12/2026 — build 20261202-2153 instalado pela rede: tablet não ligou
 
-- autor: "ele atualizou mas não ligou mais". Sem ping/SSH (192.168.23.69) e sem /dev/ttyACM0 no notebook.
+- Alan: "ele atualizou mas não ligou mais". Sem ping/SSH (192.168.23.69) e sem /dev/ttyACM0 no notebook.
 - Imagem publicada conferida no notebook (`loja/sistema/sistema-20261202-2153.cpio.gz`, SHA ok): `sbin/init`→busybox,
   inittab, libc, applets i2c no BusyBox (relink do post-fakeroot correto); `/etc/init.d` igual ao da BETA 0.5.
   Única lib faltando na imagem toda: GTK2 do `config-wifi` (antigo, já era assim na BETA 0.5 → não é a causa).
 - Kernel sem `panic=` na cmdline → um pânico fica parado na tela (não reinicia sozinho). Volta automática do seletor
   só age a cada boot: 3 boots sem confirmar → o 4º volta para a versão anterior.
-- Próximo: autor liga o cabo USB e força desligar/ligar; coletor grava o console em `logs/boot-falho-2153-*.log`.
+- Próximo: Alan liga o cabo USB e força desligar/ligar; coletor grava o console em `logs/boot-falho-2153-*.log`.
 - Lição pendente: pôr `panic=10` na cmdline (pânico reinicia e a volta automática anda sozinha) e watchdog.
 - **07:36 — voltou:** depois de forçar desligar/ligar, subiu na versão NOVA (`20261202-2153`, sistema-a), `pendente`
   apagado (boot confirmado). Conclusão: a imagem está boa; o travamento foi no reinício logo após a gravação
@@ -517,7 +517,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 03/12/2026 (manhã) — emuladores RetroArch não abriam pelo ícone: Exec cortado em 256 bytes
 
-- autor: "emulador NES não funciona, nem abriu". Pelo SSH o mesmo comando abria normal (menu RGUI + controle
+- Alan: "emulador NES não funciona, nem abriu". Pelo SSH o mesmo comando abria normal (menu RGUI + controle
   virtual, captura conferida). Obs.: o `timeout` do BusyBox devolve 0 ao matar → parecia "saiu sozinho" (engano meu).
 - **Causa** (`/tmp/lancador.log`: `sh: syntax error: unterminated quoted string`): lançador e menu iniciar guardam o
   Exec em `cmd[256]` (Arquivos/"Abrir com" em 200). Com `--menu` + pastas extras (rodada 2) o Exec dos 6 emuladores
@@ -530,7 +530,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 03/12/2026 08h — emuladores abriam no menu sem núcleo; "painel" faltando (DOSBox também)
 
-- autor: "abriu, mas não com o core carregado, todos os atalhos abriram no mesmo menu". Sem os `.info` dos núcleos o
+- Alan: "abriu, mas não com o core carregado, todos os atalhos abriram no mesmo menu". Sem os `.info` dos núcleos o
   RGUI não associa ROM→núcleo, e o `-L` sem jogo não fica carregado. Pelo SSH, `retroarch -L fceumm ROM` abre direto
   no jogo (Super Mario Bros. 3, captura conferida).
 - **Mudança:** `retroarch-sistema PASTA NUCLEO CFG` virou **lista de jogos em toque** (painel `/tmp/roms-<cfg>.painel`,
@@ -543,25 +543,25 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - **`loja.py verificar` ampliado:** comando em posição de comando no Exec ou em script de shell **nosso** (pacotes de
   `buildroot-ext/package` + `raiz` da receita) que só existe num pacote da loja tem de estar no PACOTE. Provado: tirar o
   `painel` do dosbox barra o build. (Scripts de terceiros/perl/python ficam fora: falso positivo.)
-- **03/12 (autor): "O DosBox funcionou"** com a Loja do build 08h12 (dosbox 0.74-3-6 + bib-painel): lista Jogos de DOS ok.
+- **03/12 (Alan): "O DosBox funcionou"** com a Loja do build 08h12 (dosbox 0.74-3-6 + bib-painel): lista Jogos de DOS ok.
   Aguardando os emuladores (lista de ROMs) e o detalhe de cada jogo (G11–G13).
-- **03/12 (autor): "Todos os emuladores abriram dessa vez. O som não está perfeito mas vamos deixar assim."** G1–G7 ✅
+- **03/12 (Alan): "Todos os emuladores abriram dessa vez. O som não está perfeito mas vamos deixar assim."** G1–G7 ✅
   (NES, SNES, GB/GBC, GBA, Mega Drive, PC Engine pela lista de jogos). Som com falhas: aceito; melhoria futura em docs/08.
 - **09:18 — publicado o sistema `20261203-0819`** (ALFA 0.9, candidata à BETA 0.6): lançador/menu/Arquivos com comando 1024.
-  Decisão do autor: esta imagem vira a BETA 0.6 após teste rápido (boot, lançador, 1 emulador, DOSBox).
+  Decisão do Alan: esta imagem vira a BETA 0.6 após teste rápido (boot, lançador, 1 emulador, DOSBox).
 
 ### 06/12/2026 — após atualizar para `20261203-0819`: "o tablet não está mais querendo ligar"
 - Sem ping e sem USB no notebook. Coletor de console + mudanças no USB em `logs/boot-falho-0819-*.log`.
 - Hipóteses: (1) mesmo travamento no reboot pós-gravação de 03/12 (resolvido com Power 10 s); (2) bateria esgotada
   (dias travado com tela ligada); (3) imagem nova não sobe → seletor volta para a 2153 após 3 boots sem confirmar.
-- autor: o problema parece ser **a bateria não carregar** (sem relação com a versão). Conferido: DTS herda a config padrão do
-  AXP209 (Q8), nenhum script nosso mexe no carregador; em 03/12 08h a barra mostrava 70% carregando. Pedido do autor:
+- Alan: o problema parece ser **a bateria não carregar** (sem relação com a versão). Conferido: DTS herda a config padrão do
+  AXP209 (Q8), nenhum script nosso mexe no carregador; em 03/12 08h a barra mostrava 70% carregando. Pedido do Alan:
   indicador de carregamento com a bateria zerada → `docs/08` (modo carga + desligamento com bateria crítica).
-- autor (06/12): o tablet não tem LED. Vai abrir e carregar a bateria direto com a fonte de bancada (não carrega pelo tablet).
+- Alan (06/12): o tablet não tem LED. Vai abrir e carregar a bateria direto com a fonte de bancada (não carrega pelo tablet).
   Anotar: tensão da bateria em vazio antes, corrente aceita, e se depois o tablet passa a carregar sozinho (separa bateria
   esgotada/proteção desarmada de defeito no circuito de carga: AXP209, conector, cabo).
 
-### 06/12/2026 (noite) — energia vira prioridade (autor): pacote `carga`
+### 06/12/2026 (noite) — energia vira prioridade (Alan): pacote `carga`
 - **`modo-carga`** (C + cairo no `/dev/fb0`, `S03carga`, antes do X): AXP209 REG00 bit0 = ligado por ACIN/VBUS e
   REG04 (data buffer) ≠ 0xA5 → tela "Carregando · N%" (raio, animação, tensão/corrente), CPU em powersave, console
   oculto (KD_GRAPHICS, printk 1). Tela apaga em 20 s; Power curto acende; Power segurado 1,5 s → boot normal; carregador
@@ -577,24 +577,24 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - Obs.: no 1º reinício depois de instalar esta imagem a marca ainda não existe; se o último boot a frio foi pelo
   carregador, pode aparecer a tela de carga: segurar o Power.
 - **Build `20261206-2142` ok** (pacote carga na imagem; verificador ok). **Não publicado**: muda o boot (S03 segura o boot,
-  watchdog). Publicar só com o tablet de volta e o autor presente para o teste E1–E6 (no NAS segue o sistema `20261203-0819`).
-- **Bateria (autor, 06/12):** **2400 mAh**; medida em vazio com o tablet "morto": **3,5 V**. Li-ion a 3,5 V em repouso ≈ 5–10%
+  watchdog). Publicar só com o tablet de volta e o Alan presente para o teste E1–E6 (no NAS segue o sistema `20261203-0819`).
+- **Bateria (Alan, 06/12):** **2400 mAh**; medida em vazio com o tablet "morto": **3,5 V**. Li-ion a 3,5 V em repouso ≈ 5–10%
   → NÃO estava em descarga profunda; o AXP209 deveria ligar/carregar com isso (desliga em V_off ≈ 2,9 V). Suspeitas para o
   "não liga e não carrega": AXP209 travado num estado de erro (desconectar a bateria zera o AXP), carregador/cabo/conector.
   Teste útil: reconectar a bateria e tentar o carregador do tablet antes de concluir defeito.
 - Guarda-bateria agora grava a curva em `/root/.estacao/bateria.csv` a cada 5 min (data;status;%AXP;µV;µA;tomada).
-- O autor autorizou publicar o sistema com o pacote carga; teste no dia seguinte (07/12).
-- **07/12 12:19 — publicado o sistema `20261207-1215`** (pacote carga + curva da bateria). Substitui o 0819 no NAS. Teste E1–E6 com o autor.
+- O Alan autorizou publicar o sistema com o pacote carga; teste no dia seguinte (07/12).
+- **07/12 12:19 — publicado o sistema `20261207-1215`** (pacote carga + curva da bateria). Substitui o 0819 no NAS. Teste E1–E6 com o Alan.
 
 ### 07/12/2026 — placa não liga mais (nem FEL)
-- autor: "o tablet morreu", não liga, não entra em FEL; bateria testada e boa. Vai procurar outra placa compatível.
+- Alan: "o tablet morreu", não liga, não entra em FEL; bateria testada e boa. Vai procurar outra placa compatível.
 - Observação: a ROM de boot (BROM) do A13 tenta o SD antes da NAND e cai no FEL sem depender de nada gravado na NAND →
   se nem a "chave de FEL" no SD funciona, o problema é de hardware (alimentação, clock, SoC), não do sistema.
 - Roteiro de diagnóstico sugerido: consumo na fonte de bancada ao apertar Power; tensões do AXP209 (LDO1/IPSOUT/DCDC2/
   DCDC3/LDO2); curto/aquecimento; cristal de 24 MHz; UART1 (ttyS1) se houver pads; PWRON direto no GND.
 - O que não se perde: tudo do projeto está no NAS (releases/beta-0.5, build atual, loja, scripts 13/14/15 para instalar
   numa placa nova). Placa substituta: A13 "Q8" com LCD RGB 800x480, touch GSL1680 e AXP209 (DTS próprio pode precisar de ajuste).
-- **18:10 — chave de FEL gravada no SD** pelo autor (`/dev/sdb`, setor 16, sha256 conferido 19db8994…). Tablet não entrou em FEL,
+- **18:10 — chave de FEL gravada no SD** pelo Alan (`/dev/sdb`, setor 16, sha256 conferido 19db8994…). Tablet não entrou em FEL,
   MAS o notebook registrou às 18:11, na mesma porta usb 1-2 do tablet, ~2 s de tentativas de conexão full-speed com
   `error -71` (descriptor read / not accepting address) e depois nada. Alguém puxou o D+ → a placa chegou a ligar (BROM?).
   Hipóteses: (a) conector micro-USB do tablet danificado (explicaria também o "não carrega"); (b) cabo/porta; (c) placa liga e
@@ -604,19 +604,19 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   2 tentativas) e o dispositivo some. Cabo descartado. A placa puxa o D+ por ~1 s e para: ou conector micro-USB com mau
   contato nas linhas de dados, ou a placa liga e cai (alimentação). Próximo teste decisivo: corrente na fonte de bancada.
   Depois mais rajadas iguais às 18:28:26 e 18:28:36–38 (todas full-speed, -71, sem enumerar): a placa reage a cada tentativa.
-- **19:08 — RESOLVIDO: o autor trocou o conector de carga (micro-USB)** → entrou em FEL pela chave do SD (`1f3a:efe8`;
+- **19:08 — RESOLVIDO: o Alan trocou o conector de carga (micro-USB)** → entrou em FEL pela chave do SD (`1f3a:efe8`;
   `sunxi-fel version`: A13 soc=1625, SID 16254288:504e5431:33303030:0c01aace). **Causa da "morte": conector de carga com
   defeito** (não carregava → bateria descarregou; dados USB falhando = `error -71` em rajadas). Placa, NAND e sistema ok.
   Próximo: tirar o SD (chave de FEL), ligar pela NAND, conferir que carrega, atualizar para `20261207-1215` e testar E1–E6.
 - **19:21 — boot pela RAM (FEL, `semcarga`)** com a imagem 1215: X e matchbox ok; SSH ok. **Carregando pelo conector novo:**
   85%, 4,13 V, 569 mA, VBUS 4,61 V. Tela apagada era o standby (30 s sem toque). `modo-carga --estado`: REG00=0x3c, REG04=0xa5.
-- **19:26 — `scripts/13` (autorizado pelo autor):** sistema-a = `20261207-1215` (com modo-carga), sistema-b = `20261203-0819`
+- **19:26 — `scripts/13` (autorizado pelo Alan):** sistema-a = `20261207-1215` (com modo-carga), sistema-b = `20261203-0819`
   (instalado pela rede em 03/12 09:30, reserva), ativo=a, dados intactos. Kernel/boot inalterados (sem `14`).
   Próximo: tirar o SD (chave de FEL), ligar pela NAND, testes E1–E6 e teste rápido → BETA 0.6.
 - **19:30 — boot pela NAND sem SD: nada** (nem FEL, nem Gadget Serial no USB; tela apagada). Placa liga (FEL com chave ok,
   sistema 1215 rodou pela RAM). → trava ANTES do Linux (SPL/U-Boot/kernel da NAND, não tocados pelo 13). Pode ser a mesma
   causa do reboot travado de 03/12 e do "não liga" após instalar a 0819 (03/12 09:30) — o conector era um 2º defeito?
-  Teste: `RAIZ=nand scripts/04` (SPL/U-Boot/kernel pelo FEL, raiz na NAND), sem gravar. Se subir → regravar boot (14) com o autor.
+  Teste: `RAIZ=nand scripts/04` (SPL/U-Boot/kernel pelo FEL, raiz na NAND), sem gravar. Se subir → regravar boot (14) com o Alan.
 - **19:32 — `RAIZ=nand scripts/04`: SUBIU** (seletor → sistema-a, 1215, interface no ar). Sistema na NAND bom → o defeito
   está no boot da NAND (SPL/U-Boot/kernel/DTB, área 0–32 MiB, fora do UBI, gravada em 28–29/11; kernel na NAND = #3, o mesmo
   do build). Hipótese: dados degradados na área de boot (falhas cada vez mais frequentes desde 03/12).
@@ -631,16 +631,16 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
     travado de 03/12 (erro ainda corrigível às vezes) e a piora até falhar sempre. O conector de carga foi um 2º defeito.
   - Regravar (14) resolve agora, mas vai degradar de novo → precisa de solução durável (cópia redundante do U-Boot e do kernel,
     `CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND`; boot em modo SLC; ou "refresh" periódico da área de boot).
-- **19:40 — `scripts/14` (autorizado pelo autor): área de boot regravada** (erase 0–32 MiB; SPL 2 cópias, U-Boot, kernel #3,
+- **19:40 — `scripts/14` (autorizado pelo Alan): área de boot regravada** (erase 0–32 MiB; SPL 2 cópias, U-Boot, kernel #3,
   DTB) e conferida: U-Boot 565248, kernel 6275072, DTB 24576 bytes iguais. Próximo: tirar o SD, ligar pela NAND.
   Pendente prioritário: proteção da área de boot (cópia redundante + verificação/refresco periódico) antes da versão estável.
 - **19:42 — boot pela NAND OK** (sem SD): 1215 no sistema-a, watchdog e guarda-bateria rodando, carregando 88%.
   `modo-carga --estado`: REG00=0x3c (boot pelo Power), REG04=0xa5 → boot normal. **E4 ✅.**
-- **E1 ✅ (autor, 07/12): tela de carregamento funcionou** (Desligar → reconectar o carregador → liga sozinho e mostra a bateria). Confirma que o AXP209 liga a placa ao plugar.
-- **E2 ✅ (autor, 07/12):** Power segurado na tela de carga → sistema sobe.
-- **E3 ✅ (autor, 07/12):** tirar o carregador na tela de carga → desliga.
-- **E5 ✅ (07/12):** cópia da guarda em /tmp com bateria falsa: 5% → aviso (autor viu e fechou); 3% em 2 leituras → aviso
-  "Bateria esgotada" (autor viu) + desligar (simulado no log).
+- **E1 ✅ (Alan, 07/12): tela de carregamento funcionou** (Desligar → reconectar o carregador → liga sozinho e mostra a bateria). Confirma que o AXP209 liga a placa ao plugar.
+- **E2 ✅ (Alan, 07/12):** Power segurado na tela de carga → sistema sobe.
+- **E3 ✅ (Alan, 07/12):** tirar o carregador na tela de carga → desliga.
+- **E5 ✅ (07/12):** cópia da guarda em /tmp com bateria falsa: 5% → aviso (Alan viu e fechou); 3% em 2 leituras → aviso
+  "Bateria esgotada" (Alan viu) + desligar (simulado no log).
 - **E6 ✅ (07/12):** `echo c > /proc/sysrq-trigger` às 19:49:40 → watchdog reiniciou; kernel de pé às ~19:50:02 (~22 s),
   boot pela NAND regravada, sistema-a. **Energia E1–E6 todos aprovados.**
 
@@ -654,7 +654,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - **Etapa 1 feita: `vigia-boot`** (pacote carga, `S99vigia`, 20 s após o boot): nanddump de uboot (1 MiB) e kernel (6 MiB),
   pior página e falhas → `/root/.estacao/vigia-boot.log`; aviso "Manutenção do boot" se pior ≥ 34/40 ou falha. 2 s.
   (Limite 24 descartado: a página fraca já sai com 27–30.)
-- Etapa 2 (com o autor): U-Boot reserva (`CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND`, o SPL já tenta a 2ª cópia) e DTB reserva
+- Etapa 2 (com o Alan): U-Boot reserva (`CONFIG_SYS_NAND_U_BOOT_OFFS_REDUND`, o SPL já tenta a 2ª cópia) e DTB reserva
   (`nand read ... || nand read ...` no bootcmd). Etapa 3: randomizador/refresco — testar antes num bloco livre.
 - **Experimento (blocos livres 1 e 3 da partição `spl`, mtd0; a uboot/kernel são somente leitura no Linux):**
   - controle (U-Boot gravado pelo Linux, sem embaralhar): pior página **25** em +0x88000;
@@ -678,10 +678,10 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - **20:47 — atualização pela rede para `20261207-2029` ✅:** gravada em sistema-b, reinício limpo (11 s até o kernel
   no USB), seletor → sistema-b, "boot confirmado" aos 33 s (pendente apagado). vigia-boot às 20:49: uboot pior 4/40,
   kernel 3/40, 0 falhas. Watchdog, guarda-bateria e lançador rodando. sistema-a = 1215 (reserva).
-  Falta para a BETA 0.6: teste rápido do autor.
+  Falta para a BETA 0.6: teste rápido do Alan.
 
 ### 07/12/2026 (noite) — 🏷️ BETA 0.6 congelada
-- autor: "teste rápido ok, pode congelar a BETA 0.6". `releases/beta-0.6/` (build `20261207-2029`, kernel #3), no formato
+- Alan: "teste rápido ok, pode congelar a BETA 0.6". `releases/beta-0.6/` (build `20261207-2029`, kernel #3), no formato
   da 0.5: linux/, seletor/, uboot/ (iguais), config/, scripts/ (14 com blocos cheios e CONFERE), loja/, BUILD, LEIA-ME.md,
   SHA256SUMS (44 arquivos, conferido). O `/etc/estacao-versao` da imagem ainda diz "candidata à BETA 0.6" (congelada sem
   recompilar). Próximo rumo à 1.0: alguns dias de uso acompanhando o vigia-boot.log e a curva da bateria; testes de apps
@@ -697,7 +697,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   Os 1422 s de uptime caem em ≈ 21:33:00, ou seja, o Wi-Fi parou de responder **no momento em que o teste acabou**
   (botão Início → `killall stress-ng x11perf`). Bateria nessa hora: 3,91 V, −574 mA (`bateria.csv`), longe do limite.
 - O watchdog não reiniciou o tablet (o kernel continuava vivo; só o dispositivo USB parou). Sem Wi-Fi não há SSH,
-  NAS nem atualização. O autor reiniciou (boot 096, 21:41) e tudo voltou.
+  NAS nem atualização. O Alan reiniciou (boot 096, 21:41) e tudo voltou.
 - **Não se repetiu** em mais duas rodadas no boot 096 (21:43–22:04, 1299 s; e 22:53 em diante). A área de boot
   segue saudável (vigia: 3–4/40).
 - **Achados paralelos na mesma sessão:**
@@ -713,9 +713,9 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ## 2026-12-07 23:55 — Chave de FEL apagada do SD; Wi-Fi isolado (vigia-wifi) e interface que volta sozinha
 - **SD:** a chave de FEL (`fel-sdboot.sunxi`, setores 16–31, SHA256 conferido) ainda estava no cartão do tablet.
-  Apagada pelo próprio tablet (`dd if=/dev/zero of=/dev/mmcblk0 bs=512 seek=16 count=16`, autorizado pelo autor);
+  Apagada pelo próprio tablet (`dd if=/dev/zero of=/dev/mmcblk0 bs=512 seek=16 count=16`, autorizado pelo Alan);
   conferido: setores zerados, MBR (`55 aa`) intacto, partição 1 começa no setor 2048.
-- **Pedido do autor:** a próxima falha do Wi-Fi não pode derrubar a interface; o Wi-Fi isolado em segundo plano; reiniciar
+- **Pedido do Alan:** a próxima falha do Wi-Fi não pode derrubar a interface; o Wi-Fi isolado em segundo plano; reiniciar
   só o módulo, sem comprometer o resto.
 - **Achado no código:** a barra do lançador (`wifi_sinal`, a cada atualização), as Configurações e o Sobre chamavam
   `iw dev wlan0 link` com `popen`. Com o módulo travado, o `iw` fica preso no kernel (estado D) e quem lê o pipe fica
@@ -739,10 +739,10 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
     travamento total; tarefa presa no Wi-Fi é com o vigia.
 - **A testar no tablet:** `vigia-wifi --reinicia` (reinício forçado com o Wi-Fi bom: a conexão SSH cai e volta) e,
   se possível, reproduzir a falha real (estresse ligado e encerrado algumas vezes).
-- **00:01 (08/12):** build `20261207-2357` publicado pela rede (kernel #3, loja verificada). Aguardando o autor atualizar.
+- **00:01 (08/12):** build `20261207-2357` publicado pela rede (kernel #3, loja verificada). Aguardando o Alan atualizar.
 
 ## 2026-12-08 05:40 — Tela preta sem ícones (imagem 2029, sem atualizar): o lançador sumiu no boot
-- autor: liga, carrega o sistema, mas fica numa tela sem ícones (boots 097 às 00:13 e 098 às 00:17). Ele **não** tinha
+- Alan: liga, carrega o sistema, mas fica numa tela sem ícones (boots 097 às 00:13 e 098 às 00:17). Ele **não** tinha
   atualizado (imagem `20261207-2029`).
 - Por SSH: X, xinit e Matchbox vivos; area-transf/toque-longo/teclas vivos; **`lancador` ausente**, `/tmp/lancador.log`
   vazio, nada no dmesg (sem segfault/OOM). Rodado na mão funciona; aguentou 2 `SIGHUP` (o sinal da loja). Deixei-o
@@ -792,7 +792,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 — Loja 3.0: "Atualizar tudo" e visual novo
 
-- Pedido do autor: um botão para atualizar de uma vez todos os apps pendentes e uma repaginada no visual da loja.
+- Pedido do Alan: um botão para atualizar de uma vez todos os apps pendentes e uma repaginada no visual da loja.
 - **`lojactl atualizar-todos`** (novo): confere o catálogo e instala todos os pendentes, um por vez. Mostra o progresso
   em linhas `[i/n] Nome`. Se um app falha, os outros seguem. O resumo fica na última linha (`OK: N app(s) atualizado(s)`
   ou `ERRO: x de n...; falhou: ...`). Usa a mesma trava das outras operações (o `auto` do S06loja pula enquanto roda).
@@ -820,7 +820,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 (tarde) — CPU em repouso (~8–10%) e repaginada geral (lançador, menu, Configurações)
 
-- A **Loja 3.0 foi aprovada** pelo autor ("ficou perfeita, vamos manter como está").
+- A **Loja 3.0 foi aprovada** pelo Alan ("ficou perfeita, vamos manter como está").
 - **Medição da CPU em repouso** (build 0829, SSH, 30 s): ~250 ticks ocupados de ~2960, ou seja, 8,4%
   (usr 26, nice 29, sys 185, softirq 8).
   - **Processos curtos:** 162 nasceram em 30 s (~5,4/s), quase todos do `vigia-wifi`:
@@ -889,7 +889,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 — App Calendário (loja) + relógio do lançador abre o calendário
 
-- Pedido do autor: calendário instalado pela loja; tocar no relógio da tela inicial abre o app.
+- Pedido do Alan: calendário instalado pela loja; tocar no relógio da tela inicial abre o app.
 - **`package/calendario`** (C + cairo, `estacao.h`, visual da Loja 3.0) + receita `loja/receitas/calendario.receita`
   (Escritório, ícone `calendario/icone.png` gerado com pycairo):
   - **mês em grade** (domingo a sábado); hoje em círculo azul, dia escolhido com contorno;
@@ -909,7 +909,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 — App Relógio (loja): alarmes, cronômetro, temporizador + integração com Calendário e tela inicial
 
-- Pedido do autor: app de alarme "completinho", com cronômetro, na loja, ligado ao relógio da tela e integrado ao Calendário.
+- Pedido do Alan: app de alarme "completinho", com cronômetro, na loja, ligado ao relógio da tela e integrado ao Calendário.
 - **`package/relogio`** (C + cairo, `estacao.h`, visual da Loja 3.0), receita `relogio.receita` (Utilitários, ícone pycairo),
   instala `relogio`, `despertador` e `/usr/share/estacao/alarme.wav` (bipes gerados em Python):
   - **Alarmes:** hora (−/+ 1 h, −/+ 5 min, ±1 min), dias da semana (atalhos Seg a Sex / Todos / Uma vez), nome,
@@ -940,7 +940,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 — 🏷️ BETA 0.7 congelada (build 20261208-1053)
 
-- autor: "A princípio tudo perfeito, vamos fechar uma versão estável."
+- Alan: "A princípio tudo perfeito, vamos fechar uma versão estável."
 - SSH antes de congelar (25 min ligado): CPU em repouso **3%**, **28 forks/30 s**, 62 MB usados; `despertador`, `standby-tela`
   (com `/tmp/standby-tela.acende`) e lançador rodando; sem core neste build. `vigia-wifi` reiniciou o módulo às 10:38 (ok).
 - Core `loja.sig6` de 10:17: `_XAllocID` → assert do Xlib ao perder a conexão com o X — o tablet reiniciava para
@@ -949,7 +949,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 — Pós-BETA 0.7: nome Brisa, jogos (lote 1), Controle 3.0, Arquivos 2.0 (em build)
 
-- **Nome:** sistema **Brisa**; programas "Brisa + função", repositório `brisa-<função>` (autor). Tabela em `docs/14`.
+- **Nome:** sistema **Brisa**; programas "Brisa + função", repositório `brisa-<função>` (Alan). Tabela em `docs/14`.
   `/etc/estacao-versao` passa a "Brisa 0.8 beta (vertente leve)"; nomes internos (`estacao.h`, `estacao.conf`) ficam.
 - **Jogos, lote 1** (dados baixados e conferidos; licenças shareware/freeware permitem distribuir de graça):
   - **Quake** (núcleo `libretro-tyrquake` + `quake-shareware`: PAK0.PAK md5 5906e599…, shareware 1.06);
@@ -984,19 +984,19 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 - **Correção no `03`:** recompila sempre só os pacotes `SITE_METHOD = local`; os baixados só quando algo na pasta do pacote
   mudou desde a instalação; antes do `dirclean` apaga do target os arquivos do `.files-list.txt`. Limpeza única do target e
   REV+1 das 5 receitas para os tablets reinstalarem.
-- **Teste do autor (build 1452):**
+- **Teste do Alan (build 1452):**
   - **Brogue:** tela minúscula, ilegível. A grade é fixa (100×34 células) e em 800 px cada célula fica com ~8 px:
     não serve para esta tela. Receita movida para `receitas-fora` (o lojactl remove dos tablets).
   - **XMoto:** "abriu e fechou, sem ícone". O atalho sem ícone era o `xmoto.desktop` do próprio jogo, vazado do build 1426
     para a imagem (removido; hook `*_SEM_ATALHO` no xmoto e no openttd). O crash (core 15:56, SIGSEGV fora de qualquer lib)
     não se repetiu: pelo SSH, direto e via `jogar`, o jogo abriu e rodou (GL "Mali400 (Mesa)", sem VBO/FBO/shaders); só
     cai ao ser encerrado (SIGSEGV no `UserUnload`, benigno). A acompanhar.
-  - **Extreme Tux Racer 0.8.4:** tela piscando e corrompida, **travou o tablet** (autor desligou). Sem rastro nos logs
+  - **Extreme Tux Racer 0.8.4:** tela piscando e corrompida, **travou o tablet** (Alan desligou). Sem rastro nos logs
     (o boot-*.log só cobre a inicialização). Trocado pela **0.6.0** (SDL 1.2, sem SFML/OpenAL), com opções leves e
     um vigia no `jogo-etr` que mata o jogo se a MemAvailable cair abaixo de 40 MB (registro em `/tmp/jogo-etr.log`).
     Se travar de novo com memória sobrando, a causa é o driver lima e o jogo sai da loja.
-- **OpenTTD (autor, 08/12 16:3x): OK, funcionando.** Aviso "nenhuma GPU compatível" (pede OpenGL 3.2) é benigno; o `jogo-openttd` (REV 3) passa a gravar `videodriver = sdl`, `video_hw_accel = false` e `participate_survey = 1` (sem a pergunta da pesquisa).
-- **XMoto, tela preta (autor, 08/12):** novo core (SIGSEGV) logo depois de o Wi-Fi travar (vigia em laço de reinício,
+- **OpenTTD (Alan, 08/12 16:3x): OK, funcionando.** Aviso "nenhuma GPU compatível" (pede OpenGL 3.2) é benigno; o `jogo-openttd` (REV 3) passa a gravar `videodriver = sdl`, `video_hw_accel = false` e `participate_survey = 1` (sem a pergunta da pesquisa).
+- **XMoto, tela preta (Alan, 08/12):** novo core (SIGSEGV) logo depois de o Wi-Fi travar (vigia em laço de reinício,
   `-110` do mt7601u); o OpenTTD aberto ficou em **estado D** (preso no kernel: rede com o Wi-Fi travado). Diagnóstico pelo
   console USB (`scripts/uconsole.py /dev/ttyACM0`), já que o SSH caiu. Causa provável da tela preta: o XMoto desenha com
   OpenGL antigo (`glBegin`, sem VBO/FBO), que o lima mostra errado (mesma família do Tux Racer 0.8.4). Correção: compilar
@@ -1008,7 +1008,7 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
 
 ### 08/12 (noite) — Preparação para trocar o Wi-Fi por RTL8188EUS
 
-- O autor vai trocar o módulo MT7601UN (travamentos `-110` frequentes) por um **RTL8188EUS** (Wi-Fi só, sem Bluetooth).
+- O Alan vai trocar o módulo MT7601UN (travamentos `-110` frequentes) por um **RTL8188EUS** (Wi-Fi só, sem Bluetooth).
 - No kernel 6.12 o 8188EU está no `rtl8xxxu` **fora** do `RTL8XXXU_UNTESTED` (IDs 0bda:8179/0179). Mudanças:
   - `linux.fragment`: `CONFIG_WLAN_VENDOR_REALTEK=y`, `CONFIG_RTL8XXXU=m` (o `CONFIG_MT7601U=m` continua: imagem serve às duas placas);
   - defconfig: `BR2_PACKAGE_LINUX_FIRMWARE_RTL_81XX=y` (`rtlwifi/rtl8188eufw.bin`);
@@ -1018,19 +1018,19 @@ Obs.: o notebook desligou por falta de energia entre 18:14 e 19:31; nada se perd
   módulo (`=m`) com o cfg80211/mac80211 já em módulo não muda o kernel principal, só acrescenta o `rtl8xxxu.ko`. Logo,
   atualização normal pela rede. O firmware só entrou depois de `linux-firmware-dirclean` (opção nova do pacote).
 - Publicado no build **20261208-2046** (kernel #3 igual, zImage idêntico; `rtl8xxxu.ko` + `rtlwifi/rtl8188eufw.bin` na imagem). Inclui também SDL2 com OpenGL (XMoto), Tux Racer 0.6 e OpenTTD REV 3.
-- **Troca feita pelo autor (08/12, 21h):** o tablet (ainda no build 1828, sem o `rtl8xxxu`) enxerga o módulo novo na USB:
+- **Troca feita pelo Alan (08/12, 21h):** o tablet (ainda no build 1828, sem o `rtl8xxxu`) enxerga o módulo novo na USB:
   `0bda:0179` "802.11n NIC" (RTL8188EUS/ETV, na tabela do `rtl8xxxu`), sem `wlan0`. Sem Wi-Fi → atualização pelo cabo (`15`).
 - **MAC:** a reserva DHCP (192.168.23.69) e as regras do FortiGate estão no MAC do módulo antigo (`02:00:00:00:00:01`).
   O `wifi-sobe` agora aplica o MAC de `/mnt/sd/wifi-mac`, se existir (gravado pelo console com o MAC antigo).
 - O auto mode do Claude Code barrou encadear o `15` (grava a NAND) depois do build sem supervisão: o `15` roda só com o
-  autor acompanhando.
+  Alan acompanhando.
 - **Wi-Fi novo funcionando (08/12, 21:47):** a 1ª tentativa do `15` parou na cópia do sistema (sinal −91 dBm a 1 Mbit/s:
   **antena não soldada**). Com a antena: −63/−67 dBm, TX 39 Mbit/s MCS 4, ping 0% de perda. `15` com `DESDE=3` concluiu:
   build **20261208-2114** em `ubi0:sistema-a`, boot autônomo pela NAND, `rtl8xxxu` carregado, MAC `02:00:00:00:00:01`
   (via `/mnt/sd/wifi-mac`), IP 192.168.23.69. Core `lancador` sig6 às 21:42 = durante o reboot do processo (benigno).
 - Lição: com a parte inicial do boot apagada (FEL) o tablet não "quebra": desligar e ligar cai no FEL e o `15` retoma.
 
-### 08/12 (noite) — Brisa Wi-Fi: liga/desliga, potência e economia (pedido do autor)
+### 08/12 (noite) — Brisa Wi-Fi: liga/desliga, potência e economia (pedido do Alan)
 
 Pedido: app de ajuste do Wi-Fi melhorado, dentro do painel existente, e tirar a limitação de potência (sinal fraco).
 - Antes: o `wifi-sobe` e o `vigia-wifi` fixavam **10 dBm** (`txpower fixed 1000`, herança do MT7601, 24–27/11).
@@ -1050,5 +1050,27 @@ Pedido: app de ajuste do Wi-Fi melhorado, dentro do painel existente, e tirar a 
 
 ### 09/12 — Jogos aprovados
 
-O autor: "Todos os jogos funcionaram." Lote 1 (Quake, Wolf3D, Heretic, Cave Story, Flare) e lote 2 (XMoto com SDL2+OpenGL,
-Extreme Tux Racer 0.6.0, OpenTTD) aprovados. Brogue CE segue retirado (tela minúscula). Próximo: bugs do autor, um por um.
+O Alan: "Todos os jogos funcionaram." Lote 1 (Quake, Wolf3D, Heretic, Cave Story, Flare) e lote 2 (XMoto com SDL2+OpenGL,
+Extreme Tux Racer 0.6.0, OpenTTD) aprovados. Brogue CE segue retirado (tela minúscula). Próximo: bugs do Alan, um por um.
+
+### 09/12 — Brisa no GitHub (conta themaxalan-dot)
+
+O "Bitbucket" das premissas era confusão de nomes: a conta criada pelo Alan é no GitHub (`themaxalan-dot`, `gh` logado
+com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket descartado.
+- **Repositórios (privados):** `brisa-os` (árvore completa: buildroot-ext, scripts, docs, patches, CLAUDE.md),
+  `brisa-loja` (cliente, app, `loja.py`, receitas e o guia "crie sua própria loja") e um `brisa-<função>` por programa
+  (26 programas, mapa em `scripts/github/repos.conf`). Programas = cópias sincronizadas; o desenvolvimento segue no
+  `brisa-os`.
+- **Versões no `brisa-os`:** estável `beta-0.7` (Latest) e instável `instavel` (pré-lançamento, build 2203), substituída
+  a cada `16` (o `16` chama o `17 instavel` e o `17 loja`; `GITHUB=0` desliga).
+- **Apps compilados:** release `pacotes` do `brisa-loja`, envio incremental (só pacotes novos; apaga os retirados).
+- **Segurança da exportação** (`scripts/17-publica-github.sh`): só os caminhos do mapa; nunca `authorized_keys`;
+  trocas de `privado/github-sanitiza.sed` (rede Wi-Fi, MAC, IPs 10.10.x → 192.168.x, usuário do NAS, nome → "autor");
+  barra o envio se sobrar padrão de `privado/github-proibidos.txt`. `privado/` nunca é exportada. Ensaio local
+  (`ENSAIO=1`) limpo antes do envio; commits com o e-mail noreply do GitHub.
+- **Limite do GitHub:** "too many repositories, too quickly" após 10 criações seguidas; o resto foi criado com pausas.
+- **Licenças dos apps da loja** conferidas no `show-info`: terceiros com licenças livres ou dados de jogos de
+  distribuição gratuita (shareware id/Raven/Apogee, aventuras freeware do ScummVM, Tyrian, Cave Story freeware);
+  nenhuma ROM. Nossos pacotes ganharam `<PKG>_LICENSE = GPL-3.0+`.
+- **Antes de tornar público:** imagem sem a chave SSH do autor (o rootfs publicado ainda tem `authorized_keys` e o
+  `loja.conf` do NAS), fontes de terceiros (`make legal-info`), `lojactl` com espelho HTTPS (curl).

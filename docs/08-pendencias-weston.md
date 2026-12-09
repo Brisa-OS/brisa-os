@@ -4,8 +4,8 @@
 > Próximos: app Armazenamento, toque longo copiar/colar (Wi-Fi com várias redes ✅ e atualização pela rede ✅, 29/11).
 >
 > **Situação anterior (28/11, fim da tarde):**
-> - **BETA 0.3 congelada** (`releases/beta-0.3/`) depois dos testes do autor; a correção do "i" repetindo (patch 0010 + `xset r off`) entrou nela. Zumbis: 0.
-> - Aprovados pelo autor:
+> - **BETA 0.3 congelada** (`releases/beta-0.3/`) depois dos testes do Alan; a correção do "i" repetindo (patch 0010 + `xset r off`) entrou nela. Zumbis: 0.
+> - Aprovados pelo Alan:
 >   - backup no NAS;
 >   - captura de tela;
 >   - teclado novo;
@@ -19,19 +19,19 @@
 >   - instância única;
 >   - ausência de zumbis.
 > - **Pendentes:**
->   - **App "Armazenamento"** (pedido do autor, 28/11): espaço da NAND interna (volumes `sistema` e `dados`, UBI em
+>   - **App "Armazenamento"** (pedido do Alan, 28/11): espaço da NAND interna (volumes `sistema` e `dados`, UBI em
 >     SLC, blocos ruins/saúde), do microSD (`/mnt/cartao`, swap), de pendrives e do NAS; quanto cada app da
 >     loja ocupa; zram/swap e RAM. App nativo (C + cairo), categoria Diagnóstico ou Utilitários;
 >   - ~~Wi-Fi com várias redes salvas~~ ✅ feito em 29/11 (`wifi-redes` + Configurações);
->   - ~~Atualização do sistema pela rede~~ ✅ 29/11 (A/B com seletor; atualizar e reverter aprovados pelo autor);
+>   - ~~Atualização do sistema pela rede~~ ✅ 29/11 (A/B com seletor; atualizar e reverter aprovados pelo Alan);
 >   - atualização do **kernel** pela rede (hoje só pelo cabo; randomizador Linux × U-Boot);
 >   - PDF com `unico` (receita corrigida, vai no próximo build);
->   - ~~menu de toque longo com Copiar/Colar~~ ✅ 29/11: campos dos nossos apps (`est_mt_*`) + menu universal do sistema (`toque-longo` 2.0); menu universal em teste pelo autor;
->   - ~~NAS no Arquivos~~ ✅ 29/11 (SMB, `nas` + formulário no Arquivos; regra 445 no FortiGate feita pelo autor);
+>   - ~~menu de toque longo com Copiar/Colar~~ ✅ 29/11: campos dos nossos apps (`est_mt_*`) + menu universal do sistema (`toque-longo` 2.0); menu universal em teste pelo Alan;
+>   - ~~NAS no Arquivos~~ ✅ 29/11 (SMB, `nas` + formulário no Arquivos; regra 445 no FortiGate feita pelo Alan);
 >   - ~~App Armazenamento~~ ✅ 29/11 (aprovado);
 >   - olho 👁 nos campos de senha ✅ 29/11;
->   - **pendrive pelo OTG: não testado** (o autor vai montar um cabo OTG);
->   - **frente atual (29/11): revisão dos apps (o autor anota) + ampliar a loja**: lote 1 (Buildroot) e lote 2
+>   - **pendrive pelo OTG: não testado** (o Alan vai montar um cabo OTG);
+>   - **frente atual (29/11): revisão dos apps (o Alan anota) + ampliar a loja**: lote 1 (Buildroot) e lote 2
 >     (RetroArch, ScummVM, DOSBox, Freedoom...), ver `docs/12-catalogo-de-apps.md`; lote 3 descartado (VLC etc.);
 >   - navegação via homelab;
 >   - revisão app por app;
@@ -42,7 +42,7 @@
 
 
 O que a sessão Matchbox (BETA 0.2) tinha e ainda falta na sessão Weston. Cada item está
-marcado como **CORRIGIR** (já tem caminho), **DECISÃO** (o autor escolhe) ou **VERIFICAR** (pode
+marcado como **CORRIGIR** (já tem caminho), **DECISÃO** (o Alan escolhe) ou **VERIFICAR** (pode
 já funcionar; confirmar no teste).
 
 ## A. Funções que eram do `lancador` (no Weston ele não roda)
@@ -91,20 +91,20 @@ já funcionar; confirmar no teste).
 | E3 | Calculadora (xcalc) é feia/pequena | DECISÃO: trocar? |
 
 - [x] **Loja 3.0 (08/12):** botão "Atualizar tudo" (`lojactl atualizar-todos`), categoria "Atualizações" e visual
-  repaginado. **Aprovada pelo autor** ("ficou perfeita, vamos manter").
+  repaginado. **Aprovada pelo Alan** ("ficou perfeita, vamos manter").
 - [ ] **Repaginada geral + CPU em repouso (08/12, tarde):** lançador 3.0 (relógio, dock, aviso de atualizações), menu 2.0,
   Configurações 2.0 (cartões, rolagem); vigia-wifi sem processos a cada segundo, S02cpufreq, barra só quando muda.
-  **Falta:** teste do autor e medir a CPU em repouso de novo (antes: ~8%, 162 processos/30 s).
-- [ ] **Calendário (08/12):** app da loja (Escritório) + relógio da tela inicial/barra abre o app. **Falta:** teste do autor
-- [ ] **Relógio (08/12):** app da loja (Utilitários): alarmes com serviço `despertador`, cronômetro, temporizador, lembretes do Calendário; hora da tela inicial → Relógio, data → Calendário, pílula do próximo alarme; Calendário REV 2 mostra os alarmes do dia. **Falta:** teste do autor (alarme com a tela apagada, soneca, volume, lembrete)
+  **Falta:** teste do Alan e medir a CPU em repouso de novo (antes: ~8%, 162 processos/30 s).
+- [ ] **Calendário (08/12):** app da loja (Escritório) + relógio da tela inicial/barra abre o app. **Falta:** teste do Alan
+- [ ] **Relógio (08/12):** app da loja (Utilitários): alarmes com serviço `despertador`, cronômetro, temporizador, lembretes do Calendário; hora da tela inicial → Relógio, data → Calendário, pílula do próximo alarme; Calendário REV 2 mostra os alarmes do dia. **Falta:** teste do Alan (alarme com a tela apagada, soneca, volume, lembrete)
   (instalar pela loja, tocar no relógio, criar/remover compromisso com o teclado, feriados).
 
-## Por último (pedido do autor)
+## Por último (pedido do Alan)
 
 - **Tela de login / escolha da interface** (Weston, Matchbox, Fluxbox, Openbox) na versão final,
   no lugar do `sessao=` do cmdline.
 
-## Resultado do teste de 27/11 (autor)
+## Resultado do teste de 27/11 (Alan)
 
 - ✅ Loja: instalar e remover funcionando; app aparece no menu. ✅ Standby funcionando (B5).
 - ❌ Interface do Weston (desktop-shell) "de computador": botões de fechar/minimizar pequenos e próximos, minimizados somem (não há lista de apps abertos), **arrastar janela não funciona**.
@@ -114,18 +114,18 @@ já funcionar; confirmar no teste).
 - **Novo (depois) — modernizar a barra de música** mantendo os botões grandes (aprovados).
 - **Decisão de rumo pendente:** (A) voltar ao Matchbox como principal + menu iniciar + alternador (recomendado: tela cheia, barra de título grande, status/botões físicos já prontos; EWMH facilita o alternador) ou (B) Weston kiosk-shell refazendo status/teclas/alternador.
 
-## Decisão de rumo (autor, 27/11) — caminho A
+## Decisão de rumo (Alan, 27/11) — caminho A
 
 - **Principal = Xorg + Matchbox COM GPU** (glamor sobre o lima). Weston fica como 2ª opção.
 - Ordem: (1) GPU no Matchbox funcionando → (2) menu iniciar com categorias no Matchbox, tela inicial **limpa só com ícones essenciais** (ex.: gerenciador de arquivos) → (3) alternador de apps no botão voltar → (4) app de Configurações.
 - **Gerenciador de arquivos gráfico** no lugar do MC (leve e touch) — depois da GPU.
 - Implementação da GPU: `10-ainol.conf` com `AccelMethod glamor` + DRI3; Mesa com OpenGL GLX (exigência do Buildroot para o glamor); cmdline `gpu=0` (sem aceleração) e `prof=24` (24 bits) para testar sem recompilar; mesa-demos (glxinfo/glxgears/es2gears) para medir.
 
-## Futuro (autor, 27/11)
+## Futuro (Alan, 27/11)
 
-- **Rodar o sistema da memória interna do tablet** em vez do microSD + FEL: mais desempenho e dispensa o cartão. Atenção: no A13 o armazenamento interno costuma ser **NAND MLC** (não eMMC), e o suporte a NAND MLC no kernel mainline é limitado (UBI/MTD) → estudar antes (identificar o chip, testar sem apagar o Android/backup). Gravar na NAND exige confirmação do autor (CLAUDE.md).
+- **Rodar o sistema da memória interna do tablet** em vez do microSD + FEL: mais desempenho e dispensa o cartão. Atenção: no A13 o armazenamento interno costuma ser **NAND MLC** (não eMMC), e o suporte a NAND MLC no kernel mainline é limitado (UBI/MTD) → estudar antes (identificar o chip, testar sem apagar o Android/backup). Gravar na NAND exige confirmação do Alan (CLAUDE.md).
 
-## Categoria "Diagnóstico" no menu (autor, 27/11)
+## Categoria "Diagnóstico" no menu (Alan, 27/11)
 
 Já na próxima imagem: categoria **Diagnóstico** no menu iniciar com Monitor (htop), Estresse e Calibrar toque.
 A fazer (apps leves, tela cheia, para toque):
@@ -150,13 +150,13 @@ A fazer (apps leves, tela cheia, para toque):
 - **Prioridade alta (leveza):** rodar o rootfs do **microSD** (squashfs somente-leitura + overlay em RAM, ou ext4) em vez de tudo em RAM → libera ~150 MB. Combina com "boot pelo SD sem FEL" e, no futuro, com a NAND.
 - Também: tirar da imagem o que é só de teste (mesa-demos, stress-ng/x11perf/memtester podem virar pacotes da loja; categoria Diagnóstico).
 
-## Duas vertentes (autor, 27/11)
+## Duas vertentes (Alan, 27/11)
 
 Por falta de RAM, o Weston saiu da imagem principal. **Vertente leve** (atual, padrão): Xorg + Matchbox + GPU. **Vertente mobile**: com o Weston (`VERTENTE=mobile`). Mesmo build; o 03 tira da imagem leve o que só o Weston usa. Unificar depois (provavelmente quando o rootfs sair da RAM para o SD). Próxima ALFA = vertente leve com GPU.
 
 ## ALFA 0.6 testada (27/11) e proposta de ALFA 0.7
 
-- ✅ GPU no Matchbox: "ficou bem fluido" (autor). ❌ Painel de brilho/volume não abre ao tocar na barra (era ok na BETA 0.2; suspeita: 24 bits/glamor ou toque na borda superior com a calibração nova).
+- ✅ GPU no Matchbox: "ficou bem fluido" (Alan). ❌ Painel de brilho/volume não abre ao tocar na barra (era ok na BETA 0.2; suspeita: 24 bits/glamor ou toque na borda superior com a calibração nova).
 - Proposta ALFA 0.7 ("interface completa"): (1) corrigir painel de brilho; (2) botão ⊞ do menu iniciar na barra do Matchbox; (3) tela inicial limpa (Navegador, Arquivos, Loja, Configurações); (4) alternador de apps no Home; (5) app Configurações (brilho, volume, standby, fundo, modo escuro, Wi-Fi, calibração, data/hora, sobre); (6) botões flutuantes → barra/Configurações; (7) clique direito = segurar o dedo; (8) gerenciador de arquivos gráfico (próprio ou PCManFM — decisão); (9) Diagnóstico (info estilo CPU-Z/GPU-Z, comandos, testes); (10) calculadora própria.
 - Versão seguinte: boot pelo SD sem FEL; rootfs do SD (libera ~150 MB de RAM, reunifica vertentes); ferramentas de teste → loja; espelho GitHub.
 
@@ -166,14 +166,14 @@ Apps instalados pela loja ficam no SD (links) → **não ocupam RAM**. Candidato
 - **Loja:** NetSurf + GTK2/GLib/at-spi (~16 MB), MuPDF (4,9), OpenSSH cliente (4,2; dropbear fica), mesa-demos (3,3), MC (2,3), stress-ng/x11perf/memtester (~2,5), Música/MPD+codecs (~2,5), htop (0,2).
 - **Remover:** Fluxbox+Openbox (~2,5), xvkbd + fontes adobe-100dpi/lucidatypewriter (~7,8).
 - **Enxugar base:** DejaVu só Sans/Bold/Mono (9,2→~2), eudev sem hwdb (8,9→~0,5), módulos do kernel não usados (7,0), tzdata só America/Sao_Paulo (1,0).
-- Proposta: lista de "apps padrão" instalada automaticamente no 1º boot com Wi-Fi. Economia: ~40 MB (ou ~25 MB mantendo o navegador). **Aguardando decisões do autor.**
+- Proposta: lista de "apps padrão" instalada automaticamente no 1º boot com Wi-Fi. Economia: ~40 MB (ou ~25 MB mantendo o navegador). **Aguardando decisões do Alan.**
 
 ## ALFA 0.7 — teste da imagem enxuta (27/11) e próximo lote
 
 - ✅ Imagem enxuta: rootfs 145 → **83 MB** (FEL 67,5 → 35,5 MB); RAM disponível 267 → **335 MB**. Apps padrão (navegador, pdf, musica) instalados sozinhos no 1º boot.
 - Próximo lote (pronto, aguardando retorno do teste para compilar): teclado com tecla ✕ (patch svkbd), em dock embaixo, cores do sistema; teclado automático (patch NetSurf place/remove_caret; com-teclado no Terminal/SSH/Editor/RDP; nossos apps chamam direto); tecla ⌨ na barra; **barra 20 → 29 px** (escala 1,45); menu iniciar e Loja no tema comum (modo escuro); gtkrc escuro; **Wi-Fi dentro das Configurações** (procurar, senha com teclado, esquecer) → config-wifi (GTK) sai da imagem. Antes do build: `netsurf-dirclean`.
 
-## Pedidos do autor (27/11, noite)
+## Pedidos do Alan (27/11, noite)
 
 - **Escritório:** editor de texto e editor de planilhas compatíveis com toque/mobile (pesquisar opções leves; candidatos a avaliar: Leafpad já existe; planilha: sc-im (terminal), Gnumeric (pesado), ou app próprio simples).
 - **Janelas:** apps normais maximizam ABAIXO da barra de status (barra de título do Matchbox com nome + ✕); só telas de sistema (menu, alternador) e "fullscreen" de verdade cobrem tudo. Feito para Calculadora, Configurações, Arquivos e Loja (WM_DELETE_WINDOW tratado).
@@ -181,7 +181,7 @@ Apps instalados pela loja ficam no SD (links) → **não ocupam RAM**. Candidato
 - **Menu iniciar:** Favoritos 1º (★ no cartão ou segurar o dedo), Todos 2º.
 - **Imagens** foi para a loja (+ apps padrão: navegador, pdf, musica, imagens; instalados uma vez por app).
 
-## Lista de bugs/pedidos do autor — teste ALFA 0.7 (27/11 noite) — PRÓXIMO LOTE
+## Lista de bugs/pedidos do Alan — teste ALFA 0.7 (27/11 noite) — PRÓXIMO LOTE
 
 1. Modo escuro não muda a barra superior nem vale para o sistema todo (Matchbox theme escuro via matchbox-remote, xrdb p/ xterm, svkbd).
 2. Menu iniciar lento; ★ marca e desmarca sozinha. Causa provável: `conf_grava()` faz `sync()` (lento no SD; o S05cartao já faz sync a cada 2 s) → tirar. Testar menu maximizado em vez de tela cheia.
@@ -197,7 +197,7 @@ Apps instalados pela loja ficam no SD (links) → **não ocupam RAM**. Candidato
 12. Jogos: preferir jogos touch; controle virtual na tela (D-pad + botões via XTest; opção leve = barra encaixada embaixo; transparente exigiria compositor).
 13. Loja: categoria Segurança — nmap (+ncat, scripts NSE http-waf-*), curl, tcpdump, mtr, iperf3, aircrack-ng (MT7601 tem modo monitor); python/perl (sqlmap, wafw00f, nikto) só opcionais.
 14. Proxy nas Configurações (Navegador/curl); "navegador remoto" via RDP no homelab; YouTube via homelab (transcodificar) e/ou testar VPU cedrus.
-15. **Base sólida — APROVADO pelo autor (27/11):** atualização automática dos apps; bibliotecas compartilhadas como pacote (ex.: base GTK); pastas do NAS (SMB) no Arquivos; WireGuard; backup das configs no NAS; atualização do sistema pela loja; economia de energia; captura de tela via X; fonte global.
+15. **Base sólida — APROVADO pelo Alan (27/11):** atualização automática dos apps; bibliotecas compartilhadas como pacote (ex.: base GTK); pastas do NAS (SMB) no Arquivos; WireGuard; backup das configs no NAS; atualização do sistema pela loja; economia de energia; captura de tela via X; fonte global.
 16. Escritório: editor de texto e planilha compatíveis com toque (pedido anterior).
 
 ## Lote "tudo junto" (27/11 noite) — em build
@@ -216,12 +216,12 @@ Apps instalados pela loja ficam no SD (links) → **não ocupam RAM**. Candidato
 - **Diagnóstico → "Sobre o tablet"** (app nativo, estilo CPU-Z): CPU (freq/governor/uso/temperatura), memória (RAM/swap/CMA), bateria AXP209, Wi-Fi (iw), GPU/VPU/tela, sistema/SD.
 - **Escritório → "Planilha (sc-im)"** (pacote próprio, sem Lua/xlsx). O Arquivos abre .csv/.tsv/.sc nela (próxima imagem).
 - A testar: usabilidade do sc-im no toque (é guiado por teclado; se ficar ruim, avaliar planilha touch própria).
-- **28/11 — testado pelo autor:** os 4 apps novos funcionam; há melhorias a fazer em cada um, que ficam para a rodada de revisão por app (decisão: primeiro o geral, depois cada app).
+- **28/11 — testado pelo Alan:** os 4 apps novos funcionam; há melhorias a fazer em cada um, que ficam para a rodada de revisão por app (decisão: primeiro o geral, depois cada app).
 
-## 28/11 — Lote "base sólida" (itens 2 e 4 aprovados pelo autor; em build)
-Decisões do autor: boot pelo SD/NAND fica para a versão final (quer NAND interna, sem depender do SD);
+## 28/11 — Lote "base sólida" (itens 2 e 4 aprovados pelo Alan; em build)
+Decisões do Alan: boot pelo SD/NAND fica para a versão final (quer NAND interna, sem depender do SD);
 VPN: tem FortiGate (FortiOS 7.2.11) → em vez de WireGuard, cliente **openfortivpn** (VPN SSL; FortiClient
-oficial não existe para ARMv7). Falta o autor confirmar se usa VPN SSL ou IPsec.
+oficial não existe para ARMv7). Falta o Alan confirmar se usa VPN SSL ou IPsec.
 - **Loja — bibliotecas compartilhadas:** `loja.py` separa em pacotes `bib-*` o que 2+ apps usam (8 pacotes:
   gtk2, ffmpeg, gnutls, openjpeg, libmad, vorbis, sdl, sdl_mixer, painel). Loja no NAS: 63 → 46 MB.
   Catálogo ganhou as colunas `depende` e `assinatura` (hash do conteúdo, sem datas). App da loja esconde
@@ -236,9 +236,9 @@ oficial não existe para ARMv7). Falta o autor confirmar se usa VPN SSL ou IPsec
 - **Tamanho do texto global:** chave `fonte` (90/100/115/125%) em Configurações → Tela; vale ao vivo nos apps
   com estacao.h e na Loja; GTK via /tmp/gtkrc-fonte (na próxima abertura). Lançador e xterm não mudam.
 - **Backup no NAS:** script `backup enviar|listar|restaurar` (curl PUT; destino/senha em /mnt/sd/backup.conf).
-  **Pendente: autorização do autor** para criar no NAS a pasta /backup/ com WebDAV + senha no site loja-a13 (8088).
+  **Pendente: autorização do Alan** para criar no NAS a pasta /backup/ com WebDAV + senha no site loja-a13 (8088).
 
-## Pendente — copiar e colar texto (pedido do autor, 28/11)
+## Pendente — copiar e colar texto (pedido do Alan, 28/11)
 Hoje não há como copiar/colar no toque (o X tem seleção PRIMARY/CLIPBOARD, mas sem mouse/menu não dá
 para usar). Ideia leve, a avaliar:
 - **Área de transferência única** com `xsel` ou `xclip` (pequenos) + um gerenciador mínimo que copia a
@@ -251,7 +251,7 @@ para usar). Ideia leve, a avaliar:
 
 ## Pendente — teclado virtual cobre o campo de texto (28/11)
 O svkbd abre como "dock" (-d), mas o Matchbox não encolhe as janelas dos apps: o teclado fica por cima da
-metade de baixo e o campo some (autor não via o que digitava). No app da VPN foi contornado (modo compacto
+metade de baixo e o campo some (Alan não via o que digitava). No app da VPN foi contornado (modo compacto
 com o campo no alto). Solução geral a fazer: reservar a área do teclado (strut/_NET_WORKAREA) e redimensionar
 a janela ativa ao abrir/fechar o teclado (no script `teclado`, via xdotool/wmctrl leve ou um helper em C),
 ou rolar o conteúdo nos nossos apps.
@@ -265,7 +265,7 @@ ou rolar o conteúdo nos nossos apps.
 - **Copiar e colar (começado):** daemon `area-transf` (PRIMARY = CLIPBOARD, guarda o texto); falta o patch svkbd
   0007 (teclas Copiar = Ctrl+Insert e Colar = Shift+Insert na tela ?123) e colar nos nossos apps (VPN, Wi-Fi).
 
-## 28/11 — instância única e zumbis (decisão do autor: nenhum app abre 2x, salvo exceções)
+## 28/11 — instância única e zumbis (decisão do Alan: nenhum app abre 2x, salvo exceções)
 - Zumbis: eram filhos do lançador (o `est_sistema` desliga o SIG_IGN do SIGCHLD por um instante). `est_executa`
   e o lançador agora usam fork duplo (o app vira filho do init).
 - Instância única: nossos apps com `est_ja_aberto`/`est_unico` (visualizadores com outro arquivo trocam pelo novo);
@@ -273,9 +273,9 @@ ou rolar o conteúdo nos nossos apps.
   Apps da loja: atalho passa pelo script `unico JANELA CMD` (xdotool); receita pode fixar `JANELA=` ou marcar
   `UNICO="0"`. Exceções atuais: Editor, Cliente SSH, Área remota, terminais/painéis. Navegador com URL de outro app
   abre mesmo assim.
-- Teclado: repetição só em ⌫, Del e setas (opinião do Claude + autor); tecla presa do aperto até soltar.
+- Teclado: repetição só em ⌫, Del e setas (opinião do Claude + Alan); tecla presa do aperto até soltar.
 
-## Revisão dos apps pelo autor (29/11, noite)
+## Revisão dos apps pelo Alan (29/11, noite)
 1. **NetSurf:** ícones da barra de navegação aparecem como "folha com X" (ícone faltando); não dá para saber o que é cada um.
 2. **Atalho DuckDuckGo:** o teclado abre, a tela encolhe, e o teclado fecha em seguida; não dá para digitar na busca.
 3. **SSH:** o app atual não faz sentido → trocar por app gráfico que salva servidores (usuário e senha) e, ao tocar,
@@ -285,7 +285,7 @@ ou rolar o conteúdo nos nossos apps.
 6. **Atalho Google:** remover; melhor como item da página de favoritos.
 7. **Links (gráfico):** o teclado não abre sozinho e o que se digita não aparece.
 8. **VPN (gráfica e texto):** fica "conectando" para sempre, sem erro; a senha já entra. Pelo celular, com o mesmo
-   usuário e senha, conecta. Revisar logs (o autor pode fazer troubleshooting no firewall).
+   usuário e senha, conecta. Revisar logs (o Alan pode fazer troubleshooting no firewall).
 9. **RDP:** a tela ficou cortada ao meio e depois fechou sozinha; merece versão gráfica (formulário).
 
 ### Resposta à revisão (29/11, noite): causa e correção
@@ -296,7 +296,7 @@ ou rolar o conteúdo nos nossos apps.
    (o patch 0001 manda "esconder"). No A8 isso levava mais que 0,7 s. → `teclado esconder` é ignorado nos 3 s
    depois de abrir, e a tolerância subiu para 1,2 s.
 3. e 4. **App Ponte** (substitui "Cliente SSH" e "Área remota"):
-   - servidores salvos em `/mnt/sd/ponte.conf` (600, senha opcional gravada por decisão do autor);
+   - servidores salvos em `/mnt/sd/ponte.conf` (600, senha opcional gravada por decisão do Alan);
    - SSH: "Terminal" (dbclient do sistema) e "Arquivos" (sshfs → `/mnt/remoto/<nome>` → Arquivos, lugar "Remoto";
      exige o FUSE, kernel `CONFIG_FUSE_FS=m`, na próxima atualização pelo cabo);
    - RDP: "Conectar".
@@ -315,7 +315,7 @@ ou rolar o conteúdo nos nossos apps.
 - **Lote 1:** Python e Ranger saíram: ligar o Python faz pacotes da base dependerem dele (extensões opcionais) e
   ele ficava na imagem (782 arquivos). O Vim levava o `/bin/vi` do BusyBox junto → o `post-fakeroot` devolve o link.
 
-### Pedidos do autor (29/11, noite): VPN em segundo plano e cortina
+### Pedidos do Alan (29/11, noite): VPN em segundo plano e cortina
 - **VPN em segundo plano:** ao conectar, o app mostra "Conectada" e fecha em 2 s (o túnel segue, em sessão própria).
   Na barra aparece um **cadeado verde "VPN"** ao lado do Wi-Fi; tocar nele abre o app (para desligar).
 - **Cortina** (substitui o painel rápido do toque na barra), no `lancador`:
@@ -330,12 +330,12 @@ ou rolar o conteúdo nos nossos apps.
   - **brilho e volume em barras deslizantes** (toque ou arraste; o amixer é limitado a ~8×/s no arraste);
   - os estados são atualizados a cada 5 s enquanto a cortina está aberta.
 
-## 02/12 (noite) — estado e pedidos do autor
-- ✅ **Resolvido (aprovado pelo autor):** Drascula sem interação por toque → patch no backend SDL do ScummVM (reter o soltar do botão
+## 02/12 (noite) — estado e pedidos do Alan
+- ✅ **Resolvido (aprovado pelo Alan):** Drascula sem interação por toque → patch no backend SDL do ScummVM (reter o soltar do botão
   esquerdo por 150 ms): patch `scummvm/0001` feito, build disparado às 20:00. Aventuras ScummVM ficam **sem** controle virtual (toque = mouse; segurar = botão direito).
   Detalhes no diário (02/12, noite).
 - **Aprovados na 3ª rodada de jogos:** DOOM (tela não apaga), DOSBox, ScummVM (lista), Stella abre.
-- **Futuro — Configurações do "Controle virtual"** (pedido do autor, 02/12): fazer as diagonais/verticais no pad é
+- **Futuro — Configurações do "Controle virtual"** (pedido do Alan, 02/12): fazer as diagonais/verticais no pad é
   ruim. Ideias:
   - **lado esquerdo configurável:** direcional (pad, como hoje) **ou joystick analógico** (círculo com "pino" que
     segue o dedo; 8 direções com diagonais, zona morta, joystick "flutuante" que nasce onde o dedo toca);
@@ -345,21 +345,21 @@ ou rolar o conteúdo nos nossos apps.
   - turbo (repetição automática) num botão; vibração não existe no tablet;
   - botões extras de atalho (menu do emulador, salvar/carregar estado, pausa);
   - um app de configuração nativo (formulário = app nativo) dentro de Configurações → Jogos.
-- **Futuro — jogos de DOS como apps** (ideia do autor, 02/12): cada jogo vira um app da loja (receita) que chama o
+- **Futuro — jogos de DOS como apps** (ideia do Alan, 02/12): cada jogo vira um app da loja (receita) que chama o
   DOSBox com parâmetros (`-c "mount c ..." -c "JOGO.EXE"`, conf próprio), sem prompt. Escolher jogos que funcionem
   **com o controle virtual** (perfil de teclas por jogo via `jogar`) ou **só com mouse/toque**. Testes iniciais:
   Prince of Persia e Commander Keen 1 (controle), Lemmings (mouse).
 
 ### Emuladores — som (03/12, futuro, baixa prioridade)
-- autor: som dos emuladores RetroArch "não está perfeito, vamos deixar assim". Ideias quando voltar: `audio_latency` 128–160,
+- Alan: som dos emuladores RetroArch "não está perfeito, vamos deixar assim". Ideias quando voltar: `audio_latency` 128–160,
   `audio_out_rate` 32000, `audio_sync`/`video_vsync` (o vsync no A13 pode segurar o áudio), `audio_resampler = nearest`,
   e testar com o cpufreq fixo em 1008 MHz para separar CPU de configuração.
 - Robustez do sistema: watchdog (BusyBox `watchdog` + `/dev/watchdog` sunxi) e `panic=10` (exige regravar o boot da NAND),
   depois do travamento no reboot pós-atualização de 03/12.
 
-### Energia: tela de carregamento e proteção da bateria (pedido do autor, 06/12) — PRIORIDADE ALTA
+### Energia: tela de carregamento e proteção da bateria (pedido do Alan, 06/12) — PRIORIDADE ALTA
 **Status 06/12 (noite): implementado no pacote `carga` (build em andamento; falta testar no tablet).** Ver diário 06/12.
-Contexto: em 06/12 o tablet não ligava e não parecia carregar (autor: "não tem relação com a nossa versão"); com a
+Contexto: em 06/12 o tablet não ligava e não parecia carregar (Alan: "não tem relação com a nossa versão"); com a
 bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originais (Android mostra a bateria carregando).
 1. **Modo carga ("Carregando")**: o AXP209 liga a placa quando o carregador é conectado. No boot (script cedo, antes do X),
    ler a origem do boot no AXP209 (REG 0x00, bit 0 = ligado por ACIN/VBUS; conferir no datasheet e medir) e, se não foi o
@@ -371,7 +371,7 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
    Testar também com a bateria quase zerada (o boot do U-Boot a 384 MHz precisa caber na corrente da USB).
 2. **Desligamento com bateria crítica**: ≤ 5% sem tomada → aviso na tela; ≤ 3% → `poweroff` limpo. Evita a descarga
    profunda (bateria de lítio zerada fica em pré-carga lenta no AXP ou deixa de aceitar carga).
-3. **LED de carga:** descartado — o tablet não tem LED (autor, 06/12).
+3. **LED de carga:** descartado — o tablet não tem LED (Alan, 06/12).
 4. Junto: watchdog + `panic=10` (travamento no reboot pós-atualização de 03/12 deixou o tablet travado e drenando).
 
 ### Calibração da bateria (06/12) — depende dos dados do `bateria.csv`
@@ -381,7 +381,7 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
   2. montar a curva tensão × carga (compensando a queda pela corrente: R interna ≈ ΔV/ΔI das leituras);
   3. definir 0% ≈ 3,45 V sob carga leve (desligamento da guarda) e 100% = "Full" do AXP (4,2 V, corrente < ~10% de 2400 mA);
   4. usar o mesmo cálculo na barra, na tela de carga e na guarda (hoje: capacidade do AXP × 100/97).
-- No kernel (exige regravar o DTB pelo cabo, com o autor): nó `simple-battery` com `charge-full-design-microamp-hours = <2400000>`,
+- No kernel (exige regravar o DTB pelo cabo, com o Alan): nó `simple-battery` com `charge-full-design-microamp-hours = <2400000>`,
   `voltage-min-design-microvolt`, `voltage-max-design-microvolt = <4200000>` e `constant-charge-current-max-microamp`
   (~1200 mA = 0,5 C) em `monitored-battery` do `axp20x-battery`.
 
@@ -389,21 +389,21 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
   diário `docs/03`). Reproduzir com o log do kernel no SD e ping contínuo; mitigação candidata: um vigia que reinicie a
   porta USB `2-1` ou avise na tela. Junto: CPU presa em 432 MHz numa rodada, buraco de 25 min na `bateria.csv`.
 
-## Pós-BETA 0.7 — pedidos do autor (08/12, fim da tarde)
+## Pós-BETA 0.7 — pedidos do Alan (08/12, fim da tarde)
 
 - [ ] **Mais jogos na loja** (Quake e da mesma época, corrida — mais de um —, estratégia, RPG):
-  - [x] Lote 1 (build 1226, "tudo funciona", autor): Quake, Wolfenstein 3D, Heretic, Cave Story, Flare (Hexen fora: licença);
+  - [x] Lote 1 (build 1226, "tudo funciona", Alan): Quake, Wolfenstein 3D, Heretic, Cave Story, Flare (Hexen fora: licença);
   - [x] Lote 2 (aprovado 09/12): XMoto (SDL2 com OpenGL), Extreme Tux Racer 0.6.0 (a 0.8.4/SFML travava o tablet),
     OpenTTD 15.3 + OpenGFX/OpenSFX. Brogue CE retirado (tela minúscula); falta um RPG no lugar.
-- [ ] **Bugs da rodada (depois do lote 2, um por um — autor):** o autor tem "algumas coisas para corrigir" do build 1226.
+- [ ] **Bugs da rodada (depois do lote 2, um por um — Alan):** o Alan tem "algumas coisas para corrigir" do build 1226.
 - [x] **Controle virtual 3.0** (build 1226): mais opções; configurar os botões (teclas, quantidade 2/4/6, tamanho, posição);
   **joystick analógico** no lugar dos direcionais (opção por jogo).
 - [x] **Arquivos repaginado** (2.0, build 1226) no visual da Loja 3.0 (ainda está no visual antigo).
 - [ ] **Nome próprio para cada programa nosso + repositório próprio no Bitbucket** (premissa 6 do CLAUDE.md):
-  tabela em `docs/14-nomes-e-repositorios.md`; falta o workspace do Bitbucket (autor) e trocar "Estação" por "Brisa" na interface.
-- [x] **Nome do sistema operacional:** **Brisa** (autor, 08/12); programas "Brisa + função".
+  tabela em `docs/14-nomes-e-repositorios.md`; falta o workspace do Bitbucket (Alan) e trocar "Estação" por "Brisa" na interface.
+- [x] **Nome do sistema operacional:** **Brisa** (Alan, 08/12); programas "Brisa + função".
 
-## Futuro — Bluetooth (pedido do autor, 08/12)
+## Futuro — Bluetooth (pedido do Alan, 08/12)
 
 - [ ] **Bluetooth**: trocar o módulo Wi-Fi (IMLK033A / MT7601UN, USB interno, alimentado pelo LDO3 do AXP209) por um
   combo USB Wi-Fi + BT com driver mainline. Candidatos: **RTL8723BU** (b/g/n + BT 4.0; `rtl8xxxu` + `btusb`/`btrtl`) e
@@ -413,9 +413,9 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
   software antes). Software: `btusb`/`btrtl` + firmware `rtl_bt`, BlueZ (`bluetoothctl`), **bluez-alsa** para fones
   (mais leve que PulseAudio/PipeWire); HID (teclado, mouse, **controle de jogo**) é o caso mais simples. Bônus: tirar o
   MT7601U pode acabar com os travamentos `-110` do Wi-Fi.
-- [x] **Trocar o Wi-Fi por RTL8188EUS** (feito 08/12, build 2114, sinal −63 dBm) (autor, 08/12): sistema preparado com os dois drivers (ver `docs/03`), **pela rede, sem
+- [x] **Trocar o Wi-Fi por RTL8188EUS** (feito 08/12, build 2114, sinal −63 dBm) (Alan, 08/12): sistema preparado com os dois drivers (ver `docs/03`), **pela rede, sem
   cabo** (kernel igual); depois, a solda. Para Bluetooth no futuro: RTL8723BU.
 
-- [ ] **Brisa Wi-Fi (08/12, pedido do autor):** comando `wifi` + painel rápido (toque liga/desliga, segurar abre ajustes)
+- [ ] **Brisa Wi-Fi (08/12, pedido do Alan):** comando `wifi` + painel rápido (toque liga/desliga, segurar abre ajustes)
   + Configurações → Wi-Fi (potência, economia, detalhes, reiniciar). Potência agora automática (era 10 dBm fixos).
-  Falta: teste do autor no tablet (ver caderno W1–W5).
+  Falta: teste do Alan no tablet (ver caderno W1–W5).

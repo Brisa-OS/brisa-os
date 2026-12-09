@@ -2,7 +2,7 @@
 
 > Atualizado em 27/11: premissas (leveza, toque, duas alternativas) e estado atual em `CLAUDE.md`; lista de trabalho em `docs/08-pendencias-weston.md`.
 
-O projeto da central multimídia da moto (Android Auto) **sai deste tablet** e vai para outro. Este vira um "PDA moderno": Linux mínimo, interface touch simples, apps nativos leves e serviços pesados processados no homelab (Proxmox), quando preciso. Base: documento de requisitos do autor (conversa com outro agente), filtrado para o hardware real.
+O projeto da central multimídia da moto (Android Auto) **sai deste tablet** e vai para outro. Este vira um "PDA moderno": Linux mínimo, interface touch simples, apps nativos leves e serviços pesados processados no homelab (Proxmox), quando preciso. Base: documento de requisitos do Alan (conversa com outro agente), filtrado para o hardware real.
 
 ## Hardware real (comprovado nos testes, não estimado)
 | Item | Valor |

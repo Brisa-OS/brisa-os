@@ -5,6 +5,7 @@
 CARGA_VERSION = 1.0
 CARGA_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/carga/src
 CARGA_SITE_METHOD = local
+CARGA_LICENSE = GPL-3.0+
 CARGA_DEPENDENCIES = xlib_libX11 cairo
 define CARGA_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) -std=gnu99 -O2 -Wall -o $(@D)/modo-carga $(@D)/modo-carga.c \

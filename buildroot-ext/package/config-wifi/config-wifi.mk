@@ -1,6 +1,7 @@
 CONFIG_WIFI_VERSION = 1.0
 CONFIG_WIFI_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/config-wifi/src
 CONFIG_WIFI_SITE_METHOD = local
+CONFIG_WIFI_LICENSE = GPL-3.0+
 CONFIG_WIFI_DEPENDENCIES = libgtk2
 define CONFIG_WIFI_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) -std=gnu99 -O2 -o $(@D)/config-wifi $(@D)/config-wifi.c \

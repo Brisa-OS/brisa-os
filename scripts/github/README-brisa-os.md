@@ -10,11 +10,13 @@ música, vídeo, calendário, jogos leves, terminal, SSH, área remota) e o proc
 - **Interface própria** em C + cairo, pensada para o dedo: tela inicial, menu iniciar por categorias, painel rápido,
   configurações, loja de aplicativos, teclado virtual adaptado.
 - **Loja de aplicativos:** os apps são compilados junto com o sistema, mas ficam fora da imagem e são instalados
-  sob demanda. Veja o [brisa-loja](https://github.com/themaxalan-dot/brisa-loja).
+  sob demanda. Veja o [brisa-loja](https://github.com/@DONO@/brisa-loja).
+
+@HARDWARE@
 
 ## Versões
 
-Na página [Releases](https://github.com/themaxalan-dot/brisa-os/releases) ficam sempre duas:
+Na página [Releases](https://github.com/@DONO@/brisa-os/releases) ficam sempre duas:
 
 | Versão | O que é |
 |---|---|
@@ -62,6 +64,8 @@ scripts/04-fel-boot-linux.sh 5     # testa pela RAM, com o tablet em modo FEL (U
 ```
 
 Gravar na NAND (`scripts/13`, `14`, `15`) **apaga o sistema original do tablet**: leia `docs/11-nand-interna.md` antes.
+
+@AUTORES@
 
 ## Licença
 

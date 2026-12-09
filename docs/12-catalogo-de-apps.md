@@ -1,9 +1,9 @@
 # Catálogo de apps para a loja (29/11/2026)
 
-> **Decisão do autor (29/11):** fazer o lote 1 e o lote 2. O lote 3 (VLC, SuperTux, Minetest, SuperTuxKart,
+> **Decisão do Alan (29/11):** fazer o lote 1 e o lote 2. O lote 3 (VLC, SuperTux, Minetest, SuperTuxKart,
 > Stellarium, Kodi, Midori) está **descartado**: não compilar nem propor de novo sem pedido.
 
-Pedido do autor: revisar os apps e ampliar a loja com jogos, emuladores (DOOM incluído), VLC (avaliar) e
+Pedido do Alan: revisar os apps e ampliar a loja com jogos, emuladores (DOOM incluído), VLC (avaliar) e
 programas de terminal e gráficos que caibam no tablet com pequenas adaptações para toque.
 
 **Critérios do tablet:**
@@ -42,10 +42,10 @@ Segurança caíam em "Outros").
 | Frotz + aventuras de texto livres | Ótima: teclado virtual | jogos com licença livre |
 | Jogos de tabuleiro (xboard + Stockfish, sudoku, minas) | Boa | avaliar: o Stockfish é pesado, limitar o nível |
 
-## Lote 3: DESCARTADO (decisão do autor, 29/11: "o lote 3 fica fora, alternativas descartadas")
+## Lote 3: DESCARTADO (decisão do Alan, 29/11: "o lote 3 fica fora, alternativas descartadas")
 | App | Situação |
 |---|---|
-| **VLC 3.0.21** | O Buildroot tem, mas a interface gráfica é Qt5 (+30 a 40 MB e ~60 MB de RAM). A decodificação é por software, igual ao mpv, e o VLC 3 **não usa o VPU (cedrus)**. **Viável sem a interface Qt** (núcleo + interface ncurses ou skins2, ou como motor do nosso tocador), mas sem ganho sobre o mpv atual. Recomendação: só se o autor quiser o nome VLC; a versão sem Qt fica como "experimental" |
+| **VLC 3.0.21** | O Buildroot tem, mas a interface gráfica é Qt5 (+30 a 40 MB e ~60 MB de RAM). A decodificação é por software, igual ao mpv, e o VLC 3 **não usa o VPU (cedrus)**. **Viável sem a interface Qt** (núcleo + interface ncurses ou skins2, ou como motor do nosso tocador), mas sem ganho sobre o mpv atual. Recomendação: só se o Alan quiser o nome VLC; a versão sem Qt fica como "experimental" |
 | SuperTux | Exige OpenGL de desktop (GLEW/GLX); com lima pode funcionar em GL 2.1, mas é arriscado |
 | Minetest, SuperTuxKart, Stellarium | Pesados demais para o Mali-400 e 512 MB |
 | Kodi | Pesado demais (e duplica o que já temos) |

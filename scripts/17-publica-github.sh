@@ -19,11 +19,12 @@ DONO=${GH_DONO:-themaxalan-dot}
 W=${GH_TRABALHO:-$HOME/build/ainol-a13/github}
 CONF="$P/scripts/github/repos.conf"; MOD="$P/scripts/github"
 SAN="$P/privado/github-sanitiza.sed"; PROIB="$P/privado/github-proibidos.txt"
-export GIT_AUTHOR_NAME="$DONO" GIT_COMMITTER_NAME="$DONO"
+export GIT_AUTHOR_NAME="Alan Grossi" GIT_COMMITTER_NAME="Alan Grossi"   # autor (com o Claude como coautor nos commits)
 export GIT_AUTHOR_EMAIL="296018867+$DONO@users.noreply.github.com"   # e-mail "noreply" do GitHub (privacidade)
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 [ -f "$SAN" ] && [ -f "$PROIB" ] || { echo "faltam $SAN / $PROIB (pasta privada)"; exit 1; }
 mkdir -p "$W"
+TOPICOS="brisa-os allwinner-a13 sun5i ainol-novo7 tablet buildroot embedded-linux touchscreen cortex-a8 pt-br"
 apara() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; echo "${s%"${s##*[![:space:]]}"}"; }
 
 limpa_e_confere() {   # $1 = pasta exportada
@@ -42,9 +43,13 @@ licenca() {   # $1 = GPL-2.0 | GPL-3.0 | MIT, $2 = destino
 }
 
 leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
-  if [ -f "$MOD/README-$1.md" ]; then cp "$MOD/README-$1.md" "$5/README.md"; return; fi
-  sed -e "s|@NOME@|$2|g" -e "s|@DESC@|$3|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
-      "$MOD/README-programa.modelo" > "$5/README.md"
+  if [ -f "$MOD/README-$1.md" ]; then cp "$MOD/README-$1.md" "$5/README.md"
+  else sed -e "s|@NOME@|$2|g" -e "s|@DESC@|$3|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
+      "$MOD/README-programa.modelo" > "$5/README.md"; fi
+  # blocos comuns a todos os repositórios: hardware e autores
+  sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.md" -e "d}" "$5/README.md"
+  sed -i "s|@DONO@|$DONO|g" "$5/README.md"
+  cp "$MOD/autores.md" "$5/AUTORES.md"
 }
 
 prepara_repo() {   # $1 repo, $2 descrição → cópia de trabalho em $W/$1 (cria no GitHub, privado, se não existir)
@@ -74,6 +79,10 @@ exporta() {   # linha do repos.conf
     else mkdir -p "$(dirname "$D/$d")"; cp -a "$P/$o" "$D/$d"; fi
   done
   leia_me "$repo" "$nome" "$desc" "$lic" "$D"; licenca "$lic" "$D"
+  if [ -z "${ENSAIO:-}" ]; then   # mesma vitrine em todos: descrição com o hardware, página do projeto e tópicos
+    gh repo edit "$DONO/$repo" --description "$desc · Brisa OS para o tablet Ainol Novo 7 Rainbow (Allwinner A13)" \
+      --homepage "https://github.com/$DONO/brisa-os" $(for t in $TOPICOS; do printf -- '--add-topic %s ' "$t"; done) >/dev/null || true
+  fi
   [ "$repo" = brisa-os ] && cp "$MOD/gitignore-brisa-os" "$D/.gitignore"
   limpa_e_confere "$D"
   ( cd "$D" && git add -A
@@ -106,7 +115,8 @@ case "${1:-}" in
     # arquivos com nomes únicos (pasta_sub_arquivo); fora o buildroot-ext.tar.gz (o código está no repositório)
     ( cd "$R" && find linux uboot seletor config -type f ! -name 'buildroot-ext.tar.gz' ) | while IFS= read -r f; do
       cp "$R/$f" "$T/$(echo "$f" | tr '/' '_')"; done
-    cp "$R/LEIA-ME.md" "$T/LEIA-ME.md"; cp "$R/SHA256SUMS" "$T/SHA256SUMS"
+    { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB, tela 800×480. Não serve para outros aparelhos."; echo; cat "$R/LEIA-ME.md"; } > "$T/LEIA-ME.md"
+    cp "$R/SHA256SUMS" "$T/SHA256SUMS"
     limpa_e_confere "$T"
     sobe_release brisa-os "$TAG" "Brisa ${TAG#beta-} beta (estável)" "$T/LEIA-ME.md" 0 "$T"/* ;;
   instavel)
@@ -117,14 +127,21 @@ case "${1:-}" in
     sed "s|@BUILD@|${BUILD:-?}|g; s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-instavel.md" > "$T/notas.md"
     limpa_e_confere "$T"
     sobe_release brisa-os instavel "Brisa — instável (build ${BUILD:-?})" "$T/notas.md" 1 $(ls "$T"/* | grep -v notas.md) ;;
-  loja)
-    L="$P/loja"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
-    cp "$L/loja.lista" "$L/loja.json" "$L/retirados.lista" "$T/" 2>/dev/null || true
-    ( cd "$L/icones" && tar -cf "$T/icones.tar" . )
+  loja)   # incremental: sobe só os pacotes que faltam, troca catálogo/ícones e apaga os que saíram da loja
+    L="$P/loja"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; R="$DONO/brisa-loja"
+    cp "$L/loja.lista" "$L/loja.json" "$T/"; ( cd "$L/icones" && tar -cf "$T/icones.tar" . )
     sed "s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-loja.md" > "$T/notas.md"
     limpa_e_confere "$T"
-    ls "$L"/pacotes/*.tar.gz > "$T/.lista"
-    sobe_release brisa-loja pacotes "Apps compilados da loja ($(date +%d/%m/%Y))" "$T/notas.md" 0 \
-      "$T/loja.lista" "$T/loja.json" "$T/icones.tar" $(cat "$T/.lista") ;;
+    if ! gh release view pacotes -R "$R" >/dev/null 2>&1; then
+      gh release create pacotes -R "$R" --target main --title "Apps compilados da loja" -F "$T/notas.md" --latest >/dev/null; fi
+    gh release view pacotes -R "$R" --json assets --jq '.assets[].name' | sort > "$T/no-github"
+    ( cd "$L/pacotes" && ls *.tar.gz ) | sort > "$T/local"
+    comm -13 "$T/no-github" "$T/local" > "$T/subir"; comm -23 "$T/no-github" "$T/local" | grep '\.tar\.gz$' > "$T/apagar" || true
+    echo "loja: $(wc -l < "$T/subir") pacotes novos, $(wc -l < "$T/apagar") retirados"
+    while IFS= read -r a; do gh release delete-asset pacotes "$a" -R "$R" --yes; done < "$T/apagar"
+    [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" )
+    gh release upload pacotes -R "$R" --clobber "$T/loja.lista" "$T/loja.json" "$T/icones.tar"
+    gh release edit pacotes -R "$R" --title "Apps compilados da loja ($(date +%d/%m/%Y))" -F "$T/notas.md" >/dev/null
+    echo "https://github.com/$R/releases/tag/pacotes" ;;
   *) sed -n '2,15s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac

@@ -4,7 +4,7 @@
 #   nas desconectar  desmonta tudo
 #   nas estado       conectado/desconectado + pastas
 #   nas salvar       grava a configuração (stdin: SERVIDOR=, USUARIO=, SENHA=, PASTAS=) e conecta
-# Configuração: /mnt/sd/nas.conf (permissão 600; a senha fica no tablet por decisão do autor, 29/11).
+# Configuração: /mnt/sd/nas.conf (permissão 600; a senha fica no tablet por decisão do Alan, 29/11).
 # Exige no FortiGate a regra tablet → NAS TCP 445.
 C=/mnt/sd/nas.conf; B=/mnt/nas
 [ -n "${NAS_CONF:-}" ] && C=$NAS_CONF

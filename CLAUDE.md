@@ -14,7 +14,7 @@ Matchbox, interface touch própria (lançador, menu iniciar, loja), apps nativos
 MuPDF, mpv, ssh, RDP), com o processamento pesado no homelab. A central multimídia da moto
 saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 
-## Premissas do projeto (autor, 27/11/2026)
+## Premissas do projeto (Alan, 27/11/2026)
 
 1. **Leveza em primeiro lugar:** entre duas soluções, a mais leve é a primeira opção.
 2. **Pensado para toque:** alvos grandes (≥ 44 px, área de toque maior que o desenho, porque as
@@ -26,9 +26,12 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 5. (28/11) **Nenhum app abre 2x** (salvo exceções); **formulário = app nativo** (e versão modo texto
    quando fizer sentido); campo sempre visível acima do teclado; senha nunca gravada. Detalhes e
    checklist: `docs/10-guia-de-apps.md`.
-6. (08/12) **Todo programa desenvolvido por nós tem nome próprio e repositório próprio no Bitbucket** (um repositório
-   por programa; conteúdo revisado, sem segredos). **Nome do sistema: Brisa** ("Brisa OS"); programas = marca + função
-   ("Brisa Arquivos"), repositório `brisa-<função>`. Tabela completa: `docs/14-nomes-e-repositorios.md`.
+6. (08/12, revisada 09/12) **Todo programa desenvolvido por nós tem nome próprio e repositório próprio no GitHub**
+   (conta `themaxalan-dot`; o Bitbucket foi descartado: era confusão de nomes). **Nome do sistema: Brisa** ("Brisa OS");
+   programas = marca + função ("Brisa Arquivos"), repositório `brisa-<função>`; o `brisa-os` tem a árvore completa e
+   as versões **estável** (Latest) e **instável** (`instavel`); o `brisa-loja` tem o guia "crie sua loja" e os apps
+   compilados. Publicar: `scripts/17-publica-github.sh` (limpa com `privado/`, barra segredos; repos nascem privados).
+   Tabela completa: `docs/14-nomes-e-repositorios.md`.
 
 ## Estado atual (atualizar ao fim de cada sessão)
 
@@ -84,8 +87,8 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - instalação/atualização com `scripts/13-instala-sistema-nand.sh`;
   - swap em zram + SD;
   - **fase 4 pronta:** boot autônomo pela NAND (ver Fluxo de trabalho, item 3);
-  - ✅ BETA 0.4 congelada (boot sem cabo e sem SD aprovado pelo autor).
-  **29/11:** Wi-Fi com várias redes; **atualização do sistema pela rede** aprovada pelo autor ("Funcionou
+  - ✅ BETA 0.4 congelada (boot sem cabo e sem SD aprovado pelo Alan).
+  **29/11:** Wi-Fi com várias redes; **atualização do sistema pela rede** aprovada pelo Alan ("Funcionou
   lindamente", atualizar e reverter):
   - volumes UBI `sistema` (seletor de boot, `board/ainol-novo7/seletor/init`), `sistema-a`/`sistema-b` (300 MiB) e `dados`;
   - publicar: `scripts/03` → `scripts/16-publica-sistema.sh` (NAS `/sistema/manifesto.txt`);
@@ -93,10 +96,10 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - kernel novo continua pelo cabo (`15`); `SO_SELETOR=1 scripts/13...` regrava só o seletor.
   **29/11 (tarde), BETA 0.5 (congelada):** app Armazenamento; toque longo (campos nativos + menu universal
   no `toque-longo`); olho nas senhas; NAS no Arquivos (SMB, `nas`, `/mnt/sd/nas.conf` com senha por decisão
-  do autor; FortiGate 192.168.23.69 → NAS TCP 445); pendrives (`pendrive` + udev; módulos usb-storage/exfat/ntfs3/cifs,
+  do Alan; FortiGate 192.168.23.69 → NAS TCP 445); pendrives (`pendrive` + udev; módulos usb-storage/exfat/ntfs3/cifs,
   kernel #2 pelo cabo); foco do teclado (`est_foca` + `teclado`).
-  **Frente atual (29/11):** revisão dos apps (o autor anota) + ampliar a loja, lotes 1 e 2 de
-  `docs/12-catalogo-de-apps.md` (o lote 3, com VLC, SuperTux, Minetest, Kodi e Midori, foi descartado pelo autor).
+  **Frente atual (29/11):** revisão dos apps (o Alan anota) + ampliar a loja, lotes 1 e 2 de
+  `docs/12-catalogo-de-apps.md` (o lote 3, com VLC, SuperTux, Minetest, Kodi e Midori, foi descartado pelo Alan).
   Ícones novos: `scripts/gera-icone.py`.
   **02/12 (noite), rodada de jogos:** tablet no build `20261202-1746` (publicado); apps do build `1759` (SDL2 com GLES,
   DOSBox com patch 0001, `scummvm-estacao`) já instalados pela loja. Aprovados: DOOM (tela não apaga), DOSBox,
@@ -142,18 +145,18 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
    - **U-Boot de produção sem console USB:** com console, sem cabo, o boot travava.
    - **Kernel/DTB só pelo U-Boot:** o Linux grava com randomizador e o U-Boot, sem.
    **Deploy pela RAM (como antes):** `EXTRA_ARGS="..." scripts/04-fel-boot-linux.sh 120` fica esperando o FEL. Depois,
-   `reboot` no tablet (o reboot cai no FEL), via SSH com a autorização do autor. Se o envio pelo
-   USB falhar (`usb_bulk_send ERROR`), o autor desliga e liga o tablet, e o script reenvia.
+   `reboot` no tablet (o reboot cai no FEL), via SSH com a autorização do Alan. Se o envio pelo
+   USB falhar (`usb_bulk_send ERROR`), o Alan desliga e liga o tablet, e o script reenvia.
    - Parâmetros de cmdline (padrão inclui `cma=48M`: com 96 MB o initramfs não cabia na RAM): `sessao=weston|fluxbox|openbox`, `gpu=0` (X sem aceleração),
      `prof=24` (24 bits; o padrão é 16), `memtest`.
 4. **Testes curtos** (~10 min, não 25). Script do tablet: testar antes numa área isolada em `/tmp`
    (ex.: `LOJA_BASE`/`LOJA_SISTEMA` no `lojactl`), não só depois da imagem.
-5. **NAS é prioritário; o notebook só guarda arquivos de trabalho** (autor, 28/11): build ativo
+5. **NAS é prioritário; o notebook só guarda arquivos de trabalho** (Alan, 28/11): build ativo
    (`~/build/ainol-a13/br-out-weston`), código do Buildroot + `dl`, cópia `buildroot-ext-k612` e a árvore
    `uboot-dbg` (= U-Boot 2024.10 + patches 0001/0002 do NAS). Nada duplicado: o que é do projeto vive no NAS.
    **Disco do notebook (77 GB):** só **um** build do Buildroot (~11 GB) aqui. Versão aprovada vai
    para `releases/` (NAS) e builds antigos viram `.tar.zst` em `backups/build-cache/` (conferir
-   e só então apagar daqui). O autor quer limpar o NAS depois.
+   e só então apagar daqui). O Alan quer limpar o NAS depois.
 6. Registrar cada resultado em `docs/03-diagnostico-e-achados.md`, atualizar o "Estado atual" e a
    lista em `docs/08`.
 
@@ -161,19 +164,19 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 
 - **Autonomia:** pode pesquisar, baixar, compilar e rodar tudo o que **não grava na NAND e não usa
   sudo**. Trabalhar em scripts versionados em `scripts/`, com log em `logs/`.
-- **Pedir confirmação do autor antes de:**
+- **Pedir confirmação do Alan antes de:**
   - gravar ou apagar a NAND;
   - rodar qualquer comando com `sudo` (ele mesmo roda, com `!`);
   - gravar um microSD (confirmar o `/dev/sdX` com `lsblk`);
   - reiniciar o tablet;
   - mexer no NAS ou no firewall.
-- **Etapas físicas são do autor:** ligar e desligar, entrar em FEL, trocar o microSD, soldar.
+- **Etapas físicas são do Alan:** ligar e desligar, entrar em FEL, trocar o microSD, soldar.
   Dizer exatamente o que fazer e esperar.
 - **Segredos fora do projeto:** senhas de Wi-Fi (só o PSK derivado), senhas do NAS (nunca
   gravar; apagar arquivos temporários), chaves. Repositório público (GitHub) só com conteúdo
   revisado.
 - Firmwares de terceiros: conferir hash e tamanho e usar só imagens **A13 / sun5i**.
-- **Diretrizes de produto (autor, 28/11):**
+- **Diretrizes de produto (Alan, 28/11):**
   - **nenhum app abre 2x**: tocar de novo traz a janela para a frente; visualizadores com outro arquivo
     trocam pelo novo; exceções na receita (`UNICO="0"`): Editor, SSH, Área remota, terminais;
   - **duas versões quando fizer sentido** (ex.: VPN gráfica + modo texto na loja);
@@ -212,7 +215,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 - **NAS** 192.168.10.30 (openmediavault 7): a loja fica em `http://192.168.10.30:8088/` (nginx, site
   `loja-a13`, só leitura, pasta `loja/` do projeto). O painel do OMV (porta 80) não é exposto
   à Wi-Fi.
-  No mesmo site: `/backup/` com escrita (WebDAV) e senha (usuário `tablet`; senha só com o autor e no
+  No mesmo site: `/backup/` com escrita (WebDAV) e senha (usuário `tablet`; senha só com o Alan e no
   SD do tablet), gravando em `backups/tablet/`. Cópia da config anterior em `/root/loja-a13.antes-backup.*`.
 - **VPN:** FortiGate FortiOS 7.2.11, VPN SSL (endereço só no `/mnt/sd/vpn.conf` do tablet); no tablet, openfortivpn (app "VPN
   Fortinet"). Testes fora de casa pelo roteador do celular (o tablet fica fora do alcance do SSH).
@@ -278,10 +281,10 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 | `docs/04-ferramentas-e-links.md`, `05-opcoes-de-sistema.md` | Ferramentas/firmwares; comparativo de sistemas |
 | `docs/06-estacao-linux-leve.md` | Objetivo "PDA" e stack |
 | `docs/07-loja-de-aplicativos.md` | Arquitetura da loja (receitas → pacotes → NAS → lojactl) |
-| `docs/08-pendencias-weston.md` | **Lista de trabalho**, decisões e pedidos do autor |
+| `docs/08-pendencias-weston.md` | **Lista de trabalho**, decisões e pedidos do Alan |
 | `docs/11-nand-interna.md` | **Sistema na NAND interna:** chip, suporte, plano em fases e diário |
 | `docs/10-guia-de-apps.md` | **Premissas e checklist para apps novos** (toque, instância única, teclado, loja) |
-| `docs/13-caderno-de-testes.md` | **Caderno de testes** da rodada atual (o autor marca ✅/❌) |
+| `docs/13-caderno-de-testes.md` | **Caderno de testes** da rodada atual (o Alan marca ✅/❌) |
 | `docs/12-catalogo-de-apps.md` | **Apps a compilar para a loja** (lotes 1 e 2; lote 3 descartado) |
 | `docs/14-nomes-e-repositorios.md` | **Nomes Brisa** de cada programa e repositório no Bitbucket |
 | `docs/09-estado-do-projeto.md` | **Visão geral:** versões, funcionalidades prontas, lições aprendidas, roadmap |

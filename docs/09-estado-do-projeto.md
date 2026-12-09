@@ -13,7 +13,7 @@ trabalho em `docs/08-pendencias-weston.md`.
 | ALFA 0.3 | 24/11 | Wi-Fi pela interface (config-wifi), NetSurf com HTTPS + favoritos, hora pela internet + RTC |
 | ALFA 0.4 | 24/11 | microSD persistente, DRAM 384 MHz, lançador 2.0 com barra de status, botões com ícones |
 | ALFA 0.5 / BETA 0.1 | 25/11 | CPU dinâmica até 1008 MHz (correção AXI/AHB), teclas de volume/Home, calibração de 9 pontos, kernel 6.1 |
-| **BETA 0.2** | 25/11 | **Kernel 6.12.119**, todas as melhorias de interface portadas (aprovada pelo autor) |
+| **BETA 0.2** | 25/11 | **Kernel 6.12.119**, todas as melhorias de interface portadas (aprovada pelo Alan) |
 | ALFA 0.6/0.7 | 27/11 | Loja de aplicativos, menu iniciar, GPU no Xorg (glamor), Configurações, Arquivos, alternador; duas vertentes (leve/mobile) |
 | ALFA 0.8 → BETA 0.3 | 28/11 | Loja com bibliotecas compartilhadas e atualização automática; Segurança/Diagnóstico/Escritório; VPN Fortinet; backup no NAS; energia; captura de tela; fonte global; teclado refeito (Shift visível, ?123, Term, Tab, Copiar/Colar, dock que encolhe o app, tecla presa); copiar e colar; instância única; sem zumbis |
 | **BETA 0.4** | 28/11 | **Roda da memória interna (NAND):** boot autônomo sem notebook e sem SD; sistema e dados no UBI em modo SLC (patch de pares Hynix BTR); zram; +74 MB de RAM |
@@ -49,7 +49,7 @@ trabalho em `docs/08-pendencias-weston.md`.
 - ✅ Apps: NetSurf, Busca/Google, Documentos PDF (MuPDF), Imagens (feh + menu + "definir fundo"),
   Música (MPD + barra de botões grandes), Arquivos (MC), Terminal, Monitor (htop), Estresse, Wi-Fi.
 
-### Loja de aplicativos (27/11) — testada pelo autor
+### Loja de aplicativos (27/11) — testada pelo Alan
 - ✅ Apps compilados no mesmo build da imagem, tirados da imagem e empacotados (`tar.gz` + SHA256).
 - ✅ Servidor: NAS `http://192.168.10.30:8088/` (nginx, só leitura), liberado no FortiGate só para isso.
 - ✅ No tablet: app **Loja** (cartões com Instalar / Atualizar / Remover) + `lojactl`; os apps ficam
@@ -148,7 +148,7 @@ trabalho em `docs/08-pendencias-weston.md`.
 15. **Disco pequeno exige disciplina:** um build ativo; versões para o NAS; builds antigos
     compactados e conferidos antes de apagar.
 16. **Rede segmentada:** abrir só a porta do serviço (8088), nunca o painel do NAS.
-17. **Testes curtos (~10 min)** e com critério claro; mudanças em lote, depois de ouvir o autor.
+17. **Testes curtos (~10 min)** e com critério claro; mudanças em lote, depois de ouvir o Alan.
 
 ### Lições de 28/11
 18. **Medir antes de corrigir:**
@@ -197,14 +197,14 @@ trabalho em `docs/08-pendencias-weston.md`.
 
 ## 4. O que esperamos (roadmap)
 
-Ordem combinada com o autor (detalhes e decisões em `docs/08`).
+Ordem combinada com o Alan (detalhes e decisões em `docs/08`).
 
 **Feito até a ALFA 0.8 (27–28/11):**
 - correções do teste da 0.7;
 - controle virtual para jogos;
 - categorias Segurança, Diagnóstico e Escritório;
 - base sólida da loja: bibliotecas compartilhadas e atualização automática;
-- VPN (FortiGate SSL em vez de WireGuard, decisão do autor);
+- VPN (FortiGate SSL em vez de WireGuard, decisão do Alan);
 - backup no NAS;
 - energia;
 - captura de tela;
@@ -217,7 +217,7 @@ Ordem combinada com o autor (detalhes e decisões em `docs/08`).
 **Próximos passos:**
 1. ✅ **BETA 0.3 congelada** em `releases/beta-0.3/` (28/11).
 1b. ✅ **BETA 0.4: roda da NAND interna**, independente do notebook e do SD (28/11) — `docs/11-nand-interna.md`.
-2. **Revisão app por app** (pedido do autor: primeiro o geral, depois cada app): Ferramentas de rede, Sobre,
+2. **Revisão app por app** (pedido do Alan: primeiro o geral, depois cada app): Ferramentas de rede, Sobre,
    Planilha, Tocador, Galeria, VPN, Arquivos etc.
 3. **Pastas do NAS no Arquivos**: SMB (exige 445 no FortiGate) ou WebDAV pela 8088 (sem mexer no firewall).
 4. **Navegação pesada e YouTube via homelab** (proxy/navegador remoto).
@@ -238,7 +238,7 @@ Ordem combinada com o autor (detalhes e decisões em `docs/08`).
     - travamento ao soltar o cabo USB.
 
 ## BETA 0.5 (29/11/2026) — atualiza sozinha pela rede
-- `releases/beta-0.5/`, build `20261129-1631`, aprovada pelo autor.
+- `releases/beta-0.5/`, build `20261129-1631`, aprovada pelo Alan.
 - **Novidades:**
   - atualização do sistema pela rede (A/B + seletor de boot, volta automática, bateria > 60%);
   - Wi-Fi com várias redes;

@@ -1,13 +1,18 @@
 # 14 — Nomes e repositórios (Brisa)
 
-> **Decisão do autor (08/12):** o sistema operacional se chama **Brisa** ("Brisa OS"). Cada programa
-> desenvolvido por nós usa **marca + função** ("Brisa Arquivos") e tem **repositório próprio no Bitbucket**,
+> **Decisão do Alan (08/12):** o sistema operacional se chama **Brisa** ("Brisa OS"). Cada programa
+> desenvolvido por nós usa **marca + função** ("Brisa Arquivos") e tem **repositório próprio no GitHub** (09/12: era
+> "Bitbucket" por confusão de nomes; conta `themaxalan-dot`),
 > com o nome `brisa-<função>`. Na tela, o nome curto continua aparecendo onde já aparece ("Arquivos"). O nome
 > completo vai no "Sobre", nos LEIA-ME e nos repositórios.
 >
 > **Antes de publicar:** conteúdo revisado; sem segredos (PSK, senhas, `nas.conf`, `vpn.conf`, `backups/tablet/`);
-> licença definida por repositório. O workspace do Bitbucket e o acesso (chave/app password) ficam com o autor.
-> Ainda não foi criado nenhum repositório.
+> licença definida por repositório.
+>
+> **09/12 — criados (privados) e publicados** pelo `scripts/17-publica-github.sh`, a partir de `scripts/github/repos.conf`
+> (mapa programa → arquivos). A exportação nunca leva `root/.ssh/authorized_keys`, aplica `privado/github-sanitiza.sed`
+> (rede de casa, MAC, nomes) e barra o envio se sobrar algo de `privado/github-proibidos.txt`. A pasta `privado/` não é
+> exportada. Licenças: `brisa-os` GPL-2.0; programas GPL-3.0; `brisa-teclado` MIT.
 
 ## Programas nossos (pacotes em `buildroot-ext/package/`)
 
@@ -53,7 +58,9 @@ RetroArch e núcleos, DOSBox, ScummVM, sc-im, openfortivpn, Freedoom, jogos: nã
 próprio; patches nossos ficam no `brisa-os`.
 
 ## Pendente
-- [ ] Workspace do Bitbucket (autor) e forma de acesso.
+- [x] Conta GitHub `themaxalan-dot` e acesso (`gh`, chave SSH) — 09/12.
+- [ ] Antes de tornar público: imagem "pública" sem a chave SSH do autor (`authorized_keys`) e com a loja do GitHub
+      no `loja.conf`; fontes de terceiros (`make legal-info`) junto dos apps compilados; `lojactl` com HTTPS (curl).
 - [ ] Trocar "Estação" por "Brisa" na interface (Sobre, tela de boot, `/etc/estacao-versao` → `/etc/brisa-versao`,
       textos). Os nomes internos (`estacao.h`, `estacao.conf`) ficam por compatibilidade, até uma migração planejada.
-- [ ] Licença de cada repositório (sugestão: GPL-3.0 para apps, como a maior parte das dependências).
+- [x] Licença de cada repositório: GPL-3.0 nos apps (`<PKG>_LICENSE` nos `.mk`), GPL-2.0 no `brisa-os`, MIT no teclado.

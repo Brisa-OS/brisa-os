@@ -1,6 +1,7 @@
 STANDBY_TELA_VERSION = 1.0
 STANDBY_TELA_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/standby-tela/src
 STANDBY_TELA_SITE_METHOD = local
+STANDBY_TELA_LICENSE = GPL-3.0+
 define STANDBY_TELA_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) -std=gnu99 -O2 -o $(@D)/standby-tela $(@D)/standby-tela.c $(TARGET_LDFLAGS)
 endef

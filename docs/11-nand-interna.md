@@ -1,6 +1,6 @@
 # Sistema na memória interna (NAND) — plano e diário
 
-Objetivo (autor, 28/11): rodar a estação da **memória interna do tablet**, sem depender do microSD e,
+Objetivo (Alan, 28/11): rodar a estação da **memória interna do tablet**, sem depender do microSD e,
 na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
 
 ## O chip
@@ -28,7 +28,7 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
 | 4 | **Boot autônomo**: SPL no formato da ROM + U-Boot com NAND + kernel no UBI | alto (FEL pelo botão sempre recupera) | — |
 
 **Regras:**
-- Nenhuma gravação na NAND (fases 3–4) sem a confirmação explícita do autor.
+- Nenhuma gravação na NAND (fases 3–4) sem a confirmação explícita do Alan.
 - Backup bruto antes de tudo: não temos a imagem original deste tablet, só imagens Android genéricas de A13 (`firmwares/android/`).
 - A ROM sempre entra em FEL (botão/USB), então um SPL ruim na NAND não "tijola" o tablet.
 
@@ -48,8 +48,8 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
       apagaram as originais.
 - **Backup parcial** em `backups/nand-original/`: primeiros 128 MiB brutos (boot0/boot1/tabela), com SHA256.
   Não foi feita cópia completa: o conteúdo estava corrompido (o tablet entrava direto em FEL) e talvez nem
-  fosse deste aparelho (autor).
-- **Próximo — fase 3 (grava, precisa da confirmação do autor):**
+  fosse deste aparelho (Alan).
+- **Próximo — fase 3 (grava, precisa da confirmação do Alan):**
   - O Linux não apaga blocos marcados como ruins ("attempt to erase a bad block"): o **scrub** tem que ser
     pelo **U-Boot** (`nand scrub.chip -y`). Um U-Boot com NAND também é necessário na fase 4.
   - Depois do scrub, as partições no DTS ficam assim:
@@ -76,7 +76,7 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
     - os mesmos 1566 blocos "ruins" (marca Allwinner);
     - o Linux subiu normalmente depois.
   - Armadilhas: kconfig sem valor trava o `make` (agora `< /dev/null`); `pkill -f` matou o próprio shell de novo.
-- **28/11 — autorização do autor:** "pode apagar a nand inteira sim, refaça a tabela de partição dela, lembra que precisamos de SWAP". Swap: na NAND não (UBI não dá bloco gravável; mtdblock mataria a MLC) → zram + swap do SD quando presente.
+- **28/11 — autorização do Alan:** "pode apagar a nand inteira sim, refaça a tabela de partição dela, lembra que precisamos de SWAP". Swap: na NAND não (UBI não dá bloco gravável; mtdblock mataria a MLC) → zram + swap do SD quando presente.
 - **28/11 — scrub feito** (U-Boot `nand scrub.chip -y`, autorizado): a NAND inteira apagou sem erro, **0 blocos ruins**.
 - **28/11 — fase 3a (em build): dados na NAND, sistema ainda pelo FEL.**
   - **Partições no DTS:**
@@ -123,13 +123,13 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
     - X com glamor, lançador, teclas, dados e swap OK.
   - **Atualizar o sistema:** boot normal pelo FEL (raiz na RAM) → `13-instala-sistema-nand.sh` → boot `RAIZ=nand`.
   - **Pendência:** `/etc/estacao-versao` ainda dizia "ALFA 0.7" → corrigido no overlay (próximo build).
-- **Próximo — fase 4 (boot autônomo, grava SPL/U-Boot na NAND; precisa da confirmação do autor):**
+- **Próximo — fase 4 (boot autônomo, grava SPL/U-Boot na NAND; precisa da confirmação do Alan):**
   - gravar `sunxi-spl-with-ecc.bin` em `spl` (cópias redundantes) e `u-boot-dtb.img` em `uboot` (0x800000);
   - U-Boot com `bootcmd` que lê kernel+DTB do UBI (`ubi part ubi; ubifsmount ubi0:sistema; ubifsload ... /boot/zImage`);
   - o post-fakeroot tira o /boot da imagem: manter zImage+DTB no volume `sistema` (ou num volume `boot`);
   - **ressalva:** o U-Boot precisa entender o modo SLC (patches do C.H.I.P., 2021) ou ler o kernel de uma partição
     MTD fora do UBI.
-- **28/11 — autorização do autor para a fase 4:** "pode seguir, grava tudo o que precisar, quero o tablet 100% independente do computador e do cartão SD".
+- **28/11 — autorização do Alan para a fase 4:** "pode seguir, grava tudo o que precisar, quero o tablet 100% independente do computador e do cartão SD".
 - **28/11 — 🎉 FASE 4 FUNCIONANDO: boot autônomo pela NAND.**
   - **U-Boot de produção** `nand-boot-384-mbus200-axi3` (`BOOT=nand scripts/12-build-uboot-nand.sh`):
     - BOOTDELAY=3, sem gravar ambiente;
@@ -145,12 +145,12 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
   - **Kernel e DTB são gravados pelo U-Boot** (sem randomizador): não regravar por Linux (que usa randomizador)
     sem adaptar.
   - **Pendentes:**
-    - teste físico sem SD e sem USB (autor);
+    - teste físico sem SD e sem USB (Alan);
     - fluxo de desenvolvimento: o `reboot` agora cai na NAND, não no FEL (entrar em FEL interrompendo o U-Boot
       pelo console USB e `go 0xffff0020`);
     - DTS: renomear `reserva` → `kernel`;
     - atualização do sistema sem notebook (loja).
-- **28/11 — boot sem cabo USB travava:** o U-Boot de produção tinha console USB (ACM); sem host, a escrita bloqueava. Corrigido no build (sem preboot/ACM; flag de FEL no AXP209 reg 0x04 = 0x46, conferido que o Linux grava). Tentativa de FEL com `go 0xffff0020` a partir do U-Boot com ACM **travou** o tablet (USB ocupado pelo U-Boot). Caminho de transição: interromper o U-Boot e apagar só as cópias do SPL (`APAGAR_SPL=1 scripts/entra-fel.sh`) → a ROM cai no FEL → regravar com `14-grava-boot-nand.sh`. Pedido novo do autor: app de Armazenamento (docs/08).
+- **28/11 — boot sem cabo USB travava:** o U-Boot de produção tinha console USB (ACM); sem host, a escrita bloqueava. Corrigido no build (sem preboot/ACM; flag de FEL no AXP209 reg 0x04 = 0x46, conferido que o Linux grava). Tentativa de FEL com `go 0xffff0020` a partir do U-Boot com ACM **travou** o tablet (USB ocupado pelo U-Boot). Caminho de transição: interromper o U-Boot e apagar só as cópias do SPL (`APAGAR_SPL=1 scripts/entra-fel.sh`) → a ROM cai no FEL → regravar com `14-grava-boot-nand.sh`. Pedido novo do Alan: app de Armazenamento (docs/08).
 - **28/11 — ajustes da fase 4:**
   - **Boot sem cabo USB travava:** o U-Boot de produção tinha console USB (ACM) e, sem host, a escrita bloqueava.
     Removido (sem preboot/ACM, BOOTDELAY=1).
@@ -160,11 +160,11 @@ na versão final, sem o notebook (sem FEL). Ponto de partida: **BETA 0.3**.
     sem SPL a ROM cai no FEL. **Validado sem chave no SD:** entra-fel → FEL → 14 → reset → boot pela NAND.
   - **"Chave de FEL" no SD:** `fel-sdboot.sunxi` no setor 16 (antes da 1ª partição, que começa em 1 MiB); a ROM
     procura no SD antes da NAND. Usada uma vez; apagada pelo U-Boot (`APAGA_CHAVE_SD=1` no 14).
-  - **SD do autor formatado pelo tablet** (pedido dele, tabela de partições mantida): ext2 (o mke2fs do BusyBox;
+  - **SD do Alan formatado pelo tablet** (pedido dele, tabela de partições mantida): ext2 (o mke2fs do BusyBox;
     montado pelo driver ext4), swap, ext2.
   - **DTS:** `spl` gravável; `reserva` → `kernel`. Armadilha: o DTB só foi regerado com `rsync` + `linux-rebuild`.
-  - **Pendente:** o teste do autor sem cabo USB; BETA 0.4 em `releases/`.
-- **28/11 — 🏷️ BETA 0.4 congelada** (`releases/beta-0.4/`). Teste do autor: boot sem cabo USB e sem SD OK.
+  - **Pendente:** o teste do Alan sem cabo USB; BETA 0.4 em `releases/`.
+- **28/11 — 🏷️ BETA 0.4 congelada** (`releases/beta-0.4/`). Teste do Alan: boot sem cabo USB e sem SD OK.
 - **29/11 — sistema A/B com seletor de boot (atualização pela rede):**
   - **Layout UBI:** `sistema` = seletor (16 MiB, BusyBox + `/sbin/init` em `board/ainol-novo7/seletor/init`),
     `sistema-a`/`sistema-b` (300 MiB) e `dados` (1,2 GiB).

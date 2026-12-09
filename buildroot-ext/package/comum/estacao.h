@@ -519,7 +519,7 @@ static __attribute__((unused)) int est_mt_toque(int z, Display *dp, Window w, ch
     if (z == 9003) { est_mt.tudo = campo[0] != 0; return 1; }
     return 0;
 }
-/* olho para mostrar/esconder a senha (pedido do autor, 29/11): est_ver_senha vale para o campo aberto;
+/* olho para mostrar/esconder a senha (pedido do Alan, 29/11): est_ver_senha vale para o campo aberto;
    o app zera ao fechar o campo. est_olho desenha o botão (área de toque: o app registra a zona). */
 static int est_ver_senha;
 static __attribute__((unused)) void est_olho(cairo_t *c, double x, double y, double s) {   /* x,y = canto; s = lado */

@@ -1,6 +1,6 @@
 # Guia de apps da Estação A13 — premissas e checklist
 
-Este é o documento de referência para **qualquer app novo** (nosso ou de terceiros empacotado na loja). Ele junta as premissas do autor (27–28/11/2026) e as lições dos testes. Leia antes de começar e confira o checklist no fim antes de publicar.
+Este é o documento de referência para **qualquer app novo** (nosso ou de terceiros empacotado na loja). Ele junta as premissas do Alan (27–28/11/2026) e as lições dos testes. Leia antes de começar e confira o checklist no fim antes de publicar.
 
 ## 1. Premissas do projeto (valem para tudo)
 
@@ -95,7 +95,7 @@ REV="1"                                     # suba a cada mudança da receita/ra
    - `captura` para ver a tela;
    - console USB `/dev/ttyACM0` com o tablet fora da rede.
 
-   Mostrar os números ao autor.
+   Mostrar os números ao Alan.
 2. **Testar scripts numa área isolada** antes da imagem (ex.: `LOJA_BASE`/`LOJA_SISTEMA`/`LOJA_TRAVA` no `lojactl`; BusyBox do notebook com cuidado: o do tablet tem outros recursos).
 3. **Mudança = imagem nova + boot**, ou pacote novo na loja. Nunca trocar binários ao vivo.
 4. **BusyBox não é GNU:**
@@ -125,4 +125,4 @@ REV="1"                                     # suba a cada mudança da receita/ra
 - [ ] Textos em PT-BR; mensagens de erro claras.
 - [ ] Receita com NOME, DESCRICAO, CATEGORIA, ícone 128 px próprio e REV; versão modo texto, se fizer sentido.
 - [ ] Compila com o toolchain do Buildroot; build passou; o app aparece na loja/menu.
-- [ ] Testado no tablet por toque, pelo autor; resultado registrado em `docs/03` e `docs/08`.
+- [ ] Testado no tablet por toque, pelo Alan; resultado registrado em `docs/03` e `docs/08`.

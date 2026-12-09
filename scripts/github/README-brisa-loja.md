@@ -1,13 +1,15 @@
 # Brisa Loja — e como criar a sua própria loja de aplicativos
 
-A loja do **[Brisa OS](https://github.com/themaxalan-dot/brisa-os)** instala apps no tablet **sem gerar imagem nova
+A loja do **[Brisa OS](https://github.com/@DONO@/brisa-os)** instala apps no tablet **sem gerar imagem nova
 do sistema** e sem gastar a RAM (o sistema roda inteiro da memória). Este repositório traz:
 
 - o **cliente** do tablet (`raiz/usr/bin/lojactl`) e o **app da loja** (`pacote/`, em C + cairo);
 - o **empacotador** (`ferramentas/loja.py`), que transforma pacotes do Buildroot em pacotes da loja;
 - as **receitas** de todos os nossos apps (`receitas/`);
-- os **apps já compilados**, na página [Releases](https://github.com/themaxalan-dot/brisa-loja/releases)
+- os **apps já compilados**, na página [Releases](https://github.com/@DONO@/brisa-loja/releases)
   (versão `pacotes`).
+
+@HARDWARE@
 
 ## Como funciona
 
@@ -119,13 +121,15 @@ tablets na próxima atualização.
 
 ## Os apps compilados
 
-A versão [`pacotes`](https://github.com/themaxalan-dot/brisa-loja/releases/tag/pacotes) traz o catálogo
+A versão [`pacotes`](https://github.com/@DONO@/brisa-loja/releases/tag/pacotes) traz o catálogo
 (`loja.lista`, `loja.json`), os ícones (`icones.tar`) e os pacotes `<id>-<versão>.tar.gz`, compilados para o
 Brisa OS (ARMv7, Cortex-A8, glibc). Eles só funcionam no sistema da mesma versão.
 
 Os programas de terceiros mantêm as licenças deles; o código-fonte de cada um vem do Buildroot
 (`make legal-info`). Os dados de jogos incluídos são versões de distribuição livre (shareware ou liberadas pelos
 autores).
+
+@AUTORES@
 
 ## Licença
 

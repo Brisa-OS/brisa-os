@@ -1,5 +1,5 @@
 /*
- * modo-carga: tela "Carregando" quando o tablet é ligado pelo carregador (06/12, pedido do autor).
+ * modo-carga: tela "Carregando" quando o tablet é ligado pelo carregador (06/12, pedido do Alan).
  *
  * O AXP209 liga a placa sozinho quando o carregador é conectado. No boot (S03carga, antes do X e da rede)
  * este programa lê a origem do boot no AXP209 e:

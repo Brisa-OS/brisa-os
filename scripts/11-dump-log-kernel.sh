@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Recupera o log do kernel (printk) da DRAM depois de um travamento, sem serial.
-# Procedimento: placa travada no Linux -> autor aperta RESET (NÃO desligar: a DRAM precisa
+# Procedimento: placa travada no Linux -> Alan aperta RESET (NÃO desligar: a DRAM precisa
 # manter o conteúdo) -> BROM cai em FEL -> SPL inicializa a DRAM -> lê __log_buf.
 set -uo pipefail
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"

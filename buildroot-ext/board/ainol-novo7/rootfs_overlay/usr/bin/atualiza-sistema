@@ -23,7 +23,7 @@ manifesto() {
 }
 campo() { sed -n "s/^$1=//p" $T/manifesto.txt | head -1; }
 instalado() { cat /etc/estacao-build 2>/dev/null || echo "?"; }
-# bateria mínima para gravar o sistema (autor, 29/11): mais de 60%, mesmo na tomada (queda de energia no meio
+# bateria mínima para gravar o sistema (Alan, 29/11): mais de 60%, mesmo na tomada (queda de energia no meio
 # da gravação deixaria o volume novo pela metade; o seletor protege, mas não vale arriscar)
 BAT_MIN=60
 bateria() { cat /sys/class/power_supply/axp20x-battery/capacity 2>/dev/null; }

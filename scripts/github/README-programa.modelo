@@ -6,6 +6,8 @@ Faz parte do **[Brisa OS](https://github.com/@DONO@/brisa-os)**, sistema Linux l
 tablet Ainol Novo 7 (Allwinner A13). O desenvolvimento acontece no `brisa-os`; este repositório é uma cópia
 sincronizada a cada publicação, para quem quer estudar ou reaproveitar só este programa.
 
+@HARDWARE@
+
 ## Conteúdo
 
 - `src/`: código-fonte (C + cairo + Xlib, usando a biblioteca comum [brisa-base](https://github.com/@DONO@/brisa-base));
@@ -19,6 +21,8 @@ Dentro do `brisa-os`, o programa é compilado pelo `scripts/03-build-linux.sh`. 
 ```bash
 gcc -O2 -I<caminho do brisa-base> src/*.c $(pkg-config --cflags --libs cairo x11) -lm
 ```
+
+@AUTORES@
 
 ## Licença
 

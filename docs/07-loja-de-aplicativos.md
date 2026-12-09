@@ -38,7 +38,7 @@ no Buildroot + `-REV` da receita.
 
 - NAS (OMV 7): o site próprio `/etc/nginx/sites-available/loja-a13` aponta a porta **8088** para
   a pasta `loja/` do projeto. Só aceita GET/HEAD.
-- Porta própria por decisão do autor: a regra do FortiGate libera só a loja, e o painel do OMV
+- Porta própria por decisão do Alan: a regra do FortiGate libera só a loja, e o painel do OMV
   (porta 80) fica fechado para a rede Wi-Fi.
 - Regras liberadas no FortiGate: tablet `192.168.23.69` (reserva DHCP, MAC `02:00:00:00:00:01`) e
   notebook pelo Wi-Fi `192.168.23.57` → `192.168.10.30` TCP 8088.
@@ -70,7 +70,7 @@ pasta) e rode `scripts/03-build-linux.sh`.
 - Botões físicos (volume +/−, Home) não funcionam no Weston: quem tratava era o `lancador` (X). Plano: serviço que lê /dev/input direto (vale nas duas sessões).
 - Falta a barra de status no Weston (bateria/carregando, Wi-Fi, CPU, RAM, **GPU**) e o painel rápido de brilho/volume ao tocar nela. Plano: widget no canto direito do painel do Weston.
 
-## Princípio: mais de um app por tipo (autor, 27/11)
+## Princípio: mais de um app por tipo (Alan, 27/11)
 
 A loja permite manter 2 ou 3 alternativas para a mesma função (imagens, documentos, PDF...). O sistema não depende de um app específico: o "Abrir com..." e o "Sempre usar para .ext" do Arquivos (`/mnt/sd/abrir-com.conf`) escolhem qual usar. Não é para encher a loja de duplicatas — só não há a regra de "um só".
 

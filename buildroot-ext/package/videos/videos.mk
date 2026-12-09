@@ -1,6 +1,7 @@
 VIDEOS_VERSION = 1.0
 VIDEOS_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/videos/src
 VIDEOS_SITE_METHOD = local
+VIDEOS_LICENSE = GPL-3.0+
 VIDEOS_DEPENDENCIES = xlib_libX11 cairo gstreamer1 gst1-plugins-base libegl libgles
 define VIDEOS_BUILD_CMDS
 	$(TARGET_CC) $(TARGET_CFLAGS) -std=gnu99 -O2 -Wall -I$(BR2_EXTERNAL_AINOL_PATH)/package/comum -o $(@D)/videos $(@D)/videos.c \

@@ -1,13 +1,13 @@
 # Plano de execução
 
-Legenda: 🤖 = Claude do terminal executa sozinho · 🖐️ = etapa física do autor · ⚠️ = precisa de confirmação do autor
+Legenda: 🤖 = Claude do terminal executa sozinho · 🖐️ = etapa física do Alan · ⚠️ = precisa de confirmação do Alan
 
 ## Fase 0 — Identificação ✅ concluída (2026-11-23)
 - PCB SC3076N_V02_12090800, PMIC AXP209, Wi-Fi MT7601UN e touch Silead GSL1680. Detalhes em `01-hardware.md`.
 
 ## Fase 1 — Contato via FEL
 - 🖐️ Bateria carregada; ligar o USB OTG no PC. Sem SO na NAND, a placa deve cair sozinha em FEL. Se não cair, ligar segurando Vol+.
-- 🤖 `lsusb` (esperado `1f3a:efe8`) e `sunxi-fel version` (esperado `0x1625`). Se precisar de udev/sudo, pedir ao autor ⚠️.
+- 🤖 `lsusb` (esperado `1f3a:efe8`) e `sunxi-fel version` (esperado `0x1625`). Se precisar de udev/sudo, pedir ao Alan ⚠️.
 - 🤖 Backup: `sunxi-fel sid` e dump da SRAM → `backups/`.
 - **Saída:** comunicação FEL estável.
 

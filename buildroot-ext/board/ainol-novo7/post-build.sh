@@ -14,7 +14,7 @@ rm -f "$1/etc/init.d/S40xorg"
 # lançador: só os apps de verdade (tira os .desktop internos dos applets do Matchbox)
 rm -f "$1"/usr/share/applications/mb-applet-*.desktop "$1"/usr/share/applications/mb-show-desktop.desktop "$1"/usr/share/applications/mb-launcher-term.desktop
 [ -f "$1/usr/share/applications/htop.desktop" ] && sed -i 's|^Exec=.*|Exec=xterm -fa DejaVuSansMono -fs 11 -e htop|; s|^Name=.*|Name=Monitor (htop)|' "$1/usr/share/applications/htop.desktop"
-# SSH (autorizado pelo autor em 24/11/2026): chave pública do PC dele; dropbear exige permissões restritas
+# SSH (autorizado pelo Alan em 24/11/2026): chave pública do PC dele; dropbear exige permissões restritas
 chmod 700 "$1/root/.ssh" 2>/dev/null; chmod 600 "$1/root/.ssh/authorized_keys" 2>/dev/null
 # SEM o wpa_supplicant.conf padrão do Buildroot: ele conecta em QUALQUER rede aberta, e a
 # associação do MT7601 (TX a 20-30 dBm) trava a placa (24/11/2026). O Wi-Fi só sobe com config
