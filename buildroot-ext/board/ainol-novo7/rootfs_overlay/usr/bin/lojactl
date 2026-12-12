@@ -18,6 +18,7 @@
 #   conteúdo: se a instalada for diferente, o app (ou uma biblioteca dele) mudou → atualizar.
 ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"   # padrão: a loja pública no GitHub (o /etc/loja.conf manda)
 [ -f /etc/loja.conf ] && . /etc/loja.conf
+[ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf   # endereço escolhido em Configurações → Sistema (09/12)
 # LOJA_BASE / LOJA_SISTEMA: só para teste numa área isolada (ex.: /tmp), sem tocar o sistema
 B=${LOJA_BASE:-/mnt/sd/loja}; R=$B/raiz; I=$B/instalados; C=$B/cache; S=${LOJA_SISTEMA:-}
 LISTA=$C/loja.lista

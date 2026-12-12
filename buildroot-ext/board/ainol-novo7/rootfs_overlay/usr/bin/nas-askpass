@@ -1,0 +1,4 @@
+#!/bin/sh
+# nas-askpass (12/12): o ssh do sshfs pede a senha (ou a frase da chave) aqui (SSH_ASKPASS); vem do nas.conf,
+# para nunca aparecer na linha de comando nem no ambiente.
+SENHA=""; . "${NAS_CONF:-/mnt/sd/nas.conf}" 2>/dev/null; printf '%s\n' "$SENHA"

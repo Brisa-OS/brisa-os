@@ -4,5 +4,5 @@ DESCRICAO="Corrida de descida na neve com o Tux (versão 0.6, mais leve): pegue 
 CATEGORIA="Jogos"
 EXEC="jogo-etr"
 ICONE="etr/icone.png"
-REV="3"
+REV="5"
 JANELA="etr"

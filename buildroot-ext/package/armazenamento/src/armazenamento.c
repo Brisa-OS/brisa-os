@@ -129,7 +129,7 @@ static void aba_pendrive(void) {
 /* NAS: lido por um processo à parte (curl com tempo-limite) que grava /tmp/armazenamento-nas.txt */
 static void nas_busca(void) {
     unlink("/tmp/armazenamento-nas.txt");
-    est_executa("( E=https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes; [ -f /etc/loja.conf ] && . /etc/loja.conf && E=${ESPELHOS%% *};"
+    est_executa("( E=https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes; [ -f /etc/loja.conf ] && . /etc/loja.conf; [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf; E=${ESPELHOS%% *};"
                 " c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' $E/loja.lista); echo \"loja=$c $E\";"
                 " if [ -f /mnt/sd/backup.conf ]; then . /mnt/sd/backup.conf;"
                 "  curl -s -m 8 -u \"$USUARIO:$SENHA\" \"$URL/\" | sed -n 's/.*href=\"\\(backup-[0-9-]*\\.tar\\.gz\\)\".* \\([0-9][0-9]*\\)[[:space:]]*$/\\1 \\2/p' | sed 's/^/backup=/';"

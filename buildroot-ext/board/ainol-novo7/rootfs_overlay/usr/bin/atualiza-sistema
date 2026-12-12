@@ -7,7 +7,7 @@
 # Volumes UBI: "sistema" = seletor (montado em /mnt/seletor depois do boot), "sistema-a"/"sistema-b" = versões,
 # "dados" = dados do usuário (não é tocado). Volta automática: ver o init do seletor.
 # Manifesto no NAS: <espelho>/sistema/manifesto.txt (build=, versao=, arquivo=, sha256=, bytes=, kernel=)
-ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"; [ -f /etc/loja.conf ] && . /etc/loja.conf
+ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"; [ -f /etc/loja.conf ] && . /etc/loja.conf; [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf
 S=/mnt/seletor; T=/tmp/atualiza-sistema; L=/tmp/atualiza-sistema.log
 msg() { echo "$*"; echo "$(date +%T) $*" >> $L; }
 erro() { msg "ERRO: $*"; exit 1; }

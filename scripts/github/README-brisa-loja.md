@@ -1,3 +1,5 @@
+🇧🇷 Português · [🇺🇸 English](README.en.md)
+
 # Brisa Loja — e como criar a sua própria loja de aplicativos
 
 A loja do **[Brisa OS](https://github.com/@DONO@/brisa-os)** instala apps no tablet **sem gerar imagem nova
@@ -61,6 +63,8 @@ mesmo caminho. Exemplo real: `receitas/etr/raiz/usr/bin/jogo-etr` prepara a conf
 - **Dependência implícita:** o `configure` de um pacote acha no build uma biblioteca que o `.mk` não declara, e o
   app não abre no tablet. O `loja.py verificar` barra o build; a correção é declarar a dependência ou desligar a
   opção (e dar `<pacote>-dirclean`).
+- **Opção de compilação faltando:** uma biblioteca compilada sem um recurso que o app usa (ex.: SDL_image sem PNG:
+  o jogo cai na primeira textura). Faça o `Config.in` do pacote dar `select` na opção.
 - **Comando de outro pacote:** script que chama um comando de outro app precisa dele no `PACOTE`.
 - **Mudou opção de um pacote?** `make <pacote>-dirclean` antes de compilar de novo.
 
@@ -97,7 +101,11 @@ arquivos numa Release e use o endereço `https://github.com/<você>/<repo>/relea
 
 ## Passo 4 — apontar o tablet para a sua loja
 
-No tablet, `/etc/loja.conf` lista os espelhos; vale o primeiro que responder:
+**Pela tela, sem recompilar:** na Loja, toque no ⚙ (ou em Configurações → Sistema → Endereço da loja), digite o
+endereço, toque em **Testar** e em **Salvar**. Ele fica em `/mnt/sd/loja.conf`, que vale por cima do da imagem e
+sobrevive às atualizações do sistema. **Padrão** volta ao endereço da imagem.
+
+Na imagem, `/etc/loja.conf` lista os espelhos padrão; vale o primeiro que responder:
 
 ```sh
 ESPELHOS="http://192.168.0.10:8088 https://github.com/@DONO@/brisa-loja/releases/download/pacotes"

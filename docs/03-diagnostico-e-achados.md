@@ -1104,3 +1104,50 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
 - **Fontes de terceiros:** `make legal-info` (243 pacotes; os nossos não entram, o código está nos repositórios) →
   versão `fontes` do `brisa-os` (`17 fontes`, partes de 1,9 GB, sem as ferramentas do host).
 - Licenças dos nossos pacotes: `<PKG>_LICENSE = GPL-3.0+`.
+- **09/12:** tudo pronto e conferido (imagens publicadas sem a chave; build 20261209-1657 do tablet com a chave e o NAS, publicado no NAS). Tornar público: `scripts/github/torna-publico.sh` (o modo automático do Claude barra mudar a visibilidade; o Alan roda).
+
+### 12/12 — Projeto público; endereço da loja e caminhos do NAS configuráveis
+
+- **Público:** o Alan rodou `scripts/github/torna-publico.sh` (1º: o gh 2.45 não tem `--accept-visibility-change-consequences`;
+  trocado por `gh api -X PATCH ... visibility=public`): 28 públicos + `.github-private`. Tablet atualizado para o
+  20261209-1657: SSH pela chave do overlay privado ok, loja NAS + GitHub, X/lançador ok.
+- **Loja pelo GitHub testada** (notebook, área isolada): catálogo + 67 ícones + instalação ok. Achado: o `17 loja`
+  comparava só o NOME do pacote; pacote recompilado com a mesma versão ficava velho no GitHub (SHA256 não conferia).
+  Agora compara o SHA256 do catálogo publicado e o tamanho de cada arquivo (84 pacotes reenviados).
+- **Pedido do Alan: configurar o endereço da loja e do NAS.**
+  - Loja: botão ⚙ no cabeçalho da Loja → `configuracoes loja` → janela "Endereço da loja" (Padrão/Testar/Salvar;
+    vários endereços separados por espaço). Grava `/mnt/sd/loja.conf` (só caracteres de endereço: o shell lê), que
+    vale por cima do `/etc/loja.conf` no `lojactl`, `atualiza-sistema` e Armazenamento. Linha "Endereço da loja" em
+    Configurações → Sistema. "Testar" = `curl` no `loja.lista` (prazo 10 s).
+  - NAS: `nas` aceita caminhos — item de pastas `Dados/Fotos` (monta `//servidor/Dados/Fotos` em
+    `/mnt/nas/Dados-Fotos`) e servidor com endereço completo (`\\servidor\Dados\Fotos`, `//…`, `smb://…`). Formulário
+    do Arquivos: "Servidor ou caminho", "Pastas ou caminhos", exemplos nos campos vazios. Prévias PNG conferidas.
+- **Build 20261212-1447** publicado (NAS + GitHub instável + loja). Tablet segue no 20261209-1657 até o Alan atualizar.
+- **microSD não reconhecido (12/12):** nenhum evento no kernel ao tirar/pôr o cartão; o pino de detecção (gpio-192, `cd`,
+  ativo em baixo) fica sempre em "presente". Rebind do `sunxi-mmc 1c0f000.mmc` (autorizado pelo Alan): o driver sobe,
+  mas o controlador fica com clock 0 e o cartão não é lido (sem `mmcblk0`). Suspeita: slot (detecção travada e/ou
+  contatos de dados; o slot já tinha mau contato em 28/11) ou o cartão. Próximo: testar o cartão no notebook.
+- **Cartão no notebook (12/12): lido normalmente** (2 GB, partições boot/swap/dados do projeto). O defeito é do slot do
+  tablet. Com o detector em "presente", o rebind faz o kernel tentar o cartão e ele não responde (o kernel não loga
+  falha de varredura): contatos de dados/alimentação do slot. Lembrar: o slot JÁ é o substituto (de sucata, trocado pelo
+  Alan) e já teve o pino de GND mal soldado; primeiro conferir essas soldas (GND e chave de detecção). O Alan vai verificar.
+- **Extreme Tux Racer "abre e fecha" (12/12):** o pacote `etr-0.6.0-3` tinha só o `jogo-etr` (sem binário nem dados):
+  os arquivos do etr tinham sumido do `target` (limpeza da troca 0.8.4 → 0.6.0, 08/12) com o stamp de instalado
+  intacto, e o `loja.py` empacotou o que restou. Correção: `make etr-reinstall`, REV 4 (365 arquivos, 32 MB), NAS +
+  GitHub. O `loja.py` agora barra pacote de receita sem nenhum arquivo no target. Obs.: o `17 loja` reenviou 95
+  pacotes (o empacotar regrava todos; o gzip muda): otimizar depois.
+- **Tux Racer, 2ª causa (12/12):** com o rev 4 o jogo abria a tela inicial e caía (core: SIGSEGV em
+  `TTexture::DrawFrame`). Saída: "could not load image ... .png" para TODAS as texturas: o `SDL_image` estava
+  compilado **sem PNG** (`BR2_PACKAGE_SDL_IMAGE_PNG` desligado). `package/etr/Config.in` agora dá `select` na
+  opção; `sdl_image-dirclean`; receita REV 5.
+- **NAS: SMB ou SFTP (pedido do Alan, opção 1 + 3):** `nas` com `TIPO=smb|sftp`, `DOMINIO` (SMB, `domain=`) e
+  `CHAVE` (SFTP: chave privada, `IdentityFile`, chmod 600). SFTP pelo `sshfs` do app **Ponte** (fica fora da
+  imagem, por leveza); servidor aceita `host:porta` e `sftp://`; `known_hosts` em `/mnt/sd/.ssh` (accept-new). A senha
+  (ou frase da chave) vai ao ssh pelo `nas-askpass` (`SSH_ASKPASS_REQUIRE=force`), que a lê do `nas.conf`: nunca na
+  linha de comando. Formulário do Arquivos: pílulas SMB | SFTP e 5ª linha Domínio/Chave (prévias conferidas).
+  **Não testado com servidor SFTP real ainda.**
+- **Página do projeto bilíngue (pedido do Alan):** padrão `README.md` (PT) + `README.en.md` (EN) em todos os
+  repositórios (`17`: `README-<repo>.en.md` ou `README-programa.en.modelo` + `repos-en.conf`; `hardware.en.md`,
+  `autores.en.md`); perfil da organização nas duas línguas; `docs/15-compatibilidade.md` e
+  `docs/16-portar-para-outra-placa.md` (+ `docs/en/`). Base da lista: nosso DTS e U-Boot vêm do "Q8 tablet" A13 do
+  kernel oficial (há Q8 A23/A33 também). Faltam as capturas reais em `docs/imagens/` (inicio, menu, loja).

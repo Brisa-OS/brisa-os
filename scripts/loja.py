@@ -371,6 +371,11 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
                     add_bytes(tf, nome_e, src[0], src[1])
 
     probs = verificar(out, recs, pac, comp, bib_de_pk, bibs, arqs, fora, arquivos)
+    # 12/12: o etr saiu só com o script (os arquivos do jogo tinham sumido do target, o stamp dizia "instalado")
+    for i, v in recs.items():
+        for pk in pacotes_de(v):
+            if arquivos.get(pk) and not arqs([pk]):
+                probs.append('%s: o pacote %s não tem nenhum arquivo no target (make %s-reinstall)' % (i, pk, pk))
     for p_ in probs:
         print('loja: ERRO de dependência: ' + p_, file=sys.stderr)
     if probs:

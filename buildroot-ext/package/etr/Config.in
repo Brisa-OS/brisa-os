@@ -3,6 +3,7 @@ config BR2_PACKAGE_ETR
 	depends on BR2_PACKAGE_HAS_LIBGL
 	select BR2_PACKAGE_SDL
 	select BR2_PACKAGE_SDL_IMAGE
+	select BR2_PACKAGE_SDL_IMAGE_PNG   # 12/12: todas as texturas são PNG (sem isto: SIGSEGV em TTexture::DrawFrame)
 	select BR2_PACKAGE_SDL_MIXER
 	select BR2_PACKAGE_FREETYPE
 	select BR2_PACKAGE_LIBGLU

@@ -419,3 +419,11 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
 - [ ] **Brisa Wi-Fi (08/12, pedido do Alan):** comando `wifi` + painel rápido (toque liga/desliga, segurar abre ajustes)
   + Configurações → Wi-Fi (potência, economia, detalhes, reiniciar). Potência agora automática (era 10 dBm fixos).
   Falta: teste do Alan no tablet (ver caderno W1–W5).
+
+## Pedidos do Alan (12/12)
+- [x] **NAS no Arquivos para qualquer pessoa** (12/12: SMB com domínio + SFTP com chave; falta testar SFTP real): o formulário já grava servidor/usuário/senha/pastas em `/mnt/sd/nas.conf`
+  (sem recompilar). Falta: opção de **certificado/chave** (definir com o Alan: SFTP com chave SSH, Kerberos/AD ou
+  arquivo de credenciais), domínio, e tirar o `NAS_PADRAO` como sugestão quando vazio.
+- [~] **Página inicial do projeto bilíngue (12/12: escrita; faltam capturas reais e publicar) (PT-BR + EN) como padrão de todos os repositórios**, com lista de
+  tablets/SoCs possivelmente compatíveis, guia "como recompilar para outra placa" e nossa avaliação de quais
+  processadores são mais fáceis (Allwinner A10/A13/A20/A33/H3, Rockchip RK3066/3188, Amlogic etc.).

@@ -1,0 +1,31 @@
+[🇧🇷 Português](README.md) · 🇺🇸 English
+
+# @NOME@
+
+@DESC_EN@.
+
+Part of **[Brisa OS](https://github.com/@DONO@/brisa-os)**, a lightweight, touch-first Linux system for the Ainol
+Novo 7 tablet (Allwinner A13). Development happens in `brisa-os`; this repository is a copy synced on every
+release, for those who want to study or reuse just this program. The interface text is in Brazilian Portuguese.
+
+@HARDWARE@
+
+## Contents
+
+- `src/`: source code (C + cairo + Xlib, using the shared library [brisa-base](https://github.com/@DONO@/brisa-base));
+- `Config.in` and `*.mk`: Buildroot package (BR2_EXTERNAL of `brisa-os`);
+- `raiz/` (when present): scripts installed into the system at the same path (e.g. `raiz/usr/bin/...`).
+
+## Build
+
+Inside `brisa-os`, the program is built by `scripts/03-build-linux.sh`. Standalone, on a Linux machine with X11:
+
+```bash
+gcc -O2 -I<path to brisa-base> src/*.c $(pkg-config --cflags --libs cairo x11) -lm
+```
+
+@AUTORES@
+
+## License
+
+@LIC@.

@@ -245,7 +245,7 @@ static void desenha_icone_app(const Item *a, double x, double y, double tam) {
 
 /* ---------- tela ---------- */
 #define BT_TUDO_W 214
-static double bt_tudo_x(void) { return W - 64 - 10 - BT_TUDO_W; }
+static double bt_tudo_x(void) { return W - 64 - 62 - 10 - BT_TUDO_W; }   /* à esquerda do ⚙ e do ↻ */
 static void desenha(void) {
     cairo_push_group(cr); tema_carrega();
     est_fundo(cr, W, H);
@@ -327,7 +327,7 @@ static void desenha(void) {
     hex(T.destaque, 1); ret_arred(14, 11, 36, 36, 10); cairo_fill(cr);   /* marca: sacola */
     hex("#ffffff", 1); cairo_set_line_width(cr, 2.2);
     ret_arred(22, 23, 20, 16, 3); cairo_stroke(cr); cairo_new_path(cr); cairo_arc(cr, 32, 23, 5, M_PI, 2 * M_PI); cairo_stroke(cr);
-    int np = n_pend(); double txtw = (np && !rodando_todos() ? bt_tudo_x() : W - 74) - 64 - 10;
+    int np = n_pend(); double txtw = (np && !rodando_todos() ? bt_tudo_x() : W - 136) - 64 - 10;
     hex(T.barra_txt, 1); texto("Loja de aplicativos", 62, 25, 16, 1, txtw, 0);
     char stb[80]; snprintf(stb, sizeof stb, np == 1 ? "1 app com atualização" : np ? "%d apps com atualização" : "Seus apps estão em dia.", np);
     const char *st = ao_vivo[0] ? ao_vivo : msg[0] ? msg : stb;
@@ -337,6 +337,9 @@ static void desenha(void) {
         hex(filho ? "#5b7894" : T.ok, 1); ret_arred(bx, 9, BT_TUDO_W, 40, 20); cairo_fill(cr);
         hex("#ffffff", 1); texto(r, bx + BT_TUDO_W / 2, 34, 14, 1, BT_TUDO_W - 16, 1);
     }
+    /* ⚙ endereço da loja (09/12: abre Configurações → Sistema → Endereço da loja) */
+    hex("#ffffff", 0.12); ret_arred(W - 126, 9, 54, 40, 12); cairo_fill(cr);
+    est_glifo(cr, "engrenagem", W - 99, 29, 22, "#ffffff", 1);
     /* ↻ catálogo (gira enquanto baixa) */
     double rx = W - 64, cxr = rx + 27, cyr = 29;
     hex("#ffffff", 0.12); ret_arred(rx, 9, 54, 40, 12); cairo_fill(cr);
@@ -421,6 +424,7 @@ static void atualizar_tudo(void) {
 static int toque(int x, int y) {
     if (y < TOPO) {
         if (x >= W - 72) { if (!filho) executa("atualizar", NULL); }
+        else if (x >= W - 134) est_executa("configuracoes loja");
         else if (n_pend() && !rodando_todos() && x >= bt_tudo_x() - 8 && x <= bt_tudo_x() + BT_TUDO_W + 8) atualizar_tudo();
         return 0;
     }

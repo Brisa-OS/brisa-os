@@ -38,11 +38,22 @@ static char msg[200];
 static char area[PATH_MAX]; static int area_recortar;   /* "área de transferência" */
 enum { NADA, MENU, CONFIRMA, TEXTO, ABRIRCOM, NASCONF, LUGCONF } modo = NADA;
 /* NAS (29/11): formulário nativo → "nas salvar" (grava /mnt/sd/nas.conf, 600) e monta em /mnt/nas/<pasta> */
-static const char *NAS_ROT[4] = {"Servidor", "Usuário", "Senha", "Pastas (separadas por espaço)"};
-static char nas_v[4][128], nas_msg[200]; static int txt_nas = -1;
+/* 12/12: dois tipos. SMB (Windows/Samba, domínio opcional) e SFTP (SSH, com chave/certificado; sshfs do app Ponte).
+ * Campos: 0 servidor, 1 usuário, 2 senha, 3 pastas, 4 domínio (SMB), 5 chave (SFTP); a 5ª linha mostra 4 ou 5. */
+static int nas_sftp;
+static const char *NAS_ROT_SMB[6] = {"Servidor ou caminho", "Usuário", "Senha", "Pastas ou caminhos", "Domínio", "Chave"};
+static const char *NAS_ROT_SFTP[6] = {"Servidor[:porta]", "Usuário", "Senha ou frase", "Pastas ou caminhos", "Domínio", "Chave"};
+static const char *NAS_DICA_SMB[6] = {"ex.: 192.168.0.10 ou \\\\servidor\\Dados\\Fotos", "usuário no NAS", "senha do usuário no NAS",
+                                      "ex.: Dados  Musica  Dados/Fotos (separe com espaço)", "opcional: só em rede com domínio (AD)", ""};
+static const char *NAS_DICA_SFTP[6] = {"ex.: 192.168.0.10 ou nas.local:2222", "usuário SSH", "vazio se a chave não tiver senha",
+                                       "ex.: /srv/fotos  Documentos (vazio = pasta do usuário)", "", "ex.: /mnt/sd/chaves/id_ed25519"};
+#define NAS_ROT (nas_sftp ? NAS_ROT_SFTP : NAS_ROT_SMB)
+#define NAS_DICA (nas_sftp ? NAS_DICA_SFTP : NAS_DICA_SMB)
+static char nas_v[6][128], nas_msg[200]; static int txt_nas = -1;
 static void nas_carrega(void) {   /* lê /mnt/sd/nas.conf: CHAVE='valor' (com '\'' para aspas) */
-    static const char *K[4] = {"SERVIDOR=", "USUARIO=", "SENHA=", "PASTAS="};
-    nas_v[0][0] = nas_v[1][0] = nas_v[2][0] = 0; snprintf(nas_v[3], 128, "Dados");
+    static const char *K[6] = {"SERVIDOR=", "USUARIO=", "SENHA=", "PASTAS=", "DOMINIO=", "CHAVE="};
+    for (int i = 0; i < 6; i++) nas_v[i][0] = 0;
+    snprintf(nas_v[3], 128, "Dados"); nas_sftp = 0;
     {   /* servidor sugerido: NAS_PADRAO do /etc/brisa-local.conf (09/12; antes fixo no código) */
         FILE *lc = fopen("/etc/brisa-local.conf", "r"); char ll[200];
         while (lc && fgets(ll, sizeof ll, lc)) if (!strncmp(ll, "NAS_PADRAO=", 11)) {
@@ -55,7 +66,8 @@ static void nas_carrega(void) {   /* lê /mnt/sd/nas.conf: CHAVE='valor' (com '\
     FILE *f = fopen("/mnt/sd/nas.conf", "r"); char l[300]; if (!f) return;
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\n")] = 0;
-        for (int i = 0; i < 4; i++) if (!strncmp(l, K[i], strlen(K[i]))) {
+        if (!strncmp(l, "TIPO=", 5)) nas_sftp = strstr(l, "sftp") != NULL;
+        for (int i = 0; i < 6; i++) if (!strncmp(l, K[i], strlen(K[i]))) {
             const char *v = l + strlen(K[i]); char o[128]; size_t k = 0;
             for (; *v && k < sizeof o - 1; v++) { if (!strncmp(v, "'\\''", 4)) { o[k++] = '\''; v += 3; } else if (*v != '\'') o[k++] = *v; }
             o[k] = 0; snprintf(nas_v[i], 128, "%s", o);
@@ -65,7 +77,7 @@ static void nas_carrega(void) {   /* lê /mnt/sd/nas.conf: CHAVE='valor' (com '\
 }
 static int nas_montado(void) {
     FILE *f = fopen("/proc/mounts", "r"); char a[512], b[512], t[64]; int r = 0; if (!f) return 0;
-    while (fscanf(f, "%511s %511s %63s %*[^\n]", a, b, t) == 3) if (!strncmp(b, "/mnt/nas/", 9) && !strcmp(t, "cifs")) r = 1;
+    while (fscanf(f, "%511s %511s %63s %*[^\n]", a, b, t) == 3) if (!strncmp(b, "/mnt/nas/", 9) && (!strcmp(t, "cifs") || !strcmp(t, "fuse.sshfs"))) r = 1;
     fclose(f); return r;
 }
 static int sel = -1;                                      /* item do menu/confirmação */
@@ -304,23 +316,33 @@ static void desenha(void) {
         } else if (modo == NASCONF) {
             double mw = W - 40, mx = 20, py = 8, ph = H - 16;
             est_cartao(cr, mx, py, mw, ph, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, "Pastas do NAS (SMB)", mx + 18, py + 28, 16, 1, 0, mw - 36);
+            est_cor(cr, T.texto, 1); est_texto(cr, "NAS / servidor de arquivos", mx + 18, py + 28, 16, 1, 0, 260);
+            /* tipo: SMB | SFTP (pílulas no canto) */
+            double tw = 92, tx = mx + mw - 18 - 2 * tw - 8;
+            est_pilula(cr, tx, py + 6, tw, 34, "SMB", nas_sftp ? "#8a9bb0" : T.destaque, nas_sftp, 13.5); zona(tx, py, tw, 46, 706);
+            est_pilula(cr, tx + tw + 8, py + 6, tw, 34, "SFTP", nas_sftp ? T.destaque : "#8a9bb0", !nas_sftp, 13.5); zona(tx + tw + 8, py, tw, 46, 707);
             int con = nas_montado();
-            est_cor(cr, con ? T.ok : T.texto2, 1); est_texto(cr, nas_msg[0] ? nas_msg : con ? "conectado" : "desconectado", mx + 230, py + 28, 12.5, 1, 0, mw - 250);
-            for (int i = 0; i < 4; i++) {
-                double y = py + 44 + i * 52;
-                est_cor(cr, T.texto2, 1); est_texto(cr, NAS_ROT[i], mx + 18, y + 27, 12, 1, 0, 150);
-                est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, mx + 176, y, mw - 194, 44, 8); cairo_fill(cr);
-                if (i == 2) { est_olho(cr, mx + mw - 18 - 44, y + 2, 40); zona(mx + mw - 18 - 46, y, 46, 44, 705); }
-                char v[140]; if (i == 2 && !est_ver_senha) { v[0] = 0; for (size_t k = 0; k < strlen(nas_v[2]) && k < 30; k++) strcat(v, "•"); } else snprintf(v, sizeof v, "%s", nas_v[i]);
-                est_cor(cr, T.texto, 1); est_texto(cr, v[0] ? v : (i == 2 ? "senha do usuário no NAS" : "—"), mx + 188, y + 28, 15, 0, 0, mw - 220);
-                zona(mx + 176, y, mw - 194, 44, 700 + i);
+            est_cor(cr, con ? T.ok : T.texto2, 1);
+            est_texto(cr, nas_msg[0] ? nas_msg : con ? "conectado" : "desconectado", mx + 290, py + 28, 12, 1, 0, tx - mx - 300);
+            for (int i = 0; i < 5; i++) {
+                int k = i < 4 ? i : (nas_sftp ? 5 : 4);
+                double y = py + 46 + i * 46;
+                est_cor(cr, T.texto2, 1); est_texto(cr, NAS_ROT[k], mx + 18, y + 25, 12, 1, 0, 150);
+                est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, mx + 176, y, mw - 194, 40, 8); cairo_fill(cr);
+                if (k == 2) { est_olho(cr, mx + mw - 18 - 44, y, 40); zona(mx + mw - 18 - 46, y - 2, 46, 44, 709); }
+                char v[140]; if (k == 2 && !est_ver_senha) { v[0] = 0; for (size_t q = 0; q < strlen(nas_v[2]) && q < 30; q++) strcat(v, "•"); } else snprintf(v, sizeof v, "%s", nas_v[k]);
+                est_cor(cr, v[0] ? T.texto : T.texto2, 1); est_texto(cr, v[0] ? v : NAS_DICA[k], mx + 188, y + 26, v[0] ? 15 : 12.5, 0, 0, mw - 220 - (k == 2 ? 46 : 0));
+                zona(mx + 176, y - 3, mw - 194 - (k == 2 ? 48 : 0), 46, 700 + k);
             }
-            double by = py + 44 + 4 * 52 + 4, bw = (mw - 36 - 20) / 3;
-            est_pilula(cr, mx + 18, by, bw, 48, "Conectar", T.ok, 0, 15); zona(mx + 18, by, bw, 48, 710);
-            est_pilula(cr, mx + 28 + bw, by, bw, 48, "Desconectar", con ? T.perigo : "#8a9bb0", 1, 15); zona(mx + 28 + bw, by, bw, 48, 711);
-            est_pilula(cr, mx + 38 + 2 * bw, by, bw, 48, "Fechar", "#5b7894", 1, 15); zona(mx + 38 + 2 * bw, by, bw, 48, 712);
-            est_cor(cr, T.texto2, 1); est_texto(cr, "A senha fica gravada no tablet (/mnt/sd/nas.conf) e conecta sozinho ao ligar.", mx + 18, by + 68, 11, 0, 0, mw - 36);
+            double by = py + 46 + 5 * 46 + 6, bw = (mw - 36 - 20) / 3;
+            est_pilula(cr, mx + 18, by, bw, 46, "Conectar", T.ok, 0, 15); zona(mx + 18, by, bw, 46, 710);
+            est_pilula(cr, mx + 28 + bw, by, bw, 46, "Desconectar", con ? T.perigo : "#8a9bb0", 1, 15); zona(mx + 28 + bw, by, bw, 46, 711);
+            est_pilula(cr, mx + 38 + 2 * bw, by, bw, 46, "Fechar", "#5b7894", 1, 15); zona(mx + 38 + 2 * bw, by, bw, 46, 712);
+            est_cor(cr, T.texto2, 1);
+            est_texto(cr, nas_sftp ? (access("/usr/bin/sshfs", X_OK) ? "SFTP precisa do app Ponte (Loja → Internet). A chave privada pode ser copiada para /mnt/sd/chaves pelo Arquivos."
+                                                                     : "Chave: arquivo id_ed25519/id_rsa (copie para /mnt/sd/chaves). A senha fica só no tablet (/mnt/sd/nas.conf).")
+                                   : "Caminhos: \"Dados/Fotos\" abre direto a subpasta. A senha fica no tablet (/mnt/sd/nas.conf) e conecta ao ligar.",
+                      mx + 18, by + 66, 11, 0, 0, mw - 36);
         } else {   /* TEXTO: fica no alto para o teclado virtual caber embaixo */
             double ph = 160, py = 20;
             est_cartao(cr, px - 60, py, pw + 120, ph, 0);
@@ -429,13 +451,17 @@ static void toque(int z) {
         return;
     }
     if (modo == NASCONF) {
-        if (z == 705) { est_ver_senha = !est_ver_senha; return; }
-        if (z >= 700 && z < 704) { txt_nas = z - 700; snprintf(txt, sizeof txt, "%s", nas_v[txt_nas]); est_mt.tudo = 0; modo = TEXTO; est_foca(d, win), est_executa("teclado mostrar"); }
+        if (z == 709) { est_ver_senha = !est_ver_senha; return; }
+        if (z == 706 || z == 707) { nas_sftp = z == 707; nas_msg[0] = 0;
+            if (nas_sftp && !strcmp(nas_v[3], "Dados")) nas_v[3][0] = 0;   /* "Dados" é o padrão do SMB */
+            return; }
+        if (z >= 700 && z < 706) { txt_nas = z - 700; snprintf(txt, sizeof txt, "%s", nas_v[txt_nas]); est_mt.tudo = 0; modo = TEXTO; est_foca(d, win), est_executa("teclado mostrar"); }
         else if (z == 710) {
             snprintf(nas_msg, sizeof nas_msg, "conectando..."); desenha();
             struct sigaction sn = {0}, sv; sn.sa_handler = SIG_DFL; sigaction(SIGCHLD, &sn, &sv);
             FILE *p = popen("nas salvar > /tmp/nas-saida.txt 2>&1", "w");
-            if (p) { fprintf(p, "SERVIDOR=%s\nUSUARIO=%s\nSENHA=%s\nPASTAS=%s\n", nas_v[0], nas_v[1], nas_v[2], nas_v[3]); pclose(p); }
+            if (p) { fprintf(p, "TIPO=%s\nSERVIDOR=%s\nUSUARIO=%s\nSENHA=%s\nPASTAS=%s\nDOMINIO=%s\nCHAVE=%s\n", nas_sftp ? "sftp" : "smb",
+                           nas_v[0], nas_v[1], nas_v[2], nas_v[3], nas_sftp ? "" : nas_v[4], nas_sftp ? nas_v[5] : ""); pclose(p); }
             sigaction(SIGCHLD, &sv, NULL);
             FILE *f = fopen("/tmp/nas-saida.txt", "r"); nas_msg[0] = 0;
             if (f) { char l[200]; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\n")] = 0; if (!strncmp(l, "erro", 4) || !nas_msg[0]) snprintf(nas_msg, sizeof nas_msg, "%s", l); } fclose(f); }
@@ -485,6 +511,7 @@ int main(int argc, char **argv) {
         H = 414; tema_carrega(); le_dir(); limites(); if (getenv("ARQ_MSG")) snprintf(msg, sizeof msg, "%s", getenv("ARQ_MSG"));
         if (getenv("ARQ_AREA")) snprintf(area, sizeof area, "/root/x");
         if (getenv("ARQ_MENU")) { sel = 0; modo = MENU; }
+        if (getenv("ARQ_NAS")) { nas_v[0][0] = 0; nas_v[3][0] = 0; nas_sftp = atoi(getenv("ARQ_NAS")) == 2; modo = NASCONF; }
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();
         cairo_surface_write_to_png(sup, getenv("ARQ_PNG")); return 0;
     }

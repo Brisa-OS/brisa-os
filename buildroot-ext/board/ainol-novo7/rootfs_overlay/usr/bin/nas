@@ -3,23 +3,71 @@
 #   nas conectar     monta os compartilhamentos de /mnt/sd/nas.conf (tenta por até 60 s com "--espera")
 #   nas desconectar  desmonta tudo
 #   nas estado       conectado/desconectado + pastas
-#   nas salvar       grava a configuração (stdin: SERVIDOR=, USUARIO=, SENHA=, PASTAS=) e conecta
+#   nas salvar       grava a configuração (stdin: TIPO=, SERVIDOR=, USUARIO=, SENHA=, PASTAS=, DOMINIO=, CHAVE=) e conecta
+# TIPO (12/12): smb (padrão; DOMINIO opcional, para rede com AD) ou sftp (SSH: CHAVE = arquivo da chave privada,
+# SENHA = senha do usuário ou frase da chave; SERVIDOR aceita "host:porta"; precisa do sshfs, que vem no app Ponte).
+# Caminhos (09/12): cada item de PASTAS pode ser um compartilhamento ("Dados") ou um caminho dentro dele
+# ("Dados/Fotos/2026", vira /mnt/nas/Dados-Fotos-2026). O SERVIDOR também aceita o endereço completo, como se
+# copia do Windows ou de outro app: \\servidor\Dados\Fotos, //servidor/Dados/Fotos ou smb://servidor/Dados/Fotos.
 # Configuração: /mnt/sd/nas.conf (permissão 600; a senha fica no tablet por decisão do Alan, 29/11).
 # Exige no FortiGate a regra tablet → NAS TCP 445.
 C=/mnt/sd/nas.conf; B=/mnt/nas
 [ -n "${NAS_CONF:-}" ] && C=$NAS_CONF
 log() { echo "nas: $*" > /dev/kmsg 2>/dev/null; }
-montados() { awk -v b="$B/" 'index($2, b) == 1 && $3 == "cifs" { print $2 }' /proc/mounts; }
+montados() { awk -v b="$B/" 'index($2, b) == 1 && ($3 == "cifs" || $3 == "fuse.sshfs") { print $2 }' /proc/mounts; }
+# nome da pasta em /mnt/nas: o caminho com "/" trocado por "-" ("." ou vazio = nome do servidor)
+nome() { n=$(printf '%s' "$1" | sed 's|^/*||; s|/*$||' | tr '/' '-'); [ -n "$n" ] && [ "$n" != . ] || n=$2; printf '%s' "$n"; }
+conectar_sftp() {
+  command -v sshfs >/dev/null || { echo "erro: SFTP precisa do app Ponte (Loja → Internet)"; return 1; }
+  modprobe fuse 2>/dev/null
+  H=$(printf '%s' "$SERVIDOR" | sed 's|^sftp://||; s|^ssh://||; s|/*$||'); case "$H" in */*) PASTAS="/${H#*/} $PASTAS"; H=${H%%/*} ;; esac
+  PO=22; case "$H" in *:*) PO=${H##*:}; H=${H%:*} ;; esac
+  O="port=$PO,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=10,StrictHostKeyChecking=accept-new"
+  mkdir -p /mnt/sd/.ssh; O="$O,UserKnownHostsFile=/mnt/sd/.ssh/known_hosts"
+  if [ -n "$CHAVE" ]; then
+    [ -f "$CHAVE" ] || { echo "erro: arquivo da chave não encontrado: $CHAVE"; return 1; }
+    chmod 600 "$CHAVE" 2>/dev/null; O="$O,IdentityFile=$CHAVE,IdentitiesOnly=yes"
+  fi
+  # a senha (ou a frase da chave) vai para o ssh pelo nas-askpass, que a lê do nas.conf: nunca na linha de comando
+  [ -n "$SENHA" ] || O="$O,BatchMode=yes"
+  export NAS_CONF="$C" SSH_ASKPASS=/usr/bin/nas-askpass SSH_ASKPASS_REQUIRE=force DISPLAY=${DISPLAY:-:0}
+  R=0; OKS=""
+  for S in ${PASTAS:-.}; do
+    M="$B/$(nome "$S" "$H")"; grep -q " $M fuse.sshfs " /proc/mounts && { OKS="$OKS ${M#$B/}"; continue; }
+    mkdir -p "$M"
+    if setsid sshfs "$USUARIO@$H:$S" "$M" -o "$O" < /dev/null 2>/tmp/nas-erro.txt; then OKS="$OKS ${M#$B/}"
+    else
+      rmdir "$M" 2>/dev/null; R=1
+      E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
+        *"timed out"*|*"refused"*|*"No route"*|*"unreachable"*|*"resolve"*) E="servidor inacessível (endereço, porta $PO ou firewall)";;
+        *"Permission denied"*) E="acesso recusado (usuário, senha ou chave)";;
+        *"Host key verification"*|*"HOST IDENTIFICATION"*) E="a identidade do servidor mudou (apague a linha dele em /mnt/sd/.ssh/known_hosts)";;
+        *"No such file"*) E="caminho \"$S\" não existe no servidor";;
+        *"bad permissions"*|*"UNPROTECTED"*|*"invalid format"*|*"load key"*) E="arquivo de chave inválido ou frase errada";;
+      esac
+      echo "erro em $S: $E"
+    fi
+  done
+  [ -n "$OKS" ] && { echo "conectado:$OKS"; log "conectado (sftp):$OKS"; }
+  return $R
+}
 conectar() {
   [ -f "$C" ] || { echo "NAS não configurado"; return 1; }
+  TIPO=smb; DOMINIO=""; CHAVE=""
   . "$C"; [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || { echo "faltam servidor ou usuário"; return 1; }
+  if [ "$TIPO" = sftp ]; then conectar_sftp; R=$?; SENHA=""; return $R; fi
+  # endereço completo no SERVIDOR: separa o servidor do caminho (que entra na lista de pastas)
+  H=$(printf '%s' "$SERVIDOR" | sed 's|^smb://||; s|\\|/|g; s|^//*||; s|/*$||')
+  case "$H" in */*) PASTAS="${H#*/} $PASTAS"; H=${H%%/*} ;; esac
+  [ -n "$PASTAS" ] || PASTAS=Dados
   modprobe cifs 2>/dev/null
   # vírgula na senha precisa ser dobrada nas opções do mount
   P=$(printf '%s' "$SENHA" | sed 's/,/,,/g'); R=0; OKS=""
-  for S in ${PASTAS:-Dados}; do
-    M="$B/$S"; grep -q " $M cifs " /proc/mounts && { OKS="$OKS $S"; continue; }
+  for S in $PASTAS; do
+    S=$(printf '%s' "$S" | sed 's|\\|/|g; s|^//*||; s|/*$||'); [ -n "$S" ] || continue
+    M="$B/$(printf '%s' "$S" | tr '/' '-')"; grep -q " $M cifs " /proc/mounts && { OKS="$OKS $S"; continue; }
     mkdir -p "$M"
-    if mount -t cifs "//$SERVIDOR/$S" "$M" -o "username=$USUARIO,password=$P,vers=3.0,iocharset=utf8,file_mode=0666,dir_mode=0777,noserverino,soft,echo_interval=10,actimeo=5" 2>/tmp/nas-erro.txt; then
+    if mount -t cifs "//$H/$S" "$M" -o "username=$USUARIO,password=$P${DOMINIO:+,domain=$DOMINIO},vers=3.0,iocharset=utf8,file_mode=0666,dir_mode=0777,noserverino,soft,echo_interval=10,actimeo=5" 2>/tmp/nas-erro.txt; then
       OKS="$OKS $S"
     else
       rmdir "$M" 2>/dev/null; R=1
@@ -27,7 +75,7 @@ conectar() {
       E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
         *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) E="NAS inacessível (rede ou firewall: porta 445 liberada?)";;
         *"denied"*|*"not permitted"*) E="usuário ou senha recusados";;
-        *"No such file"*) E="compartilhamento \"$S\" não existe";;
+        *"No such file"*) E="compartilhamento ou caminho \"$S\" não existe";;
       esac
       echo "erro em $S: $E"
     fi
@@ -43,12 +91,12 @@ case "$1" in
     fi
     conectar ;;
   desconectar)
-    for M in $(montados); do umount -f "$M" 2>/dev/null || umount -l "$M"; rmdir "$M" 2>/dev/null; done; echo "desconectado" ;;
+    for M in $(montados); do umount "$M" 2>/dev/null || umount -f "$M" 2>/dev/null || umount -l "$M"; rmdir "$M" 2>/dev/null; done; echo "desconectado" ;;
   estado)
     L=$(montados | sed "s|$B/||" | tr '\n' ' ')
     [ -n "$L" ] && echo "conectado: $L" || { [ -f "$C" ] && echo "desconectado" || echo "não configurado"; } ;;
   salvar)
-    umask 077; T=$(mktemp); grep -E '^(SERVIDOR|USUARIO|SENHA|PASTAS)=' > "$T"
+    umask 077; T=$(mktemp); grep -E '^(TIPO|SERVIDOR|USUARIO|SENHA|PASTAS|DOMINIO|CHAVE)=' > "$T"
     # valores entre aspas simples (podem ter espaço e símbolos)
     awk -F= '{ k=$1; sub(/^[^=]*=/, ""); gsub(/'"'"'/, "'"'"'\\'"'"''"'"'"); print k "='"'"'" $0 "'"'"'" }' "$T" > "$C"; rm -f "$T"; chmod 600 "$C"; sync
     "$0" desconectar >/dev/null; conectar ;;

@@ -79,7 +79,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - Vídeo pelo VPU despriorizado. Testado e aprovado: backup, captura (novo gatilho), VPN (falha era AD da
     infra), teclado novo, terminal encaixado no teclado.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
-- **No tablet:** build `20261208-2114` (Wi-Fi RTL8188EUS, pelo cabo). **Publicado no NAS:** `20261208-2203` (Brisa Wi-Fi: comando `wifi`, potência automática no lugar dos 10 dBm fixos, liga/desliga no painel rápido; teste W1–W5 no caderno). Próxima frente (08/12): mais jogos na loja (Quake e da mesma época, corrida, estratégia, RPG).
+- **No tablet:** build `20261209-1657`. **Publicado no NAS e GitHub (instável):** `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: detecção (gpio-192) presa em "presente", nem rebind lê o cartão (12/12).
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.
   **Frente atual (28/11): sistema na NAND interna** (`docs/11-nand-interna.md`):
   - fases 1–3 prontas: dados e raiz na NAND (UBI em modo SLC com o esquema de pares BTR, kernel com patch);

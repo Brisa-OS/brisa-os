@@ -74,7 +74,8 @@ static void avisa_lancador(void) { est_executa("killall -HUP lancador"); }
 /* ---- Wi-Fi (substitui o antigo config-wifi em GTK) ---- */
 #define MAXR 12
 static char rede[MAXR][64]; static int rede_sinal[MAXR], nredes, procurando;
-static char senha[128], senha_ssid[64]; static int pedindo_senha;
+static char senha[256], senha_ssid[64]; static int pedindo_senha;
+static int campo_loja;   /* 09/12: a janela de texto serve também para o endereço da loja (pedindo_senha && campo_loja) */
 
 /* ---- seletor de papel de parede (miniaturas de /root/Imagens e /root) ---- */
 #define MAXFUNDO 40
@@ -383,8 +384,67 @@ static void secao_wifi(void) {
     info("Módulo", v);
     double ry = Y; botao_dir_w(ry - 8, "Reiniciar o Wi-Fi", T.destaque, 1, 37, 190, 0); Y += 48; if (Y > FIM) FIM = Y;
 }
+/* ---- endereço da loja (09/12): /mnt/sd/loja.conf vale por cima do /etc/loja.conf da imagem ---- */
+static void loja_le(const char *arq, char *o, size_t n) {   /* última linha ESPELHOS="..." do arquivo */
+    FILE *f = fopen(arq, "r"); char l[400]; if (!f) return;
+    while (fgets(l, sizeof l, f)) if (!strncmp(l, "ESPELHOS=", 9)) {
+        char *v = l + 9; v[strcspn(v, "\r\n")] = 0; size_t k = strlen(v);
+        if (k >= 2 && v[0] == '"' && v[k - 1] == '"') { v[k - 1] = 0; v++; }
+        snprintf(o, n, "%s", v);
+    }
+    fclose(f);
+}
+static void loja_atual(char *o, size_t n, int *proprio) {
+    o[0] = 0; loja_le("/etc/loja.conf", o, n);
+    *proprio = access("/mnt/sd/loja.conf", F_OK) == 0; if (*proprio) loja_le("/mnt/sd/loja.conf", o, n);
+}
+static void loja_salva(const char *v) {   /* o arquivo é lido pelo shell: só caracteres de endereço */
+    char limpo[256]; size_t k = 0;
+    for (const char *c = v; *c && k < sizeof limpo - 1; c++)
+        if (isalnum((unsigned char)*c) || strchr(":/._-~%?=&+@ ", *c)) limpo[k++] = *c;
+    limpo[k] = 0;
+    FILE *f = fopen("/mnt/sd/loja.conf.n", "w"); if (!f) { snprintf(aviso, sizeof aviso, "Não consegui gravar no cartão."); return; }
+    fprintf(f, "# Endereço da loja escolhido em Configurações → Sistema (vale por cima do /etc/loja.conf)\nESPELHOS=\"%s\"\n", limpo);
+    fclose(f); rename("/mnt/sd/loja.conf.n", "/mnt/sd/loja.conf"); sync();
+    est_executa("lojactl atualizar >/dev/null 2>&1");
+    snprintf(aviso, sizeof aviso, "Endereço da loja salvo. O catálogo está sendo baixado de novo.");
+}
+static void loja_testa(const char *v) {
+    char u[256], cmd[400], r[32] = ""; snprintf(u, sizeof u, "%s", v); u[strcspn(u, " ")] = 0;
+    if (!u[0]) { snprintf(aviso, sizeof aviso, "Digite um endereço."); return; }
+    for (char *c = u; *c; c++) if (*c == '\'' || *c == '"' || *c == '`' || *c == '$' || *c == '\\') *c = '_';
+    snprintf(cmd, sizeof cmd, "curl -s -L -m 8 -o /dev/null -w '%%{http_code}' '%s/loja.lista'", u);
+    est_le_cmd(cmd, r, sizeof r, 10);
+    if (!strcmp(r, "200")) snprintf(aviso, sizeof aviso, "A loja respondeu: catálogo encontrado.");
+    else if (!r[0] || !strcmp(r, "000")) snprintf(aviso, sizeof aviso, "Sem resposta de %.120s (endereço ou rede).", u);
+    else snprintf(aviso, sizeof aviso, "A loja respondeu %s: não há catálogo (loja.lista) nesse endereço.", r);
+}
+static void desenha_loja_campo(void) {
+    est_cor(cr, "#000000", 0.45); cairo_paint(cr); zonas_limpa();
+    double px = 40, pw = W - 80, py = 12, ph = 190;
+    est_cartao(cr, px, py, pw, ph, 0);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Endereço da loja", px + 20, py + 32, 15, 1, 0, pw - 40);
+    est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px + 20, py + 46, pw - 40, 46, 8); cairo_fill(cr);
+    zona(px + 20, py + 46, pw - 40, 46, 83);
+    if (est_mt.tudo && senha[0]) est_mt_realce(cr, px + 30, py + 54, pw - 70, 30);
+    char v[300]; size_t n = strlen(senha); const char *ini = n > 70 ? senha + n - 70 : senha;   /* mostra o fim (onde se digita) */
+    snprintf(v, sizeof v, "%s%s▏", n > 70 ? "…" : "", ini);
+    est_cor(cr, T.texto, 1); est_texto(cr, v, px + 32, py + 76, 14, 0, 0, pw - 60);
+    est_cor(cr, T.texto2, 1);
+    est_texto(cr, aviso[0] ? aviso : "Vários endereços separados por espaço: vale o primeiro que responder.", px + 20, py + 112, 11.5, 0, 0, pw - 40);
+    double by = py + 128, bw = (pw - 40 - 3 * 10) / 4;
+    est_pilula(cr, px + 20, by, bw, 42, "Cancelar", "#8a9bb0", 1, 13.5); zona(px + 20, by - 4, bw, 50, 80);
+    est_pilula(cr, px + 30 + bw, by, bw, 42, "Padrão", T.destaque, 1, 13.5); zona(px + 30 + bw, by - 4, bw, 50, 85);
+    est_pilula(cr, px + 40 + 2 * bw, by, bw, 42, "Testar", T.destaque, 1, 13.5); zona(px + 40 + 2 * bw, by - 4, bw, 50, 87);
+    est_pilula(cr, px + 50 + 3 * bw, by, bw, 42, "Salvar", T.ok, 0, 13.5); zona(px + 50 + 3 * bw, by - 4, bw, 50, 86);
+}
+static void abre_loja_campo(void) {
+    int p; loja_atual(senha, sizeof senha, &p); campo_loja = 1; est_mt.tudo = 0; aviso[0] = 0; pedindo_senha = 1;
+    if (d) { est_foca(d, win); est_executa("teclado mostrar"); }
+}
 /* janela de senha (no alto: o teclado virtual fica embaixo) */
 static void desenha_senha(void) {
+    if (campo_loja) { desenha_loja_campo(); return; }
     est_cor(cr, "#000000", 0.45); cairo_paint(cr); zonas_limpa();
     double px = 60, pw = W - 120, py = 16, ph = 170;
     est_cartao(cr, px, py, pw, ph, 0);
@@ -522,7 +582,10 @@ static void secao_sistema(void) {
         info("Dados", v); } else info("Dados", "não encontrado");
     double up = 0; f = fopen("/proc/uptime", "r"); if (f) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
     snprintf(v, sizeof v, "%dh%02d", (int)up / 3600, ((int)up % 3600) / 60); info("Ligado há", v);
-    grupo("PREFERÊNCIAS", 2);
+    grupo("PREFERÊNCIAS", 3);
+    {   char la[256]; int prop; loja_atual(la, sizeof la, &prop); char sub[300];
+        snprintf(sub, sizeof sub, "%s%s", prop ? "" : "padrão: ", la[0] ? la : "nenhum");
+        botao_dir_w(linha("Endereço da loja", sub), "Alterar", T.destaque, 1, 88, 116, 0); }
     chave_lig(linha("Atualizar apps automaticamente", "no boot e a cada 6 h, pela Loja"), conf_le_int("loja_auto", 1), 62);
     chave_lig(linha("Modo economia", "CPU até 624 MHz: mais bateria, apps mais lentos"), conf_le_int("economia", 0), 63);
     est_cor(cr, T.texto2, 1); est_texto(cr, "ENERGIA", X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 24;
@@ -658,7 +721,12 @@ static int toque(int z) {   /* devolve 1 para sair */
             snprintf(aviso, sizeof aviso, "Conectando em %s (rede salva)...", ss); break;
         }
         snprintf(senha_ssid, sizeof senha_ssid, "%s", rede[z - 70]); senha[0] = 0; est_mt.tudo = 0; est_ver_senha = 0; pedindo_senha = 1; est_foca(d, win); est_executa("teclado mostrar"); break;
-    case 80: pedindo_senha = 0; est_executa("teclado esconder"); break;
+    case 80: pedindo_senha = 0; campo_loja = 0; aviso[0] = 0; est_executa("teclado esconder"); break;
+    case 85: unlink("/mnt/sd/loja.conf"); sync(); { int p; loja_atual(senha, sizeof senha, &p); }
+             est_executa("lojactl atualizar >/dev/null 2>&1"); snprintf(aviso, sizeof aviso, "De volta ao endereço padrão do sistema."); break;
+    case 86: loja_salva(senha); pedindo_senha = 0; campo_loja = 0; est_executa("teclado esconder"); break;
+    case 87: snprintf(aviso, sizeof aviso, "Testando..."); desenha(); loja_testa(senha); break;
+    case 88: abre_loja_campo(); break;
     case 81: pedindo_senha = 0; est_executa("teclado esconder"); conecta(senha_ssid, senha); memset(senha, 0, sizeof senha); break;
     case 82: est_executa("teclado"); break;
     case 799: est_executa("controle --config"); break;
@@ -694,6 +762,7 @@ int main(int argc, char **argv) {
     if (getenv("CONF_PNG")) {   /* pré-visualização sem X: CONF_PNG=saida.png [CONF_SEC=n] [CONF_ROL=px] */
         W = 800; H = 414; tema_carrega(); sec = getenv("CONF_SEC") ? atoi(getenv("CONF_SEC")) : 0;
         rol = getenv("CONF_ROL") ? atoi(getenv("CONF_ROL")) : 0; if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO"));
+        if (getenv("CONF_LOJA")) { abre_loja_campo(); if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO")); }
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();
         cairo_surface_write_to_png(sup, getenv("CONF_PNG")); return 0;
     }
@@ -701,7 +770,9 @@ int main(int argc, char **argv) {
     tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "configuracoes")) return 0;   /* já aberto: traz para a frente */
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
+    int abrir_loja = 0;
     if (argc > 1 && !strcasecmp(argv[1], "wifi")) sec = 2;
+    else if (argc > 1 && !strcasecmp(argv[1], "loja")) { for (int i = 0; i < NSEC; i++) if (!strcmp(SECOES[i], "Sistema")) sec = i; abrir_loja = 1; }
     else if (argc > 1) for (int i = 0; i < NSEC; i++) if (!strcasecmp(argv[1], SECOES[i]) || (argv[1][0] && !strncasecmp(argv[1], SECOES[i], 3))) sec = i;
     carrega_salvas();   /* redes Wi-Fi salvas (para marcar na lista) */
     tema_carrega();
@@ -711,6 +782,7 @@ int main(int argc, char **argv) {
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     signal(SIGCHLD, SIG_IGN);
+    if (abrir_loja) abre_loja_campo();   /* "configuracoes loja" (botão ⚙ da Loja) */
     int alvo = -1, px = 0, py = 0, rol0 = 0, apertado = 0, arrastou = 0; XEvent e;
     for (;;) {
         while (!XPending(d)) {   /* atualiza a cada 2 s (Wi-Fi, hora, memória) */
@@ -726,7 +798,7 @@ int main(int argc, char **argv) {
             char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
             if (est_tecla_colar(&e.xkey)) { est_mt_substitui(senha); est_cola(d, win, senha, sizeof senha); }   /* tecla "Colar" */
             else if (k == XK_BackSpace && est_mt_substitui(senha)) { }
-            else if (k == XK_Return || k == XK_KP_Enter) { toque(81); }
+            else if (k == XK_Return || k == XK_KP_Enter) { toque(campo_loja ? 86 : 81); }
             else if (k == XK_Escape) toque(80);
             else if (k == XK_BackSpace) { size_t l = strlen(senha); if (l) senha[l - 1] = 0; }
             else if (n > 0 && (unsigned char)b[0] >= 32 && strlen(senha) + n < sizeof senha - 1) { est_mt_substitui(senha); strcat(senha, b); }

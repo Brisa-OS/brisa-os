@@ -50,6 +50,15 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   # blocos comuns a todos os repositórios: hardware e autores
   sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.md" -e "d}" "$5/README.md"
   sed -i "s|@DONO@|$DONO|g" "$5/README.md"
+  # 12/12: versão em inglês (README.en.md), padrão de todos os repositórios
+  if [ -f "$MOD/README-$1.en.md" ]; then cp "$MOD/README-$1.en.md" "$5/README.en.md"
+  else
+    local en; en=$(awk -F' [|] ' -v r="$1" '$1 == r {print $2}' "$MOD/repos-en.conf")
+    sed -e "s|@NOME@|$2|g" -e "s|@DESC_EN@|${en:-$3}|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
+      "$MOD/README-programa.en.modelo" > "$5/README.en.md"
+  fi
+  sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.en.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.en.md" -e "d}" "$5/README.en.md"
+  sed -i "s|@DONO@|$DONO|g" "$5/README.en.md"
   cp "$MOD/autores.md" "$5/AUTORES.md"
 }
 
@@ -144,8 +153,18 @@ case "${1:-}" in
       gh release create pacotes -R "$R" --target main --title "Apps compilados da loja" -F "$T/notas.md" --latest >/dev/null; fi
     gh release view pacotes -R "$R" --json assets --jq '.assets[].name' | sort > "$T/no-github"
     ( cd "$L/pacotes" && ls *.tar.gz ) | sort > "$T/local"
-    comm -13 "$T/no-github" "$T/local" > "$T/subir"; comm -23 "$T/no-github" "$T/local" | grep -E '\.tar\.gz$|^icone-' | grep -v -F -x -f <(cd "$L/icones" && ls | sed 's/^/icone-/') > "$T/apagar" || true
-    echo "loja: $(wc -l < "$T/subir") pacotes novos, $(wc -l < "$T/apagar") retirados"
+    # sobe o que falta E o que mudou de conteúdo com o mesmo nome (pacote recompilado sem subir a versão): compara o
+    # SHA256 do catálogo local com o do catálogo que está no GitHub (09/12: só o nome deixava pacote velho lá)
+    curl -fsSL -o "$T/lista-gh" "https://github.com/$R/releases/download/pacotes/loja.lista" 2>/dev/null || : > "$T/lista-gh"
+    { comm -13 "$T/no-github" "$T/local"
+      awk -F'\t' 'NR==FNR {gh[$8]=$7; next} ($8 in gh) && gh[$8] != $7 {print $8}' "$T/lista-gh" "$L/loja.lista"
+      # e pelo tamanho no GitHub (pega também um catálogo trocado sem os pacotes)
+      gh release view pacotes -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"' > "$T/tam-gh"
+      ( cd "$L/pacotes" && stat -c '%n %s' *.tar.gz ) | awk 'NR==FNR {t[$1]=$2; next} ($1 in t) && t[$1] != $2 {print $1}' "$T/tam-gh" -
+    } | sort -u > "$T/subir"
+    xargs -a "$T/subir" -r -I{} gh release delete-asset pacotes {} -R "$R" --yes 2>/dev/null || true
+    comm -23 "$T/no-github" "$T/local" | grep -E '\.tar\.gz$|^icone-' | grep -v -F -x -f <(cd "$L/icones" && ls | sed 's/^/icone-/') > "$T/apagar" || true
+    echo "loja: $(wc -l < "$T/subir") pacotes novos ou mudados, $(wc -l < "$T/apagar") retirados"
     while IFS= read -r a; do gh release delete-asset pacotes "$a" -R "$R" --yes; done < "$T/apagar"
     [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" )
     # ícones avulsos (icone-<id>.png: o lojactl baixa um por um): os que faltam e os de apps com pacote novo
