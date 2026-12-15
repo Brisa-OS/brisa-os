@@ -1,0 +1,46 @@
+Multitoque do driver udev para o overlay: o caso POINTER saía com "break" e devolvia 0 para
+qualquer dedo (o overlay só via o mouse virtual, um dedo por vez). (Ainol Novo 7, 14/12/2026)
+
+diff -ru a/input/drivers/udev_input.c b/input/drivers/udev_input.c
+--- a/input/drivers/udev_input.c	2026-12-14 20:35:18.894129738 -0300
++++ b/input/drivers/udev_input.c	2026-12-14 20:35:18.919222179 -0300
+@@ -3119,8 +3119,37 @@
+ 
+       case RETRO_DEVICE_POINTER:
+       case RARCH_DEVICE_POINTER_SCREEN:
+-         screen = (device == RARCH_DEVICE_MOUSE_SCREEN);
+-         break;
++         /* Brisa/Ainol (14/12): multitoque por índice (o overlay pergunta o dedo 0, 1, 2...). O original saía
++          * aqui com "break" e devolvia 0 para qualquer dedo: o overlay só via o mouse virtual (um dedo só). */
++         {
++            int k, n = 0;
++            screen = (device == RARCH_DEVICE_POINTER_SCREEN);
++            for (k = 0; k < touch->info_slots.range; k++)
++            {
++               udev_slot_state_t *sl = &touch->current[k];
++               if (sl->tracking_id == UDEV_INPUT_TOUCH_TRACKING_ID_NONE)
++                  continue;
++               if ((unsigned)n++ != idx)
++                  continue;
++               if (id == RETRO_DEVICE_ID_POINTER_PRESSED)
++                  return 1;
++               {
++                  video_viewport_t vp;
++                  int32_t ma_x = 0, ma_y = 0;
++                  int16_t rel_x = 0, rel_y = 0, scr_x = 0, scr_y = 0, vp_x = 0, vp_y = 0;
++                  vp.full_width = vp.full_height = 0;
++                  video_driver_get_viewport_info(&vp);
++                  udev_translate_touch_pos(touch, &vp, sl->pos_x, sl->pos_y, &ma_x, &ma_y,
++                        &rel_x, &rel_y, &scr_x, &scr_y, &vp_x, &vp_y);
++                  if (id == RETRO_DEVICE_ID_POINTER_X)
++                     return screen ? scr_x : vp_x;
++                  if (id == RETRO_DEVICE_ID_POINTER_Y)
++                     return screen ? scr_y : vp_y;
++               }
++               return 0;
++            }
++            return 0;
++         }
+          switch (id)
+          {
+             case RETRO_DEVICE_ID_POINTER_X:

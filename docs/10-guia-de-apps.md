@@ -126,3 +126,9 @@ REV="1"                                     # suba a cada mudança da receita/ra
 - [ ] Receita com NOME, DESCRICAO, CATEGORIA, ícone 128 px próprio e REV; versão modo texto, se fizer sentido.
 - [ ] Compila com o toolchain do Buildroot; build passou; o app aparece na loja/menu.
 - [ ] Testado no tablet por toque, pelo Alan; resultado registrado em `docs/03` e `docs/08`.
+
+### Jogos e controle na tela (15/12, decisão do Alan)
+- Jogo que roda pelo **RetroArch** (núcleo libretro) usa os **botões do próprio RetroArch** (overlay de
+  `scripts/gera-overlay.py`, com `input_driver = "udev"` no `.cfg` do jogo), **nunca** o nosso controle (`jogar`).
+- O **Brisa Controle** (`jogar`) fica só para jogos nativos sem outra opção (DOOM/prboom, Flare, DOSBox, ScummVM...).
+- Antes de empacotar um jogo novo, procurar primeiro um núcleo libretro dele.

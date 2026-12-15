@@ -1,0 +1,10 @@
+# 14/12 (docs/17): a Cobrinha agora é nativa (pacote "cobrinha", C + cairo), com o direcional na própria janela.
+# O nSnake no xterm com o controle virtual por cima ficava injogável. Mesmo id: chega como atualização.
+PACOTE="cobrinha"
+NOME="Cobrinha"
+DESCRICAO="O jogo da cobrinha: coma as frutas, cresça e não bata nas paredes nem em você mesmo. Direcional grande na tela ou deslize o dedo no campo."
+CATEGORIA="Jogos"
+EXEC="cobrinha"
+ICONE="nsnake/icone.png"
+REV="7"
+JANELA="cobrinha"

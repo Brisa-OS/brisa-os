@@ -1151,3 +1151,123 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   `autores.en.md`); perfil da organização nas duas línguas; `docs/15-compatibilidade.md` e
   `docs/16-portar-para-outra-placa.md` (+ `docs/en/`). Base da lista: nosso DTS e U-Boot vêm do "Q8 tablet" A13 do
   kernel oficial (há Q8 A23/A33 também). Faltam as capturas reais em `docs/imagens/` (inicio, menu, loja).
+- **Página publicada (12/12):** `17 codigo` (27 repositórios com README.md + README.en.md) + perfil público e privado.
+  Capturas do Alan em `docs/imagens/` (inicio, menu, loja, jogos = DOOM com o controle). A captura da Loja das 15:48
+  mostrava o IP do NAS no subtítulo ("catálogo atualizado de http://..."): usada a das 15:49. Cuidado com isso em
+  capturas futuras.
+- **Lote 3 de jogos (pedido do Alan, 12/12):** pacotes novos `sgt-puzzles` (GTK2, binários `sgt-*`, menu em painel
+  "Quebra-cabeças" com os 40 em português), `libretro-2048`, `libretro-mrboom`, `libretro-dinothawr` (licença não
+  comercial: redistribuição grátis permitida), `rocksndiamonds` 4.4.2.4 (SDL2, dados inclusos, `BASE_PATH`),
+  `nsnake` (xterm), `gb-ucity` (µCity, GPL-3) e `gb-libbet` (zlib). O Tobu Tobu Girl saiu: não publica a ROM e
+  compilar exige o GBDK antigo; no lugar, Libbet. Receitas com script `jogo-<id>` e perfil do controle.
+- **Testes do lote 3 (12/12):** L1 Quebra-cabeças ✅, L2 2048 ✅ (joystick ruim em jogo de grade → `modo=direcional`
+  nos perfis de 2048, Dinothawr, Rocks'n'Diamonds e Cobrinha, REV 2), L3 Mr.Boom ✅ (fluido), L4 Dinothawr ✅.
+  **L5 Rocks'n'Diamonds abria e fechava:** SIGSEGV antes de qualquer log (core truncado; falha em `strnlen` da libc).
+  Teste A/B com HOME em /tmp: sem `setup.conf` abre; com o nosso `setup.conf` de 3 linhas (fullscreen/sound) cai.
+  O jogo não aceita um setup.conf incompleto. `jogo-rocksndiamonds` REV 3: não cria mais o arquivo e apaga o da REV 1.
+  Sem ele, a janela já ocupa a área útil (792×414, Matchbox). Testado no tablet em /tmp antes de publicar.
+- **L6 Cobrinha não abria (12/12):** o nSnake exige terminal ≥ 80x24 ("Your console screen is smaller than 80x24");
+  com `-fs 16` o xterm tinha bem menos. Medido no tablet (`stty size`): fs 12 = 21x78, 11 = 22x87, 10 = 24x98.
+  `jogo-nsnake` REV 3 com `-fs 10`; testado no tablet antes de publicar.
+- **"Não apareceu para atualizar" (12/12):** versão do nSnake = hash do git (40 caracteres) + REV; o app da Loja
+  guarda a versão em 32 bytes, então a instalada e a nova ficavam iguais depois do corte (o `lojactl` via; a tela,
+  não). `loja.py`: versão de app com mais de 16 caracteres é encurtada para 8 (como já era nas bibliotecas): nsnake
+  `d018237c-3`. E o `loja.c` passa a guardar 64 (vale na próxima imagem).
+- **L6 Cobrinha "não dá para ver nada" (12/12):** captura mostrou o xterm com **fundo branco** (as cores do nSnake
+  somem) e o controle em **joystick** apesar do `modo=direcional` do perfil do jogo: o `padrao.conf` do usuário
+  (08/12, `modo=joystick`) era lido DEPOIS do perfil do jogo. Nova ordem no `controle.c`: padrão embutido → padrão do
+  usuário → perfil do jogo → ajuste do usuário para o jogo (o `grava_perfil` usa a mesma base). `jogo-nsnake` REV 4 com
+  `-bg black -fg white`. O `loja.c` guarda a versão em 64 bytes (vai na imagem).
+- **L6 Cobrinha "extremamente lenta" (12/12, build 2221):** medição logo depois deu ~100 forks/s com o tablet "parado"
+  (8 min após o boot: `lojactl auto` atualizando apps; o R'n'D tem 956 arquivos = 956 links criados um a um). Minutos
+  depois, repouso = 1 fork/3 s, e nSnake + controle: 4 teclas em 0,24 s, 19 forks/4 s, controle 12% CPU. Hipótese: a
+  lentidão coincidiu com a atualização automática. Refazer o teste com o tablet quieto. Pendência: `lojactl` criar
+  os links sem um processo por arquivo (ex.: `cp -s`/um só `ln` por pasta) e mostrar "atualizando apps" na barra.
+- **L6 Cobrinha lenta, causa real (12/12):** com o Alan jogando: X 64%, CPU 100%. Medido com a mesma partida:
+  xterm sem controle = 12% de CPU; com controle = 100%. Fonte de bitmap (`-fn 9x15`) não mudou nada (não é o Xft).
+  O controle é uma janela com recorte XShape por pixel (círculos → centenas de retângulos); cada desenho do xterm
+  (um por trecho de texto) é recortado contra isso. Jogos SDL (um desenho por quadro) não sentem. Correção:
+  chave `recorte=N` no perfil (`recorte_em_faixas`: máscara agrupada em faixas de N px, N vezes menos retângulos,
+  cantos em degrau); nsnake usa `recorte=8` (REV 5). A lentidão "depois do boot" (lojactl) era outro problema.
+- **Estudo do controle virtual (14/12), `docs/17-estudo-controle-virtual.md`:** Stella 6.7 sozinho = **26,4 fps**
+  (precisa de 60), stella 82% da CPU; com controle, igual (controle ~1%). Opções de áudio/máquina do tempo/vsync não
+  mudam. Wi-Fi: ~12 interrupções/s, repouso 7%, então desligar no jogo ganha 1–2%. Cobrinha: custo é o X desenhando o
+  xterm; o recorte do controle agrava. Caminhos: RetroArch + overlay próprio (stella2014), controle por eventos +
+  uinput + retângulos/invisível, Cobrinha nativa. Nota BusyBox: `$12` no ash = `$1` + "2"; usar `${12}`.
+- **Loja (14/12):** dois apps de htop (`htop` e `monitor`): ficou só o **Monitor (htop)** (o instalado no tablet); `htop` foi para `receitas-fora/` (o lojactl remove de quem tinha; arquivos usados por outro app ficam). Ícone novo do Monitor (barras de CPU + linha de atividade) e JANELA=monitor (instância única), REV 2.
+- **Build (14/12):** pacote que sai de todas as receitas (stella, nsnake) deixa os arquivos no target e o `verificar` acusa ("usr/bin/stella precisa de libSDL2, que foi para a loja"). Remover pela lista: `grep '^PKG,' $O/build/packages-file-list.txt` → apagar do target e tirar as linhas da lista.
+- **Correção (14/12, Alan):** o htop fica (ele gosta): `htop` voltou de `receitas-fora/`, com o ícone novo (barras de CPU) e JANELA=htop, REV 2; o Monitor (htop) também fica, com o ícone antigo.
+- **Decisão (14/12, Alan):** fica só o **htop** (ícone novo); o Monitor (htop) foi para `receitas-fora/` (era o mesmo programa). No tablet, o lojactl remove o atalho do Monitor; o htop continua (arquivos compartilhados ficam).
+- **Testes do build 20261214-2006 (Alan, 14/12):** **Atari (RetroArch stella2014 + overlay) ✅ "muito leve, som ótimo"**, mas
+  sem multitoque (um botão por vez). Causa: no RetroArch 1.19.1, `udev_input_touch_state()` sai com `break` no caso
+  `RETRO_DEVICE_POINTER`/`RARCH_DEVICE_POINTER_SCREEN` e devolve 0 para qualquer dedo; o overlay só via o "mouse
+  virtual" (um dedo). Patch `package/retroarch/0002-udev-multitoque-overlay.patch`: devolve o dedo N (slots ativos,
+  `udev_translate_touch_pos`). **Cobrinha ✅**, mas o direcional ficou longe: ⚙ com Lado (esquerda/direita), Tamanho
+  (56–100 px) e Espaçamento (0–30 px), salvo em `~/.estacao/cobrinha.conf`; o painel cresce com o tamanho (REV 7).
+  **Controle (eventos/Mostrar):** ok no DOOM; o Alan vai testar em mais jogos.
+- **Atari "não atualiza" (14/12):** o patch 0002 não mudou nada porque o código de toque do driver udev do RetroArch
+  1.19.1 é experimental e só compila com `-DUDEV_TOUCH_SUPPORT` (não definido em lugar nenhum): o touch virava mouse
+  de um dedo, o binário saiu idêntico, a assinatura da `bib-retroarch` não mudou e o lojactl (que compara só a
+  assinatura quando existe) corretamente não ofereceu nada. `retroarch.mk` com `-DUDEV_TOUCH_SUPPORT`; build
+  `20261214-2106` publicado (bib-retroarch 48025967…). Lição: conferir se a assinatura mudou antes de publicar.
+- **Cobrinha nativa ✅ concluída (Alan, 14/12):** "ficou perfeita" com os ajustes (lado, tamanho, espaçamento).
+- **Controle: sensibilidade do joystick (14/12, pedido do Alan):** `sensibilidade=1..5` = zona morta 50/40/30/20/12% do raio (3 = padrão de antes), linha "Sensibilidade" na configuração (−/+). Build `20261214-2121`.
+- **Atari sem multitoque, causa real (14/12, teste em conjunto):** o tablet já tinha o RetroArch novo (assinatura
+  48025967), mas o log não listava "[udev]: Mouse/Touch #0": o contexto de vídeo **X11+EGL** (`xegl_ctx.c`, o nosso,
+  por causa do GLES/lima) **sempre usa a entrada do X** e ignora `input_driver = "udev"` (o contexto GLX respeita).
+  A entrada do X vê o touch como mouse de um dedo. Patch `0003-xegl-respeita-udev.patch` (mesma lógica do
+  `x_ctx.c`). Conferir no tablet: `retroarch --verbose --log-file /tmp/ra.log ...` deve listar o silead_ts.
+- **Atari: multitoque ✅ (Alan, 14/12), mas lento.** Medido (River Raid, 60 fps nos dois casos): com `input_driver
+  = "x"` CPU total 68%; com `"udev"` 100% (retroarch igual, 51%; **o X foi a 46%**, ~6.900 trocas de contexto
+  voluntárias/s no X e ~7.000 involuntárias/s no retroarch = idas e voltas ao X). A única chamada ao X própria do
+  udev é o `XQueryPointer` a cada `udev_input_poll` (só serve a mouse relativo). Patch
+  `0004-udev-sem-xquerypointer.patch`: só pergunta ao X se houver mouse relativo. A conferir no tablet.
+- **Controle: sensibilidade refeita (14/12).** Alan: "não percebi diferença, mesmo com 1; quero até 10 ou 15, que mesmo
+  no final ande devagar". A zona morta não muda velocidade (tecla é liga/desliga). Agora o joystick **pulsa** a tecla
+  de direção (ciclo de 150 ms): fração apertada = (20% + 80%·(n−1)/14) × (50% + 50% do quanto o dedo saiu do centro
+  no eixo); n = 1..15, 15 = sempre apertada (como antes, padrão). Chave nova `joy_vel=` (a `sensibilidade=` antiga é
+  ignorada). O desenho não muda a cada pulso (só as teclas, por XTest); acorda a cada 10 ms só enquanto pulsa.
+- **Atari ainda lento com o 0004 (15/12):** o tablet atualizou sozinho às 03:37 (atualização automática, por isso nada
+  apareceu na Loja). X caiu de ~6.900 para ~3.000 trocas de contexto/s, mas seguiu a 40% (CPU 100%). Segunda ida e volta:
+  `video_driver_has_focus()` → `x11_has_focus()` → `XGetInputFocus`, chamado pelo udev a cada consulta de ponteiro
+  do overlay (~50 por quadro). Patch `0005-x11-foco-sem-ida-e-volta.patch`: consulta o X no máximo a cada 100 ms.
+- **Atari ✅ jogável (Alan, 15/12, build 20261215-0832, RetroArch 1b2c8289):** com o 0005 "ficou bom, dá para jogar";
+  ainda dá uma "engasgadinha" ao apertar mais de um botão junto. Medição pós-0005 não feita (tablet voltou a ficar
+  fora do SSH). Próximo: medir CPU com dois dedos e ver se a engasgada é do udev (leitura do multitoque) ou do X.
+  Liberado migrar os outros emuladores do RetroArch para os overlays `dois`/`quatro`.
+- **Overlays em todos os emuladores do RetroArch (15/12, pedido do Alan):** modelos novos no `gera-overlay.py`:
+  `gba` (B A + L R), `pce` (II I, SELECT/RUN), `megadrive` (A B C = RetroPad Y B A, MODE/START). Receitas REV 6
+  com `input_driver = "udev"` + overlay: NES e Game Boy → `dois`; PC Engine → `pce`; GBA → `gba`; Mega Drive →
+  `megadrive`; SNES → `quatro`. Abrem sem o controle virtual (o `retroarch-sistema` detecta o overlay).
+- **Pulso do joystick "aos trancos" (Alan, 15/12, Wolfenstein, sens. 2):** medido antes no Wolf3D (sens. 5): ~5 apertos/s, 31% do tempo, controle 4,9% de CPU com toque contínuo, X 15,6%. Ciclo encurtado de 150 para 60 ms, com aperto mínimo de 20 ms (o ciclo se alonga só nos níveis baixos: 1 → 100 ms, 2 → 78 ms).
+- **Overlays nos 6 emuladores ✅ (Alan, 15/12):** "ficaram perfeitos, super leves" (build 20261215-1034).
+- **Decisão do Alan (15/12): jogos do RetroArch usam os botões do próprio RetroArch; o nosso controle fica só para o
+  que não tiver opção.** "O controle do RetroArch é muito superior ao nosso." Levados para o overlay (sem `jogar`):
+  Libbet, µCity, Mr.Boom, Dinothawr, 2048 (`dois`); Wolfenstein 3D, Cave Story (`quatro`); Quake (modelo novo `quake`:
+  FOGO = R2, PULO = L2, ◀/▶ = X/A, passo lateral). Continuam com o nosso controle: DOOM/Freedoom (prboom), Heretic
+  (chocolate-doom), Tux Racer, Flare, DOSBox, ScummVM e os demais nativos.
+- **Toque virava tiro no Wolfenstein (Alan, 15/12):** com `udev`, o toque fora dos botões é emulado como mouse (clique = tiro no ECWolf). `retroarch.cfg` base: `input_touch_vmouse_mouse = "false"` e `input_touch_vmouse_gesture = "false"` (os gestos de canto alternavam modos de mouse, e ≡/✕ ficam nos cantos). Os botões leem os dedos direto (patch 0002) e não dependem disso.
+- **Travamento no Wolfenstein (Alan, 15/12 ~14:35, build 20261215-1353):** congelou ao atirar num inimigo. Tela, toque,
+  SSH e console USB sem resposta (nem Enter); o **watchdog (15 s) não reiniciou** → o kernel seguia vivo (suspeitas:
+  memória esgotada/swap ou GPU/X presa). Sem core. Sem registro: com dados na NAND, kernel e estado iam para `/tmp`.
+  `S05cartao`: kernel (`/dev/kmsg`) e estado (carga, memória, 4 processos com mais CPU) agora vão para o próprio
+  `boot-NNN.log` no cartão, com sync a cada 30 s. Próximo: reproduzir e ler o `boot-NNN.log` do boot travado.
+- **Toque fora dos botões não atira mais ✅ (Alan, 15/12).**
+- **Concluídos pelo Alan (15/12):** µCity, Tux Racer, sensibilidade do joystick, NAS (SMB/SFTP). Próximo: lojactl leve ao instalar/atualizar.
+- **Loja leve (15/12, item da lista de 12/12):** `lojactl` em lote (`lote`: até 64 caminhos por comando; teste de
+  link com builtins `[ -L ]`/`-ef`; na atualização sai só o que deixou de existir no pacote). Teste isolado (BusyBox,
+  app de 151 arquivos, contando `clone`/`fork`): instalar 339 → 55 processos; atualizar 791 → 57; `ativar` no boot
+  149 → 3 (no tablet: 43 apps, 2.062 arquivos → ~2.000 processos a menos a cada boot); remover 459 → 19. Corrigido:
+  remover o último app apagava a própria raiz (`find -mindepth 1`). Aviso na barra: `/tmp/loja-atualizando`
+  ("i/n Nome") enquanto `auto`/`atualizar-todos` rodam; o lançador mostra a pílula azul "Atualizando i/n: Nome".
+- **Flare (15/12, investigação):** o controle virtual não abre de propósito: o Flare 1.14 usa os controles de toque
+  próprios (`touch_controls=1`, `touch_scale=1.2`; aparecem só durante a partida). Menus pequenos: o Flare desenha em
+  1:1 (800x480, mínimo 640x480 do fantasycore) e não tem escala de interface. Saídas: mod com `virtual_height` < 480
+  (pode cortar menus) ou patch aumentando a área de toque. Aguardando o Alan testar os círculos de toque na partida.
+- **Backup no NAS repaginado (15/12, pacote novo `backup-nas`, receita `backup` REV 2):** app nativo com 3 telas
+  (o que copiar: 9 itens; destino: NAS do Arquivos/SMB/SFTP/WebDAV com "Testar e salvar"; restaurar com lista e
+  confirmação) + `backup-nas-motor`. Decisões do Alan: **senhas (nas.conf, vpn.conf, ponte.conf) ficam de fora**;
+  **guardar só os últimos 5** no destino (`MANTER=5`; no WebDAV via DELETE, se o NAS aceitar). Lê o `backup.conf`
+  antigo (vira WebDAV) e restaura backups antigos. Pendência: o app Armazenamento só entende o destino por URL.
+- **Backup no NAS ✅ (Alan, 15/12):** teste feito com sucesso (build 20261215-1512).
+- **Armazenamento ↔ Backup 2.0 (15/12):** a aba NAS lista os backups pelo `backup-nas-motor listar` (qualquer destino); sem o app novo, segue o curl antigo (WebDAV).

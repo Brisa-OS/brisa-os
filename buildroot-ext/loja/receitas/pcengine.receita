@@ -4,5 +4,5 @@ DESCRICAO="Emulador de PC Engine / TurboGrafx-16 (Beetle PCE Fast). Coloque as R
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema PCEngine mednafen_pce_fast pcengine"
 ICONE="pcengine/icone.png"
-REV="5"
+REV="6"
 JANELA="painel-roms-pcengine"

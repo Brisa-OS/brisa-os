@@ -427,3 +427,9 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
 - [~] **Página inicial do projeto bilíngue (12/12: escrita; faltam capturas reais e publicar) (PT-BR + EN) como padrão de todos os repositórios**, com lista de
   tablets/SoCs possivelmente compatíveis, guia "como recompilar para outra placa" e nossa avaliação de quais
   processadores são mais fáceis (Allwinner A10/A13/A20/A33/H3, Rockchip RK3066/3188, Amlogic etc.).
+
+- **(12/12) `lojactl` pesado ao instalar/atualizar:** ~100 processos/s por minutos (um `ln` por arquivo; R'n'D = 956). Deixa jogos e a interface lentos logo após o boot (atualização automática aos 5 min). Criar os links em lote e avisar na barra que há atualização em andamento.
+- **(14/12) Controle virtual por uinput:** ligar `CONFIG_INPUT_UINPUT` no kernel (atualização pelo cabo) e oferecer saída como gamepad virtual. Depois de aprovar o Atari com overlay, migrar os outros emuladores (NES, GB, SNES, GBA, Mega Drive, PC Engine) para os overlays `dois`/`quatro`.
+- **(14/12, pedido do Alan) Repaginar o app de Backup no NAS:** ficou para trás. Escolher **o que** entra no backup (pastas/itens), **em qual NAS** conectar (servidor, protocolo como no Arquivos: SMB/SFTP/WebDAV), **usuário e senha** (sem gravar a senha no projeto; olho na senha), testar conexão, e visual no padrão atual (Loja 3.0/Configurações 2.0). Fazer depois dos testes dos jogos.
+- **(14/12, Alan) Extreme Tux Racer:** funciona, mas (1) desempenho baixo; (2) difícil acessar as configurações: fazer o toque funcionar dentro do jogo junto com o controle virtual (menus por toque).
+- **(14/12, Alan) Flare:** o controle virtual não abre (só toque) e os botões dos menus são pequenos demais para o touch impreciso; melhorar a navegação (escala da interface, controle virtual, ou toque com zonas maiores).

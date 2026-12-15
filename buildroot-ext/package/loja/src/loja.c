@@ -45,7 +45,7 @@
 #define NOVOS_DIAS 7
 #define NOVOS_MAX 5
 enum { C_NOVOS, C_TODOS, C_ATUAL, C_INST, C_FIXAS };
-typedef struct { char id[48], ver[32], nome[64], cat[32], desc[200], inst[32]; long bytes, kb; time_t adic; cairo_surface_t *ico; } Item;
+typedef struct { char id[48], ver[64], nome[64], cat[32], desc[200], inst[64]; long bytes, kb; time_t adic; cairo_surface_t *ico; } Item;
 static Item it[MAX]; static int n;
 static int vis[MAX], nvis;
 static char cats[20][32]; static int ncats, cat_sel, ncat[20];
@@ -284,7 +284,7 @@ static void desenha(void) {
         double ex = tx, ey = y + 56; char t[64];
         if (eh_novo(a)) ex += etiqueta("NOVO", ex, ey, "#e07a2e") + 6;
         if (pendente(a)) {
-            char iv[32]; snprintf(iv, sizeof iv, "%s", a->inst); iv[strcspn(iv, "*")] = 0;
+            char iv[64]; snprintf(iv, sizeof iv, "%s", a->inst); iv[strcspn(iv, "*")] = 0;
             if (strcmp(iv, a->ver)) snprintf(t, sizeof t, "%s → %s", iv, a->ver); else snprintf(t, sizeof t, "nova revisão %s", a->ver);
             ex += etiqueta(t, ex, ey, T.ok) + 6;
         } else if (a->inst[0]) ex += etiqueta("instalado", ex, ey, T.ok) + 6;

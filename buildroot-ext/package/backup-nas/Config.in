@@ -1,0 +1,8 @@
+config BR2_PACKAGE_BACKUP_NAS
+	bool "backup-nas"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Brisa Backup: cópia de segurança do tablet no NAS (NAS do Arquivos, SMB, SFTP ou WebDAV), escolhendo
+	  o que copiar. Tela touch nativa + script backup-nas-motor. Vai pela loja.

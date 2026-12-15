@@ -4,5 +4,5 @@ DESCRICAO="O avô dos jogos de tiro em primeira pessoa (1992), episódio sharewa
 CATEGORIA="Jogos"
 EXEC="jogo-wolf3d"
 ICONE="wolf3d/icone.png"
-REV="1"
+REV="2"
 JANELA="retroarch"

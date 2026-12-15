@@ -1,0 +1,10 @@
+config BR2_PACKAGE_ROCKSNDIAMONDS
+	bool "rocksndiamonds"
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_SDL2_IMAGE_PNG   # gráficos em PNG (lição do Tux Racer, 12/12)
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_SDL2_NET
+	select BR2_PACKAGE_ZLIB
+	help
+	  Rocks'n'Diamonds: jogo de labirinto no estilo Boulder Dash / Sokoban / Emerald Mine (SDL2, GPL-2.0).

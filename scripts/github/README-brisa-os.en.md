@@ -15,6 +15,8 @@ could no longer handle; today it idles at 3% CPU and updates itself over the net
 | ![Home screen](docs/imagens/inicio.png) | ![Apps](docs/imagens/menu.png) |
 | **Store** | **Games with the on-screen game pad** |
 | ![Store](docs/imagens/loja.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
+| **Emulators with on-screen buttons (multi-touch)** | **Backup to the NAS** |
+| ![µCity (Game Boy) with on-screen buttons](docs/imagens/emuladores.png) | ![Backup to the NAS](docs/imagens/backup.png) |
 
 The interface is in Brazilian Portuguese for now; translating it is on the roadmap.
 
@@ -27,6 +29,10 @@ The interface is in Brazilian Portuguese for now; translating it is on the roadm
   watchdogs for Wi-Fi, the display and the boot area; battery guard.
 - **Its own app store:** 60+ apps built together with the system but kept out of the image: you install only what
   you use. And anyone can [create their own store](https://github.com/Brisa-OS/brisa-loja).
+- **Games that really run:** emulators (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine) and games like
+  Quake, Wolfenstein 3D and Cave Story with GPU-drawn on-screen buttons and multi-touch; our own on-screen game pad,
+  with joystick and adjustable sensitivity, for games without touch controls.
+- **Your data, safe:** backup to the NAS (SMB, SFTP or WebDAV), choosing what to copy and keeping the last 5.
 - **Open:** all the code, the diary of every problem we solved and ready-made images are here.
 
 ## Will it run on my tablet?

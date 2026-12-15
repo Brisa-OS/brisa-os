@@ -1,0 +1,5 @@
+config BR2_PACKAGE_SGT_PUZZLES
+	bool "sgt-puzzles"
+	depends on BR2_PACKAGE_LIBGTK2
+	help
+	  Simon Tatham's Portable Puzzle Collection: ~40 quebra-cabeças (Campo Minado, Sudoku, Net, 15...). MIT.

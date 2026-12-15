@@ -131,7 +131,12 @@ static void nas_busca(void) {
     unlink("/tmp/armazenamento-nas.txt");
     est_executa("( E=https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes; [ -f /etc/loja.conf ] && . /etc/loja.conf; [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf; E=${ESPELHOS%% *};"
                 " c=$(curl -s -m 5 -o /dev/null -w '%{http_code}' $E/loja.lista); echo \"loja=$c $E\";"
-                " if [ -f /mnt/sd/backup.conf ]; then . /mnt/sd/backup.conf;"
+                /* 15/12: com o Backup 2.0 (destinos Arquivos/SMB/SFTP/WebDAV) quem lista é o motor dele */
+                " if command -v backup-nas-motor >/dev/null && [ -f /mnt/sd/backup.conf ]; then"
+                "  timeout 20 backup-nas-motor listar 2>/dev/null | sed -n 's/^\\(backup-[0-9-]*\\.tar\\.gz\\) \\([0-9][0-9]*\\)$/backup=\\1 \\2/p';"
+                "  T=$(backup-nas-motor campo TIPO); case \"$T\" in webdav) D=$(backup-nas-motor campo URL);;"
+                "  *) D=\"$T: $(backup-nas-motor campo SERVIDOR) $(backup-nas-motor campo PASTA)\";; esac; echo \"destino=$D\";"
+                " elif [ -f /mnt/sd/backup.conf ]; then . /mnt/sd/backup.conf;"
                 "  curl -s -m 8 -u \"$USUARIO:$SENHA\" \"$URL/\" | sed -n 's/.*href=\"\\(backup-[0-9-]*\\.tar\\.gz\\)\".* \\([0-9][0-9]*\\)[[:space:]]*$/\\1 \\2/p' | sed 's/^/backup=/';"
                 "  echo \"destino=$URL\"; fi; echo fim=1 ) > /tmp/armazenamento-nas.tmp 2>/dev/null; mv /tmp/armazenamento-nas.tmp /tmp/armazenamento-nas.txt");
 }

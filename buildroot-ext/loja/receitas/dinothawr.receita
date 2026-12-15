@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-dinothawr painel"
+NOME="Dinothawr"
+DESCRICAO="Puzzle no gelo: empurre os blocos e liberte os amigos dinossauros congelados. ✕ empurra, ○ volta a jogada, START reinicia a fase."
+CATEGORIA="Jogos"
+EXEC="jogo-dinothawr"
+ICONE="dinothawr/icone.png"
+REV="3"
+JANELA="retroarch"

@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-gambatte gb-libbet painel"
+NOME="Libbet"
+DESCRICAO="Libbet and the Magic Floor: puzzle de Game Boy (livre) em que você pinta o chão inteiro rolando pelo porão."
+CATEGORIA="Jogos"
+EXEC="jogo-libbet"
+ICONE="libbet/icone.png"
+REV="2"
+JANELA="retroarch"

@@ -1,0 +1,8 @@
+PACOTE="retroarch libretro-2048 painel"
+NOME="2048"
+DESCRICAO="Junte os números iguais até chegar a 2048. Setas do controle (ou deslize) movem as peças; START recomeça."
+CATEGORIA="Jogos"
+EXEC="jogo-jogo2048"
+ICONE="jogo2048/icone.png"
+REV="3"
+JANELA="retroarch"

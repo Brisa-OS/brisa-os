@@ -1,0 +1,7 @@
+config BR2_PACKAGE_LIBRETRO_STELLA2014
+	bool "libretro-stella2014"
+	depends on BR2_PACKAGE_RETROARCH
+	depends on BR2_INSTALL_LIBSTDCPP
+	help
+	  Núcleo libretro stella2014_libretro.so: Atari 2600 leve
+	  (https://github.com/libretro/stella2014-libretro).

@@ -26,6 +26,10 @@ TRAVA=${LOJA_TRAVA:-/tmp/lojactl.trava}
 CONF=/mnt/sd/estacao.conf; [ -n "$LOJA_BASE" ] && CONF=$B/estacao.conf
 
 erro() { echo "ERRO: $*"; exit 1; }
+# andamento para a barra da tela inicial (15/12): enquanto o arquivo existe, o lançador mostra "Atualizando apps"
+PROG=${LOJA_PROG:-/tmp/loja-atualizando}
+progresso() { echo "$1" > "$PROG"; killall -HUP lancador 2>/dev/null; }
+fim_progresso() { [ -f "$PROG" ] && { rm -f "$PROG"; killall -HUP lancador 2>/dev/null; }; }
 # Download (09/12): http pelo wget do BusyBox; https (loja do GitHub) pelo curl, que desiste se a velocidade
 # ficar abaixo de 1 KB/s por 30 s (pacote grande em Wi-Fi fraco não tem prazo total). $1 URL, $2 arquivo, $3 prazo
 baixa() {
@@ -59,15 +63,32 @@ trava() {
   echo $$ > "$TRAVA/pid"; trap 'rm -rf "$TRAVA"' EXIT INT TERM
 }
 
-# cria /caminho -> $R/caminho para cada arquivo da lista do app
+# roda um comando em lote: lê caminhos (um por linha) e chama "$1 caminho1 ... caminho64" (15/12: antes era um
+# processo por arquivo, ~100 processos/s por minutos ao instalar, e deixava jogos e a interface lentos)
+lote() {
+  awk -v c="$1" 'function q(x) { gsub(/\047/, "\047\\\047\047", x); return "\047" x "\047" }
+    { a = a " " q($0); if (++n == 64) { print c a; a = ""; n = 0 } } END { if (n) print c a }' | sh
+}
+# cria /caminho -> $R/caminho para cada arquivo da lista do app. O teste é todo com builtins (sem processo por
+# arquivo): link que já aponta para a loja fica; arquivo da imagem não é tocado. Os que faltam: mkdir e ln em lote.
 ligar() {
   while IFS= read -r f; do
     [ -n "$f" ] || continue
     d="$S/$f"
-    if [ -L "$d" ]; then ln -sfn "$R/$f" "$d"
-    elif [ -e "$d" ]; then continue          # arquivo da imagem: não mexe
-    else mkdir -p "${d%/*}" && ln -s "$R/$f" "$d"; fi
-  done < "$I/$1.lista"
+    if [ -L "$d" ]; then [ "$d" -ef "$R/$f" ] && continue   # já aponta para a loja
+    elif [ -e "$d" ]; then continue; fi                     # arquivo da imagem: não mexe
+    echo "$f"
+  done < "$I/$1.lista" | sort > "$C/ligar.tmp"
+  if [ -s "$C/ligar.tmp" ]; then
+    awk -v S="$S" '{ d = $0; sub(/\/[^\/]*$/, "", d); print S "/" d }' "$C/ligar.tmp" | sort -u | lote "mkdir -p"
+    # links agrupados por pasta: ln -sf origem1 ... origemN pasta/
+    awk -v S="$S" -v R="$R" 'function q(x) { gsub(/\047/, "\047\\\047\047", x); return "\047" x "\047" }
+      { d = $0; sub(/\/[^\/]*$/, "", d)
+        if (d != ld || n == 64) { if (n) print "ln -sf" a " " q(S "/" ld "/"); a = ""; n = 0; ld = d }
+        a = a " " q(R "/" $0); n++ }
+      END { if (n) print "ln -sf" a " " q(S "/" ld "/") }' "$C/ligar.tmp" | sh
+  fi
+  rm -f "$C/ligar.tmp"
 }
 
 # instalado e igual ao catálogo? (assinatura; catálogo antigo sem assinatura: compara a versão)
@@ -108,7 +129,7 @@ atualizar() {
           [ -n "$rid" ] && [ -f "$I/$rid.lista" ] && [ -z "$(campo "$rid" 8)" ] || continue
           remover_um "$rid"; rm -f "$I/$rid.depende"; n=$((n+1)); echo "aposentado, removido: $rid"
         done < "$C/retirados.lista"
-        [ $n -gt 0 ] && { bibs_orfas >/dev/null; find "$R" -depth -type d -empty -exec rmdir {} \; 2>/dev/null; killall -HUP lancador menu-iniciar 2>/dev/null; }
+        [ $n -gt 0 ] && { bibs_orfas >/dev/null; find "$R" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null; killall -HUP lancador menu-iniciar 2>/dev/null; }
       fi
       sync; echo "OK: catálogo atualizado ($(awk -F'\t' '$4!="Bibliotecas"' "$LISTA" | wc -l) apps) de $m"; return 0
     fi
@@ -127,11 +148,11 @@ instalar_um() {
   echo "$sha  $C/$arq" | sha256sum -c -s || { rm -f "$C/$arq"; erro "SHA256 não confere ($arq)"; }
   # o tar do BusyBox não tem -z: descompacta com gzip -dc
   gzip -t "$C/$arq" 2>/dev/null || { rm -f "$C/$arq"; erro "pacote corrompido ($arq)"; }
-  # se é atualização, tira a versão antiga primeiro (os links são refeitos abaixo); as bibliotecas
-  # do app ficam (só sai o que é dele)
-  [ -f "$I/$id.lista" ] && remover_um "$id" >/dev/null
   gzip -dc "$C/$arq" | tar -tf - | grep -v '/$' | sed 's|^\./||' > "$I/$id.lista.novo"
   [ -s "$I/$id.lista.novo" ] || { rm -f "$I/$id.lista.novo"; erro "pacote vazio ($arq)"; }
+  # se é atualização, sai só o que não está mais no pacote novo (15/12: antes saía tudo e os links eram refeitos);
+  # as bibliotecas do app ficam (só sai o que é dele)
+  [ -f "$I/$id.lista" ] && remover_um "$id" "$I/$id.lista.novo" >/dev/null
   gzip -dc "$C/$arq" | tar -xf - -C "$R" || { rm -f "$I/$id.lista.novo"; erro "falha ao extrair"; }
   find "$R" -type d ! -perm 755 -exec chmod 755 {} +   # o tar cria as pastas pai com 700
   mv "$I/$id.lista.novo" "$I/$id.lista"; echo "$ver" > "$I/$id.versao"; echo "$ass" > "$I/$id.assinatura"
@@ -152,16 +173,17 @@ instalar() {
   echo "OK: $(campo "$app" 3) instalado"
 }
 
-# remove UM pacote: arquivos que outro pacote instalado também usa ficam
+# remove UM pacote: arquivos que outro pacote instalado também usa ficam; $2 (opcional) = lista do pacote novo
+# (atualização: o que continua nele também fica). Tudo em lote (15/12: antes eram 3 processos por arquivo).
 remover_um() {
   id="$1"; [ -f "$I/$id.lista" ] || return 0
-  for l in "$I"/*.lista; do [ "$l" = "$I/$id.lista" ] || cat "$l"; done | sort -u > "$C/outros.tmp"
-  # uma passada só (antes era um grep por arquivo: lento com apps grandes, travava a fila da loja)
+  o=""; for l in "$I"/*.lista; do [ "$l" = "$I/$id.lista" ] || o="$o $l"; done
+  cat $o $2 /dev/null | sort -u > "$C/outros.tmp"
   if [ -s "$C/outros.tmp" ]; then sort -u "$I/$id.lista" | grep -vxF -f "$C/outros.tmp"; else sort -u "$I/$id.lista"; fi |
   while IFS= read -r f; do
-    [ -L "$S/$f" ] && [ "$(readlink "$S/$f")" = "$R/$f" ] && rm -f "$S/$f"
-    rm -f "$R/$f"
-  done
+    [ -L "$S/$f" ] && [ "$S/$f" -ef "$R/$f" ] && echo "$S/$f"   # link do sistema que aponta para a loja
+    echo "$R/$f"
+  done | lote "rm -f"
   rm -f "$C/outros.tmp" "$I/$id.lista" "$I/$id.versao" "$I/$id.assinatura"
 }
 # bibliotecas que nenhum app instalado usa mais
@@ -176,7 +198,7 @@ remover() {
   precisa_sd; app="$1"; [ -f "$I/$app.lista" ] || erro "app '$app' não está instalado"
   remover_um "$app"; rm -f "$I/$app.depende"
   bibs_orfas >/dev/null
-  find "$R" -depth -type d -empty -exec rmdir {} \; 2>/dev/null
+  find "$R" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null   # (15/12: sem -mindepth, remover o último app apagava a própria raiz)
   sync; killall -HUP lancador menu-iniciar 2>/dev/null
   echo "OK: $app removido"
 }
@@ -199,8 +221,9 @@ atualizar_todos() {
   atualizar >/dev/null || erro "sem conexão com a loja"
   p=$(pendentes); [ -n "$p" ] || { echo "OK: todos os apps já estão em dia"; return 0; }
   t=$(echo $p | wc -w); i=0; ok=0; falhas=""
+  trap fim_progresso EXIT
   for pa in $p; do
-    i=$((i + 1)); echo "[$i/$t] $(campo "$pa" 3)"
+    i=$((i + 1)); echo "[$i/$t] $(campo "$pa" 3)"; progresso "$i/$t $(campo "$pa" 3)"
     if ( instalar "$pa" ) >/dev/null 2>&1; then ok=$((ok + 1)); else falhas="$falhas, $(campo "$pa" 3)"; fi
   done
   if [ -z "$falhas" ]; then echo "OK: $ok app(s) atualizado(s)"
@@ -213,7 +236,9 @@ auto() {
   precisa_sd
   atualizar >/dev/null || erro "sem conexão com a loja"
   p=$(pendentes); [ -n "$p" ] || { echo "$(date '+%d/%m %H:%M') nada a atualizar"; return 0; }
+  t=$(echo $p | wc -w); i=0; trap fim_progresso EXIT
   for id in $p; do
+    i=$((i + 1)); progresso "$i/$t $(campo "$id" 3)"
     if ( instalar "$id" ) >/dev/null 2>&1; then echo "$(date '+%d/%m %H:%M') atualizado: $id $(campo "$id" 2)"
     else echo "$(date '+%d/%m %H:%M') FALHOU: $id"; fi
   done

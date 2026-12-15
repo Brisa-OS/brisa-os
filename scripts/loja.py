@@ -414,7 +414,10 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         pks = pacotes_de(v); pk = pks[0]
         proprios = [x for x in pac[i] if x not in comp]
         depende = sorted({bib_de_pk[x] for x in pac[i] if x in comp})
-        ver = '%s-%s' % (novo.get(pk, {}).get('version', '0'), v['REV'])
+        vp = novo.get(pk, {}).get('version', '0')
+        if len(vp) > 16:      # versão = hash do git (ex.: nsnake): o app da Loja guarda só 31 caracteres e
+            vp = vp[:8]       # não via a revisão nova (12/12); encurta como nas bibliotecas
+        ver = '%s-%s' % (vp, v['REV'])
         ico72, ico32 = icone(v, target, 72), icone(v, target, 32)
         extras = []
         if v.get('SEM_DESKTOP') != '1':   # SEM_DESKTOP=1: os .desktop vêm prontos em <id>/raiz

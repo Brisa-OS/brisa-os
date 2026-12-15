@@ -4,5 +4,5 @@ DESCRICAO="Emulador de Nintendo 8 bits (FCEUmm). Coloque as ROMs em Início/ROMs
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema NES fceumm nes"
 ICONE="nes/icone.png"
-REV="5"
+REV="6"
 JANELA="painel-roms-nes"

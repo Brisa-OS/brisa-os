@@ -1,0 +1,22 @@
+udev: só chama XQueryPointer (ida e volta ao X a cada poll) quando há mouse relativo. Com só touch, o X
+ia a 46% de CPU no Atari. (Ainol Novo 7, 14/12/2026)
+
+diff -ru a/input/drivers/udev_input.c b/input/drivers/udev_input.c
+--- a/input/drivers/udev_input.c	2026-12-14 21:55:46.604361619 -0300
++++ b/input/drivers/udev_input.c	2026-12-14 21:55:46.630929752 -0300
+@@ -3563,7 +3563,14 @@
+    udev_input_t *udev        = (udev_input_t*)data;
+ 
+ #ifdef HAVE_X11
+-   udev_input_get_pointer_position(&udev->pointer_x, &udev->pointer_y);
++   /* Brisa/Ainol (14/12): XQueryPointer é uma ida e volta ao X a cada poll (milhares por segundo: o X ia a 46% de
++    * CPU). Só serve a mouse relativo; com touch (ABS) apenas, não pergunta nada ao X. */
++   for (i = 0; i < (int)udev->num_devices; i++)
++      if (udev->devices[i]->type != UDEV_INPUT_KEYBOARD && !udev->devices[i]->mouse.abs)
++      {
++         udev_input_get_pointer_position(&udev->pointer_x, &udev->pointer_y);
++         break;
++      }
+ #endif
+ 
+    for (i = 0; i < (int)udev->num_devices; i++)

@@ -1,0 +1,3 @@
+#!/bin/sh
+# µCity (ROM livre de Game Boy Color) no núcleo gambatte; jogos salvos em Início/ROMs/salvos
+exec retroarch-sistema GameBoy gambatte ucity /usr/share/games/gameboy/ucity.gbc

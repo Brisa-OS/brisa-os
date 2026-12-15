@@ -79,7 +79,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - Vídeo pelo VPU despriorizado. Testado e aprovado: backup, captura (novo gatilho), VPN (falha era AD da
     infra), teclado novo, terminal encaixado no teclado.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
-- **No tablet:** build `20261209-1657`. **Publicado no NAS e GitHub (instável):** `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: detecção (gpio-192) presa em "presente", nem rebind lê o cartão (12/12).
+- **No tablet:** build `20261212-1447`. **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: detecção (gpio-192) presa em "presente", nem rebind lê o cartão (12/12).
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.
   **Frente atual (28/11): sistema na NAND interna** (`docs/11-nand-interna.md`):
   - fases 1–3 prontas: dados e raiz na NAND (UBI em modo SLC com o esquema de pares BTR, kernel com patch);
@@ -157,7 +157,11 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
    **Disco do notebook (77 GB):** só **um** build do Buildroot (~11 GB) aqui. Versão aprovada vai
    para `releases/` (NAS) e builds antigos viram `.tar.zst` em `backups/build-cache/` (conferir
    e só então apagar daqui). O Alan quer limpar o NAS depois.
-6. Registrar cada resultado em `docs/03-diagnostico-e-achados.md`, atualizar o "Estado atual" e a
+6. **Depois de cada build publicado (Alan, 15/12, autorização permanente):** atualizar o tablet pela rede com
+   `scripts/18-atualiza-tablet-rede.sh` (atualiza-sistema → reinicia → confere o build → `lojactl atualizar-todos`)
+   e só então avisar o Alan para testar. Vale reiniciar o tablet para isso sem perguntar. Gravar a NAND pelo cabo
+   (13/14/15) continua exigindo confirmação.
+7. Registrar cada resultado em `docs/03-diagnostico-e-achados.md`, atualizar o "Estado atual" e a
    lista em `docs/08`.
 
 ## Regras para o Claude do terminal
@@ -168,7 +172,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - gravar ou apagar a NAND;
   - rodar qualquer comando com `sudo` (ele mesmo roda, com `!`);
   - gravar um microSD (confirmar o `/dev/sdX` com `lsblk`);
-  - reiniciar o tablet;
+  - reiniciar o tablet (exceção: a atualização pela rede do `scripts/18` depois de cada build);
   - mexer no NAS ou no firewall.
 - **Etapas físicas são do Alan:** ligar e desligar, entrar em FEL, trocar o microSD, soldar.
   Dizer exatamente o que fazer e esperar.

@@ -15,6 +15,8 @@ aguentava, e hoje fica com 3% de CPU em repouso e se atualiza sozinho pela rede.
 | ![Tela inicial](docs/imagens/inicio.png) | ![Aplicativos](docs/imagens/menu.png) |
 | **Loja** | **Jogos com controle virtual** |
 | ![Loja](docs/imagens/loja.png) | ![DOOM com o controle virtual](docs/imagens/jogos.png) |
+| **Emuladores com botões na tela (multitoque)** | **Backup no NAS** |
+| ![µCity (Game Boy) com os botões na tela](docs/imagens/emuladores.png) | ![Backup no NAS](docs/imagens/backup.png) |
 
 ## Por que o Brisa
 
@@ -25,6 +27,10 @@ aguentava, e hoje fica com 3% de CPU em repouso e se atualiza sozinho pela rede.
   tela e a área de boot; guarda da bateria.
 - **Loja de aplicativos própria:** 60+ apps compilados junto com o sistema, mas fora da imagem: você instala
   só o que usa. E qualquer um pode [criar a sua loja](https://github.com/Brisa-OS/brisa-loja).
+- **Jogos leves de verdade:** emuladores (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine) e jogos como
+  Quake, Wolfenstein 3D e Cave Story com botões desenhados pela GPU e multitoque; um controle virtual próprio, com
+  joystick e sensibilidade, para os jogos que não têm controle de toque.
+- **Seus dados seguros:** backup no NAS (SMB, SFTP ou WebDAV) escolhendo o que copiar, com os últimos 5 guardados.
 - **Aberto:** todo o código, o diário de cada problema resolvido e as imagens prontas estão aqui.
 
 ## Funciona no meu tablet?

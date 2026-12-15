@@ -1,0 +1,4 @@
+config BR2_PACKAGE_GB_UCITY
+	bool "gb-ucity"
+	help
+	  µCity, simulador de cidade para Game Boy Color (ROM livre, GPL-3.0; https://github.com/AntonioND/ucity).

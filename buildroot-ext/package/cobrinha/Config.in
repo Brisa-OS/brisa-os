@@ -1,0 +1,7 @@
+config BR2_PACKAGE_COBRINHA
+	bool "cobrinha"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Brisa Cobrinha: jogo da cobrinha nativo, com direcional na própria janela (sem controle virtual por cima).

@@ -1,0 +1,8 @@
+#!/bin/sh
+# Rocks'n'Diamonds (lote 3, 12/12). O jogo CAI (SIGSEGV) lendo um setup.conf incompleto: nunca criar um do zero.
+# Ele grava o setup.conf completo ao sair; aqui só ligamos a tela cheia nele, se ainda estiver desligada.
+C="$HOME/.rocksndiamonds/setup.conf"
+# arquivo de 3 linhas criado pela REV 1 deste script: apaga (o jogo cria o dele)
+if [ -f "$C" ] && [ "$(wc -l < "$C")" -le 3 ] && grep -q "^fullscreen: true" "$C"; then rm -f "$C"; fi
+[ -f "$C" ] && sed -i 's/^\(fullscreen:[[:space:]]*\)false/\1true/' "$C"
+exec jogar rocksndiamonds rocksndiamonds

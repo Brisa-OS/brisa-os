@@ -1,0 +1,47 @@
+# Simon Tatham's Puzzles (lote 3, 12/12): cada botão abre um quebra-cabeça (binários sgt-*)
+TITULO=Quebra-cabeças
+AVISO=Toque para jogar. Dentro do jogo: Game → New para outro tabuleiro; Type para o tamanho.
+=Clássicos
+Campo Minado|Ache as minas pelos números (toque longo marca)|!unico 'sgt-mines' sgt-mines
+Sudoku|Números de 1 a 9 sem repetir|!unico 'sgt-solo' sgt-solo
+Quinze|O clássico das peças deslizantes|!unico 'sgt-fifteen' sgt-fifteen
+Mesma Cor|Elimine grupos de blocos da mesma cor|!unico 'sgt-samegame' sgt-samegame
+Resta Um|Pule as peças até sobrar uma|!unico 'sgt-pegs' sgt-pegs
+Inundação|Pinte o tabuleiro todo com uma cor|!unico 'sgt-flood' sgt-flood
+Senha|Descubra a combinação de cores|!unico 'sgt-guess' sgt-guess
+Rede|Gire as peças para ligar a rede|!unico 'sgt-net' sgt-net
+Desembaraçar|Mova os pontos até nenhuma linha se cruzar|!unico 'sgt-untangle' sgt-untangle
+=Lógica
+Acenda|Lâmpadas que iluminam todas as casas|!unico 'sgt-lightup' sgt-lightup
+Pontes|Ligue as ilhas com pontes|!unico 'sgt-bridges' sgt-bridges
+Barracas|Uma barraca ao lado de cada árvore|!unico 'sgt-tents' sgt-tents
+Keen|Quadrado latino com contas|!unico 'sgt-keen' sgt-keen
+Torres|Alturas vistas pelas bordas|!unico 'sgt-towers' sgt-towers
+Desigual|Quadrado latino com sinais < e >|!unico 'sgt-unequal' sgt-unequal
+Ímãs|Polos que não podem se tocar|!unico 'sgt-magnets' sgt-magnets
+Dominós|Encontre onde cada dominó está|!unico 'sgt-dominosa' sgt-dominosa
+Desenho|Pinte as casas pelos números (nonograma)|!unico 'sgt-pattern' sgt-pattern
+Sozinhos|Apague números repetidos|!unico 'sgt-singles' sgt-singles
+Preto e Branco|Mesma quantidade de cada cor por linha|!unico 'sgt-unruly' sgt-unruly
+Alcance|Distâncias visíveis a partir dos números|!unico 'sgt-range' sgt-range
+Mosaico|Pinte pela contagem de vizinhos|!unico 'sgt-mosaic' sgt-mosaic
+Preencher|Áreas do tamanho do número|!unico 'sgt-filling' sgt-filling
+=Caminhos e formas
+Laço|Desenhe um laço único pelas linhas|!unico 'sgt-loopy' sgt-loopy
+Pérolas|Laço que passa pelas pérolas|!unico 'sgt-pearl' sgt-pearl
+Diagonais|Labirinto de barras sem laços|!unico 'sgt-slant' sgt-slant
+Trilhos|Monte a ferrovia pelas contagens|!unico 'sgt-tracks' sgt-tracks
+Placas|Ligue as casas seguindo as setas|!unico 'sgt-signpost' sgt-signpost
+Galáxias|Regiões simétricas em volta dos pontos|!unico 'sgt-galaxies' sgt-galaxies
+Retângulos|Divida a grade em retângulos|!unico 'sgt-rect' sgt-rect
+Paliçada|Divida em regiões iguais|!unico 'sgt-palisade' sgt-palisade
+Mapa|Pinte o mapa com 4 cores|!unico 'sgt-map' sgt-map
+Mortos-vivos|Fantasmas, vampiros e zumbis nos espelhos|!unico 'sgt-undead' sgt-undead
+=Deslizar e girar
+Dezesseis|Deslize linhas e colunas|!unico 'sgt-sixteen' sgt-sixteen
+Rede Deslizante|Rede montada deslizando linhas|!unico 'sgt-netslide' sgt-netslide
+Girar|Gire blocos até ordenar|!unico 'sgt-twiddle' sgt-twiddle
+Cubo|Role o cubo para pegar os quadrados|!unico 'sgt-cube' sgt-cube
+Virar|Vire as casas até tudo ficar claro|!unico 'sgt-flip' sgt-flip
+Inércia|Pegue as gemas sem cair nas minas|!unico 'sgt-inertia' sgt-inertia
+Caixa Preta|Ache as bolas pelos raios|!unico 'sgt-blackbox' sgt-blackbox

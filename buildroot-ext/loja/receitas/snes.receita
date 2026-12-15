@@ -4,5 +4,5 @@ DESCRICAO="Emulador de Super Nintendo (Snes9x 2005, o mais leve). Coloque as ROM
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema SNES snes9x2005 snes"
 ICONE="snes/icone.png"
-REV="5"
+REV="6"
 JANELA="painel-roms-snes"

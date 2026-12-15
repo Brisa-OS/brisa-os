@@ -1,0 +1,4 @@
+#!/bin/sh
+# Dinothawr pelo RetroArch: o núcleo abre o jogo pelo dinothawr.game
+mkdir -p /root/ROMs/salvos
+exec retroarch --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/dinothawr.cfg -L /usr/lib/libretro/dinothawr_libretro.so /usr/share/games/dinothawr/dinothawr.game

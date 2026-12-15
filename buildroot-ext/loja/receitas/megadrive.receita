@@ -4,5 +4,5 @@ DESCRICAO="Emulador de Mega Drive, Master System e Game Gear (PicoDrive, com rec
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema MegaDrive picodrive megadrive"
 ICONE="megadrive/icone.png"
-REV="5"
+REV="6"
 JANELA="painel-roms-megadrive"

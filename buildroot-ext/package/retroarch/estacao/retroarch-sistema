@@ -14,11 +14,15 @@
 D="/root/ROMs/$1"; N="$2"; C="$3"
 mkdir -p "$D" /root/ROMs/salvos /root/ROMs/bios
 RA="retroarch -L /usr/lib/libretro/${N}_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/$C.cfg"
-if [ "$4" = --menu ]; then exec jogar retroarch $RA --menu; fi
-if [ -n "$4" ]; then exec jogar retroarch $RA "$4"; fi
+# overlay de toque (14/12, docs/17): se o .cfg do sistema liga o overlay do próprio RetroArch (desenhado pela GPU,
+# multitoque pelo udev), o jogo abre SEM o controle virtual por cima (o controle custava desempenho)
+J="jogar retroarch"
+grep -q '^input_overlay_enable *= *"true"' "/usr/share/estacao/retroarch/$C.cfg" 2>/dev/null && J=""
+if [ "$4" = --menu ]; then exec $J $RA --menu; fi
+if [ -n "$4" ]; then exec $J $RA "$4"; fi
 
 case "$C" in
-  nes) T="NES (Nintendinho)";; snes) T="Super Nintendo";; gameboy) T="Game Boy e Color";;
+  atari) T="Atari 2600";; nes) T="NES (Nintendinho)";; snes) T="Super Nintendo";; gameboy) T="Game Boy e Color";;
   gba) T="Game Boy Advance";; megadrive) T="Mega Drive e Master System";; pcengine) T="PC Engine";;
   *) T="$1";;
 esac
@@ -26,7 +30,8 @@ P="/tmp/roms-$C.painel"   # janela = classe "painel-roms-$C" (JANELA da receita,
 aspa() { printf "%s" "$1" | sed "s/'/'\\\\''/g"; }
 {
   echo "TITULO=$T"
-  echo "AVISO=Jogos de Início/ROMs/$1. Toque para jogar; SELECT abre o menu (salvar, carregar, sair)."
+  if [ -z "$J" ]; then echo "AVISO=Jogos de Início/ROMs/$1. Toque para jogar; ≡ abre o menu (salvar, carregar), ✕ sai."
+  else echo "AVISO=Jogos de Início/ROMs/$1. Toque para jogar; SELECT abre o menu (salvar, carregar, sair)."; fi
   echo "=Jogos"
   n=0
   for f in "$D"/*; do

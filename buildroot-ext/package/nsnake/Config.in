@@ -1,0 +1,6 @@
+config BR2_PACKAGE_NSNAKE
+	bool "nsnake"
+	depends on BR2_INSTALL_LIBSTDCPP
+	select BR2_PACKAGE_NCURSES
+	help
+	  nSnake: o jogo da cobrinha no terminal (ncurses, GPL-3.0).

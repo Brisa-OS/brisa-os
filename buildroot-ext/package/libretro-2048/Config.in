@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_2048
+	bool "libretro-2048"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro 2048_libretro.so: 2048 (https://github.com/libretro/libretro-2048).

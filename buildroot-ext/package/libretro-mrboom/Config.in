@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LIBRETRO_MRBOOM
+	bool "libretro-mrboom"
+	depends on BR2_PACKAGE_RETROARCH
+	help
+	  Núcleo libretro mrboom_libretro.so: Mr.Boom (até 8 jogadores) (https://github.com/libretro/mrboom-libretro).

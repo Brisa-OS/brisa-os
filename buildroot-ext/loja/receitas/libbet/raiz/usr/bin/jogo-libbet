@@ -1,0 +1,3 @@
+#!/bin/sh
+# Libbet (ROM livre de Game Boy) no núcleo gambatte
+exec retroarch-sistema GameBoy gambatte libbet /usr/share/games/gameboy/libbet.gb

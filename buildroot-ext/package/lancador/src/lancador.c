@@ -167,7 +167,10 @@ static void layout(void) {
         apps[i].x = x0 + (i % cols) * (bw + marg); apps[i].y = top + (i / cols) * (bh + marg);
     }
 }
+static char loja_prog[96];   /* "i/n Nome" enquanto o lojactl atualiza apps (/tmp/loja-atualizando, 15/12) */
 static void conta_atualizacoes(void) {
+    { FILE *pf = fopen(RAIZ "/tmp/loja-atualizando", "r"); loja_prog[0] = 0;
+      if (pf) { if (fgets(loja_prog, sizeof loja_prog, pf)) loja_prog[strcspn(loja_prog, "\r\n")] = 0; else strcpy(loja_prog, "..."); fclose(pf); } }
     DIR *dp = opendir(RAIZ "/mnt/sd/loja/instalados"); struct dirent *e; char p[300], l[64]; n_atual = 0;
     if (!dp) return;
     while ((e = readdir(dp))) {
@@ -617,13 +620,19 @@ static void desenha_relogio(void) {
             x += cw + 10;
         }
     }
-    if (n_atual > 0) {   /* pílula verde: toque abre a Loja em Atualizações */
-        char r[64]; snprintf(r, sizeof r, n_atual == 1 ? "1 atualização na Loja" : "%d atualizações na Loja", n_atual);
+    if (n_atual > 0 || loja_prog[0]) {   /* pílula verde: toque abre a Loja em Atualizações; azul = atualizando agora */
+        char r[96], nn[12] = ""; const char *nm = loja_prog;
+        if (loja_prog[0]) {   /* "i/n Nome" → "Atualizando i/n: Nome" */
+            const char *sp = strchr(loja_prog, ' '); size_t k = sp ? (size_t)(sp - loja_prog) : 0;
+            if (k && k < sizeof nn) { memcpy(nn, loja_prog, k); nn[k] = 0; nm = sp + 1; }
+            if (nn[0]) snprintf(r, sizeof r, "Atualizando %s: %.40s", nn, nm); else snprintf(r, sizeof r, "Atualizando apps...");
+        } else snprintf(r, sizeof r, n_atual == 1 ? "1 atualização na Loja" : "%d atualizações na Loja", n_atual);
         cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
         cairo_text_extents_t te; cairo_text_extents(cr, r, &te);
         double cw = te.x_advance + 58, cy = y + 56;
         cairo_set_source_rgba(cr, 0, 0, 0, 0.25); ret_arred(x + 1, cy + 2, cw, 38, 19); cairo_fill(cr);
-        est_cor(cr, T.ok, 0.95); ret_arred(x, cy, cw, 38, 19); cairo_fill(cr);
+        if (loja_prog[0]) est_cor(cr, T.destaque, 0.95); else est_cor(cr, T.ok, 0.95);
+        ret_arred(x, cy, cw, 38, 19); cairo_fill(cr);
         /* setas circulares */
         cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 2.2); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
         double ax = x + 22, ay = cy + 19; cairo_new_path(cr); cairo_arc(cr, ax, ay, 8, -M_PI * 0.15, M_PI * 1.25); cairo_stroke(cr);

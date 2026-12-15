@@ -86,9 +86,16 @@ case "$1" in start)
   L=/mnt/sd/logs/boot-$(printf %03d $((N+1))).log
   ( cat /proc/cmdline; dmesg ) > "$L"
   if [ $NA_NAND = 1 ]; then
-    mkdir -p /tmp/logs; LK=/tmp/logs/kernel.log; LE=/tmp/logs/estado.log
-    cat /dev/kmsg >> $LK &
-    ( while true; do echo "$(date +%T) $(cut -d' ' -f1-3 /proc/loadavg) $(grep -E 'MemAvailable|SwapFree' /proc/meminfo | tr -s ' ' | tr '\n' ' ')" >> $LE; sleep 30; done ) &
+    # 15/12 (travamento no Wolfenstein sem registro: os logs ficavam só na RAM): kernel e estado vão para o cartão,
+    # no próprio boot-NNN.log, com sync a cada 30 s (perde no máximo ~30 s). Estado = carga, memória e os 4
+    # processos que mais gastam CPU. ~7 processos a cada 30 s.
+    mkdir -p /tmp/logs; ln -sf "$L" /tmp/logs/atual.log
+    cat /dev/kmsg >> "$L" &
+    ( while true; do
+        { echo "== $(date +%T) carga $(cut -d' ' -f1-3 /proc/loadavg) $(grep -E 'MemAvailable|SwapFree' /proc/meminfo | tr -s ' ' | tr '\n' ' ')"
+          top -b -n1 | sed -n '5,8p' | cut -c1-110; } >> "$L"
+        sync; sleep 30
+      done ) &
   else
     sync
     cat /dev/kmsg >> "$L" &

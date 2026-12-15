@@ -4,5 +4,5 @@ DESCRICAO="Emulador de Game Boy Advance (gpSP, com recompilador ARM). Opcional: 
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema GBA gpsp gba"
 ICONE="gba/icone.png"
-REV="5"
+REV="6"
 JANELA="painel-roms-gba"

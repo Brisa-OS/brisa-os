@@ -4,5 +4,5 @@ DESCRICAO="O clássico de tiro em 3D (1996), episódio shareware. Motor TyrQuake
 CATEGORIA="Jogos"
 EXEC="jogo-quake"
 ICONE="quake/icone.png"
-REV="1"
+REV="2"
 JANELA="retroarch"

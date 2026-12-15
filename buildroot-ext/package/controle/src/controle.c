@@ -12,10 +12,11 @@
  * - O toque vem direto do /dev/input (multitoque), com a calibração do X, e o touch fica PRESO ao controle enquanto
  *   o jogo roda. Quando o alternador (botão Home) abre, o controle solta o touch.
  * - Teclas padrão: setas, ✕=z ○=x □=a △=s L=q R=w SELECT=Tab START=Return.
- * - Perfis (cada um sobrepõe o anterior): /usr/share/estacao/controles/PERFIL.conf (do jogo) → CONTROLES/padrao.conf
- *   (padrão do usuário para todos) → CONTROLES/PERFIL.conf (ajuste do usuário para o jogo); CONTROLES =
+ * - Perfis (cada um sobrepõe o anterior; ordem de 12/12): CONTROLES/padrao.conf (padrão do usuário para todos) →
+ *   /usr/share/estacao/controles/PERFIL.conf (do jogo) → CONTROLES/PERFIL.conf (ajuste do usuário para o jogo); CONTROLES =
  *   /mnt/sd/controles (sem a área de dados: ~/.estacao/controles). Chaves: cima baixo esquerda direita x circulo
- *   quadrado triangulo l r select start (=Keysym), modo, botoes, tamanho, prender_toque=0/1, nome=.
+ *   quadrado triangulo l r select start (=Keysym), modo, botoes, tamanho, prender_toque=0/1, nome=, recorte=N,
+ *   joy_vel=1..15 (joystick pulsa as teclas: 1 = 20% do tempo apertada … 15 = sempre), mostrar=sempre|inicio|nunca (14/12: escondido = custo de desenho zero; os toques seguem pelo /dev/input).
  *   PERFIL também pode ser o caminho de um .conf (jogos de DOS, 02/12).
  * - Com o touch preso, o standby-tela não vê os toques: o controle avisa (SIGUSR1, no máx. a cada 5 s).
  */
@@ -29,6 +30,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
 #include <sys/select.h>
@@ -43,11 +45,18 @@ enum { CIMA, BAIXO, ESQ, DIREITA, BX, BCIRC, BQUAD, BTRI, BL, BR, SELECT, START,
 static const char *CHAVE[NB] = {"cima", "baixo", "esquerda", "direita", "x", "circulo", "quadrado", "triangulo", "l", "r", "select", "start", ""};
 static const char *ROTULO[NB] = {"Cima", "Baixo", "Esquerda", "Direita", "✕", "○", "□", "△", "L", "R", "SELECT", "START", ""};
 static const char *PADRAO[NB] = {"Up", "Down", "Left", "Right", "z", "x", "a", "s", "q", "w", "Tab", "Return", ""};
-typedef struct { char tecla[NB][32]; int joystick, botoes, tamanho, prender; char nome[64]; } Perfil;
+typedef struct { char tecla[NB][32]; int joystick, botoes, tamanho, prender, recorte, mostrar, sens; char nome[64]; } Perfil;   /* mostrar: 0 sempre, 1 só no início, 2 nunca */
 static Perfil pf;
 static Display *d; static Window win; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
 static int estado[NB];          /* botão apertado agora (por algum dedo) */
+/* joystick "analógico" com teclas (14/12, pedido do Alan): a tecla de direção pulsa (aperta/solta num ciclo de
+ * PWM_P s); a fração apertada = sensibilidade (1..15) × quanto o dedo saiu do centro. 15 = sempre apertada (como antes). */
+#define PWM_P 0.06       /* ciclo de 60 ms (15/12: 150 ms dava "trancos") */
+#define PWM_MIN 0.02     /* tecla apertada no mínimo 20 ms (> 1 quadro a 60 fps; menos que isso o jogo perde o aperto) */
+static int joy_quer[4];         /* direções pedidas pelo joystick (CIMA, BAIXO, ESQ, DIREITA) */
+static double joy_duty[4];      /* fração do ciclo com a tecla apertada */
+static int tec_dir[4];          /* estado real das teclas de direção no X */
 static KeyCode kc[NB];
 
 /* ---------- perfis ---------- */
@@ -65,34 +74,41 @@ static void le_arquivo(Perfil *p, const char *arq) {
         else if (!strcmp(l, "modo")) p->joystick = !strcmp(v, "joystick");
         else if (!strcmp(l, "botoes")) { int b = atoi(v); p->botoes = b == 2 || b == 6 ? b : 4; }
         else if (!strcmp(l, "tamanho")) { int t = atoi(v); p->tamanho = t < 80 ? 80 : t > 130 ? 130 : t; }
+        else if (!strcmp(l, "joy_vel")) { int v_ = atoi(v); p->sens = v_ < 1 ? 1 : v_ > 15 ? 15 : v_; }
+        else if (!strcmp(l, "mostrar")) p->mostrar = !strcmp(v, "inicio") ? 1 : !strcmp(v, "nunca") ? 2 : 0;
+        else if (!strcmp(l, "recorte")) { int r = atoi(v); p->recorte = r < 1 ? 1 : r > 16 ? 16 : r; }
         else if (!strcmp(l, "nome")) snprintf(p->nome, sizeof p->nome, "%s", v);
         else for (int i = 0; i < NTECLAS; i++) if (!strcmp(l, CHAVE[i])) snprintf(p->tecla[i], sizeof p->tecla[i], "%s", v);
     }
     fclose(f);
 }
-static void carrega_perfil(Perfil *p, const char *perfil, int com_usuario) {
-    memset(p, 0, sizeof *p); p->botoes = 4; p->tamanho = 100; p->prender = 1;
+/* ordem (12/12): padrão embutido → padrão do usuário → perfil do jogo → ajuste do usuário para o jogo. Antes o padrão
+ * do usuário vinha depois do jogo: um "modo=joystick" geral passava por cima do "modo=direcional" que o jogo de grade
+ * pede (2048, Cobrinha...). usa_padrao: lê o padrao.conf do usuário; usa_jogo_usuario: lê o ajuste do usuário. */
+static void carrega_perfil_de(Perfil *p, const char *perfil, int usa_padrao, int usa_jogo_usuario) {
+    memset(p, 0, sizeof *p); p->botoes = 4; p->tamanho = 100; p->prender = 1; p->recorte = 1; p->sens = 15;
     for (int i = 0; i < NTECLAS; i++) snprintf(p->tecla[i], sizeof p->tecla[i], "%s", PADRAO[i]);
     char a[300];
+    if (usa_padrao) { snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(p, a); }
     if (strchr(perfil, '/')) { le_arquivo(p, perfil); }
     else { snprintf(a, sizeof a, "/usr/share/estacao/controles/%s.conf", perfil); le_arquivo(p, a); }
-    if (com_usuario) {
-        snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(p, a);
-        if (!strchr(perfil, '/')) { snprintf(a, sizeof a, "%s/%s.conf", dir_usuario(), perfil); le_arquivo(p, a); }
-    }
+    if (usa_jogo_usuario && !strchr(perfil, '/')) { snprintf(a, sizeof a, "%s/%s.conf", dir_usuario(), perfil); le_arquivo(p, a); }
 }
+static void carrega_perfil(Perfil *p, const char *perfil, int com_usuario) { carrega_perfil_de(p, perfil, com_usuario, com_usuario); }
 /* grava só o que difere do perfil de base (sistema + padrão do usuário) */
 static int grava_perfil(const char *perfil, const Perfil *p) {
     Perfil base; mkdir(dir_usuario(), 0755);
     int padrao = !strcmp(perfil, "padrao");
-    carrega_perfil(&base, padrao ? "/nao/existe" : perfil, 0);
-    if (!padrao) { char a[300]; snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(&base, a); }
+    if (padrao) carrega_perfil_de(&base, "/nao/existe", 0, 0);
+    else carrega_perfil_de(&base, perfil, 1, 0);   /* base = padrão do usuário + jogo (sem o ajuste do usuário) */
     char arq[300], tmp[310]; snprintf(arq, sizeof arq, "%s/%s.conf", dir_usuario(), perfil); snprintf(tmp, sizeof tmp, "%s.novo", arq);
     FILE *f = fopen(tmp, "w"); if (!f) return -1;
     fprintf(f, "# Brisa Controle: ajustes do usuário (%s)\n", padrao ? "padrão para todos os jogos" : perfil);
     if (p->joystick != base.joystick || padrao) fprintf(f, "modo=%s\n", p->joystick ? "joystick" : "direcional");
     if (p->botoes != base.botoes || padrao) fprintf(f, "botoes=%d\n", p->botoes);
     if (p->tamanho != base.tamanho || padrao) fprintf(f, "tamanho=%d\n", p->tamanho);
+    if (p->sens != base.sens || (padrao && p->sens != 15)) fprintf(f, "joy_vel=%d\n", p->sens);
+    if (p->mostrar != base.mostrar || (padrao && p->mostrar)) fprintf(f, "mostrar=%s\n", p->mostrar == 1 ? "inicio" : p->mostrar == 2 ? "nunca" : "sempre");
     for (int i = 0; i < NTECLAS; i++) if (strcmp(p->tecla[i], base.tecla[i])) fprintf(f, "%s=%s\n", CHAVE[i], p->tecla[i]);
     fflush(f); fsync(fileno(f)); fclose(f);
     return rename(tmp, arq);
@@ -182,7 +198,39 @@ static void desenha_controle(cairo_t *c, const Geo *gg, const int *vis, const in
 }
 
 /* ---------- overlay (por cima do jogo) ---------- */
+/* recorte=N (perfil, 12/12): a máscara por pixel vira ~1 retângulo por linha de cada botão (centenas no total). Cada
+ * desenho da janela de baixo é recortado contra isso: jogos SDL (um desenho por quadro) não sentem, mas o xterm (um
+ * desenho por trecho de texto) levava o X a 100% de CPU com o nSnake. Com N > 1 a máscara é agrupada em faixas de N
+ * pixels de altura (união das linhas): N vezes menos retângulos, com cantos em degrau de até N px. */
+static int recorte_em_faixas(int n) {
+    cairo_surface_t *is = cairo_image_surface_create(CAIRO_FORMAT_A8, W, H);
+    cairo_t *mc = cairo_create(is); cairo_set_source_rgba(mc, 1, 1, 1, 1);
+    for (int b = 0; b < NB; b++) if (visivel[b]) { forma_g(mc, &g[b], 1); cairo_fill(mc); }
+    if (pf.joystick) { cairo_arc(mc, joy_x, joy_y, joy_r + 1, 0, 2 * M_PI); cairo_fill(mc); }
+    cairo_destroy(mc); cairo_surface_flush(is);
+    const unsigned char *px = cairo_image_surface_get_data(is); int st = cairo_image_surface_get_stride(is);
+    unsigned char *col = malloc(W); int cap = 256, nr = 0; XRectangle *r = malloc(cap * sizeof *r);
+    if (!col || !r) { free(col); free(r); cairo_surface_destroy(is); return -1; }
+    for (int y0 = 0; y0 < H; y0 += n) {
+        int y1 = y0 + n > H ? H : y0 + n;
+        memset(col, 0, W);
+        for (int y = y0; y < y1; y++) { const unsigned char *l = px + (size_t)y * st; for (int x = 0; x < W; x++) if (l[x] > 127) col[x] = 1; }
+        for (int x = 0; x < W; ) {
+            if (!col[x]) { x++; continue; }
+            int x0 = x; while (x < W && col[x]) x++;
+            if (nr == cap) { cap *= 2; XRectangle *nv = realloc(r, cap * sizeof *r); if (!nv) break; r = nv; }
+            r[nr++] = (XRectangle){ x0, y0, x - x0, y1 - y0 };
+        }
+    }
+    XShapeCombineRectangles(d, win, ShapeBounding, 0, 0, r, nr, ShapeSet, YXBanded);
+    free(col); free(r); cairo_surface_destroy(is);
+    return nr;
+}
 static void aplica_recorte(void) {
+    if (pf.recorte > 1 && recorte_em_faixas(pf.recorte) >= 0) {
+        XShapeCombineRectangles(d, win, ShapeInput, 0, 0, NULL, 0, ShapeSet, Unsorted);   /* o X não manda toque para cá */
+        return;
+    }
     Pixmap m = XCreatePixmap(d, win, W, H, 1);
     cairo_surface_t *ms = cairo_xlib_surface_create_for_bitmap(d, m, DefaultScreenOfDisplay(d), W, H);
     cairo_t *mc = cairo_create(ms);
@@ -255,7 +303,13 @@ static void atualiza_botoes(void) {
             double vx = x - joy_x, vy = y - joy_y, len = hypot(vx, vy), lim = joy_r - joy_k * 0.6;
             if (len > lim) { vx *= lim / len; vy *= lim / len; }
             nkx = vx; nky = vy;
-            if (len > joy_r * 0.3) {   /* 8 setores de 45° */
+            if (len > joy_r * 0.25) {   /* zona morta 25%; 8 setores de 45° */
+                int n = pf.sens < 1 ? 1 : pf.sens > 15 ? 15 : pf.sens;
+                double vmax = 0.2 + 0.8 * (n - 1) / 14.0;   /* 1 → 20% do tempo apertada … 15 → 100% */
+                double fx = fabs(vx) / lim, fy = fabs(vy) / lim;   /* quanto saiu do centro em cada eixo (0..1) */
+                double dxu = n >= 15 ? 1 : vmax * (0.5 + 0.5 * (fx > 1 ? 1 : fx));
+                double dyu = n >= 15 ? 1 : vmax * (0.5 + 0.5 * (fy > 1 ? 1 : fy));
+                joy_duty[ESQ] = joy_duty[DIREITA] = dxu; joy_duty[CIMA] = joy_duty[BAIXO] = dyu;
                 double a = atan2(vy, vx);   /* 0 = direita, +90° = baixo */
                 int s = (int)floor((a + M_PI / 8) / (M_PI / 4)); s = (s + 8) % 8;
                 if (s == 7 || s == 0 || s == 1) novo[DIREITA] = 1;
@@ -272,12 +326,29 @@ static void atualiza_botoes(void) {
         if (novo[b] == estado[b]) continue;
         mudou = 1; estado[b] = novo[b];
         if (b == FECHAR) { if (!novo[b]) fechar_pedido = 1; continue; }   /* fecha ao soltar */
+        if (pf.joystick && b <= DIREITA) continue;   /* direções do joystick: quem manda é o pwm_aplica */
         if (kc[b]) XTestFakeKeyEvent(d, kc[b], novo[b], 0);
     }
+    if (pf.joystick) for (int b = CIMA; b <= DIREITA; b++) joy_quer[b] = novo[b];
     int joy_mexeu = pf.joystick && (fabs(nkx - kx) > 3 || fabs(nky - ky) > 3 || ((nkx == 0) != (kx == 0)));
     if (joy_mexeu) { kx = nkx; ky = nky; }
     if (mudou) { XFlush(d); desenha(); }
     else if (joy_mexeu) desenha_joystick();
+}
+static double agora_s(void);
+/* aplica o pulso nas teclas de direção do joystick; devolve 1 se ainda há pulso em curso (precisa acordar logo) */
+static int pwm_aplica(void) {
+    if (!pf.joystick) return 0;
+    double t = agora_s(); int pulsando = 0, mudou = 0;
+    for (int b = CIMA; b <= DIREITA; b++) {
+        /* ciclo de PWM_P; se a fração apertada daria menos de PWM_MIN, o ciclo se alonga (aperto fixo de PWM_MIN) */
+        double du = joy_duty[b] > 0.01 ? joy_duty[b] : 0.01, per = PWM_P * du < PWM_MIN ? PWM_MIN / du : PWM_P;
+        int on = joy_quer[b] && (joy_duty[b] >= 0.999 || fmod(t, per) < du * per);
+        if (joy_quer[b] && joy_duty[b] < 0.999) pulsando = 1;
+        if (on != tec_dir[b]) { tec_dir[b] = on; if (kc[b]) XTestFakeKeyEvent(d, kc[b], on, 0); mudou = 1; }
+    }
+    if (mudou) XFlush(d);
+    return pulsando;
 }
 static int processo_existe(const char *nome, int ignorar_pid, int prefixo) {
     DIR *p = opendir("/proc"); struct dirent *e; char c[64], n[64]; int r = 0;
@@ -289,6 +360,14 @@ static int processo_existe(const char *nome, int ignorar_pid, int prefixo) {
     if (p) closedir(p);
     return r;
 }
+/* o alternador segura um flock em /tmp/alternador.lock enquanto está aberto (14/12: antes, varredura do /proc a cada
+ * 300 ms, ~100 arquivos abertos por vez) */
+static int alternador_aberto(void) {
+    int fd = open("/tmp/alternador.lock", O_RDWR | O_CLOEXEC); if (fd < 0) return 0;
+    int r = flock(fd, LOCK_EX | LOCK_NB) < 0; close(fd);   /* fechar solta o nosso lock, se o pegamos */
+    return r;
+}
+static double agora_s(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 static int overlay_main(int argc, char **argv) {
     carrega_perfil(&pf, argc > 1 ? argv[1] : "padrao", 1);
     if (argc <= 2 && processo_existe("controle", getpid(), 0)) return 0;   /* um controle avulso por vez */
@@ -302,28 +381,38 @@ static int overlay_main(int argc, char **argv) {
     XStoreName(d, win, "Controle");
     XClassHint ch = {"controle", "Controle"}; XSetClassHint(d, win, &ch);
     XSelectInput(d, win, ExposureMask);
+    /* 14/12: subir por cima do jogo só quando outra janela aparece ou muda de lugar na pilha (antes: XRaiseWindow a
+     * cada 300 ms, o tempo todo) */
+    XSelectInput(d, RootWindow(d, scr), SubstructureNotifyMask);
     aplica_recorte();
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     int tfd = abre_touch();
     if (tfd < 0) fprintf(stderr, "controle: touch não encontrado\n");
     pid_t jogo = 0;   /* 0 = modo avulso (sem jogo; fecha só pelo ✕) */
     if (argc > 2) { jogo = fork(); if (jogo == 0) { execvp(argv[2], argv + 2); _exit(127); } sleep(1); }
-    XMapRaised(d, win); XFlush(d);
-    int preso = 0, conta_alt = 0;
+    /* mostrar=nunca: a janela nem aparece (custo de desenho zero; os toques seguem pelo /dev/input);
+     * mostrar=inicio: aparece por 3 s para lembrar onde ficam os botões */
+    int mapeado = pf.mostrar != 2; double esconde_em = pf.mostrar == 1 ? agora_s() + 3 : 0;
+    if (mapeado) XMapRaised(d, win);
+    XFlush(d);
+    int preso = 0, sobe = 0; double ult_sobe = 0;
     for (;;) {
         if (jogo > 0 && waitpid(jogo, NULL, WNOHANG) == jogo) break;   /* o jogo fechou: fecha junto */
         if (fechar_pedido) { if (jogo > 0) { kill(jogo, SIGTERM); usleep(500000); kill(jogo, SIGKILL); } break; }
-        if (++conta_alt >= 3) { conta_alt = 0;
-            int alt = processo_existe("alternador", 0, 1);
-            if (tfd >= 0 && pf.prender && !alt && !preso) { preso = !ioctl(tfd, EVIOCGRAB, 1); }
-            if (tfd >= 0 && preso && alt) { ioctl(tfd, EVIOCGRAB, 0); preso = 0; memset(ativo, 0, sizeof ativo); atualiza_botoes(); }
-            XRaiseWindow(d, win); XFlush(d);   /* continua por cima do jogo */
-        }
+        if (mapeado && esconde_em > 0 && agora_s() >= esconde_em) { XUnmapWindow(d, win); XFlush(d); mapeado = 0; esconde_em = 0; }
+        int alt = alternador_aberto();
+        if (tfd >= 0 && pf.prender && !alt && !preso) { preso = !ioctl(tfd, EVIOCGRAB, 1); }
+        if (tfd >= 0 && preso && alt) { ioctl(tfd, EVIOCGRAB, 0); preso = 0; memset(ativo, 0, sizeof ativo); atualiza_botoes(); }
+        if (sobe && mapeado && !alt && agora_s() - ult_sobe > 0.2) { XRaiseWindow(d, win); XFlush(d); ult_sobe = agora_s(); sobe = 0; }
         fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); int mx = ConnectionNumber(d);
         if (tfd >= 0) { FD_SET(tfd, &fs); if (tfd > mx) mx = tfd; }
-        struct timeval tv = {0, 100000};
+        int pulsa = pwm_aplica();
+        struct timeval tv = {0, pulsa ? 10000 : sobe || esconde_em > 0 ? 200000 : 500000};
         select(mx + 1, &fs, NULL, NULL, &tv);
-        while (XPending(d)) { XEvent e; XNextEvent(d, &e); if (e.type == Expose && e.xexpose.count == 0) desenha(); }
+        while (XPending(d)) { XEvent e; XNextEvent(d, &e);
+            if (e.type == Expose && e.xexpose.count == 0) desenha();
+            else if (e.type == MapNotify && e.xmap.window != win) sobe = 1;
+            else if (e.type == ConfigureNotify && e.xconfigure.window != win) sobe = 1; }
         if (tfd >= 0 && FD_ISSET(tfd, &fs)) {
             struct input_event ev; int sinc = 0;
             while (read(tfd, &ev, sizeof ev) == sizeof ev) {
@@ -334,10 +423,10 @@ static int overlay_main(int argc, char **argv) {
                     else if (ev.code == ABS_MT_POSITION_Y) dy_[slot] = ev.value;
                 } else if (ev.type == EV_SYN) sinc = 1;
             }
-            if (sinc) { atualiza_botoes(); mantem_acordado(); }
+            if (sinc) { atualiza_botoes(); pwm_aplica(); mantem_acordado(); }
         }
     }
-    for (int b = 0; b < NTECLAS; b++) if (estado[b] && kc[b]) XTestFakeKeyEvent(d, kc[b], False, 0);   /* solta tudo */
+    for (int b = 0; b < NTECLAS; b++) if ((estado[b] || (b <= DIREITA && tec_dir[b])) && kc[b]) XTestFakeKeyEvent(d, kc[b], False, 0);   /* solta tudo */
     if (tfd >= 0) ioctl(tfd, EVIOCGRAB, 0);
     XFlush(d); return 0;
 }
@@ -432,7 +521,7 @@ static void desenha_cfg(void) {
         est_cor(cr, "#ffffff", 1); cairo_arc(cr, lig ? sx + 38 : sx + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(cr); zona(sx - 20, cy - 28, 90, 56, 6);
         y += 70;
     }
-    est_cartao(cr, X, y, CWd, 3 * 58, 0);
+    est_cartao(cr, X, y, CWd, 5 * 58, 0);
     est_cor(cr, T.texto, 1); est_texto(cr, "Esquerda", X + 18, y + 34, 14.5, 1, 0, 0);
     pilula_opc(X + CWd - 296, y + 11, 136, "Direcional", !cp.joystick, 10); pilula_opc(X + CWd - 150, y + 11, 136, "Joystick", cp.joystick, 11);
     est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 58, CWd - 32, 1); cairo_fill(cr);
@@ -446,7 +535,23 @@ static void desenha_cfg(void) {
           est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 2.8); cairo_move_to(cr, bx - 6.5, cy); cairo_line_to(cr, bx + 6.5, cy);
           if (k) { cairo_move_to(cr, bx, cy - 6.5); cairo_line_to(cr, bx, cy + 6.5); } cairo_stroke(cr); zona(bx - 25, cy - 25, 50, 50, 15 + k); }
       est_cor(cr, T.texto, 1); est_texto(cr, v, sx + sw / 2, cy + 5, 14, 1, 1, 0); }
-    y += 3 * 58 + 16;
+    est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 174, CWd - 32, 1); cairo_fill(cr);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Mostrar", X + 18, y + 208, 14.5, 1, 0, 0);
+    est_cor(cr, T.texto2, 1); est_texto(cr, "escondido = jogo mais leve", X + 18, y + 224, 10.5, 0, 0, 0);
+    pilula_opc(X + CWd - 336, y + 185, 100, "Sempre", cp.mostrar == 0, 17); pilula_opc(X + CWd - 228, y + 185, 112, "No início", cp.mostrar == 1, 18);
+    pilula_opc(X + CWd - 108, y + 185, 94, "Nunca", cp.mostrar == 2, 19);
+    est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 232, CWd - 32, 1); cairo_fill(cr);
+    est_cor(cr, cp.joystick ? T.texto : T.texto2, 1); est_texto(cr, "Sensibilidade", X + 18, y + 266, 14.5, 1, 0, 0);
+    est_cor(cr, T.texto2, 1); est_texto(cr, cp.joystick ? "do joystick: menos = anda mais devagar" : "vale no modo Joystick", X + 18, y + 282, 10.5, 0, 0, 0);
+    { char NSb[40]; int nn = cp.sens < 1 ? 1 : cp.sens > 15 ? 15 : cp.sens;
+      if (nn == 15) snprintf(NSb, sizeof NSb, "15 · máxima"); else snprintf(NSb, sizeof NSb, "%d de 15", nn);
+      double sw = 210, sx = X + CWd - 14 - sw, cy = y + 261;
+      est_cor(cr, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(cr, sx, cy - 19, sw, 38, 19); cairo_fill(cr);
+      for (int k = 0; k < 2; k++) { double bx = k ? sx + sw - 19 : sx + 19; est_cor(cr, T.destaque, 1); cairo_arc(cr, bx, cy, 17, 0, 2 * M_PI); cairo_fill(cr);
+          est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 2.8); cairo_move_to(cr, bx - 6.5, cy); cairo_line_to(cr, bx + 6.5, cy);
+          if (k) { cairo_move_to(cr, bx, cy - 6.5); cairo_line_to(cr, bx, cy + 6.5); } cairo_stroke(cr); zona(bx - 25, cy - 25, 50, 50, 22 + k); }
+      est_cor(cr, T.texto, 1); est_texto(cr, NSb, sx + sw / 2, cy + 5, 13.5, 1, 1, 0); }
+    y += 5 * 58 + 16;
     /* teclas */
     est_cor(cr, T.texto2, 1); est_texto(cr, "TECLAS (toque para trocar)", X + 6, y + 14, 11.5, 1, 0, 0); y += 22;
     int lista[NTECLAS], nl = 0;
@@ -512,6 +617,9 @@ static void toque_cfg(int z) {
     case 12: case 13: case 14: cp.botoes = z == 12 ? 2 : z == 13 ? 4 : 6; salva(); break;
     case 15: if (cp.tamanho > 80) cp.tamanho -= 10; salva(); break;
     case 16: if (cp.tamanho < 130) cp.tamanho += 10; salva(); break;
+    case 17: case 18: case 19: cp.mostrar = z - 17; salva(); break;
+    case 22: if (cp.sens > 1) cp.sens--; salva(); break;
+    case 23: if (cp.sens < 15) cp.sens++; salva(); break;
     }
 }
 static int config_main(int argc, char **argv) {

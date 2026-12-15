@@ -1,0 +1,4 @@
+config BR2_PACKAGE_GB_LIBBET
+	bool "gb-libbet"
+	help
+	  Libbet and the Magic Floor, puzzle para Game Boy (ROM livre, Zlib; https://github.com/pinobatch/libbet).

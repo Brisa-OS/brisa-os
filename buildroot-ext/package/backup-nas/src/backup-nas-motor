@@ -1,0 +1,236 @@
+#!/bin/sh
+# backup-nas-motor (Brisa Backup 2.0, 15/12): o trabalho do app "Backup no NAS" (backup-nas).
+#   backup-nas-motor salvar          grava a configuração (stdin: TIPO=, SERVIDOR=, PASTA=, USUARIO=, SENHA=, DOMINIO=,
+#                                    CHAVE=, URL=, ITENS=); não mexe no que não vier
+#   backup-nas-motor testar          conecta no destino e confere se dá para gravar
+#   backup-nas-motor enviar          faz o backup dos ITENS (linhas de progresso; a última é "OK ..." ou "ERRO ...")
+#   backup-nas-motor listar          backups no destino: "nome tamanho_em_bytes" (mais novo primeiro)
+#   backup-nas-motor restaurar NOME  restaura e reinstala os apps da Loja da lista do backup
+#   backup-nas-motor campo CHAVE     valor de uma chave da configuração (menos a senha; TEM_SENHA = 1/0)
+# Teste sem NAS: BACKUP_SD=/tmp/sd BACKUP_CONF=/tmp/sd/backup.conf BACKUP_TESTE_DIR=/tmp/destino (TIPO ≠ webdav)
+# Destinos (TIPO):
+#   arquivos  o NAS do app Arquivos (/mnt/sd/nas.conf, pastas em /mnt/nas); PASTA = "<pasta do Arquivos>/<subpasta>"
+#   smb       SERVIDOR + PASTA = "compartilhamento/caminho" (+ DOMINIO, para rede com AD)
+#   sftp      SERVIDOR (host ou host:porta) + PASTA (relativa à pasta do usuário ou absoluta); senha ou CHAVE
+#             (precisa do sshfs, que vem no app Ponte)
+#   webdav    URL (ex.: http://servidor:8088/backup/tablet), como o backup antigo
+# ITENS (separados por espaço): config wifi apps documentos imagens musica videos jogos pessoal
+#   pessoal = o resto da pasta Início (configurações dos apps, e-mail, arquivos soltos)
+# Configuração: /mnt/sd/backup.conf (permissão 600; a senha fica só no tablet, como o nas.conf do Arquivos).
+# Compatível com o backup.conf antigo (só URL/USUARIO/SENHA = webdav) e com os backups antigos (apps.txt na raiz).
+CONF=${BACKUP_CONF:-/mnt/sd/backup.conf}; SD=${BACKUP_SD:-/mnt/sd}
+M=/tmp/backup-nas.mnt; META=$SD/.backup-meta
+erro() { echo "ERRO: $*"; exit 1; }
+MANTER=5   # backups guardados no destino (Alan, 15/12); as senhas (nas.conf, vpn.conf, ponte.conf) ficam de fora
+[ "$1" = campo ] || mountpoint -q "$SD" || [ -n "$BACKUP_SD" ] || erro "sem cartão SD"
+
+carrega() {
+  TIPO=""; SERVIDOR=""; PASTA=""; USUARIO=""; SENHA=""; DOMINIO=""; CHAVE=""; URL=""
+  ITENS="config wifi apps documentos pessoal"
+  [ -f "$CONF" ] && . "$CONF"
+  [ -n "$TIPO" ] || { [ -n "$URL" ] && TIPO=webdav || TIPO=arquivos; }
+}
+carrega
+
+salvar() {
+  umask 077; T=$(mktemp)
+  # o que já existe + o que veio (o que veio por último vale); valores entre aspas simples
+  { [ -f "$CONF" ] && grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS)=' "$CONF"
+    grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS)='; } > "$T"
+  awk -F= '{ k=$1; sub(/^[^=]*=/, ""); v[k]=$0; if (!(k in vist)) { vist[k]=1; ord[++n]=k } }
+    END { for (i=1;i<=n;i++) { k=ord[i]; s=v[k]; if (s ~ /^".*"$/ || s ~ /^\047.*\047$/) s=substr(s,2,length(s)-2)
+          gsub(/\047/, "\047\\\047\047", s); print k "=\047" s "\047" } }' "$T" > "$CONF.novo"
+  rm -f "$T"; chmod 600 "$CONF.novo"; mv "$CONF.novo" "$CONF"; sync
+  echo "OK: configuração salva"
+}
+
+# ---- destino montado (arquivos/smb/sftp): D = pasta de backups ----
+desmonta() { grep -q " $M " /proc/mounts && { umount "$M" 2>/dev/null || umount -l "$M" 2>/dev/null; }; rmdir "$M" 2>/dev/null; }
+monta() {
+  # teste numa área isolada (docs/10: testar antes em /tmp): BACKUP_TESTE_DIR = pasta local no lugar do NAS
+  [ -n "$BACKUP_TESTE_DIR" ] && { D=$BACKUP_TESTE_DIR; mkdir -p "$D"; return 0; }
+  case "$TIPO" in
+  arquivos)
+    [ -f "$SD/nas.conf" ] || erro "o NAS do app Arquivos não está configurado (Arquivos → NAS)"
+    [ -n "$PASTA" ] || erro "escolha a pasta do NAS"
+    P1=${PASTA%%/*}
+    [ -d "/mnt/nas/$P1" ] && grep -q " /mnt/nas/$P1 " /proc/mounts || nas conectar >/dev/null 2>&1
+    grep -q " /mnt/nas/$P1 " /proc/mounts || erro "a pasta \"$P1\" do NAS não conectou (confira no app Arquivos)"
+    D="/mnt/nas/$PASTA" ;;
+  smb)
+    [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || erro "faltam servidor ou usuário"
+    H=$(printf '%s' "$SERVIDOR" | sed 's|^smb://||; s|\\|/|g; s|^//*||; s|/*$||')
+    P=$(printf '%s' "$PASTA" | sed 's|\\|/|g; s|^//*||; s|/*$||')
+    case "$H" in */*) P="${H#*/}${P:+/$P}"; H=${H%%/*} ;; esac
+    [ -n "$P" ] || erro "falta a pasta (compartilhamento, ex.: Dados/Backups/tablet)"
+    S=${P%%/*}; R=""; case "$P" in */*) R=${P#*/} ;; esac
+    modprobe cifs 2>/dev/null; desmonta; mkdir -p "$M"
+    PW=$(printf '%s' "$SENHA" | sed 's/,/,,/g')
+    if ! mount -t cifs "//$H/$S" "$M" -o "username=$USUARIO,password=$PW${DOMINIO:+,domain=$DOMINIO},vers=3.0,iocharset=utf8,file_mode=0666,dir_mode=0777,noserverino,soft" 2>/tmp/backup-nas-erro.txt; then
+      PW=""; rmdir "$M" 2>/dev/null
+      E=$(tail -1 /tmp/backup-nas-erro.txt); case "$E" in
+        *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) E="NAS inacessível (rede ou firewall: porta 445 liberada?)";;
+        *"denied"*|*"not permitted"*) E="usuário ou senha recusados";;
+        *"No such file"*) E="o compartilhamento \"$S\" não existe";;
+      esac
+      erro "$E"
+    fi
+    PW=""; D="$M${R:+/$R}" ;;
+  sftp)
+    command -v sshfs >/dev/null || erro "SFTP precisa do app Ponte (Loja → Internet)"
+    [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || erro "faltam servidor ou usuário"
+    modprobe fuse 2>/dev/null
+    H=$(printf '%s' "$SERVIDOR" | sed 's|^sftp://||; s|^ssh://||; s|/*$||'); PO=22
+    case "$H" in */*) PASTA="/${H#*/}"; H=${H%%/*} ;; esac
+    case "$H" in *:*) PO=${H##*:}; H=${H%:*} ;; esac
+    O="port=$PO,reconnect,ConnectTimeout=10,StrictHostKeyChecking=accept-new"
+    mkdir -p "$SD/.ssh"; O="$O,UserKnownHostsFile=$SD/.ssh/known_hosts"
+    if [ -n "$CHAVE" ]; then [ -f "$CHAVE" ] || erro "arquivo da chave não encontrado: $CHAVE"; chmod 600 "$CHAVE" 2>/dev/null; O="$O,IdentityFile=$CHAVE,IdentitiesOnly=yes"; fi
+    [ -n "$SENHA" ] || O="$O,BatchMode=yes"
+    # a senha vai pelo nas-askpass, que a lê deste arquivo: nunca na linha de comando
+    export NAS_CONF="$CONF" SSH_ASKPASS=/usr/bin/nas-askpass SSH_ASKPASS_REQUIRE=force DISPLAY=${DISPLAY:-:0}
+    case "$PASTA" in /*) RAIZ=/; P=${PASTA#/} ;; *) RAIZ=""; P=$PASTA ;; esac
+    desmonta; mkdir -p "$M"
+    if ! setsid sshfs "$USUARIO@$H:$RAIZ" "$M" -o "$O" < /dev/null 2>/tmp/backup-nas-erro.txt; then
+      rmdir "$M" 2>/dev/null
+      E=$(tail -1 /tmp/backup-nas-erro.txt); case "$E" in
+        *"timed out"*|*"refused"*|*"No route"*|*"unreachable"*|*"resolve"*) E="servidor inacessível (endereço, porta $PO ou firewall)";;
+        *"Permission denied"*) E="acesso recusado (usuário, senha ou chave)";;
+        *"Host key verification"*|*"HOST IDENTIFICATION"*) E="a identidade do servidor mudou (apague a linha dele em $SD/.ssh/known_hosts)";;
+      esac
+      erro "$E"
+    fi
+    D="$M${P:+/$P}" ;;
+  *) erro "destino desconhecido: $TIPO" ;;
+  esac
+  mkdir -p "$D" 2>/dev/null; [ -d "$D" ] || { desmonta; erro "não consegui criar a pasta $PASTA no destino"; }
+}
+
+# ---- WebDAV (site do NAS, como o backup antigo) ----
+tam() { [ "$1" -ge 1048576 ] && echo "$(( $1 / 1048576 )) MB" || echo "$(( ($1 + 1023) / 1024 )) KB"; }
+AUT() { [ -n "$USUARIO" ] && printf '%s' "-u $USUARIO:$SENHA"; }
+dav_codigo() { curl -s -m 15 -o /dev/null -w '%{http_code}' $(AUT) "$URL/"; }
+
+testar() {
+  if [ "$TIPO" = webdav ]; then
+    [ -n "$URL" ] || erro "falta o endereço (URL)"
+    c=$(dav_codigo); case "$c" in
+      200|404|405) printf 'ok\n' > /tmp/backup-nas-teste.txt
+                   curl -sf -m 15 $(AUT) -T /tmp/backup-nas-teste.txt "$URL/.teste-brisa" >/dev/null || erro "o NAS respondeu, mas não deixou gravar"
+                   curl -s -m 15 $(AUT) -X DELETE "$URL/.teste-brisa" >/dev/null; rm -f /tmp/backup-nas-teste.txt
+                   echo "OK: o NAS aceitou (WebDAV)" ;;
+      401) erro "o NAS recusou o usuário ou a senha" ;;
+      000) erro "o NAS não respondeu (endereço ou rede)" ;;
+      *) erro "o NAS respondeu com o código $c" ;;
+    esac
+    return
+  fi
+  monta
+  if echo ok > "$D/.teste-brisa" 2>/dev/null; then rm -f "$D/.teste-brisa"; desmonta; echo "OK: conectado, a pasta aceita gravação"
+  else desmonta; erro "conectado, mas a pasta não aceita gravação (permissão no NAS)"; fi
+}
+
+# monta a lista do tar a partir dos ITENS (caminhos relativos ao cartão)
+lista_itens() {
+  L=""; X=$1; : > "$X"
+  tem() { case " $ITENS " in *" $1 "*) return 0 ;; esac; return 1; }
+  if tem config; then for f in estacao.conf abrir-com.conf brilho calibracao-toque.conf loja.conf controles jogos; do [ -e "$SD/$f" ] && L="$L $f"; done; fi
+  tem wifi && [ -e "$SD/wpa.conf" ] && L="$L wpa.conf"
+  # pastas de mídia: com "pessoal" vai a pasta Início inteira menos o que não foi escolhido
+  if tem pessoal; then
+    [ -d "$SD/root" ] && L="$L root"
+    tem documentos || echo root/Documentos >> "$X"
+    tem imagens || echo root/Imagens >> "$X"
+    tem musica || echo root/Musica >> "$X"
+    tem videos || echo root/Videos >> "$X"
+    tem jogos || printf 'root/ROMs\nroot/DOS\n' >> "$X"
+  else
+    tem documentos && [ -d "$SD/root/Documentos" ] && L="$L root/Documentos"
+    tem imagens && [ -d "$SD/root/Imagens" ] && L="$L root/Imagens"
+    tem musica && [ -d "$SD/root/Musica" ] && L="$L root/Musica"
+    tem videos && [ -d "$SD/root/Videos" ] && L="$L root/Videos"
+    if tem jogos; then for f in root/ROMs root/DOS; do [ -d "$SD/$f" ] && L="$L $f"; done; fi
+  fi
+  echo "$L"
+}
+
+enviar() {
+  N=backup-$(date +%Y%m%d-%H%M).tar.gz
+  rm -rf "$META"; mkdir -p "$META"
+  trap 'rm -rf "$META" /tmp/backup-nas.x "$SD/backup.tmp"; [ -n "$D" ] && rm -f "$D/$N.parcial"; desmonta' EXIT
+  case " $ITENS " in *" apps "*) ls "$SD"/loja/instalados/*.lista 2>/dev/null | sed 's|.*/||; s|\.lista$||' | grep -v '^bib-' > "$META/apps.txt" ;; esac
+  cp /etc/estacao-build "$META/versao.txt" 2>/dev/null; echo "$ITENS" > "$META/itens.txt"
+  L=$(lista_itens /tmp/backup-nas.x)
+  [ -n "$L" ] || [ -s "$META/apps.txt" ] || erro "nada para copiar: escolha ao menos um item"
+  cd "$SD" || erro "sem cartão SD"
+  if [ "$TIPO" = webdav ]; then
+    [ -n "$URL" ] || erro "falta configurar o destino"
+    mkdir -p "$SD/backup.tmp"
+    echo "Compactando..."
+    tar -cf - -X /tmp/backup-nas.x .backup-meta $L 2>/dev/null | gzip -6 > "$SD/backup.tmp/$N" || erro "falha ao compactar (cartão cheio?)"
+    echo "Enviando ($(tam "$(wc -c < "$SD/backup.tmp/$N")"))..."
+    curl -sf $(AUT) -T "$SD/backup.tmp/$N" "$URL/$N" || erro "o NAS recusou o envio"
+    echo "$N" > "$SD/backup.tmp/ultimo.txt"; curl -sf $(AUT) -T "$SD/backup.tmp/ultimo.txt" "$URL/ultimo.txt" >/dev/null
+    TAM=$(wc -c < "$SD/backup.tmp/$N")
+    # guarda só os últimos $MANTER (o WebDAV do NAS pode não aceitar DELETE: aí só acumulam)
+    curl -sf -m 15 $(AUT) "$URL/" | sed -n 's/.*href="\(backup-[0-9]\{8\}-[0-9]\{4\}\.tar\.gz\)".*/\1/p' | sort -ru | tail -n +$((MANTER + 1)) |
+      while read -r v; do curl -sf -m 15 $(AUT) -X DELETE "$URL/$v" >/dev/null 2>&1; done
+  else
+    echo "Conectando..."; monta
+    # direto para o NAS (sem cópia temporária no cartão); ".parcial" até terminar
+    echo "Compactando e enviando..."
+    tar -cf - -X /tmp/backup-nas.x .backup-meta $L 2>/dev/null | gzip -6 > "$D/$N.parcial" || erro "falha ao gravar no destino (espaço ou conexão)"
+    gzip -t "$D/$N.parcial" 2>/dev/null || erro "o arquivo no destino ficou incompleto"
+    mv "$D/$N.parcial" "$D/$N" || erro "falha ao finalizar no destino"
+    TAM=$(wc -c < "$D/$N"); echo "$N" > "$D/ultimo.txt"
+    # guarda só os últimos $MANTER (Alan, 15/12): o nome tem a data, a ordem alfabética é a cronológica
+    ls "$D" | grep -E '^backup-[0-9]{8}-[0-9]{4}\.tar\.gz$' | sort -r | tail -n +$((MANTER + 1)) | while read -r v; do rm -f "$D/$v"; done
+  fi
+  echo "$N $TAM $(date '+%d/%m/%Y %H:%M')" > "$SD/backup.ultimo"
+  echo "OK: backup enviado ($(tam "$TAM"))"
+}
+
+listar() {
+  if [ "$TIPO" = webdav ]; then
+    # índice do nginx: "<a href="backup-...tar.gz">...</a>   data   tamanho"
+    curl -sf -m 15 $(AUT) "$URL/" | sed -n 's/.*href="\(backup-[0-9]\{8\}-[0-9]\{4\}\.tar\.gz\)".* \([0-9][0-9]*\)[[:space:]]*$/\1 \2/p' | sort -r || erro "não consegui listar"
+  else
+    monta; ls -l "$D" 2>/dev/null | awk '$NF ~ /^backup-[0-9]+-[0-9]+\.tar\.gz$/ { print $NF, $5 }' | sort -r; desmonta
+  fi
+}
+
+restaurar() {
+  N="$1"; case "$N" in backup-*.tar.gz) ;; *) erro "nome de backup inválido" ;; esac
+  trap 'rm -rf "$SD/backup.tmp"; desmonta' EXIT
+  if [ "$TIPO" = webdav ]; then
+    mkdir -p "$SD/backup.tmp"; echo "Baixando..."
+    curl -sf $(AUT) -o "$SD/backup.tmp/b.tar.gz" "$URL/$N" || erro "falha ao baixar $N"
+    A="$SD/backup.tmp/b.tar.gz"
+  else
+    echo "Conectando..."; monta; A="$D/$N"; [ -f "$A" ] || erro "$N não está no destino"
+  fi
+  gzip -t "$A" 2>/dev/null || erro "o backup $N está corrompido"
+  echo "Restaurando arquivos..."
+  rm -rf "$META"; gzip -dc "$A" | tar -xf - -C "$SD" || erro "falha ao extrair"
+  # lista de apps: backup novo (.backup-meta) ou antigo (apps.txt na raiz)
+  AP=""; [ -f "$META/apps.txt" ] && AP="$META/apps.txt"; [ -z "$AP" ] && [ -f "$SD/apps.txt" ] && AP="$SD/apps.txt"
+  if [ -n "$AP" ]; then
+    for a in $(cat "$AP"); do
+      [ -f "$SD/loja/instalados/$a.lista" ] || { echo "Reinstalando $a..."; lojactl instalar "$a" >/dev/null 2>&1 || echo "(falhou: $a)"; }
+    done
+  fi
+  rm -rf "$META" "$SD/apps.txt" "$SD/versao.txt"; sync
+  echo "OK: restaurado (reinicie o tablet para aplicar tudo)"
+}
+
+case "$1" in
+  salvar) salvar ;;
+  testar) testar ;;
+  enviar) enviar ;;
+  listar) listar ;;
+  restaurar) restaurar "$2" ;;
+  campo) case "$2" in TIPO) echo "$TIPO" ;; SERVIDOR) echo "$SERVIDOR" ;; PASTA) echo "$PASTA" ;; USUARIO) echo "$USUARIO" ;;
+           DOMINIO) echo "$DOMINIO" ;; CHAVE) echo "$CHAVE" ;; URL) echo "$URL" ;; ITENS) echo "$ITENS" ;;
+           TEM_SENHA) [ -n "$SENHA" ] && echo 1 || echo 0 ;; esac ;;
+  *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
+esac

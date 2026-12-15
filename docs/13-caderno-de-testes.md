@@ -44,14 +44,14 @@ na 1ª abertura de cada app.
 
 | # | Teste | Como | Esperado | Resultado |
 |---|---|---|---|---|
-| G1 | NES | Abra → lista de jogos → toque num jogo (03/12: lista própria em vez do Load Content) | O jogo roda; controle virtual; fechar volta à lista | ✅ 03/12 (lista de jogos; som imperfeito, aceito) |
+| G1 | NES | Abra → lista de jogos → toque num jogo (03/12: lista própria em vez do Load Content) | O jogo roda; controle virtual; fechar volta à lista | ✅ 03/12 (lista de jogos; som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
 | G2 | Menu pelo SELECT | Durante o jogo, toque em SELECT | Abre o menu do RetroArch (salvar e carregar estado, sair) | |
-| G3 | Super Nintendo | Idem G1 (lista de jogos) | Anote a velocidade (é o mais pesado) | ✅ 03/12 (som imperfeito, aceito) |
-| G4 | Game Boy / Color | Idem | | ✅ 03/12 (som imperfeito, aceito) |
-| G5 | GBA | Idem (bios opcional em ROMs/bios) | | ✅ 03/12 (som imperfeito, aceito) |
-| G6 | Mega Drive / Master System | Idem | | ✅ 03/12 (som imperfeito, aceito) |
-| G7 | PC Engine | Idem | | ✅ 03/12 (som imperfeito, aceito) |
-| G8 | Stella (Atari 2600) | Abra e escolha a ROM | | ✅ 02/12 (Enduro) |
+| G3 | Super Nintendo | Idem G1 (lista de jogos) | Anote a velocidade (é o mais pesado) | ✅ 03/12 (som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
+| G4 | Game Boy / Color | Idem | | ✅ 03/12 (som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
+| G5 | GBA | Idem (bios opcional em ROMs/bios) | | ✅ 03/12 (som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
+| G6 | Mega Drive / Master System | Idem | | ✅ 03/12 (som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
+| G7 | PC Engine | Idem | | ✅ 03/12 (som imperfeito, aceito); ✅ 15/12 botões na tela do RetroArch (multitoque, leve) |
+| G8 | Stella (Atari 2600) | Abra e escolha a ROM | | ✅ 02/12 (Enduro); ✅ 15/12 RetroArch stella2014 + overlay multitoque (leve engasgo com 2 botões) |
 | G9 | ScummVM | Abra → Adicionar jogo (seus jogos LucasArts em Dados/jogos) | | ✅ 02/12 (lista o Drascula) |
 | G10 | DOSBox | Abra | Lista "Jogos de DOS" (03/12) + Prompt do DOS | ✅ 02/12; ✅ 03/12 (lista) |
 
@@ -115,3 +115,18 @@ na 1ª abertura de cada app.
 
 | J6 | XMoto (SDL2 com OpenGL, build 1841+) | ✅ (09/12) |
 | J7 | Extreme Tux Racer 0.6.0 (troca da 0.8.4, que travava) | ✅ (09/12) |
+
+## Lote 3 de jogos + NAS SFTP + Tux Racer (12/12, build 20261212-1636)
+
+| # | Teste | Como | Resultado |
+|---|---|---|---|
+| L1 | Quebra-cabeças | Loja → Jogos → instalar; abrir 3 puzzles (Campo Minado, Sudoku, Quinze); toque funciona | ✅ 12/12 (Alan: "funcionou perfeitamente") |
+| L2 | 2048 | abre direto; setas do controle movem; SELECT abre o menu | ✅ 12/12 (abre direto; joystick ruim para grade → padrão direcional nos jogos de grade, REV 2) |
+| L3 | Mr.Boom | abre; joga contra o computador; ✕ bomba | ✅ 12/12 (fluido) |
+| L4 | Dinothawr | abre na 1ª fase; empurra blocos | ✅ 12/12 (carrega as fases) |
+| L5 | Rocks'n'Diamonds | tela cheia; entra numa fase; ○ pega sem andar; SELECT volta | ✅ 12/12 (após REV 3: setup.conf incompleto derrubava o jogo) |
+| L6 | Cobrinha | terminal em tela cheia; setas guiam; ○ pausa | ✅ 14/12 (Cobrinha nativa, com ajustes) |
+| L7 | µCity e Libbet | abrem direto no jogo (Game Boy) | ✅ 15/12 µCity "redondinho" (Libbet não testado) |
+| L8 | Extreme Tux Racer (rev 5) | abre e corre uma pista | ✅ 15/12 (concluído pelo Alan) |
+| N1 | NAS SMB com domínio | Arquivos → NAS → SMB; conecta como antes | ✅ 15/12 (concluído pelo Alan) |
+| N2 | NAS SFTP | Arquivos → NAS → SFTP (precisa do Ponte); senha ou chave | ✅ 15/12 (concluído pelo Alan) |

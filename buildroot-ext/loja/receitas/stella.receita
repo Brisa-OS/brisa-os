@@ -1,9 +1,10 @@
-PACOTE="stella"
-CONFIG="BR2_PACKAGE_SDL2_X11=y BR2_PACKAGE_SDL2_OPENGLES=y"
-NOME="Stella (Atari 2600)"
-DESCRICAO="Emulador de Atari 2600. Coloque as ROMs em Início/ROMs/Atari."
+# 14/12 (docs/17): o Stella 6.7 (SDL2) fazia só 26 fps no A13; agora é o RetroArch com o núcleo stella2014 (leve)
+# e o overlay de toque do próprio RetroArch (sem o controle virtual por cima). Mesmo id: chega como atualização.
+PACOTE="retroarch libretro-stella2014 painel"
+NOME="Atari 2600"
+DESCRICAO="Emulador de Atari 2600 (Stella 2014, leve). Coloque as ROMs em Início/ROMs/Atari. Botões na tela; ≡ abre o menu (salvar, carregar), ✕ sai."
 CATEGORIA="Emuladores"
-EXEC="jogar stella sh -c 'mkdir -p /root/ROMs/Atari; exec stella -romdir /root/ROMs/Atari'"
+EXEC="retroarch-sistema Atari stella2014 atari"
 ICONE="stella/icone.png"
-REV="4"
-JANELA="stella"
+REV="6"
+JANELA="painel-roms-atari"

@@ -4,5 +4,5 @@ DESCRICAO="Aventura de plataforma e tiro em pixel art (2004), freeware, em ingl√
 CATEGORIA="Jogos"
 EXEC="jogo-cavestory"
 ICONE="cavestory/icone.png"
-REV="2"
+REV="3"
 JANELA="retroarch"

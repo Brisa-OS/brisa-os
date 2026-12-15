@@ -1,4 +1,4 @@
 #!/bin/sh
 # wolf3d pelo RetroArch, com o Controle virtual (perfil wolf3d); saves em Início/ROMs/salvos
 mkdir -p /root/ROMs/salvos /root/ROMs/bios
-exec jogar wolf3d retroarch -L /usr/lib/libretro/ecwolf_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/wolf3d.cfg "/usr/share/games/wolf3d/vswap.wl1"
+exec retroarch -L /usr/lib/libretro/ecwolf_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/wolf3d.cfg "/usr/share/games/wolf3d/vswap.wl1"

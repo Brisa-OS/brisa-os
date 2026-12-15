@@ -1,0 +1,4 @@
+#!/bin/sh
+# 2048 pelo RetroArch (núcleo sem jogo); recordes em Início/ROMs/salvos
+mkdir -p /root/ROMs/salvos
+exec retroarch --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/jogo2048.cfg -L /usr/lib/libretro/2048_libretro.so
