@@ -98,6 +98,11 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 - **18/12 — Tela Remota 0.5** (pausada para uso geral): ⚙ Configurações; teclado só abre no ⌨ (pedido do Alan); uBlock com 32 listas.
   **Brisa VNC** (`projetos/brisa-vnc`, apps `vnc` cliente de toque com libvncclient e `vnc-servidor` com x11vnc e senha nova a cada vez).
   Repositórios novos no GitHub: `brisa-yt`, `brisa-vnc` (privados); o sanitizador passou a trocar 192.168.21.x, 10.10.2.x e o nome do servidor.
+- **18/12 (noite) — rodada aprovada pelo Alan:** Brisa YT 0.3-3 (YT1–YT12), Tela Remota 0.5-2 (TR18–TR25), Brisa VNC Servidor 0.1-3 (VN1).
+  **Brisa YT independente** da Tela: porta 8097 (FortiGate liberado), rede `brisa-yt_yt`, firewall `brisa-yt-firewall.service`, login pelo
+  contêiner `brisa-yt-login` (`scripts/yt-login.sh` no notebook); `/mnt/sd/yt.conf` aponta para :8097. Tela Remota: sites em versão
+  celular por padrão (`TELA_UA=desktop` volta), janelas extras do Firefox fechadas. Pendentes: VN2 (cliente VNC), YT13 (velocidade e
+  legenda, em desenvolvimento). Notebook com 16 GB livres; sudo sem senha só para limpeza (`/etc/sudoers.d/claude-limpeza`).
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
 - **No tablet:** build `20261216-1307` (16/12). **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: **consertado pelo Alan (15/12)**; cartão lido no boot (mmcblk0 p1–p3, `/mnt/cartao` ext4, swap no p2). Antes (12/12): detecção presa em "presente", cartão ilegível.
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.

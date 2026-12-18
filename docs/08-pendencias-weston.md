@@ -59,6 +59,15 @@ Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (se
 | Economia: cortar o **painel LCD** no standby (hoje só o backlight) | ideia (16/12): um GPIO livre apaga/pisca o painel na varredura da câmera | medir a corrente da bateria (AXP) por pino, sem carregador; declarar o pino como alimentação do painel no DTS | `docs/03` 16/12 |
 | **Brisa Monitor** (recursos + alertas de inatividade + Wake-on-LAN do homelab) | **planejado** (arquitetura, métodos nativos por SO, WOL, alertas, portas, fases) | Alan: decisões do §9 e inventário das máquinas (fase 0) | `docs/26-monitor-de-recursos.md` |
 
+## Melhorias futuras (Alan, 18/12)
+
+| Pedido | Ideia |
+|---|---|
+| **Teclados na loja** | O sistema vem com o teclado padrão (svkbd); a loja oferece outros modelos (mais leve, mais simples, numérico grande…). Em Configurações → Teclado, se houver mais de um instalado, escolher qual fica ativo (o comando `teclado mostrar/esconder` passa a chamar o escolhido). |
+| **Girar a tela (retrato/paisagem)** | Modo retrato 480×800 e paisagem 800×480: `xrandr --rotate` + matriz do touch (libinput/calibração) + apps que usam tamanho fixo; opção em Configurações → Tela. Estudar o custo no glamor/lima. |
+| **Brisa YT independente da Tela Remota** | Hoje o brisa-yt passa pela porta 8095 da Tela (proxy `/yt/`), está na rede do contêiner dela e lê os cookies do Firefox dela. Plano: porta própria (8097, regra no FortiGate), rede própria e login próprio (contêiner de login só quando pedido, com VNC pelo notebook). |
+| **Tela Remota: versão celular** | Feito 18/12 (user-agent de Firefox Android por padrão). Futuro: chave em Configurações para alternar celular/computador. |
+
 ## A. Funções que eram do `lancador` (no Weston ele não roda)
 
 | # | Item | Situação | Plano |

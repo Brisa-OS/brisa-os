@@ -393,10 +393,27 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
     if so_verificar:
         return
     catalogo = []; atuais = set()
+    # 18/12: pacote com o mesmo conteúdo (assinatura) e o mesmo arquivo do catálogo anterior não é regravado: antes
+    # os ~100 .tar.gz iam de novo para o NAS a cada build, e um arquivo "preso" no CIFS (EBUSY) derrubava o build.
+    anteriores = {}
+    try:
+        for e_ in json.load(open(os.path.join(loja, 'loja.json'))).get('apps', []):
+            anteriores[e_.get('arquivo')] = e_
+    except (OSError, ValueError):
+        pass
     def publica(i, ver, nome, categoria, descricao, lista, raiz_extra, extras, pacotes, depende, ico72=None):
         entradas, kb, ass = monta(i, lista, raiz_extra, extras)
         nome_arq = '%s-%s.tar.gz' % (i, ver)
         caminho = os.path.join(loja, 'pacotes', nome_arq)
+        ant = anteriores.get(nome_arq)
+        if ant and ant.get('assinatura') == ass and ant.get('sha256') and os.path.exists(caminho):
+            if ico72:
+                open(os.path.join(loja, 'icones', i + '.png'), 'wb').write(ico72)
+            atuais.add(nome_arq)
+            catalogo.append(dict(id=i, versao=ver, nome=nome, categoria=categoria, bytes=ant['bytes'],
+                                 kb_instalado=kb // 1024, sha256=ant['sha256'], arquivo=nome_arq, descricao=descricao,
+                                 pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass))
+            return
         grava(caminho, entradas)
         if ico72:
             open(os.path.join(loja, 'icones', i + '.png'), 'wb').write(ico72)

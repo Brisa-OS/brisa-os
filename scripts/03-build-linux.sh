@@ -92,8 +92,10 @@ for p in $(ls "$EXT/package"); do
   if [ -n "$d" ] && [ -f "$d/.files-list.txt" ]; then
     sed 's/^[^,]*,//' "$d/.files-list.txt" | while IFS= read -r f; do rm -f "$OUT/target/$f"; done
   fi
-  make -s O="$OUT" "$p-dirclean" >/dev/null 2>&1 || true
+  LIMPAR="${LIMPAR:-} $p-dirclean"
 done
+# 18/12: um make só para todos os dirclean (antes: um make por pacote, ~15 s de leitura dos .mk cada = ~10 min)
+[ -n "${LIMPAR:-}" ] && { make -s O="$OUT" $LIMPAR >/dev/null 2>&1 || true; }
 make O="$OUT" -j"$(nproc)" ${1:-}
 [ "${LOJA:-1}" = 1 ] && python3 "$PROJ/scripts/loja.py" empacotar "$OUT" "$EXT/loja/receitas" "$PROJ/loja"
 # apps aposentados (receitas movidas para receitas-fora): o lojactl remove dos tablets ao atualizar o catálogo (29/11)

@@ -6,5 +6,5 @@ DESCRICAO_en="Lets a computer see and control this tablet (VNC), with a new pass
 CATEGORIA="Internet"
 EXEC="vnc-servidor"
 ICONE="vnc-servidor/icone.png"
-REV="2"
+REV="3"
 JANELA="vnc-servidor"

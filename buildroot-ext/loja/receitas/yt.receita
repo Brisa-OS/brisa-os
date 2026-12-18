@@ -7,5 +7,5 @@ DESCRICAO_en="Light YouTube videos: search, favorite channels and video from 180
 CATEGORIA="Multimídia"
 EXEC="yt"
 ICONE="yt/icone.png"
-REV="2"
+REV="3"
 JANELA="yt"

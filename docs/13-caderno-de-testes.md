@@ -1,4 +1,4 @@
-# Caderno de testes — o que falta (atualizado em 07/12/2026; BETA 0.6 congelada)
+# Caderno de testes — o que falta (atualizado em 18/12/2026; BETA 0.7 + apps da loja)
 
 Como usar:
 - marque ✅ (ok), ❌ (falhou: anote o que viu) ou ➖ (não testado);
@@ -202,19 +202,50 @@ na 1ª abertura de cada app.
 | TR14 | Tocar num campo da página (busca do YouTube/Google): o teclado sobe sozinho; tocar fora: desce | |
 | TR15 | Ao parar o vídeo, em ~4 s some o "· vídeo" (volta ao modo leitura) | |
 | WF1 | Wi-Fi colado no roteador: medir de novo (40 MHz) | |
-| TR16 | Tocar num campo da página (busca, e-mail, senha): a barra vira um **campo do tablet**; digitar rápido não perde letras; **Enviar** coloca o texto no campo; **Enter** do teclado coloca e confirma | |
-| TR17 | Senha: aparece em bolinhas, o 👁 mostra/esconde; login na conta Google pela Tela Remota | |
-| YT1 | Brisa YT: buscar (ex.: "receita de bolo"): 10 resultados com miniatura em poucos segundos; **Próxima ▶** traz mais 10, **◀ Anterior** volta | |
-| YT2 | Tocar num vídeo: abre o Vídeos e toca com som (360p); tocar na barra de progresso pula; ✕ volta à lista | ✅ (Alan, 17/12: 21 min sem travar) |
-| YT3 | "Canal ›" abre os vídeos do canal; ☆ Favoritar; o canal aparece na tela inicial (★) e pode ser removido | |
-| YT4 | Qualidade: tocar em "360p" troca 180/240/360/480/720; testar 180p e 480p | |
-| YT5 | Vídeo ao vivo (ex.: telejornal "AO VIVO") toca | |
-| YT6 | Brisa YT 0.2 — dois toques: o 1º toque num vídeo/canal só marca (moldura azul), o 2º abre; rolar nunca abre | |
-| YT7 | Busca → abas **Vídeos / Canais**; em Canais: foto, inscritos, ☆; tocar no canal (ex.: Nofaxu) mostra os vídeos dele | |
-| YT8 | ⚙ Configurações: qualidade, ordem (Recentes, Mais vistos, Curtidos), Mostrar Shorts, Decodificar na CPU | |
-| YT9 | Histórico: assistir um pedaço, voltar: barra vermelha na miniatura, "continuar"; ⏱ lista os assistidos; abrir de novo continua de onde parou | |
-| YT10 | Conta: ⚙ → Entrar… → Abrir o login → logar na Tela Remota → fechar; em até 1 min ⚙ mostra "conectada" | |
-| TR16b | Tela Remota: páginas sem anúncios nem avisos de cookies (uBlock com 32 listas) | |
-| TR17 | Tela Remota 0.5: ⚙ abre as Configurações; com "Abrir o teclado sozinho" desligado (padrão) o teclado só abre no ⌨; o ⌨ num campo da página abre o campo local | |
-| VN1 | Brisa VNC Servidor: Ligar mostra IP:5900 e uma senha; do notebook (Remmina/vncviewer) ver e controlar o tablet; Desligar | |
-| VN2 | Brisa VNC (cliente): conectar no notebook ou outra máquina; tocar = clique, segurar = botão direito, ▲▼ rola, ⌨ digita, Ajustar/1:1 | |
+
+## Rodada 18/12 — Brisa YT, Tela Remota e Brisa VNC (apps da loja)
+
+Versões no tablet: **yt 0.3-3**, **tela 0.5-2**, **vnc 0.1-3**, **vnc-servidor 0.1-3**, Vídeos 3.1.
+Servidores (SERVIDOR-CASA): **Brisa YT independente** (porta 8097, contêiner/rede/firewall próprios) e **Tela Remota**
+(porta 8095, Firefox em versão celular). Os TR14 e TR16 da 0.4 saíram: na 0.5 o teclado só abre no ⌨ (pedido do Alan).
+
+### Brisa YT
+| # | Teste | Resultado |
+|---|---|---|
+| YT1 | Buscar (ex.: "receita de bolo"): 10 resultados com miniatura em poucos segundos; **Próxima ▶** traz mais 10, **◀ Anterior** volta || ✅ (Alan, 18/12) |
+| YT2 | Tocar num vídeo: abre o Vídeos e toca com som; a barra de progresso pula; ✕ volta à lista | ✅ (17/12: 21 min sem travar) |
+| YT3 | "Canal ›" abre os vídeos do canal; ☆ Favoritar; o canal aparece em **Favoritos** e pode ser removido || ✅ (Alan, 18/12) |
+| YT4 | ⚙ Qualidade: 180/240/360/480/720p; testar 180p e 480p || ✅ (Alan, 18/12) |
+| YT5 | Vídeo ao vivo (ex.: telejornal "AO VIVO") toca || ✅ (Alan, 18/12) |
+| YT6 | **Toque ao soltar:** o 1º toque marca (moldura), o 2º no mesmo lugar abre; escorregar o dedo não faz nada | ✅ (18/12) |
+| YT6b | **Seleção de 1 s:** a marca some sozinha depois de 1 s | ✅ (18/12) |
+| YT6c | **Arrastar/rolar** nunca abre nem marca; a rolagem começa de qualquer ponto da tela | ✅ (18/12) |
+| YT7 | Busca → abas **Vídeos / Canais**; em Canais: foto, inscritos, ☆; tocar no canal mostra os vídeos dele || ✅ (Alan, 18/12) |
+| YT8 | ⚙ Configurações: ordem (Recentes, Mais vistos, Curtidos), Mostrar Shorts, Decodificar na CPU || ✅ (Alan, 18/12) |
+| YT9 | Histórico: assistir um pedaço e voltar: barra vermelha na miniatura e "continuar"; ⏱ lista os assistidos; abrir de novo continua de onde parou || ✅ (Alan, 18/12) |
+| YT10 | Conta: abas **Novidades** e **Meus canais** com a sua conta; o app abre em Novidades | ✅ (18/12) |
+| YT11 | Login novo pelo notebook: `scripts/yt-login.sh` abre o Firefox do login na janela VNC; ao fechar, em até 1 min a conta vale no app || ✅ (Alan, 18/12) |
+| YT12 | Servidor próprio: o app funciona com a Tela Remota desligada (porta 8097) || ✅ (Alan, 18/12) |
+| YT13 | *(em desenvolvimento)* Velocidade 0,75×–2× e legenda (Português/Inglês/automática) | |
+
+### Tela Remota
+| # | Teste | Resultado |
+|---|---|---|
+| TR18 | Qualquer site abre (sem tela branca) | ✅ (18/12) |
+| TR19 | Sites na **versão de celular** (ex.: UOL, g1) | ✅ (18/12) |
+| TR20 | Páginas sem anúncios nem avisos de cookies (uBlock com 32 listas) || ✅ (Alan, 18/12) |
+| TR21 | ⚙ abre as Configurações; com "Abrir o teclado sozinho" desligado (padrão) o teclado só abre no ⌨ | ✅ (18/12) |
+| TR22 | ⌨ num campo da página abre o **campo do tablet**; digitar rápido não perde letras; **Enviar**/Enter coloca o texto || ✅ (Alan, 18/12) |
+| TR23 | Senha: bolinhas, 👁 mostra/esconde || ✅ (Alan, 18/12) |
+| TR24 | ⚙ **"Voltar à última página"** ligada: fechar e abrir o app continua na mesma página; desligada: abre no buscador || ✅ (Alan, 18/12) |
+| TR25 | Link que abriria janela nova (popup) abre na mesma tela || ✅ (Alan, 18/12) |
+
+### Brisa VNC (loja → Internet)
+| # | Teste | Resultado |
+|---|---|---|
+| VN1 | **Servidor:** Ligar mostra `192.168.23.69:5900` e uma senha de 6 dígitos; no notebook `vncviewer 192.168.23.69:0` + a senha: vê e controla o tablet || ✅ (Alan, 18/12) |
+| VN1b | "Só ver": o notebook vê mas não mexe || ✅ (Alan, 18/12) |
+| VN1c | Desligar: o notebook cai; ligar de novo gera outra senha; fechar o app com o servidor ligado e abrir de novo mostra a mesma senha || ✅ (Alan, 18/12) |
+| VN2 | **Cliente:** conectar num computador com servidor VNC (endereço + senha; o 👁 mostra a senha) | |
+| VN2b | Na sessão: tocar = clique, segurar = botão direito, arrastar = arrastar, ▲▼ rolam, ⌨ digita, **Ajustar / 1:1** (em 1:1 arrastar move a vista) | |
+| VN2c | "Recentes": o endereço usado aparece na lista (sem a senha); Esquecer apaga | |

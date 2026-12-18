@@ -6,5 +6,5 @@ DESCRICAO_en="A full browser running on your home server: the page arrives as li
 CATEGORIA="Internet"
 EXEC="tela"
 ICONE="tela/icone.png"
-REV="1"
+REV="2"
 JANELA="tela"

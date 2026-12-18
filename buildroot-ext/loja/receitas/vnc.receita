@@ -6,5 +6,5 @@ DESCRICAO_en="See and control another computer from the tablet (VNC): tap = clic
 CATEGORIA="Internet"
 EXEC="vnc"
 ICONE="vnc/icone.png"
-REV="2"
+REV="3"
 JANELA="vnc"
