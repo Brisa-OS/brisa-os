@@ -1,7 +1,7 @@
 ################################################################################
 # yt — Brisa YT (cliente; app da loja, receita loja/receitas/tv.receita). 17/12/2026.
 ################################################################################
-YT_VERSION = 0.3
+YT_VERSION = 0.4
 # código do cliente: projeto à parte (projetos/brisa-yt/cliente); o scripts/03 copia projetos/ para $(BR2_EXTERNAL)/..
 YT_SITE = $(BR2_EXTERNAL_AINOL_PATH)/../projetos/brisa-yt/cliente
 YT_SITE_METHOD = local

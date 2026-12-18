@@ -7,4 +7,4 @@ DESCRICAO_en="Video player with hardware decoding (VPU: H.264, VP8, MPEG-2) and 
 CATEGORIA="Multimídia"
 EXEC="videos"
 ICONE="/usr/share/icons/Pop/128x128/apps/multimedia-video-player.svg"
-REV="14"
+REV="15"

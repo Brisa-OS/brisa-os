@@ -50,6 +50,30 @@ static GstElement *pipe_; static int tocando, mostra_barra = 1, tela_cheia, fim,
 static gint64 pos_ns, dur_ns; static char msg[200], nome[256];
 static char rede_url[600]; static int rede_fd = -1; static gint64 base_ns;   /* --rede: posição = base + do fluxo */
 static const char *arquivo; static int rede_inicio;
+/* 3.2 (18/12): velocidade e legenda do Brisa YT, feitas no servidor (parâmetros v= e leg= da URL). A posição mostrada
+   é a do vídeo original: tempo da fonte = início + tempo tocado × velocidade. */
+static double rede_vel = 1.0;
+static const char *VEL_URL[5] = {"0.75", "1", "1.25", "1.5", "2"}, *VEL_TXT[5] = {"0,75×", "1×", "1,25×", "1,5×", "2×"};
+static const char *LEG_URL[4] = {"", "pt", "en", "pt-auto"}, *LEG_TXT[4] = {"CC", "CC pt", "CC en", "CC tr"};
+static void url_param(const char *chave, char *val, size_t n) {   /* lê ?chave=valor da URL */
+    char k[16]; snprintf(k, sizeof k, "%s=", chave); val[0] = 0;
+    for (const char *p = strchr(rede_url, '?'); p; p = strchr(p + 1, '&'))
+        if (!strncmp(p + 1, k, strlen(k))) { snprintf(val, n, "%.*s", (int)strcspn(p + 1 + strlen(k), "&"), p + 1 + strlen(k)); return; }
+}
+static void url_troca(const char *chave, const char *val) {   /* troca (ou põe) ?chave=valor na URL */
+    char nova[600], k[16]; snprintf(k, sizeof k, "%s=", chave);
+    char *q = strchr(rede_url, '?'); size_t base = q ? (size_t)(q - rede_url) : strlen(rede_url);
+    snprintf(nova, sizeof nova, "%.*s", (int)base, rede_url);
+    char sep = '?';
+    for (char *p = q; p && *p; ) {
+        char *f = strchr(p + 1, '&'); size_t l = f ? (size_t)(f - p - 1) : strlen(p + 1);
+        if (l && strncmp(p + 1, k, strlen(k))) { size_t t = strlen(nova); snprintf(nova + t, sizeof nova - t, "%c%.*s", sep, (int)l, p + 1); sep = '&'; }
+        p = f;
+    }
+    size_t t = strlen(nova); snprintf(nova + t, sizeof nova - t, "%c%s%s", sep, k, val);
+    snprintf(rede_url, sizeof rede_url, "%s", nova);
+}
+static int idx_de(const char **lista, int n, const char *v, int padrao) { for (int i = 0; i < n; i++) if (!strcmp(lista[i], v)) return i; return padrao; }
 /* EGL/GLES */
 static EGLDisplay edpy; static EGLSurface esurf; static EGLContext ectx;
 static GLuint prog, tex_y, tex_uv, sw_y, sw_uv, vbo; static GLint loc_pos, loc_tc, loc_ty, loc_tuv;
@@ -580,6 +604,7 @@ static int abre_rede(int t) {
         snprintf(msg, sizeof msg, "Servidor: %s", corpo[0] ? corpo : cab); close(fd); return -1;
     }
     char *dur = strcasestr(cab, "X-Duracao:"); if (dur) { long s = atol(dur + 10); if (s > 0) dur_ns = (gint64)s * GST_SECOND; }
+    char *vl = strcasestr(cab, "X-Velocidade:"); rede_vel = vl ? atof(vl + 13) : 1.0; if (rede_vel < 0.25 || rede_vel > 4) rede_vel = 1.0;
     to.tv_sec = 0; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);   /* o fdsrc espera o quanto precisar */
     return fd;
 }
@@ -633,7 +658,7 @@ static void desenha(void) {
     est_cor(cr, "#ffffff", 1); double cx = 45, cy = y0 + 39;
     if (tocando) { cairo_rectangle(cr, cx - 10, cy - 12, 7, 24); cairo_rectangle(cr, cx + 3, cy - 12, 7, 24); cairo_fill(cr); }
     else { cairo_move_to(cr, cx - 8, cy - 13); cairo_line_to(cr, cx - 8, cy + 13); cairo_line_to(cr, cx + 13, cy); cairo_close_path(cr); cairo_fill(cr); }
-    double bx = 150, bw = W - 340, by = y0 + 34;
+    double bx = 150, bw = W - 340 - (rede_url[0] ? 156 : 0), by = y0 + 34;
     est_cor(cr, "#ffffff", 0.25); est_ret(cr, bx, by, bw, 10, 5); cairo_fill(cr);
     if (dur_ns > 0) { est_cor(cr, T.destaque, 1); est_ret(cr, bx, by, bw * pos_ns / dur_ns, 10, 5); cairo_fill(cr); }
     zona(bx, by - 16, bw, 42, 2);
@@ -641,6 +666,12 @@ static void desenha(void) {
     est_cor(cr, T.barra_txt, 1); est_texto(cr, t1, bx - 10, by + 10, 12, 0, 2, 0); est_texto(cr, t2, bx + bw + 10, by + 10, 12, 0, 0, 0);
     char inf[320]; snprintf(inf, sizeof inf, "%s%s", msg[0] ? msg : nome, hw < 0 ? "" : hw ? "  ·  hardware (VPU + GPU)" : "  ·  software (CPU) + GPU");
     est_cor(cr, "#b9d0e8", 1); est_texto(cr, inf, bx, y0 + 22, 11, 0, 0, bw);
+    if (rede_url[0]) {   /* 3.2: velocidade e legenda (o servidor refaz o vídeo a partir da posição atual) */
+        char v[16], l[16]; url_param("v", v, sizeof v); url_param("leg", l, sizeof l);
+        int iv = idx_de(VEL_URL, 5, v[0] ? v : "1", 1), il = idx_de(LEG_URL, 4, l, 0);
+        est_botao(cr, W - 326, y0 + 12, 72, 54, VEL_TXT[iv], iv == 1 ? "#5b7894" : T.destaque, 14); zona(W - 326, y0 + 12, 72, 54, 5);
+        est_botao(cr, W - 250, y0 + 12, 74, 54, LEG_TXT[il], il ? T.destaque : "#5b7894", 13); zona(W - 250, y0 + 12, 74, 54, 6);
+    }
     est_botao(cr, W - 172, y0 + 12, 90, 54, tela_cheia ? "Janela" : "Tela cheia", "#5b7894", 13); zona(W - 172, y0 + 12, 90, 54, 3);
     est_botao(cr, W - 74, y0 + 12, 64, 54, "✕", T.perigo, 20); zona(W - 74, y0 + 12, 64, 54, 4);
     cairo_pop_group_to_source(cr); cairo_rectangle(cr, 0, y0, W, BARRA); cairo_fill(cr);
@@ -667,7 +698,7 @@ static void alterna_tela_cheia(void) {
 }
 static void pula(int x) {
     if (dur_ns <= 0) return;
-    double bx = 150, bw = W - 340, f = (x - bx) / bw; if (f < 0) f = 0; if (f > 1) f = 1;
+    double bx = 150, bw = W - 340 - (rede_url[0] ? 156 : 0), f = (x - bx) / bw; if (f < 0) f = 0; if (f > 1) f = 1;
     if (rede_url[0]) { rede_vai((int)(f * dur_ns / GST_SECOND)); desenha(); return; }
     gst_element_seek_simple(pipe_, GST_FORMAT_TIME, GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT, (gint64)(f * dur_ns));
 }
@@ -742,7 +773,7 @@ int main(int argc, char **argv) {
             }
             barramento();
             gint64 p = 0, du = 0;
-            if (pipe_ && gst_element_query_position(pipe_, GST_FORMAT_TIME, &p)) pos_ns = base_ns + p;
+            if (pipe_ && gst_element_query_position(pipe_, GST_FORMAT_TIME, &p)) pos_ns = base_ns + (gint64)(p * rede_vel);
             if (pipe_ && dur_ns <= 0 && gst_element_query_duration(pipe_, GST_FORMAT_TIME, &du)) dur_ns = du;
             if ((int)(pos_ns / GST_SECOND) != seg_ant) { seg_ant = (int)(pos_ns / GST_SECOND); desenha(); if (tocando) mantem_tela_acesa(); if (seg_ant % 10 == 0) rede_pos(); }
         }
@@ -759,7 +790,13 @@ int main(int argc, char **argv) {
             px = e.xbutton.x; alvo = zona_em(e.xbutton.x, e.xbutton.y); est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d);
         } else if (e.type == ButtonRelease && e.xany.window == win && e.xbutton.button == 1) {
             int z = zona_em(e.xbutton.x, e.xbutton.y);
-            if (z == alvo) { if (z == 1) play_pause(); else if (z == 2) pula(px); else if (z == 3) alterna_tela_cheia(); else if (z == 4) break; }
+            if (z == alvo) { if (z == 1) play_pause(); else if (z == 2) pula(px); else if (z == 3) alterna_tela_cheia(); else if (z == 4) break;
+                             else if (z == 5 || z == 6) {   /* troca velocidade/legenda e continua do mesmo ponto */
+                                 char v[16]; url_param(z == 5 ? "v" : "leg", v, sizeof v);
+                                 if (z == 5) url_troca("v", VEL_URL[(idx_de(VEL_URL, 5, v[0] ? v : "1", 1) + 1) % 5]);
+                                 else url_troca("leg", LEG_URL[(idx_de(LEG_URL, 4, v, 0) + 1) % 4]);
+                                 rede_vai((int)(pos_ns / GST_SECOND)); desenha();
+                             } }
             desenha();
         }
     }
