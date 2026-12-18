@@ -100,3 +100,11 @@ CONFIG_NLS_UTF8=y
 CONFIG_CIFS=m
 # servidores por SFTP no Arquivos (app Ponte, 29/11): módulo
 CONFIG_FUSE_FS=m
+
+# K0 (15/12, docs/20): kexec + cmdline embutido + XZ (cabe em 3 blocos: ~4,4 MB). Testado pelo FEL (kernel #6).
+CONFIG_KEXEC=y
+CONFIG_CMDLINE="watchdog.stop_on_reboot=0 watchdog.open_timeout=180 panic=10"
+CONFIG_CMDLINE_EXTEND=y
+# CONFIG_CMDLINE_FROM_BOOTLOADER is not set
+# CONFIG_KERNEL_GZIP is not set
+CONFIG_KERNEL_XZ=y

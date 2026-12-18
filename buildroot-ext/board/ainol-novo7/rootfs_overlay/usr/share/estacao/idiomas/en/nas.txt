@@ -1,0 +1,18 @@
+# overlay/nas — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+erro: SFTP precisa do app Ponte (Loja → Internet)	error: SFTP needs the Bridge app (Store → Internet)
+erro: arquivo da chave não encontrado: {1}	error: key file not found: {1}
+servidor inacessível (endereço, porta {1} ou firewall)	server unreachable (address, port {1} or firewall)
+acesso recusado (usuário, senha ou chave)	access denied (user, password or key)
+a identidade do servidor mudou (apague a linha dele em /mnt/sd/.ssh/known_hosts)	the server identity changed (delete its line in /mnt/sd/.ssh/known_hosts)
+caminho "{1}" não existe no servidor	path "{1}" does not exist on the server
+arquivo de chave inválido ou frase errada	invalid key file or wrong passphrase
+erro em {1}: {2}	error on {1}: {2}
+conectado:{1}	connected:{1}
+NAS não configurado	NAS not set up
+faltam servidor ou usuário	server or user missing
+NAS inacessível (rede ou firewall: porta 445 liberada?)	NAS unreachable (network or firewall: is port 445 open?)
+usuário ou senha recusados	user or password rejected
+compartilhamento ou caminho "{1}" não existe	share or path "{1}" does not exist
+desconectado	disconnected
+conectado: {1}	connected: {1}
+não configurado	not set up

@@ -1,0 +1,7 @@
+config BR2_PACKAGE_LOGIN
+	bool "login (Brisa Entrada)"
+	select BR2_PACKAGE_CAIRO
+	help
+	  Tela de entrada no boot, desenhada direto no framebuffer (sem X): escolhe a interface
+	  (Leve = Xorg + Matchbox, Mobile = Weston) e o idioma, lembra a última escolha e entra
+	  sozinha depois de alguns segundos. Protótipo (docs/21-login-e-vertentes.md).

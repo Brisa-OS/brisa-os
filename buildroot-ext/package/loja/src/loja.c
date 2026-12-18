@@ -10,6 +10,10 @@
  * Categorias à esquerda: Novos (top 5 dos últimos 7 dias), Todos, Atualizações, Instalados e as do catálogo.
  * Instalar/remover/atualizar = "lojactl ..." em processo filho; a tela segue respondendo e mostra a última linha
  * do log do lojactl ao vivo. Rolagem: arrastar o dedo na lista. Toque curto = clique.
+ * 3.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md). Em outro idioma, nome e descrição dos apps vêm
+ * de /mnt/sd/loja/cache/loja-<código>.lista (id, nome, descrição; gerada pelo loja.py a partir de NOME_en/
+ * DESCRICAO_en das receitas e baixada pelo lojactl); app sem tradução fica em português. As categorias continuam
+ * em português no catálogo (são chaves) e são traduzidas na tela pelo catálogo comum.
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -26,6 +30,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #ifndef BASE
 #define BASE "/mnt/sd/loja"   /* -DBASE=... só para pré-visualizar no notebook */
@@ -60,6 +65,8 @@ static char fila_verbo[MAXFILA][12], fila_id[MAXFILA][48]; static int nfila;
 static int na_fila(const char *id) { for (int i = 0; i < nfila; i++) if (!strcmp(fila_id[i], id)) return i; return -1; }
 static int tem_sd;
 static char aviso_fixo[200]; static int cat_fixa;
+/* avisos que chegam por "loja --aviso" (de scripts): em português, traduzidos aqui pelo catálogo da loja */
+static const char *AVISOS_DE_FORA[] __attribute__((unused)) = {N_("Nenhum navegador instalado: escolha um e toque em Instalar.")};
 
 /* ---------- utilidades de desenho ---------- */
 static void hex(const char *s, double a) { est_cor(cr, s, a); }
@@ -97,7 +104,7 @@ static double etiqueta(const char *txt, double x, double y, const char *cor) {
 }
 static void tamanho(long kb, char *s, size_t n_) {
     if (kb >= 1024) snprintf(s, n_, "%.1f MB", kb / 1024.0); else snprintf(s, n_, "%ld KB", kb);
-    for (char *p = s; *p; p++) if (*p == '.') *p = ',';
+    if (strcmp(idioma_atual(), "en")) for (char *p = s; *p; p++) if (*p == '.') *p = ',';   /* D5: vírgula só fora do inglês */
 }
 /* ---------- ícones vetoriais das categorias fixas ---------- */
 static void ic_estrela(double cx, double cy, double r) {
@@ -164,11 +171,27 @@ static void filtra(void) {
     if (rolagem > rol_max) rolagem = rol_max;
     if (rolagem < 0) rolagem = 0;
 }
+/* nome e descrição no idioma atual (loja-<código>.lista: id<TAB>nome<TAB>descrição), se houver */
+static void traduz_catalogo(void) {
+    if (!strcmp(idioma_atual(), "pt")) return;
+    char p[256], l[1024]; snprintf(p, sizeof p, BASE "/cache/loja-%s.lista", idioma_atual());
+    FILE *f = fopen(p, "r"); if (!f) return;
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0; char *nm = strchr(l, '\t'); if (!nm) continue; *nm++ = 0;
+        char *ds = strchr(nm, '\t'); if (ds) *ds++ = 0;
+        for (int i = 0; i < n; i++) if (!strcmp(it[i].id, l)) {
+            if (*nm) snprintf(it[i].nome, sizeof it[i].nome, "%s", nm);
+            if (ds && *ds) snprintf(it[i].desc, sizeof it[i].desc, "%s", ds);
+            break;
+        }
+    }
+    fclose(f);
+}
 static void carrega(void) {
     for (int i = 0; i < n; i++) if (it[i].ico) cairo_surface_destroy(it[i].ico);
     n = 0; tem_sd = access(SD_MARCA, F_OK) == 0;
-    snprintf(cats[C_NOVOS], 32, "Novos"); snprintf(cats[C_TODOS], 32, "Todos");
-    snprintf(cats[C_ATUAL], 32, "Atualizações"); snprintf(cats[C_INST], 32, "Instalados"); ncats = C_FIXAS;
+    snprintf(cats[C_NOVOS], 32, N_("Novos")); snprintf(cats[C_TODOS], 32, N_("Todos"));   /* chaves em pt; tela: _(cats[i]) */
+    snprintf(cats[C_ATUAL], 32, N_("Atualizações")); snprintf(cats[C_INST], 32, N_("Instalados")); ncats = C_FIXAS;
     FILE *f = fopen(BASE "/cache/loja.lista", "r"); char l[1024];
     if (f) {
         while (n < MAX && fgets(l, sizeof l, f)) {
@@ -191,6 +214,7 @@ static void carrega(void) {
         }
         fclose(f);
     }
+    traduz_catalogo();
     if (cat_sel >= ncats) cat_sel = C_TODOS;
     filtra();
 }
@@ -202,13 +226,13 @@ static int atual_do_todos(const Item *a) { return rodando_todos() && todos_nome[
 typedef enum { B_INSTALAR, B_ATUALIZAR, B_REMOVER, B_RODANDO, B_FILA } TipoBotao;
 static TipoBotao tipo_botao(const Item *a, const char **rot) {
     if ((filho && !strcmp(acao_id, a->id)) || atual_do_todos(a)) {
-        *rot = !strcmp(acao_verbo, "remover") ? "Removendo" : rodando_todos() || pendente(a) ? "Atualizando" : "Instalando";
+        *rot = !strcmp(acao_verbo, "remover") ? _("Removendo") : rodando_todos() || pendente(a) ? _("Atualizando") : _("Instalando");
         return B_RODANDO;
     }
-    if (na_fila(a->id) >= 0 || (rodando_todos() && pendente(a))) { *rot = "Na fila"; return B_FILA; }
-    if (!a->inst[0]) { *rot = "Instalar"; return B_INSTALAR; }
-    if (pendente(a)) { *rot = "Atualizar"; return B_ATUALIZAR; }
-    *rot = "Remover"; return B_REMOVER;
+    if (na_fila(a->id) >= 0 || (rodando_todos() && pendente(a))) { *rot = _("Na fila"); return B_FILA; }
+    if (!a->inst[0]) { *rot = _("Instalar"); return B_INSTALAR; }
+    if (pendente(a)) { *rot = _("Atualizar"); return B_ATUALIZAR; }
+    *rot = _("Remover"); return B_REMOVER;
 }
 /* botão em pílula; rodando = listras animadas */
 static void desenha_botao(double x, double y, double w, double h, TipoBotao t, const char *rot) {
@@ -247,6 +271,7 @@ static void desenha_icone_app(const Item *a, double x, double y, double tam) {
 #define BT_TUDO_W 214
 static double bt_tudo_x(void) { return W - 64 - 62 - 10 - BT_TUDO_W; }   /* à esquerda do ⚙ e do ↻ */
 static void desenha(void) {
+    if (idioma_confere()) { carrega(); if (d) est_janela_app(d, win, _("Loja de aplicativos"), "loja"); }   /* idioma trocado ao vivo */
     cairo_push_group(cr); tema_carrega();
     est_fundo(cr, W, H);
     double lx = ESQ + 10, lw = W - ESQ - 20;
@@ -261,13 +286,13 @@ static void desenha(void) {
             cairo_pattern_add_color_stop_rgb(g, 1, 0.09, 0.45, 0.55);
             ret_arred(lx, y, lw, h, 16); cairo_set_source(cr, g); cairo_fill(cr); cairo_pattern_destroy(g);
             hex("#ffffff", 0.9); ic_setas(lx + 36, y + h / 2, 15);
-            char t[96]; snprintf(t, sizeof t, n_pend() == 1 ? "1 atualização disponível" : "%d atualizações disponíveis", n_pend());
+            char t[96]; snprintf(t, sizeof t, n_pend() == 1 ? _("1 atualização disponível") : _("%d atualizações disponíveis"), n_pend());
             hex("#ffffff", 1); texto(t, lx + 66, y + 30, 17, 1, lw - 66 - 190, 0);
-            hex("#ffffff", 0.85); texto(rodando_todos() ? (todos_t ? "atualizando um por vez, pode continuar usando o tablet" : "conferindo o catálogo...")
-                                     : "os apps ficam guardados; seus dados não são tocados", lx + 66, y + 52, 11.5, 0, lw - 66 - 190, 0);
+            hex("#ffffff", 0.85); texto(rodando_todos() ? (todos_t ? _("atualizando um por vez, pode continuar usando o tablet") : _("conferindo o catálogo..."))
+                                     : _("os apps ficam guardados; seus dados não são tocados"), lx + 66, y + 52, 11.5, 0, lw - 66 - 190, 0);
             double bx = lx + lw - 176, by = y + (h - BH) / 2;
             hex("#ffffff", rodando_todos() ? 0.55 : 1); ret_arred(bx, by, 162, BH, BH / 2); cairo_fill(cr);
-            hex(T.ok, 1); texto(rodando_todos() ? "Atualizando..." : "Atualizar tudo", bx + 81, by + 29, 15, 1, 150, 1);
+            hex(T.ok, 1); texto(rodando_todos() ? _("Atualizando...") : _("Atualizar tudo"), bx + 81, by + 29, 15, 1, 150, 1);
         }
     }
     /* cartões dos apps */
@@ -282,13 +307,13 @@ static void desenha(void) {
         hex(T.texto2, 1); texto(a->desc, tx, y + 46, 12, 0, maxw, 0);
         /* etiquetas */
         double ex = tx, ey = y + 56; char t[64];
-        if (eh_novo(a)) ex += etiqueta("NOVO", ex, ey, "#e07a2e") + 6;
+        if (eh_novo(a)) ex += etiqueta(_("NOVO"), ex, ey, "#e07a2e") + 6;
         if (pendente(a)) {
             char iv[64]; snprintf(iv, sizeof iv, "%s", a->inst); iv[strcspn(iv, "*")] = 0;
-            if (strcmp(iv, a->ver)) snprintf(t, sizeof t, "%s → %s", iv, a->ver); else snprintf(t, sizeof t, "nova revisão %s", a->ver);
+            if (strcmp(iv, a->ver)) snprintf(t, sizeof t, "%s → %s", iv, a->ver); else snprintf(t, sizeof t, _("nova revisão %s"), a->ver);
             ex += etiqueta(t, ex, ey, T.ok) + 6;
-        } else if (a->inst[0]) ex += etiqueta("instalado", ex, ey, T.ok) + 6;
-        if (ex - tx < maxw - 90) ex += etiqueta(a->cat, ex, ey, cor_de(a->cat)) + 6;
+        } else if (a->inst[0]) ex += etiqueta(_("instalado"), ex, ey, T.ok) + 6;
+        if (ex - tx < maxw - 90) ex += etiqueta(_(a->cat), ex, ey, cor_de(a->cat)) + 6;
         tamanho(a->kb, t, sizeof t);
         if (ex - tx < maxw - 50) { hex(T.texto2, 1); texto(t, ex + 2, ey + 13, 10.5, 0, maxw - (ex - tx), 0); }
         const char *rot; TipoBotao tb = tipo_botao(a, &rot);
@@ -299,10 +324,10 @@ static void desenha(void) {
         hex(T.texto2, 0.18); cairo_arc(cr, cx, cy, 34, 0, 2 * M_PI); cairo_fill(cr);
         hex(T.texto2, 0.9);
         if (cat_sel == C_ATUAL || cat_sel == C_INST) ic_check(cx, cy, 18); else if (cat_sel == C_NOVOS) ic_estrela(cx, cy, 18); else ic_grade(cx, cy, 16);
-        const char *m = !tem_sd ? "Sem a área de dados: os apps não podem ser instalados." :
-            filho && !strcmp(acao_verbo, "atualizar") && !n ? "Baixando o catálogo..." : !n ? "Catálogo vazio ou sem conexão. Toque em ↻ para tentar de novo." :
-            cat_sel == C_NOVOS ? "Nada novo nos últimos 7 dias. Veja \"Todos\"." : cat_sel == C_ATUAL ? "Tudo em dia: nenhum app precisa de atualização." :
-            cat_sel == C_INST ? "Nenhum app instalado ainda." : "Nada nesta categoria.";
+        const char *m = !tem_sd ? _("Sem a área de dados: os apps não podem ser instalados.") :
+            filho && !strcmp(acao_verbo, "atualizar") && !n ? _("Baixando o catálogo...") : !n ? _("Catálogo vazio ou sem conexão. Toque em ↻ para tentar de novo.") :
+            cat_sel == C_NOVOS ? _("Nada novo nos últimos 7 dias. Veja \"Todos\".") : cat_sel == C_ATUAL ? _("Tudo em dia: nenhum app precisa de atualização.") :
+            cat_sel == C_INST ? _("Nenhum app instalado ainda.") : _("Nada nesta categoria.");
         hex(T.texto, 1); texto(m, cx, cy + 62, 14, 1, W - ESQ - 40, 1);
     }
     /* coluna de categorias */
@@ -313,7 +338,7 @@ static void desenha(void) {
         int sel = i == cat_sel;
         if (sel) { hex(T.destaque, 1); ret_arred(8, y, ESQ - 16, CAT_H - 6, 12); cairo_fill(cr); }
         ic_categoria(i, 30, y + (CAT_H - 6) / 2.0, sel);
-        hex(sel ? "#ffffff" : T.texto, 1); texto(cats[i], 50, y + 26, 13.5, sel, ESQ - 50 - 40, 0);
+        hex(sel ? "#ffffff" : T.texto, 1); texto(_(cats[i]), 50, y + 26, 13.5, sel, ESQ - 50 - 40, 0);
         if (ncat[i] || i == C_ATUAL) {
             char c[8]; snprintf(c, sizeof c, "%d", ncat[i]);
             double cw = larg(c, 11, 1) + 12; if (cw < 24) cw = 24; double cx = ESQ - 14 - cw, cy = y + (CAT_H - 6) / 2.0 - 10;
@@ -328,12 +353,12 @@ static void desenha(void) {
     hex("#ffffff", 1); cairo_set_line_width(cr, 2.2);
     ret_arred(22, 23, 20, 16, 3); cairo_stroke(cr); cairo_new_path(cr); cairo_arc(cr, 32, 23, 5, M_PI, 2 * M_PI); cairo_stroke(cr);
     int np = n_pend(); double txtw = (np && !rodando_todos() ? bt_tudo_x() : W - 136) - 64 - 10;
-    hex(T.barra_txt, 1); texto("Loja de aplicativos", 62, 25, 16, 1, txtw, 0);
-    char stb[80]; snprintf(stb, sizeof stb, np == 1 ? "1 app com atualização" : np ? "%d apps com atualização" : "Seus apps estão em dia.", np);
+    hex(T.barra_txt, 1); texto(_("Loja de aplicativos"), 62, 25, 16, 1, txtw, 0);
+    char stb[80]; snprintf(stb, sizeof stb, np == 1 ? _("1 app com atualização") : np ? _("%d apps com atualização") : _("Seus apps estão em dia."), np);
     const char *st = ao_vivo[0] ? ao_vivo : msg[0] ? msg : stb;
     hex("#b9d0e8", 1); texto(st, 62, 45, 12, 0, txtw, 0);
     if (np && !rodando_todos()) {
-        double bx = bt_tudo_x(); char r[48]; snprintf(r, sizeof r, "Atualizar tudo (%d)", np);
+        double bx = bt_tudo_x(); char r[48]; snprintf(r, sizeof r, _("Atualizar tudo (%d)"), np);
         hex(filho ? "#5b7894" : T.ok, 1); ret_arred(bx, 9, BT_TUDO_W, 40, 20); cairo_fill(cr);
         hex("#ffffff", 1); texto(r, bx + BT_TUDO_W / 2, 34, 14, 1, BT_TUDO_W - 16, 1);
     }
@@ -363,14 +388,14 @@ static void executa(const char *verbo, const char *id) {
     if (filho) {   /* uma por vez: apps entram na fila (catálogo e "tudo" não enfileiram) */
         if (id && nfila < MAXFILA && na_fila(id) < 0 && strcmp(acao_id, id)) {
             snprintf(fila_verbo[nfila], 12, "%s", verbo); snprintf(fila_id[nfila], 48, "%s", id); nfila++;
-            snprintf(msg, sizeof msg, "%d na fila", nfila);
+            snprintf(msg, sizeof msg, _("%d na fila"), nfila);
         }
         return;
     }
     snprintf(acao_id, sizeof acao_id, "%s", id ? id : ""); snprintf(acao_verbo, sizeof acao_verbo, "%s", verbo);
     todos_i = todos_t = 0; todos_nome[0] = 0; ao_vivo[0] = 0;
-    snprintf(msg, sizeof msg, "%s", !strcmp(verbo, "atualizar") ? "Conferindo o catálogo..." : !strcmp(verbo, "remover") ? "Removendo..." :
-             !strcmp(verbo, "atualizar-todos") ? "Atualizando todos os apps..." : "Baixando e instalando...");
+    snprintf(msg, sizeof msg, "%s", !strcmp(verbo, "atualizar") ? _("Conferindo o catálogo...") : !strcmp(verbo, "remover") ? _("Removendo...") :
+             !strcmp(verbo, "atualizar-todos") ? _("Atualizando todos os apps...") : _("Baixando e instalando..."));
     unlink(LOG);
     pid_t p = fork();
     if (p == 0) {
@@ -390,9 +415,9 @@ static int acompanha(void) {
     int i, t, c = 0;
     if (sscanf(l, "[%d/%d] %n", &i, &t, &c) == 2 && c > 0) {
         int mudou_item = i != todos_i; todos_i = i; todos_t = t; snprintf(todos_nome, sizeof todos_nome, "%s", l + c);
-        snprintf(ao_vivo, sizeof ao_vivo, "Atualizando %d de %d: %s", i, t, todos_nome);
+        snprintf(ao_vivo, sizeof ao_vivo, _("Atualizando %d de %d: %s"), i, t, todos_nome);
         if (mudou_item && i > 1) carrega();   /* o anterior terminou: some da lista de pendentes */
-    } else if (!strncmp(l, "baixando ", 9)) snprintf(ao_vivo, sizeof ao_vivo, "Baixando %s", l + 9);
+    } else if (!strncmp(l, "baixando ", 9)) snprintf(ao_vivo, sizeof ao_vivo, _("Baixando %s"), l + 9);
     else snprintf(ao_vivo, sizeof ao_vivo, "%s", l);
     ao_vivo[0] = ao_vivo[0] >= 'a' && ao_vivo[0] <= 'z' ? ao_vivo[0] - 32 : ao_vivo[0];
     return 1;
@@ -412,7 +437,7 @@ static void fim_acao(void) {
         memmove(fila_verbo, fila_verbo + 1, sizeof fila_verbo[0] * (nfila - 1)); memmove(fila_id, fila_id + 1, sizeof fila_id[0] * (nfila - 1)); nfila--;
         char ult[200]; snprintf(ult, sizeof ult, "%s", msg);
         executa(v, id);
-        if (ult[0]) snprintf(msg, sizeof msg, "%s · %s", ult, nfila ? "seguindo a fila" : "último da fila");
+        if (ult[0]) snprintf(msg, sizeof msg, "%s · %s", ult, nfila ? _("seguindo a fila") : _("último da fila"));
     }
 }
 static void atualizar_tudo(void) {
@@ -443,7 +468,7 @@ static int toque(int x, int y) {
     if (f >= 0) {
         memmove(fila_verbo + f, fila_verbo + f + 1, sizeof fila_verbo[0] * (nfila - f - 1));
         memmove(fila_id + f, fila_id + f + 1, sizeof fila_id[0] * (nfila - f - 1)); nfila--;
-        snprintf(msg, sizeof msg, "Removido da fila: %s", a->nome); return 0;
+        snprintf(msg, sizeof msg, _("Removido da fila: %s"), a->nome); return 0;
     }
     executa(!a->inst[0] || pendente(a) ? "instalar" : "remover", a->id);
     return 0;
@@ -458,28 +483,28 @@ int main(int argc, char **argv) {
     /* pré-visualização sem X (notebook): LOJA_PNG=saida.png [LOJA_CAT=n] [LOJA_SIMULA="i/t Nome"] */
     if (getenv("LOJA_PNG")) {
         W = 800; H = 451; sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
-        tema_carrega(); carrega();
+        tema_carrega(); idioma_inicia("loja"); carrega();
         cat_sel = getenv("LOJA_CAT") ? atoi(getenv("LOJA_CAT")) : n_pend() ? C_ATUAL : C_TODOS; filtra();
         const char *sim = getenv("LOJA_SIMULA");
         if (sim && sscanf(sim, "%d/%d %63[^\n]", &todos_i, &todos_t, todos_nome) == 3) {
             filho = 1; snprintf(acao_verbo, sizeof acao_verbo, "atualizar-todos"); fase = 3;
-            snprintf(ao_vivo, sizeof ao_vivo, "Atualizando %d de %d: %s", todos_i, todos_t, todos_nome);
+            snprintf(ao_vivo, sizeof ao_vivo, _("Atualizando %d de %d: %s"), todos_i, todos_t, todos_nome);
         }
         desenha(); cairo_surface_write_to_png(sup, getenv("LOJA_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
-    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
+    tema_carrega(); idioma_inicia("loja");   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "loja")) return 0;
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Loja de aplicativos", "loja");
+    est_janela_app(d, win, _("Loja de aplicativos"), "loja");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     carrega();
     cat_sel = n_pend() ? C_ATUAL : C_NOVOS; filtra(); if (!nvis) { cat_sel = C_TODOS; filtra(); }
     if (cat_pedida) for (int i = 0; i < ncats; i++) if (!strcasecmp(cats[i], cat_pedida)) { cat_sel = i; cat_fixa = 1; filtra(); }
-    if (aviso) { snprintf(aviso_fixo, sizeof aviso_fixo, "%s", aviso); snprintf(msg, sizeof msg, "%s", aviso); }
+    if (aviso) { snprintf(aviso_fixo, sizeof aviso_fixo, "%s", _(aviso)); snprintf(msg, sizeof msg, "%s", aviso_fixo); }   /* traduzido pelo catálogo da loja */
     if (tem_sd) executa("atualizar", NULL);
     int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0; XEvent e;
     for (;;) {

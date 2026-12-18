@@ -1,4 +1,4 @@
-SOBRE_VERSION = 1.0
+SOBRE_VERSION = 1.2
 SOBRE_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/sobre/src
 SOBRE_SITE_METHOD = local
 SOBRE_LICENSE = GPL-3.0+
@@ -9,5 +9,9 @@ define SOBRE_BUILD_CMDS
 endef
 define SOBRE_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/sobre $(TARGET_DIR)/usr/bin/sobre
+	# catálogos de tradução (15/12, docs/19-idiomas.md): idiomas/<código>.txt → /usr/share/estacao/idiomas/<código>/sobre.txt
+	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/sobre/idiomas/*.txt; do \
+		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/sobre.txt || exit 1; \
+	done
 endef
 $(eval $(generic-package))

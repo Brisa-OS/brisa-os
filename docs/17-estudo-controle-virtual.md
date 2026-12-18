@@ -65,3 +65,40 @@ O nosso já faz certo o mais caro: lê o touch direto do `/dev/input` (multitoqu
    `CONFIG_INPUT_UINPUT` (exige kernel novo pelo cabo) e cada jogo precisaria de mapeamento de gamepad.
 3. **Cobrinha nativa:** pacote `cobrinha` (C + cairo), direcional na própria janela, deslizar no campo, desenho
    incremental (2–3 células por passo), recorde em `~/.estacao/cobrinha.recorde`. Receita `nsnake` (mesmo id) REV 6.
+
+## 5. uinput — 15/12
+
+Com o módulo `uinput` carregado no boot (pacote `uinput-modulo`, `S30modules`; `/dev/uinput` só do root), o controle
+ganhou a opção **Saída** (por jogo, como as outras; chave `saida=` no `.conf`):
+
+| Saída | Chave | Como envia | Para quê |
+|---|---|---|---|
+| **Teclado (X)** (padrão) | `saida=x` ou ausente | XTest (`XTestFakeKeyEvent`), como antes | todos os jogos |
+| **Teclado (uinput)** | `saida=teclado` | teclado virtual "Brisa Controle (teclado)" no kernel; código evdev = keycode do X − 8 (mesmas teclas do perfil) | sem a extensão XTest e sem round-trip; programas que leem o `/dev/input` direto também veem as teclas |
+| **Gamepad** | `saida=gamepad` | "Microsoft X-Box 360 pad" virtual (BUS_USB 045e:028e, versão 0x0114, mesmos botões e eixos do `xpad`) | jogos que leem controle (SDL_Joystick/GameController pelo evdev) |
+
+- **Gamepad:** ✕ = A (BTN_SOUTH), ○ = B (BTN_EAST), □ = X, △ = Y (como o `xpad`: BTN_X = botão da esquerda), L/R =
+  LB/RB, SELECT = Back, START = Start; **direcional = hat** (ABS_HAT0X/Y, a cruz de um controle de verdade);
+  **joystick = ABS_X/ABS_Y com a deflexão real** (zona morta de 15% reescalada, sem o pulso/PWM das teclas; a
+  "Sensibilidade" não se aplica). O SDL 2.28 do projeto é compilado com `SDL_JOYSTICK_LINUX` + libudev (dinâmica) e o
+  SDL 1.2 com `SDL_JOYSTICK_LINUX` + `SDL_INPUT_LINUXEV` (lê o `/dev/input/event*`; o kernel não tem `joydev`).
+  Testado de verdade no notebook (uinput acessível sem sudo): o udev marca `ID_INPUT_JOYSTICK=1` (sem `ID_INPUT_KEY`,
+  então o X o ignora) e o SDL2 o abre como GameController **"X360 Controller"** com o mapeamento pronto do
+  SDL_GameControllerDB (`a:b0,b:b1,…,dpup:h0.1…`); A, Y, START, hat cima+direita, eixo (0,5; −1) → (16384, −32767), LB e
+  o zerar na saída chegaram certos.
+- **Teclado uinput e o X:** o Xorg 21.1.11 do projeto é compilado com `CONFIG_UDEV` (hotplug), `AutoAddDevices` não é
+  desligado no `10-ainol.conf` e o `40-libinput.conf` adota todo dispositivo com `MatchIsKeyboard`. Por isso o controle
+  registra as teclas 1..255 (teclado "completo"): o udev marca `ID_INPUT_KEYBOARD=1` (conferido no notebook); com só
+  algumas teclas sairia `ID_INPUT_KEY` e o X **não** o adotaria. Nenhuma mudança na config do X foi necessária.
+  Observação: as teclas continuam indo para a janela com foco (é o X que entrega); a vantagem é não depender do XTest.
+- **Queda:** sem `/dev/uinput` (módulo ausente, sem permissão), o controle fica no XTest sem erro (só uma linha no
+  stderr). O controle roda como root (sessão X do root), então abre o `/dev/uinput` e os jogos (root) leem o
+  `/dev/input/eventN` novo (`root:input 0660`).
+- **Leveza:** nenhum laço novo; cada mudança vira um único `write()` (eventos acumulados + `EV_SYN`). Ao sair, solta
+  tudo, zera eixos e hat e faz `UI_DEV_DESTROY` (se o controle for morto, o kernel destrói o dispositivo e solta as
+  teclas ao fechar o descritor).
+- **Jogos (`jogar`) que leem controle:** OpenTyrian (abre todos os joysticks sozinho), LTris (SDL 1.2, joystick 0),
+  X-Moto (lista os joysticks; associar nas opções), Heretic/chocolate-doom 3.0.1 (precisa ligar o joystick no
+  `chocolate-setup`/config: `use_joystick`, `joystick_index`/`joystick_guid`), PrBoom (DOOM/Freedoom; `use_joystick=1`
+  no `prboom.cfg`, lê só os eixos: usar o modo **Joystick**), DOSBox (`joysticktype=auto`; o jogo de DOS precisa
+  aceitar joystick). LBreakout2 não tem joystick: fica no teclado. Nenhuma config de jogo foi mudada.

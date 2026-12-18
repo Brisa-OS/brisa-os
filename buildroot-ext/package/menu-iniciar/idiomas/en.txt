@@ -1,0 +1,7 @@
+# Brisa Menu — catálogo inglês (texto em português<TAB>tradução). Categorias, Loja e afins vêm do comum.
+Nenhum favorito ainda.	No favorites yet.
+Nada nesta categoria.	Nothing in this category.
+Em "Todos", toque na estrela de um app (ou segure o dedo nele).	In "All", tap an app's star (or long-press it).
+Aplicativos	Apps
+%d apps · segure um app para favoritar	%d apps · long-press an app to add it to favorites
+Loja	Store

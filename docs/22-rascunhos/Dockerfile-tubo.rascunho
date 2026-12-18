@@ -1,0 +1,12 @@
+# RASCUNHO (docs/22) — NÃO EXECUTADO. Imagem do brisa-tubo-servidor.
+FROM python:3-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg curl unzip ca-certificates \
+ && rm -rf /var/lib/apt/lists/* \
+ && curl -fsSL https://deno.land/install.sh | DENO_INSTALL=/usr/local sh \
+ && pip install --no-cache-dir -U "yt-dlp[default]" pillow
+# yt-dlp >= 2025.11.12 exige runtime JS (Deno) + yt-dlp-ejs para o YouTube (vem com [default])
+COPY tubo-servidor.py /app/tubo-servidor.py
+USER 1000:1000
+EXPOSE 8090
+CMD ["python3", "-u", "/app/tubo-servidor.py"]
+# Reconstruir toda semana (yt-dlp muda com frequência): docker compose build --pull tubo && docker compose up -d

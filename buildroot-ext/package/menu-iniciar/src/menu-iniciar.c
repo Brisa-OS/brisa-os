@@ -6,6 +6,8 @@
  * Ícone: /usr/share/estacao/icones/<nome-do-desktop>.png (senão padrao.png).
  * 2.0 (08/12): visual da Loja 3.0 — cabeçalho com marca, contagem e atalho para a Loja; coluna lateral com ícones
  * e contadores em pílula; cartões com sombra e estrela discreta.
+ * 2.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md): categorias pelo catálogo comum (a chave X-Categoria
+ * continua em português) e nome do app por Name[<idioma>] do .desktop, se houver.
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -23,6 +25,7 @@
 #include <sys/select.h>
 #include <unistd.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #ifndef RAIZ
 #define RAIZ ""   /* -DRAIZ=... só na pré-visualização no notebook */
@@ -37,8 +40,9 @@
 #define LOJA_BW 112  /* botão "Loja" no cabeçalho */
 /* 0 = Favoritos (★ no cartão ou segurar o dedo; chave "favoritos" do estacao.conf), 1 = Todos */
 /* 29/11: + Emuladores, Desenvolvimento e Segurança (os apps de Segurança caíam em "Outros") */
-static const char *CATS[] = {"Favoritos", "Todos", "Internet", "Escritório", "Multimídia", "Jogos", "Emuladores", "Utilitários",
-                             "Desenvolvimento", "Diagnóstico", "Segurança", "Sistema", "Outros"};
+/* N_: chaves em português (iguais ao X-Categoria das receitas); traduzidas só no desenho, com _() */
+static const char *CATS[] = {N_("Favoritos"), N_("Todos"), N_("Internet"), N_("Escritório"), N_("Multimídia"), N_("Jogos"), N_("Emuladores"), N_("Utilitários"),
+                             N_("Desenvolvimento"), N_("Diagnóstico"), N_("Segurança"), N_("Sistema"), N_("Outros")};
 #define NCATS 13
 static const char *CAT_ICO[] = {"estrela", "grade", "globo", "documento", "play", "controle", "joystick", "chave",
                                 "codigo", "pulso", "escudo", "engrenagem", "pontos"};
@@ -145,17 +149,20 @@ static void le_apps(void) {
         char *ext = strstr(e->d_name, ".desktop"); if (!ext || ext[8]) continue;
         snprintf(p, sizeof p, RAIZ "/usr/share/applications/%s", e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
-        App a = {0}; char xcat[32] = "", fd[160] = ""; int esconder = 0, secao = 0; char *v;
+        App a = {0}; char xcat[32] = "", fd[160] = "", nome_tr[64] = ""; int esconder = 0, secao = 0; char *v;
+        char kn[16] = ""; if (strcmp(idioma_atual(), "pt")) snprintf(kn, sizeof kn, "Name[%s]", idioma_atual());   /* Name[en] */
         while (fgets(l, sizeof l, f)) {
             if (l[0] == '[') { secao = !strncmp(l, "[Desktop Entry]", 15); continue; }
             if (!secao) continue;
             if ((v = chave(l, "Name"))) snprintf(a.nome, sizeof a.nome, "%s", v);
+            else if (kn[0] && (v = chave(l, kn))) snprintf(nome_tr, sizeof nome_tr, "%s", v);
             else if ((v = chave(l, "Exec"))) { snprintf(a.cmd, sizeof a.cmd, "%s", v); char *pc = strchr(a.cmd, '%'); if (pc) *pc = 0; }
             else if ((v = chave(l, "X-Categoria"))) snprintf(xcat, sizeof xcat, "%s", v);
             else if ((v = chave(l, "Categories"))) snprintf(fd, sizeof fd, "%s", v);
             else if ((v = chave(l, "NoDisplay")) && !strcmp(v, "true")) esconder = 1;
         }
         fclose(f);
+        if (nome_tr[0]) snprintf(a.nome, sizeof a.nome, "%s", nome_tr);
         if (esconder || !a.nome[0] || !a.cmd[0]) continue;
         a.cat = categoria(xcat, fd);
         snprintf(a.base, sizeof a.base, "%.*s", (int)(ext - e->d_name), e->d_name);
@@ -186,7 +193,12 @@ static void cel(int k, double *x, double *y) {
     int c = colunas(); double larg = (W - ESQ - 12.0) / c;
     *x = ESQ + 6 + (k % c) * larg + (larg - CEL_W) / 2; *y = TOPO + 12 + (k / c) * CEL_H - rolagem;
 }
+static void recarrega(void);
 static void desenha(int apertado) {
+    if (idioma_confere()) {   /* idioma trocado (aplicar-idioma): nomes dos apps (Name[xx]) e título da janela */
+        recarrega(); apertado = -1;
+        if (d) est_janela_app(d, win, _("Aplicativos"), "menu-iniciar");
+    }
     cairo_push_group(cr); tema_carrega();
     est_fundo(cr, W, H);
     /* grade de apps */
@@ -207,8 +219,8 @@ static void desenha(int apertado) {
         est_cor(cr, T.texto2, 0.18); cairo_arc(cr, cx, cy, 34, 0, 2 * M_PI); cairo_fill(cr);
         est_glifo(cr, cat_sel == 0 ? "estrela" : "grade", cx, cy, 30, T.texto2, 0.9);
         est_cor(cr, T.texto, 1);
-        est_texto(cr, cat_sel == 0 ? "Nenhum favorito ainda." : "Nada nesta categoria.", cx, cy + 62, 14, 1, 1, W - ESQ - 40);
-        if (cat_sel == 0) { est_cor(cr, T.texto2, 1); est_texto(cr, "Em \"Todos\", toque na estrela de um app (ou segure o dedo nele).", cx, cy + 84, 12, 0, 1, W - ESQ - 40); }
+        est_texto(cr, cat_sel == 0 ? _("Nenhum favorito ainda.") : _("Nada nesta categoria."), cx, cy + 62, 14, 1, 1, W - ESQ - 40);
+        if (cat_sel == 0) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Em \"Todos\", toque na estrela de um app (ou segure o dedo nele)."), cx, cy + 84, 12, 0, 1, W - ESQ - 40); }
     }
     /* coluna de categorias */
     hex(T.lateral, 1); cairo_rectangle(cr, 0, TOPO, ESQ, H - TOPO); cairo_fill(cr);
@@ -216,19 +228,19 @@ static void desenha(int apertado) {
     for (int i = 0; i < ncats_vis; i++) {
         int c = cats_vis[i]; double y = TOPO + 8 + i * CAT_H - rol_cat;
         if (y + CAT_H < TOPO || y > H) continue;
-        est_item_lateral(cr, 8, y, ESQ - 16, CAT_H - 6, c == cat_sel, CAT_ICO[c], CAT_COR[c], CATS[c], ncat_apps[c], 0);
+        est_item_lateral(cr, 8, y, ESQ - 16, CAT_H - 6, c == cat_sel, CAT_ICO[c], CAT_COR[c], _(CATS[c]), ncat_apps[c], 0);
     }
     /* cabeçalho: marca, título, contagem e Loja */
     hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
     est_cor(cr, T.destaque, 1); est_ret(cr, 14, 11, 36, 36, 10); cairo_fill(cr);
     est_glifo(cr, "grade", 32, 29, 20, "#ffffff", 1);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, "Aplicativos", 62, 25, 16, 1, 0, W - 62 - LOJA_BW - 30);
-    char sub[96]; snprintf(sub, sizeof sub, "%d apps · segure um app para favoritar", napps);
+    est_cor(cr, T.barra_txt, 1); est_texto(cr, _("Aplicativos"), 62, 25, 16, 1, 0, W - 62 - LOJA_BW - 30);
+    char sub[128]; snprintf(sub, sizeof sub, _("%d apps · segure um app para favoritar"), napps);
     hex("#b9d0e8", 1); est_texto(cr, sub, 62, 45, 12, 0, 0, W - 62 - LOJA_BW - 30);
     double bx = W - LOJA_BW - 12;
     est_cor(cr, "#ffffff", 0.12); est_ret(cr, bx, 9, LOJA_BW, 40, 20); cairo_fill(cr);
     est_glifo(cr, "sacola", bx + 26, 29, 18, "#ffffff", 1);
-    est_cor(cr, "#ffffff", 1); est_texto(cr, "Loja", bx + 44, 34, 14, 1, 0, LOJA_BW - 50);
+    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Loja"), bx + 44, 34, 14, 1, 0, LOJA_BW - 50);
     cairo_pop_group_to_source(cr); cairo_paint(cr);
     cairo_surface_flush(sup); if (d) XFlush(d);
 }
@@ -250,20 +262,20 @@ static void recarrega(void) {
 int main(void) {
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup);
     if (getenv("MENU_PNG")) {   /* pré-visualização sem X: MENU_PNG=saida.png [MENU_CAT=n] */
-        W = 800; H = 414; tema_carrega(); le_apps(); lista_cats();
+        W = 800; H = 414; tema_carrega(); idioma_inicia("menu-iniciar"); le_apps(); lista_cats();
         cat_sel = getenv("MENU_CAT") ? atoi(getenv("MENU_CAT")) : (ncat_apps[0] ? 0 : 1); filtra();
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha(-1);
         cairo_surface_write_to_png(sup, getenv("MENU_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
-    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
+    tema_carrega(); idioma_inicia("menu-iniciar");   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "menu-iniciar")) return 0;   /* já aberto: traz para a frente */
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     tema_carrega(); le_apps(); lista_cats();
     cat_sel = ncat_apps[0] ? 0 : 1;   /* abre em Favoritos; sem favoritos, em Todos */
     filtra();
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, WhitePixel(d, scr));
-    est_janela_app(d, win, "Aplicativos", "menu-iniciar");   /* maximizada abaixo da barra de status */
+    est_janela_app(d, win, _("Aplicativos"), "menu-iniciar");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

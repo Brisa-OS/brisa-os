@@ -1,6 +1,8 @@
 PACOTE="nano"
 NOME="nano"
 DESCRICAO="Editor de texto simples no terminal."
+NOME_en="nano"
+DESCRICAO_en="Simple text editor in the terminal."
 CATEGORIA="Desenvolvimento"
 EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T nano -e nano"
 ICONE="/usr/share/icons/Pop/128x128/apps/text-editor.svg"

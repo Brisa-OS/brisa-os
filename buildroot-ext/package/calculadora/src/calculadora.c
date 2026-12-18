@@ -1,6 +1,7 @@
 /*
  * calculadora 1.0: calculadora touch com botões grandes (substitui o xcalc).
  * Operações + − × ÷, %, ±, vírgula decimal, ⌫ e C. Encadeia: 2 + 3 × 4 = 20 (como as de bolso).
+ * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -9,6 +10,7 @@
 #include <cairo/cairo-xlib.h>
 #include <ctype.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define TOPO 0   /* sem cabeçalho próprio: título e ✕ na barra do Matchbox */
 static Display *d; static Window win; static int W = 800, H = 480, scr;
@@ -19,7 +21,7 @@ static const char *TECLAS[5][4] = {{"C", "±", "%", "÷"}, {"7", "8", "9", "×"}
 
 static double valor(void) { char b[40]; snprintf(b, sizeof b, "%s", visor); for (char *p = b; *p; p++) if (*p == ',') *p = '.'; return atof(b); }
 static void mostra(double v) {
-    if (!isfinite(v)) { snprintf(visor, sizeof visor, "Erro"); erro = 1; return; }
+    if (!isfinite(v)) { snprintf(visor, sizeof visor, _("Erro")); erro = 1; return; }
     snprintf(visor, sizeof visor, "%.10g", v);
     for (char *p = visor; *p; p++) if (*p == '.') *p = ',';
 }
@@ -69,9 +71,10 @@ static void desenha(void) {
 int main(void) {
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, "calculadora")) return 0;   /* já aberto: traz para a frente */
+    tema_carrega(); idioma_inicia("calculadora");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Calculadora", "calculadora");   /* maximizada abaixo da barra de status */
+    est_janela_app(d, win, _("Calculadora"), "calculadora");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

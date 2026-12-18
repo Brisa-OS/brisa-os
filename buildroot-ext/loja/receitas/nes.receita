@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-fceumm painel"
 NOME="NES (Nintendinho)"
 DESCRICAO="Emulador de Nintendo 8 bits (FCEUmm). Coloque as ROMs em Início/ROMs/NES. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+NOME_en="NES"
+DESCRICAO_en="Nintendo 8-bit emulator (FCEUmm). Put the ROMs in Home/ROMs/NES. On-screen virtual gamepad; SELECT opens the menu (save, load, change game)."
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema NES fceumm nes"
 ICONE="nes/icone.png"

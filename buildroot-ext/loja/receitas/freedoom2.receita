@@ -1,6 +1,8 @@
 PACOTE="prboom freedoom"
 NOME="Freedoom: Fase 2"
 DESCRICAO="DOOM II livre e completo: 32 fases."
+NOME_en="Freedoom: Phase 2"
+DESCRICAO_en="Free and complete DOOM II: 32 levels."
 CATEGORIA="Jogos"
 EXEC="jogar freedoom2 /usr/games/prboom -iwad /usr/share/games/doom/freedoom2.wad -width 800 -height 480 -fullscreen"
 ICONE="freedoom2/icone.png"

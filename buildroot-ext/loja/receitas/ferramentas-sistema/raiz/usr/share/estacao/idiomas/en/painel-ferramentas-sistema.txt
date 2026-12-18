@@ -1,0 +1,33 @@
+# receita/ferramentas-sistema/painel-ferramentas-sistema — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Ferramentas do sistema	System tools
+Hardware	Hardware
+Wi-Fi ao vivo	Live Wi-Fi
+Sinal, ruído e velocidade em tempo real (wavemon)	Signal, noise and speed in real time (wavemon)
+Testar toque e botões	Test touch and buttons
+Mostra os eventos do touch e das teclas (evtest; ✕ para sair)	Shows touch and key events (evtest; ✕ to exit)
+Número do dispositivo (0, 1, 2...)	Device number (0, 1, 2...)
+Barramento I2C	I2C bus
+Lista os chips ligados aos barramentos I2C (touch, PMU)	Lists the chips on the I2C buses (touch, PMU)
+Dispositivos USB	USB devices
+Aparelhos ligados na porta USB	Devices plugged into the USB port
+Temperatura e energia	Temperature and power
+Temperatura da CPU e estado da bateria/carregador	CPU temperature and battery/charger status
+Desempenho	Performance
+Uso da CPU (a cada 2 s)	CPU usage (every 2 s)
+Ocupação da CPU, interrupções e trocas de contexto (mpstat)	CPU load, interrupts and context switches (mpstat)
+Disco e cartão SD	Disk and SD card
+Leituras e escritas por segundo no SD (iostat)	Reads and writes per second on the SD (iostat)
+Memória detalhada	Detailed memory
+Tudo do /proc/meminfo (RAM, swap, CMA, cache)	All of /proc/meminfo (RAM, swap, CMA, cache)
+Interrupções	Interrupts
+Contadores de interrupção por dispositivo	Interrupt counters per device
+Processos e logs	Processes and logs
+Arquivos abertos	Open files
+Quais processos estão usando arquivos e a rede (lsof)	Which processes are using files and the network (lsof)
+Log do kernel	Kernel log
+Últimas mensagens do kernel (dmesg)	Latest kernel messages (dmesg)
+Log do X	X log
+Avisos e erros da interface gráfica	Warnings and errors from the graphical interface
+Rastrear um app	Trace an app
+Mostra as chamadas de sistema de um programa (strace)	Shows the system calls of a program (strace)
+Comando (ex.: ls /root)	Command (e.g. ls /root)

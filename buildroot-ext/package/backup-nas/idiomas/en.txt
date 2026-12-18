@@ -1,0 +1,114 @@
+# backup-nas — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+sem cartão SD	no SD card
+configuração salva	settings saved
+o NAS do app Arquivos não está configurado (Arquivos → NAS)	the Files app NAS is not set up (Files → NAS)
+escolha a pasta do NAS	choose the NAS folder
+faltam servidor ou usuário	server or user missing
+falta a pasta (compartilhamento, ex.: Dados/Backups/tablet)	folder missing (share, e.g. Data/Backups/tablet)
+NAS inacessível (rede ou firewall: porta 445 liberada?)	NAS unreachable (network or firewall: is port 445 open?)
+usuário ou senha recusados	user or password rejected
+SFTP precisa do app Ponte (Loja → Internet)	SFTP needs the Bridge app (Store → Internet)
+arquivo da chave não encontrado: {1}	key file not found: {1}
+servidor inacessível (endereço, porta {1} ou firewall)	server unreachable (address, port {1} or firewall)
+acesso recusado (usuário, senha ou chave)	access denied (user, password or key)
+a identidade do servidor mudou (apague a linha dele em {1})	the server identity changed (delete its line in {1})
+destino desconhecido: {1}	unknown destination: {1}
+não consegui criar a pasta {1} no destino	could not create the folder {1} at the destination
+falta o endereço (URL)	address (URL) missing
+o NAS respondeu, mas não deixou gravar	the NAS answered, but did not allow writing
+o NAS aceitou (WebDAV)	the NAS accepted (WebDAV)
+o NAS recusou o usuário ou a senha	the NAS rejected the user or password
+o NAS não respondeu (endereço ou rede)	the NAS did not answer (address or network)
+o NAS respondeu com o código {1}	the NAS answered with code {1}
+conectado, a pasta aceita gravação	connected, the folder accepts writing
+conectado, mas a pasta não aceita gravação (permissão no NAS)	connected, but the folder does not accept writing (NAS permission)
+nada para copiar: escolha ao menos um item	nothing to copy: choose at least one item
+falta configurar o destino	the destination is not set up
+falha ao compactar (cartão cheio?)	compression failed (card full?)
+o NAS recusou o envio	the NAS rejected the upload
+falha ao gravar no destino (espaço ou conexão)	failed to write at the destination (space or connection)
+o arquivo no destino ficou incompleto	the file at the destination is incomplete
+falha ao finalizar no destino	failed to finish at the destination
+backup enviado ({1})	backup sent ({1})
+não consegui listar	could not list
+nome de backup inválido	invalid backup name
+falha ao baixar {1}	failed to download {1}
+{1} não está no destino	{1} is not at the destination
+o backup {1} está corrompido	the backup {1} is corrupted
+falha ao extrair	extraction failed
+restaurado (reinicie o tablet para aplicar tudo)	restored (restart the tablet to apply everything)
+Wi-Fi	Wi-Fi
+Lista de apps	App list
+Documentos	Documents
+Imagens	Pictures
+Música	Music
+Vídeos	Videos
+Jogos e ROMs	Games and ROMs
+Outros pessoais	Other personal
+NAS do Arquivos	Files app NAS
+SMB (Windows)	SMB (Windows)
+SFTP (SSH)	SFTP (SSH)
+WebDAV	WebDAV
+Servidor	Server
+Pasta	Folder
+Usuário	User
+Senha	Password
+Domínio	Domain
+Chave	Key
+Endereço	Address
+Último backup: %s %s  ·  %.1f MB	Last backup: %s %s  ·  %.1f MB
+Nenhum backup neste destino ainda.	No backups at this destination yet.
+Terminou sem resposta.	Finished without an answer.
+Destino salvo: %s	Destination saved: %s
+Preencha: %s.	Fill in: %s.
+NAS do Arquivos  ·  %s	Files app NAS  ·  %s
+NAS do Arquivos  ·  escolha a pasta	Files app NAS  ·  choose the folder
+WebDAV  ·  %s	WebDAV  ·  %s
+Não configurado	Not set up
+Destino	Destination
+Alterar	Change
+O QUE COPIAR (toque para marcar)	WHAT TO COPY (tap to check)
+"Outros pessoais" = o resto da pasta Início (ajustes dos apps, e-mail, arquivos soltos).	"Other personal" = the rest of the Home folder (app settings, e-mail, loose files).
+Senhas de NAS, VPN e Ponte não entram no backup.	NAS, VPN and Bridge passwords are not included in the backup.
+Fazendo o backup…	Backing up…
+Restaurando…	Restoring…
+Fazer backup agora	Back up now
+Restaurar…	Restore…
+ex.: 192.168.0.10 ou servidor:2222	e.g. 192.168.0.10 or server:2222
+ex.: 192.168.0.10 ou \\\\servidor	e.g. 192.168.0.10 or \\\\server
+ex.: Dados/Backups/tablet	e.g. Data/Backups/tablet
+compartilhamento/caminho, ex.: Dados/Backups/tablet	share/path, e.g. Data/Backups/tablet
+ex.: Backups/tablet ou /srv/backups	e.g. Backups/tablet or /srv/backups
+usuário no NAS	user on the NAS
+(guardada; deixe vazio para manter)	(saved; leave empty to keep it)
+senha ou frase da chave	password or key passphrase
+senha	password
+opcional (rede com AD)	optional (network with AD)
+opcional: arquivo da chave (ex.: /mnt/sd/.ssh/id_ed25519)	optional: key file (e.g. /mnt/sd/.ssh/id_ed25519)
+ex.: http://192.168.0.10:8088/backup/tablet	e.g. http://192.168.0.10:8088/backup/tablet
+Próximo	Next
+Testar e salvar	Test and save
+Usa o NAS configurado no app Arquivos. Pastas conectadas: %s	Uses the NAS set up in the Files app. Connected folders: %s
+Usa o NAS configurado no app Arquivos (Arquivos → NAS). Nenhuma pasta conectada agora.	Uses the NAS set up in the Files app (Files → NAS). No folder connected now.
+Testando a conexão…	Testing the connection…
+Restaurar um backup	Restore a backup
+Mais novo primeiro. Tocar escolhe; você confirma antes.	Newest first. Tap to choose; you confirm before.
+Procurando backups no destino…	Looking for backups at the destination…
+mais recente	newest
+Restaurar o backup de %s?	Restore the backup from %s?
+Os arquivos e ajustes do backup substituem os atuais.	The files and settings in the backup replace the current ones.
+Apps da lista que faltarem são reinstalados pela Loja.	Missing apps from the list are reinstalled from the Store.
+Restaurar	Restore
+Backup no NAS	NAS Backup
+Marque ao menos um item em "O que copiar".	Check at least one item in "What to copy".
+Compactando e enviando...	Compressing and uploading...
+Primeiro, toque em "Alterar" e escolha onde guardar os backups.	First, tap "Change" and choose where to keep the backups.
+a pasta “{1}” do NAS não conectou (confira no app Arquivos)	the NAS folder “{1}” did not connect (check in the Files app)
+o compartilhamento “{1}” não existe	the share “{1}” does not exist
+Compactando...	Compressing...
+Enviando ({1})...	Uploading ({1})...
+Conectando...	Connecting...
+Baixando...	Downloading...
+Restaurando arquivos...	Restoring files...
+Reinstalando {1}...	Reinstalling {1}...
+(falhou: {1})	(failed: {1})

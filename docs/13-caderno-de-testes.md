@@ -65,12 +65,12 @@ na 1ª abertura de cada app.
 ### Terminal e utilitários [loja]
 | # | Teste | Esperado | Resultado |
 |---|---|---|---|
-| H2 | ncdu | Mostra o que ocupa espaço em Dados | |
-| H3 | nano / Vim | Editam com o teclado virtual | |
-| H4 | tmux | Abre a sessão "principal"; fechar e reabrir volta à mesma sessão | |
-| H5 | Git | Terminal com `git --version` | |
-| H6 | Irssi / Mutt | Abrem (configure se quiser usar) | |
-| H7 | Sylpheed | Abre o cliente de e-mail gráfico | |
+| H2 | ncdu | Mostra o que ocupa espaço em Dados | ✅ 15/12 |
+| H3 | nano / Vim | Editam com o teclado virtual | ✅ 15/12 |
+| H4 | tmux | Abre a sessão "principal"; fechar e reabrir volta à mesma sessão | ✅ 15/12 |
+| H5 | Git | Terminal com `git --version` | ✅ 15/12 |
+| H6 | Irssi / Mutt | Abrem (configure se quiser usar) | ✅ 15/12 |
+| H7 | Sylpheed | Abre o cliente de e-mail gráfico | ✅ 15/12 |
 
 ## Pendências conhecidas (não precisa testar)
 - Pendrive: falta o cabo OTG.
@@ -100,18 +100,18 @@ na 1ª abertura de cada app.
 | C1 | Controle virtual (app): tela de configuração, prévia, Testar | |
 | C2 | Joystick num jogo (ex.: DOOM): diagonais, dedo escorregando, resposta | |
 | C3 | 6 botões (L/R), tamanho 130%, trocar uma tecla e jogar | |
-| A1 | Arquivos 2.0: lugares na lateral, voltar, nova pasta, copiar/colar, menu ⋮, NAS | |
-| B1 | Sobre/Configurações mostram "Brisa 0.8 beta" | |
+| A1 | Arquivos 2.0: lugares na lateral, voltar, nova pasta, copiar/colar, menu ⋮, NAS | ✅ 15/12 |
+| B1 | Sobre/Configurações mostram "Brisa 0.8 beta" | ✅ 15/12 |
 
 ### Brisa Wi-Fi (build seguinte ao 2114)
 
 | # | Teste | Resultado |
 |---|---|---|
-| W1 | Painel rápido: tocar na peça Wi-Fi desliga; tocar de novo liga e reconecta sozinho | |
-| W2 | Painel rápido: segurar a peça Wi-Fi abre Configurações → Wi-Fi | |
-| W3 | Configurações → Wi-Fi: Potência "Máxima" → sinal melhor que antes (antes: 10 dBm fixos) | |
-| W4 | Trocar a potência (ex.: 11 dBm) e conferir em DETALHES → Potência atual (até 1 min) | |
-| W5 | Desligar o Wi-Fi, reiniciar o tablet: continua desligado; ligar de novo funciona | |
+| W1 | Painel rápido: tocar na peça Wi-Fi desliga; tocar de novo liga e reconecta sozinho | ✅ 15/12 |
+| W2 | Painel rápido: segurar a peça Wi-Fi abre Configurações → Wi-Fi | ✅ 15/12 |
+| W3 | Configurações → Wi-Fi: o ajuste de potência sumiu; DETALHES mostra "Potência: fixa" (15/12: o módulo não permite ajuste) | ✅ 15/12 |
+| W4 | Economia ligada → apagar a tela, esperar ~3 min, acender: o Wi-Fi volta em 5–15 s (com rádio tocando não pode cair). Depois desligar a economia | ✅ 15/12 |
+| W5 | Desligar o Wi-Fi, reiniciar o tablet: continua desligado; ligar de novo funciona | ✅ 15/12 |
 
 | J6 | XMoto (SDL2 com OpenGL, build 1841+) | ✅ (09/12) |
 | J7 | Extreme Tux Racer 0.6.0 (troca da 0.8.4, que travava) | ✅ (09/12) |
@@ -130,3 +130,91 @@ na 1ª abertura de cada app.
 | L8 | Extreme Tux Racer (rev 5) | abre e corre uma pista | ✅ 15/12 (concluído pelo Alan) |
 | N1 | NAS SMB com domínio | Arquivos → NAS → SMB; conecta como antes | ✅ 15/12 (concluído pelo Alan) |
 | N2 | NAS SFTP | Arquivos → NAS → SFTP (precisa do Ponte); senha ou chave | ✅ 15/12 (concluído pelo Alan) |
+
+## Rodada de 15/12 (build 20261215-1840 e seguinte)
+| # | Teste | Resultado |
+|---|---|---|
+| M1 | Brisa Masmorra (Loja → Jogos): tela cheia; tocar numa casa anda; tocar no monstro ataca; Mochila; segurar Esperar; sair pelo ✕ e voltar continua | ✅ 15/12 |
+| M2 | Masmorra v2: experiência e níveis, vender itens e comprar na loja | ✅ 15/12 |
+| J1 | Tyrian em tela cheia, centralizado | ✅ 15/12 |
+| J2 | X-Moto não cai mais (✕ com caixa de mensagem); controle ruim de manejar, aceito | ✅ 15/12 |
+| J3 | Controle virtual: Saída → Gamepad | ✅ 15/12 |
+| V1 | Vídeos 3.0 pelo VPU sem riscos verdes (imagem OK; som: ver V2) | ✅ 15/12 |
+| V2 | Vídeos com som (180p/360p/480p/720p) fluidos a 24 q/s pelo VPU | ✅ 16/12 |
+| V3 | Vídeos: Tela cheia e tocar no vídeo esconde a barra | ✅ 16/12 |
+| A2 | Arquivos 2.2: arrastar a lista não abre pasta; rolagem acompanha o dedo | ✅ 16/12 (resolvido na 2.3, AR1–AR6) |
+| I1 | Configurações → Tela → Idioma: English muda na hora Configurações, lançador (datas, painel rápido) e menu; voltar para Português | ✅ 15/12 |
+| I2 | Trocar tema e idioma em seguida: os dois valem; reiniciar: o idioma fica | ✅ 15/12 |
+| I3 | Sobre em português mostra vírgula (37,0 °C); acentos certos no terminal/htop | ✅ 15/12 |
+| I4 | Idiomas fase 2: apps (Loja, Arquivos, Calendário, Relógio, Backup, VPN, Ponte…) e nomes no menu em inglês; volta ao português | ✅ 15/12 |
+
+## Rodada 16/12 — build 20261216-1036 (Arquivos 2.3, Vídeos 3.0-12, Câmera 1.0)
+
+| # | Teste | Resultado |
+|---|---|---|
+| AR1 | Arquivos: arrastar a lista rápido (Início e Sistema → /usr/bin): rola junto com o dedo e **não abre nada** | ✅ 16/12 |
+| AR2 | Dois toques: 1º toque marca (borda azul + "toque de novo para abrir"), 2º toque no mesmo item abre; trocar de pasta desmarca | ✅ 16/12 |
+| AR3 | Botão "Nome ▲": ordenar por Nome, Data, Tamanho, Tipo; tocar de novo no critério inverte ▲/▼ | ✅ 16/12 |
+| AR4 | ⚙ Opções: desligar "Dois toques" (volta a abrir com 1 toque); Pastas primeiro; Mostrar ocultos; Tamanho e data | ✅ 16/12 |
+| AR5 | Opções: itens Grande; Pasta ao abrir = Última (fechar e abrir o Arquivos volta na mesma pasta) | ✅ 16/12 |
+| AR6 | Excluir com "Confirmar antes de excluir" ligado e desligado; segurar o dedo/⋮ ainda abre as ações; NAS e "Abrir com" | ✅ 16/12 |
+| VI1 | Vídeos: Tela cheia esconde a barra; tocar no vídeo mostra/esconde a barra | ✅ 16/12 |
+| VI2 | Vídeos: deixar um vídeo longo (Big Buck Bunny 360p) tocando > 1 min sem tocar na tela: **a tela não apaga**; pausar: volta a apagar após o tempo normal | ✅ 16/12 |
+| CA1 | Câmera (Loja → Multimídia): abre, mostra "Nenhuma câmera encontrada" sem travar; ⚙ Opções abre e fecha (o sensor ainda não foi ligado no kernel) | ✅ 16/12 |
+
+## Menu do Power (16/12, build 20261216-1307: painel flutuante v2)
+
+| # | Teste | Resultado |
+|---|---|---|
+| PW1 | Toque curto no Power: apaga a tela (ao soltar); toque curto de novo: acende | ✅ 16/12 |
+| PW2 | Segurar o Power ~2 s com a tela acesa: painel flutuante sobre a tela escurecida; **Cancelar** ou tocar fora fecha; sem tocar, fecha sozinho em 15 s | ✅ 16/12 |
+| PW3 | Segurar o Power com a tela **apagada**: a tela acende e o menu abre | ✅ 16/12 |
+| PW4 | **Reiniciar** pelo menu: reinicia e volta normal | ✅ 16/12 |
+| PW5 | **Desligar** pelo menu: desliga; com o carregador, mostra a tela de carga | ✅ 16/12 |
+
+## Tela Remota (16/12, build 20261216-1525, servidor SERVIDOR-CASA)
+
+| # | Teste | Resultado |
+|---|---|---|
+| TR1 | Loja → Internet → **Tela Remota** abre e mostra a página do servidor (Wikipedia) em segundos | ✅ 16/12 (alfa 0.1: "incrível"; problemas em projetos/brisa-tela/docs/roteiro.md) |
+| TR2 | Tocar num link abre a página; arrastar o dedo rola; segurar = botão direito | |
+| TR3 | Barra: ◀ voltar, ▶ avançar, ⟳ recarregar; tocar no título → digitar endereço com o teclado e abrir | |
+| TR4 | Digitar num campo da página (busca do DuckDuckGo) com o teclado ⌨ | |
+| TR5 | Som: abrir um vídeo (YouTube/outro) e ouvir; a imagem acompanha | |
+| TR6 | ✕ fecha; abrir de novo reconecta sozinho | |
+
+### Tela Remota 0.2 (16/12, app 0.2-2, servidor imagem 0.3)
+
+| # | Teste | Resultado |
+|---|---|---|
+| TR7 | Rolar arrastando o dedo (devagar e rápido): rola sem clicar em links; ao soltar rápido, continua rolando e desacelera; tocar para a rolagem | ✅ 17/12 ("um pouco melhor") |
+| TR8 | Tocar em links/botões: abre só o tocado | ✅ 17/12 |
+| TR9 | Imagem nítida, sem zoom e sem faixas pretas; botões **−/+** mudam o tamanho do conteúdo (e o site lembra) | ✅ 17/12 |
+| TR10 | Tela cheia (⤢) e voltar: a página se ajusta ao novo tamanho em ~1 s | ✅ 17/12 |
+| TR11 | Vídeo (YouTube) por 5 min: sem "erro, reabra o vídeo" e sem quedas | ❌ 17/12: toca e para (tablet atrasava a decodificação: 149 descartes) → VPU na 0.3 |
+| TR12 | Página com japonês/chinês (ex.: wikipedia.org) sem quadradinhos | ✅ 17/12 |
+
+### Tela Remota 0.4 + Wi-Fi 40 MHz (17/12, build 20261217-1059, app 0.4-4)
+
+| # | Teste | Resultado |
+|---|---|---|
+| TR13 | Vídeo no YouTube por 5 min (VPU): a imagem não para; a barra mostra "VPU" e "· vídeo" | |
+| TR14 | Tocar num campo da página (busca do YouTube/Google): o teclado sobe sozinho; tocar fora: desce | |
+| TR15 | Ao parar o vídeo, em ~4 s some o "· vídeo" (volta ao modo leitura) | |
+| WF1 | Wi-Fi colado no roteador: medir de novo (40 MHz) | |
+| TR16 | Tocar num campo da página (busca, e-mail, senha): a barra vira um **campo do tablet**; digitar rápido não perde letras; **Enviar** coloca o texto no campo; **Enter** do teclado coloca e confirma | |
+| TR17 | Senha: aparece em bolinhas, o 👁 mostra/esconde; login na conta Google pela Tela Remota | |
+| YT1 | Brisa YT: buscar (ex.: "receita de bolo"): 10 resultados com miniatura em poucos segundos; **Próxima ▶** traz mais 10, **◀ Anterior** volta | |
+| YT2 | Tocar num vídeo: abre o Vídeos e toca com som (360p); tocar na barra de progresso pula; ✕ volta à lista | ✅ (Alan, 17/12: 21 min sem travar) |
+| YT3 | "Canal ›" abre os vídeos do canal; ☆ Favoritar; o canal aparece na tela inicial (★) e pode ser removido | |
+| YT4 | Qualidade: tocar em "360p" troca 180/240/360/480/720; testar 180p e 480p | |
+| YT5 | Vídeo ao vivo (ex.: telejornal "AO VIVO") toca | |
+| YT6 | Brisa YT 0.2 — dois toques: o 1º toque num vídeo/canal só marca (moldura azul), o 2º abre; rolar nunca abre | |
+| YT7 | Busca → abas **Vídeos / Canais**; em Canais: foto, inscritos, ☆; tocar no canal (ex.: Nofaxu) mostra os vídeos dele | |
+| YT8 | ⚙ Configurações: qualidade, ordem (Recentes, Mais vistos, Curtidos), Mostrar Shorts, Decodificar na CPU | |
+| YT9 | Histórico: assistir um pedaço, voltar: barra vermelha na miniatura, "continuar"; ⏱ lista os assistidos; abrir de novo continua de onde parou | |
+| YT10 | Conta: ⚙ → Entrar… → Abrir o login → logar na Tela Remota → fechar; em até 1 min ⚙ mostra "conectada" | |
+| TR16b | Tela Remota: páginas sem anúncios nem avisos de cookies (uBlock com 32 listas) | |
+| TR17 | Tela Remota 0.5: ⚙ abre as Configurações; com "Abrir o teclado sozinho" desligado (padrão) o teclado só abre no ⌨; o ⌨ num campo da página abre o campo local | |
+| VN1 | Brisa VNC Servidor: Ligar mostra IP:5900 e uma senha; do notebook (Remmina/vncviewer) ver e controlar o tablet; Desligar | |
+| VN2 | Brisa VNC (cliente): conectar no notebook ou outra máquina; tocar = clique, segurar = botão direito, ▲▼ rola, ⌨ digita, Ajustar/1:1 | |

@@ -1,0 +1,33 @@
+# calendario — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Janeiro	January
+Fevereiro	February
+Março	March
+Abril	April
+Maio	May
+Junho	June
+Julho	July
+Agosto	August
+Setembro	September
+Outubro	October
+Novembro	November
+Dezembro	December
+Alarme	Alarm
+%s de %d	%s %d
+hoje: %1$s, %2$d de %3$s	today: %1$s, %3$s %2$d
+Hoje	Today
+(mais compromissos...)	(more appointments...)
+dia todo	all day
+Nenhum compromisso.	No appointments.
++ Novo compromisso	+ New appointment
+Dia todo	All day
+Novo compromisso · %1$s, %2$d de %3$s	New appointment · %1$s, %3$s %2$d
+Hora	Time
+O quê	What
+▏ex.: dentista, reunião, aniversário	▏e.g. dentist, meeting, birthday
+Teclado	Keyboard
+Calendário	Calendar
+Limite de %d compromissos.	Limit of %d appointments.
+Compromisso salvo.	Appointment saved.
+Não consegui gravar o compromisso.	Could not save the appointment.
+Compromisso removido.	Appointment removed.
+Não consegui gravar.	Could not save.

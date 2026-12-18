@@ -1,5 +1,8 @@
 /*
- * sobre 1.0: "Sobre o tablet" — informações do hardware ao vivo (estilo CPU-Z), para toque.
+ * sobre 1.1: "Sobre o tablet" — informações do hardware ao vivo (estilo CPU-Z), para toque.
+ * 1.2 (15/12): números decimais com vírgula no português (idioma_dec, decisão D5).
+ * 1.1 (15/12): textos traduzíveis (idioma.h, catálogo em ../idiomas/); prévia sem X: SOBRE_PNG=saida.png
+ *      [ESTACAO_IDIOMA=en ESTACAO_IDIOMAS=../idiomas-teste].
  * Seis cartões, atualizados a cada segundo: Processador, Memória, Bateria, Wi-Fi, Gráficos/Tela,
  * Sistema/Armazenamento. Tudo lido de /proc e /sys (procura bateria, temperatura e GPU pelo tipo,
  * sem caminhos fixos). Leve: só lê arquivos pequenos; nada roda em segundo plano.
@@ -20,6 +23,7 @@
 #include <sys/utsname.h>
 #include <sys/select.h>
 #include "estacao.h"
+#include "idioma.h"
 
 static Display *d; static Window win; static int W = 800, H = 451, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
@@ -40,7 +44,7 @@ static long meminfo(const char *k) {
 /* ---- coleta ---- */
 typedef struct { char rot[8][24], val[8][96]; int n; double barra; const char *cor_barra; } Cartao;
 static Cartao C[6];
-static void lin(Cartao *c, const char *r, const char *fmt, ...) {
+static __attribute__((format(printf, 3, 4))) void lin(Cartao *c, const char *r, const char *fmt, ...) {
     if (c->n >= 8) return;
     snprintf(c->rot[c->n], sizeof c->rot[0], "%s", r);
     va_list a; va_start(a, fmt); vsnprintf(c->val[c->n], sizeof c->val[0], fmt, a); va_end(a); c->n++;
@@ -84,23 +88,23 @@ static void coleta(void) {
     char modelo[96] = "ARM Cortex-A8";
     FILE *f = fopen("/proc/cpuinfo", "r"); char l[200];
     if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "Hardware", 8)) { char *v = strchr(l, ':'); if (v) { v += 2; v[strcspn(v, "\n")] = 0; snprintf(modelo, sizeof modelo, "Cortex-A8 · %s", v); } } fclose(f); }
-    lin(c, "Modelo", "Allwinner A13 (%s)", modelo);
+    lin(c, _("Modelo"), "Allwinner A13 (%s)", modelo);
     long cur = le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", 0), mn = le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_min_freq", 0),
          mx = le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", 0);
     le("/sys/devices/system/cpu/cpu0/cpufreq/scaling_governor", b, sizeof b);
-    if (cur) lin(c, "Frequência", "%ld MHz  (%ld–%ld, %s)", cur / 1000, mn / 1000, mx / 1000, b);
-    lin(c, "Uso", "%.0f %%", cg * 100); c->barra = cg; c->cor_barra = cg > 0.85 ? T.perigo : T.destaque;
+    if (cur) lin(c, _("Frequência"), "%ld MHz  (%ld–%ld, %s)", cur / 1000, mn / 1000, mx / 1000, b);
+    lin(c, _("Uso"), "%.0f %%", cg * 100); c->barra = cg; c->cor_barra = cg > 0.85 ? T.perigo : T.destaque;
     char fonte[64] = ""; double t = temperatura(fonte, sizeof fonte);
-    if (t > -999) lin(c, "Temperatura", "%.1f °C  (%s)", t, fonte);
+    if (t > -999) lin(c, _("Temperatura"), "%s °C  (%s)", idioma_dec(t, 1), fonte);
     double la[3] = {0}; f = fopen("/proc/loadavg", "r"); if (f) { if (fscanf(f, "%lf %lf %lf", &la[0], &la[1], &la[2]) != 3) la[0] = 0; fclose(f); }
-    lin(c, "Carga média", "%.2f  %.2f  %.2f", la[0], la[1], la[2]);
+    lin(c, _("Carga média"), "%s  %s  %s", idioma_dec(la[0], 2), idioma_dec(la[1], 2), idioma_dec(la[2], 2));
     /* Memória */
     c = &C[1];
     long mt = meminfo("MemTotal"), ma = meminfo("MemAvailable"), st = meminfo("SwapTotal"), sf = meminfo("SwapFree"), ct = meminfo("CmaTotal"), cf = meminfo("CmaFree");
-    if (mt > 0) { lin(c, "RAM", "%ld MB usados de %ld MB", (mt - ma) / 1024, mt / 1024); c->barra = (double)(mt - ma) / mt; c->cor_barra = c->barra > 0.85 ? T.perigo : T.destaque; }
-    lin(c, "Livre", "%ld MB", ma / 1024);
-    if (st > 0) lin(c, "Swap (SD)", "%ld MB usados de %ld MB", (st - sf) / 1024, st / 1024); else lin(c, "Swap", "desligado");
-    if (ct > 0) lin(c, "CMA (vídeo)", "%ld MB livres de %ld MB", cf / 1024, ct / 1024);
+    if (mt > 0) { lin(c, "RAM", _("%ld MB usados de %ld MB"), (mt - ma) / 1024, mt / 1024); c->barra = (double)(mt - ma) / mt; c->cor_barra = c->barra > 0.85 ? T.perigo : T.destaque; }
+    lin(c, _("Livre"), "%ld MB", ma / 1024);
+    if (st > 0) lin(c, _("Swap (SD)"), _("%ld MB usados de %ld MB"), (st - sf) / 1024, st / 1024); else lin(c, "Swap", "%s", _("desligado"));
+    if (ct > 0) lin(c, _("CMA (vídeo)"), _("%ld MB livres de %ld MB"), cf / 1024, ct / 1024);
     lin(c, "DRAM", "DDR3 384 MHz (512 MB)");
     /* Bateria / energia */
     c = &C[2]; DIR *dd = opendir("/sys/class/power_supply"); int achou = 0; char rede[80] = "";
@@ -109,24 +113,24 @@ static void coleta(void) {
         while ((e = readdir(dd))) if (e->d_name[0] != '.') {
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/type", e->d_name); le(p, b, sizeof b);
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/online", e->d_name);
-            if ((!strcmp(b, "Mains") || !strcmp(b, "USB")) && le_num(p, 0) == 1) snprintf(rede, sizeof rede, "%s", !strcmp(b, "USB") ? "USB" : "carregador");
+            if ((!strcmp(b, "Mains") || !strcmp(b, "USB")) && le_num(p, 0) == 1) snprintf(rede, sizeof rede, "%s", !strcmp(b, "USB") ? "USB" : _("carregador"));
             if (strcmp(b, "Battery") || achou) continue;
             achou = 1;
-            snprintf(p, sizeof p, "/sys/class/power_supply/%s/capacity", e->d_name); long cap = le_num(p, -1);
+            snprintf(p, sizeof p, "/sys/class/power_supply/%s/capacity", e->d_name); long cap = le_num(p, -1); if (cap >= 0) cap = est_bateria_real((int)cap);   /* % real (15/12) */
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/status", e->d_name); char stt[40]; le(p, stt, sizeof stt);
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/voltage_now", e->d_name); long v = le_num(p, -1);
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/current_now", e->d_name); long a = le_num(p, -1);
             snprintf(p, sizeof p, "/sys/class/power_supply/%s/health", e->d_name); char hl[40]; le(p, hl, sizeof hl);
-            const char *pt = !strcmp(stt, "Charging") ? "carregando" : !strcmp(stt, "Discharging") ? "descarregando" : !strcmp(stt, "Full") ? "cheia" : stt;
-            if (cap >= 0) { lin(c, "Carga", "%ld %%  (%s)", cap, pt); c->barra = cap / 100.0; c->cor_barra = cap < 20 ? T.perigo : T.ok; }
-            if (v > 0) lin(c, "Tensão", "%.2f V", v / 1e6);
-            if (a >= 0) lin(c, "Corrente", "%ld mA", a / 1000);
-            if (hl[0]) lin(c, "Saúde", "%s", !strcmp(hl, "Good") ? "boa" : hl);
+            const char *pt = !strcmp(stt, "Charging") ? _("carregando") : !strcmp(stt, "Discharging") ? _("descarregando") : !strcmp(stt, "Full") ? _("cheia") : stt;
+            if (cap >= 0) { lin(c, _("Carga"), "%ld %%  (%s)", cap, pt); c->barra = cap / 100.0; c->cor_barra = cap < 20 ? T.perigo : T.ok; }
+            if (v > 0) lin(c, _("Tensão"), "%s V", idioma_dec(v / 1e6, 2));
+            if (a >= 0) lin(c, _("Corrente"), "%ld mA", a / 1000);
+            if (hl[0]) lin(c, _("Saúde"), "%s", !strcmp(hl, "Good") ? _("boa") : hl);
         }
         closedir(dd);
     }
-    if (!achou) lin(c, "Bateria", "não encontrada");
-    lin(c, "Alimentação", "%s", rede[0] ? rede : "bateria");
+    if (!achou) lin(c, _("Bateria"), "%s", _("não encontrada"));
+    lin(c, _("Alimentação"), "%s", rede[0] ? rede : _("bateria"));
     /* Wi-Fi */
     c = &C[3]; char ssid[64] = "", mac[32] = "", ip[40] = "";
     le("/sys/class/net/wlan0/address", mac, sizeof mac);
@@ -136,46 +140,47 @@ static void coleta(void) {
     est_wifi("ssid", ssid, sizeof ssid); est_wifi("ip", ip, sizeof ip);
     if (est_wifi("sinal", wt, sizeof wt)) { nivel = atoi(wt); qual = (nivel + 90) / 60.0; if (qual < 0) qual = 0; }
     if (est_wifi("vel", wt, sizeof wt)) vel = atoi(wt);
-    if (!est_wifi_livre()) snprintf(ssid, sizeof ssid, "reiniciando o módulo...");
-    lin(c, "Rede", "%s", ssid[0] ? ssid : "desconectado");
-    if (qual >= 0 && nivel) { lin(c, "Sinal", vel ? "%d dBm  ·  %d Mbit/s" : "%d dBm", nivel, vel); c->barra = qual > 1 ? 1 : qual; c->cor_barra = qual < 0.35 ? T.perigo : T.ok; }
+    if (!est_wifi_livre()) snprintf(ssid, sizeof ssid, "%s", _("reiniciando o módulo..."));
+    lin(c, _("Rede"), "%s", ssid[0] ? ssid : _("desconectado"));
+    if (qual >= 0 && nivel) { lin(c, _("Sinal"), vel ? "%d dBm  ·  %d Mbit/s" : "%d dBm", nivel, vel); c->barra = qual > 1 ? 1 : qual; c->cor_barra = qual < 0.35 ? T.perigo : T.ok; }
     lin(c, "IP", "%s", ip[0] ? ip : "—");
     lin(c, "MAC", "%s", mac);
-    lin(c, "Potência", "%s", "10 dBm (economia)");
+    lin(c, _("Potência"), "%s", _("10 dBm (economia)"));
     /* Gráficos / tela */
     c = &C[4];
-    lin(c, "GPU", "Mali-400 MP1 (%s)", access("/sys/module/lima", F_OK) == 0 ? "lima, ativa" : "sem driver");
+    lin(c, "GPU", "Mali-400 MP1 (%s)", access("/sys/module/lima", F_OK) == 0 ? _("lima, ativa") : _("sem driver"));
     if ((dd = opendir("/sys/class/devfreq"))) {
         struct dirent *e;
-        while ((e = readdir(dd))) if (e->d_name[0] != '.') { snprintf(p, sizeof p, "/sys/class/devfreq/%s/cur_freq", e->d_name); long fq = le_num(p, 0); if (fq) { lin(c, "Freq. GPU", "%ld MHz", fq / 1000000); break; } }
+        while ((e = readdir(dd))) if (e->d_name[0] != '.') { snprintf(p, sizeof p, "/sys/class/devfreq/%s/cur_freq", e->d_name); long fq = le_num(p, 0); if (fq) { lin(c, _("Freq. GPU"), "%ld MHz", fq / 1000000); break; } }
         closedir(dd);
     }
-    lin(c, "VPU", "%s", access("/dev/video0", F_OK) == 0 ? "cedrus (H.264, VP8, MPEG-2)" : "ausente");
-    lin(c, "Tela", "%d×%d, %d bits, toque GSL1680", DisplayWidth(d, scr), DisplayHeight(d, scr), DefaultDepth(d, scr));
+    lin(c, "VPU", "%s", access("/dev/video0", F_OK) == 0 ? "cedrus (H.264, VP8, MPEG-2)" : _("ausente"));
+    if (d) lin(c, _("Tela"), _("%d×%d, %d bits, toque GSL1680"), DisplayWidth(d, scr), DisplayHeight(d, scr), DefaultDepth(d, scr));
+    else lin(c, _("Tela"), _("%d×%d, %d bits, toque GSL1680"), W, H, 16);   /* prévia PNG */
     long br = le_num("/sys/class/backlight/backlight/brightness", -1), bm = le_num("/sys/class/backlight/backlight/max_brightness", -1);
-    if (br >= 0 && bm > 0) lin(c, "Brilho", "%ld de %ld", br, bm);
+    if (br >= 0 && bm > 0) lin(c, _("Brilho"), _("%ld de %ld"), br, bm);
     /* Sistema / armazenamento */
     c = &C[5]; struct utsname u; uname(&u);
     lin(c, "Kernel", "Linux %s", u.release);
     double up = 0; f = fopen("/proc/uptime", "r"); if (f) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
-    lin(c, "Ligado há", "%dh %02dmin", (int)up / 3600, ((int)up % 3600) / 60);
+    lin(c, _("Ligado há"), "%dh %02dmin", (int)up / 3600, ((int)up % 3600) / 60);
     struct statvfs sv;
     if (!statvfs("/mnt/sd", &sv) && sv.f_blocks) {
         double tot = (double)sv.f_blocks * sv.f_frsize / 1e9, liv = (double)sv.f_bavail * sv.f_frsize / 1e9;
-        lin(c, "Cartão SD", "%.1f GB livres de %.1f GB", liv, tot); c->barra = 1 - liv / tot; c->cor_barra = c->barra > 0.9 ? T.perigo : T.destaque;
-    } else lin(c, "Cartão SD", "não montado");
-    if (!statvfs("/", &sv) && sv.f_blocks) lin(c, "Sistema", "%.0f MB em RAM (initramfs)", (double)(sv.f_blocks - sv.f_bfree) * sv.f_frsize / 1e6);
-    if (le("/etc/estacao-versao", b, sizeof b)) lin(c, "Versão", "%s", b);
+        lin(c, _("Cartão SD"), _("%s GB livres de %s GB"), idioma_dec(liv, 1), idioma_dec(tot, 1)); c->barra = 1 - liv / tot; c->cor_barra = c->barra > 0.9 ? T.perigo : T.destaque;
+    } else lin(c, _("Cartão SD"), "%s", _("não montado"));
+    if (!statvfs("/", &sv) && sv.f_blocks) lin(c, _("Sistema"), _("%.0f MB em RAM (initramfs)"), (double)(sv.f_blocks - sv.f_bfree) * sv.f_frsize / 1e6);
+    if (le("/etc/estacao-versao", b, sizeof b)) lin(c, _("Versão"), "%s", b);
 }
 /* ---- desenho ---- */
-static const char *TIT[6] = {"Processador", "Memória", "Bateria", "Wi-Fi", "Gráficos e tela", "Sistema"};
+static const char *TIT[6] = {N_("Processador"), N_("Memória"), N_("Bateria"), "Wi-Fi", N_("Gráficos e tela"), N_("Sistema")};
 static void desenha(void) {
     cairo_push_group(cr); tema_carrega(); est_fundo(cr, W, H);
     double m = 8, cw = (W - 3 * m) / 2, ch = (H - 4 * m) / 3;
     for (int i = 0; i < 6; i++) {
         double x = m + (i % 2) * (cw + m), y = m + (i / 2) * (ch + m); Cartao *c = &C[i];
         est_cartao(cr, x, y, cw, ch, 0);
-        est_cor(cr, T.destaque, 1); est_texto(cr, TIT[i], x + 12, y + 21, 14, 1, 0, cw * 0.5);
+        est_cor(cr, T.destaque, 1); est_texto(cr, _(TIT[i]), x + 12, y + 21, 14, 1, 0, cw * 0.5);
         if (c->cor_barra) {   /* barra de uso ao lado do título */
             double bx = x + cw * 0.52, bw = cw * 0.48 - 12;
             est_cor(cr, T.texto2, 0.2); est_ret(cr, bx, y + 11, bw, 9, 4.5); cairo_fill(cr);
@@ -187,23 +192,33 @@ static void desenha(void) {
             est_cor(cr, T.texto, 1); est_texto(cr, c->val[k], x + 108, ly + k * lh, 12, 1, 0, cw - 118);
         }
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 int main(void) {
+    if (getenv("SOBRE_PNG")) {   /* prévia sem X (notebook): os dados vêm do /proc da máquina que roda */
+        tema_carrega(); idioma_inicia("sobre");
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        carga_cpu(); usleep(200000); coleta(); desenha(); cairo_surface_write_to_png(sup, getenv("SOBRE_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega(); idioma_inicia("sobre");
     if (est_ja_aberto(d, "sobre")) return 0;
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Sobre o tablet", "sobre");
+    est_janela_app(d, win, _("Sobre o tablet"), "sobre");
     XSelectInput(d, win, ExposureMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
-    carga_cpu(); tema_carrega(); coleta();
+    carga_cpu(); coleta();
     XEvent e;
     for (;;) {
         while (!XPending(d)) {
             fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); struct timeval tv = {1, 0};
-            if (select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv) == 0) { tema_carrega(); coleta(); desenha(); }
+            if (select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv) == 0) {
+                tema_carrega();
+                if (idioma_confere()) est_janela_app(d, win, _("Sobre o tablet"), "sobre");   /* trocou o idioma: título novo */
+                coleta(); desenha();
+            }
         }
         XNextEvent(d, &e);
         if (est_pediu_fechar(&e)) break;

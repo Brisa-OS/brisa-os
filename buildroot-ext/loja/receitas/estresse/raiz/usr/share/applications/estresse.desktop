@@ -1,5 +1,6 @@
 [Desktop Entry]
 X-Categoria=Diagnóstico
 Name=Estresse
+Name[en]=Stress test
 Exec=estresse
 Type=Application

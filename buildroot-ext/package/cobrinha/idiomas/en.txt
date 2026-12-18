@@ -1,0 +1,20 @@
+# cobrinha — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+PONTOS	SCORE
+RECORDE	BEST
+Pausar	Pause
+Continuar	Resume
+Jogar de novo	Play again
+Começar	Start
+Toque em Começar	Tap Start
+Pausa	Paused
+Fim de jogo	Game over
+setas ou deslize o dedo no campo	arrows or swipe on the field
+toque em Continuar	tap Resume
+toque em Jogar de novo	tap Play again
+Ajustes do direcional	D-pad settings
+Lado	Side
+Esquerda	Left
+Direita	Right
+Tamanho	Size
+Espaçamento	Spacing
+Cobrinha	Snake

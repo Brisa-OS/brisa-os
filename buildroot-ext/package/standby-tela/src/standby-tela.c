@@ -8,6 +8,9 @@
  * chegarem aqui; ele avisa com SIGUSR1 (pid em /tmp/standby-tela.pid) e o tempo recomeça.
  * Acender de fora (08/12): SIGUSR2 acende a tela apagada e solta o touch (alarme do app Relógio tocando).
  * Quem manda deve conferir /tmp/standby-tela.acende antes: o standby-tela antigo não trata o SIGUSR2 e morreria.
+ * Segurar o Power (16/12): toque curto (< 1,5 s) apaga/acende como antes, agora ao SOLTAR; segurado 1,5 s abre o
+ * menu-energia (Desligar / Reiniciar / Cancelar), acendendo a tela se estiver apagada. O AXP209 ainda corta a
+ * energia à força com ~6 s apertado (saída de emergência no hardware).
  */
 #include <dirent.h>
 #include <fcntl.h>
@@ -69,6 +72,10 @@ static volatile sig_atomic_t atividade;
 static void ao_usr1(int s) { (void)s; atividade = 1; }
 static volatile sig_atomic_t acender;
 static void ao_usr2(int s) { (void)s; acender = 1; }
+static void menu_energia(void) {
+    if (fork() == 0) { setenv("DISPLAY", getenv("DISPLAY") ? getenv("DISPLAY") : ":0", 1);
+        execlp("menu-energia", "menu-energia", (char *)NULL); _exit(127); }
+}
 static double agora(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 
 int main(int argc, char **argv) {
@@ -86,13 +93,21 @@ int main(int argc, char **argv) {
     FILE *pf = fopen("/tmp/standby-tela.pid", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); }
     pf = fopen("/tmp/standby-tela.acende", "w"); if (pf) fclose(pf);   /* anuncia que entende o SIGUSR2 (o antigo morreria) */
     int ligada = 1; double ultimo = agora();
+    double apertou = 0;   /* instante em que o Power foi apertado (0 = solto ou já tratado como longo) */
+    const double LONGO = 1.5;
     struct input_event ev;
     for (;;) {
         if (atividade) { atividade = 0; if (ligada) { ultimo = agora(); esmaece(0); } }
         if (acender) { acender = 0; if (!ligada) { ligada = 1; tela(1, ft); } ultimo = agora(); esmaece(0); }
         struct pollfd p[2] = {{fp, POLLIN, 0}, {ft, POLLIN, 0}};
         int n = ft >= 0 ? 2 : 1;
+        if (apertou && agora() - apertou >= LONGO) {   /* segurou: menu de energia */
+            apertou = 0;
+            if (!ligada) { ligada = 1; tela(1, ft); }
+            ultimo = agora(); esmaece(0); menu_energia(); continue;
+        }
         int espera = ligada ? (int)((ultimo + seg - agora()) * 1000) : -1;
+        if (apertou) { int e2 = (int)((apertou + LONGO - agora()) * 1000) + 1; if (espera < 0 || e2 < espera) espera = e2; }
         if (ligada && espera <= 0) { tela(0, ft); ligada = 0; continue; }
         if (ligada && seg > 10) {   /* 5 s antes: escurece */
             if (espera <= 5000) esmaece(1); else espera -= 5000;
@@ -100,8 +115,11 @@ int main(int argc, char **argv) {
         if (poll(p, n, espera) < 0) continue;   /* EINTR (SIGUSR1): trata a atividade no topo */
         if (p[0].revents & POLLIN)
             while (read(fp, &ev, sizeof ev) == sizeof ev)
-                if (ev.type == EV_KEY && ev.code == KEY_POWER && ev.value == 1) {
-                    ligada = !ligada; tela(ligada, ft); ultimo = agora();
+                if (ev.type == EV_KEY && ev.code == KEY_POWER) {
+                    if (ev.value == 1) apertou = agora();
+                    else if (ev.value == 0 && apertou) {   /* soltou antes de 1,5 s: toque curto */
+                        apertou = 0; ligada = !ligada; tela(ligada, ft); ultimo = agora();
+                    }
                 }
         if (n > 1 && (p[1].revents & POLLIN))
             while (read(ft, &ev, sizeof ev) == sizeof ev)

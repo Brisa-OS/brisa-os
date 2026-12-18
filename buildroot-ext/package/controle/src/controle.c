@@ -19,6 +19,9 @@
  *   joy_vel=1..15 (joystick pulsa as teclas: 1 = 20% do tempo apertada … 15 = sempre), mostrar=sempre|inicio|nunca (14/12: escondido = custo de desenho zero; os toques seguem pelo /dev/input).
  *   PERFIL também pode ser o caminho de um .conf (jogos de DOS, 02/12).
  * - Com o touch preso, o standby-tela não vê os toques: o controle avisa (SIGUSR1, no máx. a cada 5 s).
+ * - saida=x|teclado|gamepad (15/12): x = XTest (padrão); teclado = teclado virtual no kernel (uinput, mesmas teclas;
+ *   o X adota pelo hotplug do udev); gamepad = controle de Xbox 360 virtual (uinput: botões BTN_*, direcional = hat,
+ *   joystick = ABS_X/ABS_Y com a deflexão real, sem pulso). Sem /dev/uinput, cai no XTest sem erro.
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -30,6 +33,7 @@
 #include <dirent.h>
 #include <fcntl.h>
 #include <linux/input.h>
+#include <linux/uinput.h>
 #include <sys/file.h>
 #include <sys/ioctl.h>
 #include <sys/prctl.h>
@@ -45,7 +49,7 @@ enum { CIMA, BAIXO, ESQ, DIREITA, BX, BCIRC, BQUAD, BTRI, BL, BR, SELECT, START,
 static const char *CHAVE[NB] = {"cima", "baixo", "esquerda", "direita", "x", "circulo", "quadrado", "triangulo", "l", "r", "select", "start", ""};
 static const char *ROTULO[NB] = {"Cima", "Baixo", "Esquerda", "Direita", "✕", "○", "□", "△", "L", "R", "SELECT", "START", ""};
 static const char *PADRAO[NB] = {"Up", "Down", "Left", "Right", "z", "x", "a", "s", "q", "w", "Tab", "Return", ""};
-typedef struct { char tecla[NB][32]; int joystick, botoes, tamanho, prender, recorte, mostrar, sens; char nome[64]; } Perfil;   /* mostrar: 0 sempre, 1 só no início, 2 nunca */
+typedef struct { char tecla[NB][32]; int joystick, botoes, tamanho, prender, recorte, mostrar, sens, saida; char nome[64]; } Perfil;   /* mostrar: 0 sempre, 1 só no início, 2 nunca; saida: 0 XTest, 1 teclado uinput, 2 gamepad uinput */
 static Perfil pf;
 static Display *d; static Window win; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
@@ -76,6 +80,7 @@ static void le_arquivo(Perfil *p, const char *arq) {
         else if (!strcmp(l, "tamanho")) { int t = atoi(v); p->tamanho = t < 80 ? 80 : t > 130 ? 130 : t; }
         else if (!strcmp(l, "joy_vel")) { int v_ = atoi(v); p->sens = v_ < 1 ? 1 : v_ > 15 ? 15 : v_; }
         else if (!strcmp(l, "mostrar")) p->mostrar = !strcmp(v, "inicio") ? 1 : !strcmp(v, "nunca") ? 2 : 0;
+        else if (!strcmp(l, "saida")) p->saida = !strcmp(v, "teclado") ? 1 : !strcmp(v, "gamepad") ? 2 : 0;
         else if (!strcmp(l, "recorte")) { int r = atoi(v); p->recorte = r < 1 ? 1 : r > 16 ? 16 : r; }
         else if (!strcmp(l, "nome")) snprintf(p->nome, sizeof p->nome, "%s", v);
         else for (int i = 0; i < NTECLAS; i++) if (!strcmp(l, CHAVE[i])) snprintf(p->tecla[i], sizeof p->tecla[i], "%s", v);
@@ -109,6 +114,7 @@ static int grava_perfil(const char *perfil, const Perfil *p) {
     if (p->tamanho != base.tamanho || padrao) fprintf(f, "tamanho=%d\n", p->tamanho);
     if (p->sens != base.sens || (padrao && p->sens != 15)) fprintf(f, "joy_vel=%d\n", p->sens);
     if (p->mostrar != base.mostrar || (padrao && p->mostrar)) fprintf(f, "mostrar=%s\n", p->mostrar == 1 ? "inicio" : p->mostrar == 2 ? "nunca" : "sempre");
+    if (p->saida != base.saida || (padrao && p->saida)) fprintf(f, "saida=%s\n", p->saida == 1 ? "teclado" : p->saida == 2 ? "gamepad" : "x");
     for (int i = 0; i < NTECLAS; i++) if (strcmp(p->tecla[i], base.tecla[i])) fprintf(f, "%s=%s\n", CHAVE[i], p->tecla[i]);
     fflush(f); fsync(fileno(f)); fclose(f);
     return rename(tmp, arq);
@@ -290,10 +296,84 @@ static void mantem_acordado(void) {
     if (f) { if (fscanf(f, "%d", &pid) != 1) pid = 0; fclose(f); }
     if (pid > 1) kill(pid, SIGUSR1);
 }
+/* ---- saída das teclas (15/12): XTest (padrão), teclado uinput ou gamepad uinput ----
+ * uinput: um write() por mudança (eventos acumulados + EV_SYN), nenhum laço extra. */
+static int ui_fd = -1, saida_ef;   /* saída em uso: 0 XTest, 1 teclado uinput, 2 gamepad uinput */
+static struct input_event ui_buf[24]; static int ui_n;
+static int pad_ax, pad_ay, pad_hx, pad_hy;   /* último valor enviado dos eixos e do hat */
+/* gamepad = "Microsoft X-Box 360 pad" (xpad, 045e:028e): o SDL acha o mapeamento pronto (SDL_GameControllerDB) e os
+ * jogos SDL 1.2 veem os botões na mesma ordem (b0 = A ...). Físico do xpad: BTN_X = esquerda, BTN_Y = topo. */
+static int pad_botao(int b) {
+    switch (b) { case BX: return BTN_A; case BCIRC: return BTN_B; case BQUAD: return BTN_X; case BTRI: return BTN_Y;
+                 case BL: return BTN_TL; case BR: return BTN_TR; case SELECT: return BTN_SELECT; case START: return BTN_START; }
+    return 0;
+}
+static void ui_ev(int tipo, int cod, int val) {
+    if (ui_n >= (int)(sizeof ui_buf / sizeof ui_buf[0]) - 1) return;
+    struct input_event *e = &ui_buf[ui_n++]; memset(e, 0, sizeof *e); e->type = tipo; e->code = cod; e->value = val;
+}
+static void saida_flush(void) {   /* fecha o lote com EV_SYN e manda tudo de uma vez */
+    if (ui_fd < 0 || !ui_n) return;
+    ui_ev(EV_SYN, SYN_REPORT, 0);
+    if (write(ui_fd, ui_buf, ui_n * sizeof ui_buf[0]) < 0) { /* dispositivo sumiu: ignora (o jogo segue) */ }
+    ui_n = 0;
+}
+static int ui_abre(int modo) {
+    int fd = open("/dev/uinput", O_WRONLY | O_NONBLOCK | O_CLOEXEC); if (fd < 0) return -1;
+    struct uinput_setup us; memset(&us, 0, sizeof us);
+    int ok = !ioctl(fd, UI_SET_EVBIT, EV_KEY);
+    if (modo == 1) {   /* teclado "completo" (teclas 1..255): o udev marca ID_INPUT_KEYBOARD e o X o adota (libinput) */
+        for (int k = 1; k < 256; k++) ok = ok && !ioctl(fd, UI_SET_KEYBIT, k);
+        us.id.bustype = BUS_VIRTUAL; us.id.version = 1;
+        snprintf(us.name, sizeof us.name, "Brisa Controle (teclado)");
+    } else {
+        static const int bt[] = {BTN_A, BTN_B, BTN_X, BTN_Y, BTN_TL, BTN_TR, BTN_SELECT, BTN_START, BTN_MODE, BTN_THUMBL, BTN_THUMBR};
+        static const int ax[][5] = {{ABS_X, -32768, 32767, 16, 128}, {ABS_Y, -32768, 32767, 16, 128}, {ABS_Z, 0, 255, 0, 0},
+                                    {ABS_RX, -32768, 32767, 16, 128}, {ABS_RY, -32768, 32767, 16, 128}, {ABS_RZ, 0, 255, 0, 0},
+                                    {ABS_HAT0X, -1, 1, 0, 0}, {ABS_HAT0Y, -1, 1, 0, 0}};   /* os mesmos eixos do xpad */
+        ok = ok && !ioctl(fd, UI_SET_EVBIT, EV_ABS);
+        for (unsigned i = 0; i < sizeof bt / sizeof bt[0]; i++) ok = ok && !ioctl(fd, UI_SET_KEYBIT, bt[i]);
+        for (unsigned i = 0; i < sizeof ax / sizeof ax[0]; i++) {
+            struct uinput_abs_setup a; memset(&a, 0, sizeof a);
+            a.code = ax[i][0]; a.absinfo.minimum = ax[i][1]; a.absinfo.maximum = ax[i][2]; a.absinfo.fuzz = ax[i][3]; a.absinfo.flat = ax[i][4];
+            ok = ok && !ioctl(fd, UI_SET_ABSBIT, ax[i][0]) && !ioctl(fd, UI_ABS_SETUP, &a);
+        }
+        us.id.bustype = BUS_USB; us.id.vendor = 0x045e; us.id.product = 0x028e; us.id.version = 0x0114;
+        snprintf(us.name, sizeof us.name, "Microsoft X-Box 360 pad");
+    }
+    ok = ok && !ioctl(fd, UI_DEV_SETUP, &us) && !ioctl(fd, UI_DEV_CREATE);
+    if (!ok) { close(fd); return -1; }
+    return fd;
+}
+/* aperta/solta o botão b na saída em uso (uinput: só acumula; quem chama faz o saida_flush/XFlush) */
+static void envia(int b, int on) {
+    if (saida_ef == 1) { if (kc[b] > 8) ui_ev(EV_KEY, kc[b] - 8, on); return; }   /* evdev = keycode do X - 8 */
+    if (saida_ef == 2) {
+        if (b <= DIREITA) {   /* direcional = hat (como a cruz de um controle de verdade) */
+            int hx = estado[DIREITA] - estado[ESQ], hy = estado[BAIXO] - estado[CIMA];
+            if (hx != pad_hx) ui_ev(EV_ABS, ABS_HAT0X, pad_hx = hx);
+            if (hy != pad_hy) ui_ev(EV_ABS, ABS_HAT0Y, pad_hy = hy);
+        } else if (pad_botao(b)) ui_ev(EV_KEY, pad_botao(b), on);
+        return;
+    }
+    if (kc[b]) XTestFakeKeyEvent(d, kc[b], on, 0);
+}
+static void pad_eixos(double fx, double fy) {   /* joystick no gamepad: deflexão real, -1..1 */
+    int x = (int)lround(fx * 32767), y = (int)lround(fy * 32767);
+    if (x != pad_ax) ui_ev(EV_ABS, ABS_X, pad_ax = x);
+    if (y != pad_ay) ui_ev(EV_ABS, ABS_Y, pad_ay = y);
+}
+static void saida_fecha(void) {   /* solta tudo, zera os eixos e destrói o dispositivo */
+    if (ui_fd < 0) return;
+    if (saida_ef == 2) { pad_eixos(0, 0); if (pad_hx) ui_ev(EV_ABS, ABS_HAT0X, pad_hx = 0); if (pad_hy) ui_ev(EV_ABS, ABS_HAT0Y, pad_hy = 0); }
+    saida_flush();
+    ioctl(ui_fd, UI_DEV_DESTROY); close(ui_fd); ui_fd = -1;
+}
+
 /* recalcula os botões apertados a partir dos dedos e manda as teclas que mudaram */
 static int fechar_pedido;
 static void atualiza_botoes(void) {
-    int novo[NB] = {0}; double nkx = 0, nky = 0;
+    int novo[NB] = {0}; double nkx = 0, nky = 0, jfx = 0, jfy = 0;   /* jf: deflexão do joystick (-1..1) para o gamepad */
     for (int k = 0; k < DEDOS; k++) {
         if (!ativo[k]) { if (joy_dono == k) joy_dono = -1; ativo_ant[k] = 0; continue; }
         double x, y; para_tela(dx_[k], dy_[k], &x, &y);
@@ -303,6 +383,8 @@ static void atualiza_botoes(void) {
             double vx = x - joy_x, vy = y - joy_y, len = hypot(vx, vy), lim = joy_r - joy_k * 0.6;
             if (len > lim) { vx *= lim / len; vy *= lim / len; }
             nkx = vx; nky = vy;
+            { double rr = hypot(vx, vy) / lim;   /* gamepad: zona morta de 15% e o resto reescalado (sem degrau) */
+              if (rr > 0.15) { double f = (rr - 0.15) / 0.85 / rr; jfx = vx / lim * f; jfy = vy / lim * f; } }
             if (len > joy_r * 0.25) {   /* zona morta 25%; 8 setores de 45° */
                 int n = pf.sens < 1 ? 1 : pf.sens > 15 ? 15 : pf.sens;
                 double vmax = 0.2 + 0.8 * (n - 1) / 14.0;   /* 1 → 20% do tempo apertada … 15 → 100% */
@@ -326,9 +408,11 @@ static void atualiza_botoes(void) {
         if (novo[b] == estado[b]) continue;
         mudou = 1; estado[b] = novo[b];
         if (b == FECHAR) { if (!novo[b]) fechar_pedido = 1; continue; }   /* fecha ao soltar */
-        if (pf.joystick && b <= DIREITA) continue;   /* direções do joystick: quem manda é o pwm_aplica */
-        if (kc[b]) XTestFakeKeyEvent(d, kc[b], novo[b], 0);
+        if (pf.joystick && b <= DIREITA) continue;   /* direções do joystick: quem manda é o pwm_aplica (ou os eixos do gamepad) */
+        envia(b, novo[b]);
     }
+    if (pf.joystick && saida_ef == 2) pad_eixos(jfx, jfy);
+    saida_flush();
     if (pf.joystick) for (int b = CIMA; b <= DIREITA; b++) joy_quer[b] = novo[b];
     int joy_mexeu = pf.joystick && (fabs(nkx - kx) > 3 || fabs(nky - ky) > 3 || ((nkx == 0) != (kx == 0)));
     if (joy_mexeu) { kx = nkx; ky = nky; }
@@ -338,16 +422,16 @@ static void atualiza_botoes(void) {
 static double agora_s(void);
 /* aplica o pulso nas teclas de direção do joystick; devolve 1 se ainda há pulso em curso (precisa acordar logo) */
 static int pwm_aplica(void) {
-    if (!pf.joystick) return 0;
+    if (!pf.joystick || saida_ef == 2) return 0;   /* gamepad: eixo analógico, sem pulso */
     double t = agora_s(); int pulsando = 0, mudou = 0;
     for (int b = CIMA; b <= DIREITA; b++) {
         /* ciclo de PWM_P; se a fração apertada daria menos de PWM_MIN, o ciclo se alonga (aperto fixo de PWM_MIN) */
         double du = joy_duty[b] > 0.01 ? joy_duty[b] : 0.01, per = PWM_P * du < PWM_MIN ? PWM_MIN / du : PWM_P;
         int on = joy_quer[b] && (joy_duty[b] >= 0.999 || fmod(t, per) < du * per);
         if (joy_quer[b] && joy_duty[b] < 0.999) pulsando = 1;
-        if (on != tec_dir[b]) { tec_dir[b] = on; if (kc[b]) XTestFakeKeyEvent(d, kc[b], on, 0); mudou = 1; }
+        if (on != tec_dir[b]) { tec_dir[b] = on; envia(b, on); mudou = 1; }
     }
-    if (mudou) XFlush(d);
+    if (mudou) { saida_flush(); XFlush(d); }
     return pulsando;
 }
 static int processo_existe(const char *nome, int ignorar_pid, int prefixo) {
@@ -375,6 +459,10 @@ static int overlay_main(int argc, char **argv) {
     tema_carrega();
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     for (int b = 0; b < NTECLAS; b++) { KeySym ks = XStringToKeysym(pf.tecla[b]); kc[b] = ks != NoSymbol ? XKeysymToKeycode(d, ks) : 0; }
+    /* saída por uinput (15/12): criada antes do jogo abrir (o jogo e o X precisam ver o dispositivo novo); sem
+     * /dev/uinput (módulo ausente, sem permissão) fica no XTest */
+    if (pf.saida && (ui_fd = ui_abre(pf.saida)) >= 0) saida_ef = pf.saida;
+    else if (pf.saida) fprintf(stderr, "controle: /dev/uinput indisponível, usando o XTest\n");
     geometria_em(&pf, W, H, g, visivel, 1.0);
     XSetWindowAttributes at; at.override_redirect = True; at.background_pixel = BlackPixel(d, scr);
     win = XCreateWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel, &at);
@@ -426,7 +514,8 @@ static int overlay_main(int argc, char **argv) {
             if (sinc) { atualiza_botoes(); pwm_aplica(); mantem_acordado(); }
         }
     }
-    for (int b = 0; b < NTECLAS; b++) if ((estado[b] || (b <= DIREITA && tec_dir[b])) && kc[b]) XTestFakeKeyEvent(d, kc[b], False, 0);   /* solta tudo */
+    for (int b = 0; b < NTECLAS; b++) if ((estado[b] || (b <= DIREITA && tec_dir[b])) && (saida_ef != 2 || b > DIREITA)) envia(b, 0);   /* solta tudo */
+    saida_fecha();   /* uinput: solta, zera eixos/hat e destrói o dispositivo */
     if (tfd >= 0) ioctl(tfd, EVIOCGRAB, 0);
     XFlush(d); return 0;
 }
@@ -521,7 +610,7 @@ static void desenha_cfg(void) {
         est_cor(cr, "#ffffff", 1); cairo_arc(cr, lig ? sx + 38 : sx + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(cr); zona(sx - 20, cy - 28, 90, 56, 6);
         y += 70;
     }
-    est_cartao(cr, X, y, CWd, 5 * 58, 0);
+    est_cartao(cr, X, y, CWd, 6 * 58, 0);
     est_cor(cr, T.texto, 1); est_texto(cr, "Esquerda", X + 18, y + 34, 14.5, 1, 0, 0);
     pilula_opc(X + CWd - 296, y + 11, 136, "Direcional", !cp.joystick, 10); pilula_opc(X + CWd - 150, y + 11, 136, "Joystick", cp.joystick, 11);
     est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 58, CWd - 32, 1); cairo_fill(cr);
@@ -551,7 +640,15 @@ static void desenha_cfg(void) {
           est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 2.8); cairo_move_to(cr, bx - 6.5, cy); cairo_line_to(cr, bx + 6.5, cy);
           if (k) { cairo_move_to(cr, bx, cy - 6.5); cairo_line_to(cr, bx, cy + 6.5); } cairo_stroke(cr); zona(bx - 25, cy - 25, 50, 50, 22 + k); }
       est_cor(cr, T.texto, 1); est_texto(cr, NSb, sx + sw / 2, cy + 5, 13.5, 1, 1, 0); }
-    y += 5 * 58 + 16;
+    /* saída (15/12): XTest (padrão) / teclado uinput / gamepad uinput */
+    est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X + 16, y + 290, CWd - 32, 1); cairo_fill(cr);
+    est_cor(cr, T.texto, 1); est_texto(cr, "Saída", X + 18, y + 324, 14.5, 1, 0, 0);
+    est_cor(cr, T.texto2, 1);
+    est_texto(cr, cp.saida && access("/dev/uinput", F_OK) ? "sem /dev/uinput: usa o X" : cp.saida == 2 ? "jogos que leem controle" : cp.saida == 1 ? "teclado virtual do kernel" : "teclas pelo X (padrão)",
+              X + 18, y + 340, 10.5, 0, 0, CWd - 392);
+    pilula_opc(X + CWd - 372, y + 301, 112, "Teclado (X)", cp.saida == 0, 24); pilula_opc(X + CWd - 252, y + 301, 140, "Teclado (uinput)", cp.saida == 1, 25);
+    pilula_opc(X + CWd - 104, y + 301, 90, "Gamepad", cp.saida == 2, 26);
+    y += 6 * 58 + 16;
     /* teclas */
     est_cor(cr, T.texto2, 1); est_texto(cr, "TECLAS (toque para trocar)", X + 6, y + 14, 11.5, 1, 0, 0); y += 22;
     int lista[NTECLAS], nl = 0;
@@ -620,6 +717,7 @@ static void toque_cfg(int z) {
     case 17: case 18: case 19: cp.mostrar = z - 17; salva(); break;
     case 22: if (cp.sens > 1) cp.sens--; salva(); break;
     case 23: if (cp.sens < 15) cp.sens++; salva(); break;
+    case 24: case 25: case 26: cp.saida = z - 24; salva(); break;
     }
 }
 static int config_main(int argc, char **argv) {
@@ -630,6 +728,7 @@ static int config_main(int argc, char **argv) {
     if (getenv("CTRL_PNG")) {   /* pré-visualização sem X */
         tema_carrega(); H = 414; if (getenv("CTRL_JOY")) cp.joystick = 1; if (getenv("CTRL_B")) cp.botoes = atoi(getenv("CTRL_B"));
         if (getenv("CTRL_PICK")) picker = BX; if (getenv("CTRL_ROL")) cfg_rol = atoi(getenv("CTRL_ROL"));
+        if (getenv("CTRL_SAIDA")) cp.saida = atoi(getenv("CTRL_SAIDA"));
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha_cfg();
         cairo_surface_write_to_png(sup, getenv("CTRL_PNG")); return 0;
     }

@@ -1,6 +1,8 @@
 PACOTE="rdesktop"
 NOME="Área remota (RDP)"
 DESCRICAO="Acessa a área de trabalho de PCs Windows e servidores RDP do homelab (rdesktop)."
+NOME_en="Remote desktop (RDP)"
+DESCRICAO_en="Opens the desktop of Windows PCs and RDP servers in the homelab (rdesktop)."
 CATEGORIA="Internet"
 EXEC="area-remota"
 ICONE="/usr/share/icons/Pop/128x128/apps/preferences-desktop-remote-desktop.svg"

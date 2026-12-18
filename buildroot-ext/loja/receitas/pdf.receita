@@ -1,6 +1,8 @@
 PACOTE="mupdf"
 NOME="Documentos PDF"
 DESCRICAO="Leitor de PDF leve (MuPDF): abre os documentos de /root/Documentos."
+NOME_en="PDF documents"
+DESCRICAO_en="Light PDF reader (MuPDF): opens the documents in /root/Documentos."
 CATEGORIA="Escritório"
 EXEC="abrir-pdf"
 SEM_DESKTOP="1"

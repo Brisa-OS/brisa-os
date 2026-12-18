@@ -1,6 +1,8 @@
 PACOTE="backup-nas"
 NOME="Backup no NAS"
 DESCRICAO="Cópia de segurança do tablet no NAS: você escolhe o que copiar (configurações, Wi-Fi, apps, documentos, fotos, música...) e onde guardar (o NAS do Arquivos, SMB, SFTP ou WebDAV). Restaura com um toque."
+NOME_en="NAS backup"
+DESCRICAO_en="Backs up the tablet to the NAS: you choose what to copy (settings, Wi-Fi, apps, documents, photos, music...) and where to keep it (the Files NAS, SMB, SFTP or WebDAV). Restore with one tap."
 CATEGORIA="Utilitários"
 EXEC="backup-nas"
 JANELA="backup-nas"

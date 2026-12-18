@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * Placa SC3076N_V02_12090800 (Ainol Novo 7 Rainbow e clones), Allwinner A13.
+ * Base: sun5i-a13-q8-tablet.dts (AXP209, LCD RGB 800x480, GSL1680 em I2C1 0x40).
+ */
+#include "sun5i-a13-q8-tablet.dts"
+
+/ {
+	model = "Ainol Novo 7 Rainbow (SC3076N_V02)";
+	compatible = "ainol,novo7-rainbow", "allwinner,q8-a13", "allwinner,sun5i-a13";
+};
+
+&touchscreen {
+	compatible = "silead,gsl1680";
+	/* firmware 16 (hero-q8-v2.6 GSL1680E_FW), escolhido no teste guiado de 23/11/2026;
+	 * o driver silead já prefixa "silead/" */
+	firmware-name = "gsl1680-ainol-novo7.fw";
+	/* O GSL reporta em retrato 480x800 (bruto). Medido: sup.esq (438,780), sup.dir (453,13),
+	 * inf.dir (5,10), inf.esq (13,778). Paisagem: x = 800 - Ybruto, y = 480 - Xbruto. */
+	touchscreen-size-x = <480>;
+	touchscreen-size-y = <800>;
+	touchscreen-inverted-x;
+	touchscreen-inverted-y;
+	touchscreen-swapped-x-y;
+	silead,max-fingers = <5>;
+	status = "okay";
+};
+
+/*
+ * LDO3 do AXP209 = alimentação do módulo Wi-Fi MT7601 (USB1). Ligado "seco" ele sobrecarrega
+ * na partida e o PMIC desliga a placa (teste de 23/11/2026, scripts/12-axp-bisect.sh).
+ * Solução do driver axp20x: soft-start (liga em 0,7 V e sobe) + rampa de tensão.
+ * Validado ao vivo: com essa sequência o MT7601 enumera (148f:7601) e faz scan.
+ */
+&reg_ldo3 {
+	regulator-soft-start;
+	regulator-ramp-delay = <1600>;
+};
+
+/*
+ * CPU: testes de 24/11/2026: 432/576/624 MHz = 0 erros no md5; 720@1,35 V e 864@1,3 V travam.
+ * Mesmo em 624 MHz houve travamento com a interface gráfica → limite conservador:
+ * 576 MHz com +50 mV de folga (1,30 V). Subir depois de rodar estável por um tempo.
+ */
+&cpu0 {
+	/* Tabela dinâmica (= Android deste SoC). Só funciona com o U-Boot que fixa AXI/3 e AHB/2
+	 * (patches/u-boot/0002): com os divisores do boot, >624 MHz travava na troca (24/11/2026). */
+	operating-points =
+		/* kHz	  uV */
+		<1008000 1400000>,
+		<912000 1350000>,
+		<864000 1300000>,
+		<624000 1200000>,
+		<432000 1200000>,
+		<240000 1200000>;	/* mínimo: abaixo disso o AHB (CPU/6) fica lento demais para USB/MMC */
+};
+
+/* DCDC3 (vdd-int-pll: lógica interna/DRAM): 1,25 → 1,30 V (+50 mV; o Android usa 1,2–1,3 V) */
+&reg_dcdc3 {
+	/* 24/11 13:35: 1,35 V (folga; o Android usa até 1,30 V) */
+	regulator-min-microvolt = <1350000>;
+	regulator-max-microvolt = <1350000>;
+};
+
+/* Botões do LRADC medidos neste tablet (24/11/2026): o Q8 usa 200/400 mV e por isso
+ * Volume + e Volume − caíam os dois em "Volume Down". Botão de cima = Início. */
+&lradc {
+	button-200 {
+		voltage = <600000>;
+	};
+
+	button-400 {
+		voltage = <800000>;
+	};
+
+	button-1150 {
+		label = "Home";
+		linux,code = <172>;	/* KEY_HOMEPAGE */
+		channel = <0>;
+		voltage = <1150000>;
+	};
+};
+
+/* NAND interna Hynix H27UBG8T2BTR (MLC 4 GB, bloco 2 MiB, página 8 KiB, OOB 640 B). Apagada inteira
+   (scrub pelo U-Boot) em 28/11 com autorização do Alan; 0 blocos ruins. Partições:
+     spl     0–8 MiB    SPL no formato da ROM (fase 4) — protegida por enquanto
+     uboot   8–16 MiB   U-Boot (SYS_NAND_U_BOOT_OFFS = 0x800000) — protegida por enquanto
+     kernel  16–32 MiB  zImage (0x1000000) + DTB (0x1800000), gravados pelo U-Boot — protegida
+     ubi     32 MiB–4 GiB  UBI em modo SLC emulado (~2 GB úteis): volumes "sistema" e "dados"
+   Swap fica no zram (UBI não dá dispositivo de bloco gravável; mtdblock gastaria a MLC). */
+&nfc {
+	pinctrl-names = "default";
+	pinctrl-0 = <&nand_pins>, <&nand_cs0_pin>, <&nand_rb0_pin>;
+	status = "okay";
+
+	nand@0 {
+		reg = <0>;
+		allwinner,rb = <0>;
+
+		partitions {
+			compatible = "fixed-partitions";
+			#address-cells = <2>;
+			#size-cells = <2>;
+
+			partition@0 {
+				/* gravável: o "entra-fel" apaga as cópias do SPL e reinicia → a ROM cai no FEL (28/11) */
+				label = "spl";
+				reg = <0x0 0x0 0x0 0x800000>;
+			};
+			partition@800000 {
+				label = "uboot";
+				reg = <0x0 0x800000 0x0 0x800000>;
+				read-only;
+			};
+			partition@1000000 {
+				label = "kernel";   /* zImage em 0x1000000 e DTB em 0x1800000, gravados pelo U-Boot */
+				reg = <0x0 0x1000000 0x0 0x1000000>;
+				read-only;
+			};
+			partition@2000000 {
+				label = "ubi";
+				reg = <0x0 0x2000000 0x0 0xfe000000>;
+				slc-mode;
+			};
+		};
+	};
+};
+/*
+ * SONDA 2 (16/12/2026, docs/25-camera.md §6). Vai no fim do DTS da placa (só no kernel de teste pela RAM).
+ * Fatos novos: o tablet tem DUAS câmeras (frontal ligada; traseira com o flat rasgado, desconectada). A sonda 1
+ * não achou nada. Mudanças:
+ *  1) MCLK: o pai "hosc" do relógio "csi" é o gate CLK_HOSC da própria CCU, não o nó osc24M (por isso o -22
+ *     "failed to reparent csi to osc24M"). Com -22, o of_clk_set_defaults falha no i2c_device_probe ANTES do
+ *     driver: o camera@21 do i2c2 nem chegou a ser sondado na sonda 1. Agora: <&ccu CLK_HOSC>.
+ *  2) PE0–PE11 (com o MCLK em PE1) viram "hog" do próprio pinctrl: ficam em csi0 desde o início. Na sonda 1
+ *     quem fazia o mux era o nó do CSI; se o sensor sondasse antes do CSI (fw_devlink=permissive), não havia
+ *     MCLK no pino durante a leitura do ID.
+ *  3) A frontal é provavelmente a câmera "b" dos fex de 2 câmeras (ococci, q8-94v-0: stby_b = PG3, reset_b = PG4;
+ *     a "a"/traseira usa PB10 + AXP GPIO3). Hoje PG3/PG4 estão no UART1 (lido por devmem: PG_CFG0 = 0x00044666,
+ *     função 4): o TX do UART fica em 1 = standby da frontal. → &uart1 desligado (ttyS0 não é usado: tx/rx 0).
+ *  4) O gc0308 controla PG3 (powerdown, ativo em 1) e PG4 (reset, ativo em 0). Os outros candidatos ficam
+ *     fixos em "acordado" por gpio-hog: PB10 = 0 e PB4 = 0 (standby de outros fex), AXP GPIO3 = 1 (reset solto).
+ *     A traseira está desconectada, então soltar os pinos dela não faz mal.
+ *  5) Alimentação sempre ligada (LDO4 2,8 V + AXP GPIO2 = 1): o sensor fica alimentado mesmo se o probe falhar,
+ *     para o sonda-cam.sh testar as outras combinações sem reiniciar.
+ */
+
+/ {
+	reg_camera: regulator-camera {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-camera";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&axp_gpio 2 GPIO_ACTIVE_HIGH>;		/* csi_power_en = power2 (fex <1><1> = começa ligado) */
+		enable-active-high;
+		startup-delay-us = <20000>;
+		vin-supply = <&reg_ldo4>;
+		regulator-always-on;
+	};
+};
+
+&reg_ldo4 {
+	regulator-name = "vcc-csi";
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+	regulator-always-on;
+};
+
+/* PG3/PG4 livres para a câmera (o console é o ttyGS0, pela USB) */
+&uart1 {
+	status = "disabled";
+};
+
+&axp_gpio {
+	cam-reset-a-hog {
+		gpio-hog;
+		gpios = <3 GPIO_ACTIVE_HIGH>;
+		output-high;				/* AXP GPIO3 = csi_reset (ativo em 0): solto */
+		line-name = "cam-reset-a";
+	};
+};
+
+&pio {
+	/* hog do próprio pinctrl: CSI0 de 8 bits (PE1 = MCLK) desde o boot */
+	pinctrl-names = "default";
+	pinctrl-0 = <&csi0_8bits_pins>;
+
+	csi0_8bits_pins: csi0-8bits-pins {
+		pins = "PE0", "PE1", "PE2", "PE3", "PE4", "PE5",
+		       "PE6", "PE7", "PE8", "PE9", "PE10", "PE11";
+		function = "csi0";
+	};
+
+	cam-stby-pb10-hog {
+		gpio-hog;
+		gpios = <1 10 GPIO_ACTIVE_HIGH>;
+		output-low;				/* csi_stby (câmera "a"): acordada */
+		line-name = "cam-stby-pb10";
+	};
+
+	cam-stby-pb4-hog {
+		gpio-hog;
+		gpios = <1 4 GPIO_ACTIVE_HIGH>;
+		output-low;				/* csi_stby_b dos fex tzx-q8-713b: acordada */
+		line-name = "cam-stby-pb4";
+	};
+};
+
+&{/soc} {
+	csi0: csi@1c09000 {
+		compatible = "allwinner,sun5i-a13-csi0", "allwinner,sun4i-a10-csi1";
+		reg = <0x01c09000 0x1000>;
+		interrupts = <42>;
+		clocks = <&ccu CLK_AHB_CSI>, <&ccu CLK_DRAM_CSI>;
+		clock-names = "bus", "ram";
+		resets = <&ccu RST_CSI>;
+		/* sem pinctrl aqui: os pinos são hog do &pio */
+		status = "okay";
+
+		port {
+			csi0_ep: endpoint {
+				remote-endpoint = <&camera_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				pclk-sample = <1>;
+			};
+		};
+	};
+};
+
+&i2c2 {
+	status = "okay";
+
+	camera@21 {
+		compatible = "galaxycore,gc0308";
+		reg = <0x21>;
+		clocks = <&ccu CLK_CSI>;
+		assigned-clocks = <&ccu CLK_CSI>;
+		assigned-clock-parents = <&ccu CLK_HOSC>;	/* NÃO o &osc24M (era o -22) */
+		assigned-clock-rates = <24000000>;
+		vdd28-supply = <&reg_camera>;
+		powerdown-gpios = <&pio 6 3 GPIO_ACTIVE_HIGH>;	/* PG3 = csi_stby_b */
+		reset-gpios = <&pio 6 4 GPIO_ACTIVE_LOW>;	/* PG4 = csi_reset_b */
+
+		port {
+			camera_ep: endpoint {
+				remote-endpoint = <&csi0_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				pclk-sample = <1>;
+			};
+		};
+	};
+};

@@ -3,6 +3,8 @@
 PACOTE="cobrinha"
 NOME="Cobrinha"
 DESCRICAO="O jogo da cobrinha: coma as frutas, cresça e não bata nas paredes nem em você mesmo. Direcional grande na tela ou deslize o dedo no campo."
+NOME_en="Snake"
+DESCRICAO_en="The snake game: eat the fruit, grow and don't hit the walls or yourself. Big D-pad on the screen or swipe on the field."
 CATEGORIA="Jogos"
 EXEC="cobrinha"
 ICONE="nsnake/icone.png"

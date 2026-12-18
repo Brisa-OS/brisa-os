@@ -6,11 +6,12 @@
 # Saídas: 0 = abriu; 2 = sem app (1ª linha "SEM_APP: <mensagem>"; o Arquivos oferece "Abrir com...");
 #         3 = o app abriu e fechou na hora (erro). abrir --com "CMD" ARQUIVO usa CMD direto.
 export DISPLAY=${DISPLAY:-:0}
+IDIOMA_APP=abrir . /usr/lib/estacao/idioma.sh   # mensagens no idioma escolhido (15/12); o prefixo "SEM_APP: " fica
 if [ "$1" = "--com" ]; then CMD="$2"; shift 2; fi
-f="$1"; [ -e "$f" ] || { echo "Arquivo não encontrado"; exit 1; }
+f="$1"; [ -e "$f" ] || { t "Arquivo não encontrado"; exit 1; }
 ext=$(echo "${f##*.}" | tr 'A-Z' 'a-z'); [ "$ext" = "$(echo "$f" | tr 'A-Z' 'a-z')" ] && ext=""
 tem() { command -v "$1" >/dev/null 2>&1; }
-falta() { echo "SEM_APP: Para abrir .$ext instale \"$1\" na Loja ou escolha um app."; exit 2; }
+falta() { t_var m "Para abrir .{1} instale \"{2}\" na Loja ou escolha um app." "$ext" "$1"; echo "SEM_APP: $m"; exit 2; }
 # roda o app em segundo plano e confere se ele não morreu logo de cara
 lanca() {
   "$@" >/tmp/abrir.log 2>&1 &
@@ -18,7 +19,7 @@ lanca() {
   kill -0 $p 2>/dev/null && exit 0
   wait $p; rc=$?
   [ $rc = 0 ] && exit 0
-  echo "O app fechou ao abrir: $(tail -1 /tmp/abrir.log)"; exit 3
+  t "O app fechou ao abrir: {1}" "$(tail -1 /tmp/abrir.log)"; exit 3
 }
 # mpv (alternativa): o mpv do Buildroot vem sem OSC/Lua — "--osc" fazia ele fechar na hora (27/11).
 # Toque direito (segurar) = pausa; o player "Vídeos" (VPU + GPU) é o padrão quando instalado.
@@ -56,4 +57,4 @@ esac
 if [ -z "$(head -c 512 "$f" 2>/dev/null | tr -d '\t\n\r -~')" ]; then
   lanca xterm -fa DejaVuSansMono -fs 11 -T "$(basename "$f")" -e less "$f"
 fi
-echo "SEM_APP: Não há app padrão para arquivos .${ext:-sem extensão}. Escolha um app."; exit 2
+t_var se "sem extensão"; t_var m "Não há app padrão para arquivos .{1}. Escolha um app." "${ext:-$se}"; echo "SEM_APP: $m"; exit 2

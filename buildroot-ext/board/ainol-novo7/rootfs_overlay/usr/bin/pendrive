@@ -27,11 +27,12 @@ case "$1" in
     M=$(awk -v d="/dev/$2" '$1 == d { print $2 }' /proc/mounts)
     [ -n "$M" ] && { umount -l "$M"; rmdir "$M" 2>/dev/null; log "$2 removido sem ejetar"; } ;;
   ejetar)
+    IDIOMA_APP=pendrive . /usr/lib/estacao/idioma.sh   # mensagens no idioma escolhido (15/12; o Armazenamento mostra)
     sync; R=0
     for M in $(awk -v b="$B/" 'index($2, b) == 1 { print $2 }' /proc/mounts); do
-      umount "$M" 2>/dev/null && rmdir "$M" || { echo "em uso: $M (feche os arquivos abertos dele)"; R=1; }
+      umount "$M" 2>/dev/null && rmdir "$M" || { t "em uso: {1} (feche os arquivos abertos dele)" "$M"; R=1; }
     done
-    [ $R = 0 ] && echo "pode tirar o pendrive"; exit $R ;;
+    [ $R = 0 ] && t "pode tirar o pendrive"; exit $R ;;
   lista) awk -v b="$B/" 'index($2, b) == 1 { print $2 "\t" $3 "\t" $1 }' /proc/mounts ;;
   *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

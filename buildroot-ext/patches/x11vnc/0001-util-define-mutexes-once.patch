@@ -1,0 +1,34 @@
+From: Brisa OS
+Subject: [PATCH] util: define the mutexes once (gcc >= 10, -fno-common)
+
+Brisa OS, 18/12/2026: link failed with "multiple definition of pointerMutex".
+---
+diff -ru a/src/util.c b/src/util.c
+--- a/src/util.c	2026-12-18 15:56:43.939205259 -0300
++++ b/src/util.c	2026-12-18 15:56:43.946643152 -0300
+@@ -47,6 +47,9 @@
+ #ifdef LIBVNCSERVER_HAVE_LIBPTHREAD
+ MUTEX(x11Mutex);
+ MUTEX(scrollMutex);
++MUTEX(clientMutex);
++MUTEX(inputMutex);
++MUTEX(pointerMutex);
+ #endif
+ 
+ int nfix(int i, int n);
+diff -ru a/src/util.h b/src/util.h
+--- a/src/util.h	2026-12-18 15:56:43.938643115 -0300
++++ b/src/util.h	2026-12-18 15:56:43.944665434 -0300
+@@ -102,9 +102,9 @@
+ #ifdef LIBVNCSERVER_HAVE_LIBPTHREAD
+ extern MUTEX(x11Mutex);
+ extern MUTEX(scrollMutex);
+-MUTEX(clientMutex);
+-MUTEX(inputMutex);
+-MUTEX(pointerMutex);
++extern MUTEX(clientMutex);
++extern MUTEX(inputMutex);
++extern MUTEX(pointerMutex);
+ #endif
+ 
+ #define X_INIT INIT_MUTEX(x11Mutex)

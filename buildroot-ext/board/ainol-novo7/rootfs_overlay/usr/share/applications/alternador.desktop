@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Apps abertos
+Name[en]=Open apps
 X-Categoria=Sistema
 Exec=alternador

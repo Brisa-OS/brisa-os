@@ -1,6 +1,8 @@
 PACOTE="tocador mpg123"
 NOME="Tocador de música"
 DESCRICAO="Tocador de MP3 para toque: lista da pasta, botões grandes, barra de progresso e volume."
+NOME_en="Music player"
+DESCRICAO_en="MP3 player for touch: folder list, big buttons, progress bar and volume."
 CATEGORIA="Multimídia"
 EXEC="tocador"
 ICONE="/usr/share/icons/Pop/128x128/apps/multimedia-audio-player.svg /usr/share/icons/Pop/128x128/apps/rhythmbox.svg musica/raiz/usr/share/estacao/icones/musica.png"

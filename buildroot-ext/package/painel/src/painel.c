@@ -1,5 +1,5 @@
 /*
- * painel 1.0: painel de comandos touch da Estação A13.
+ * painel 1.1: painel de comandos touch da Brisa.
  *   painel ARQUIVO.painel
  * Formato do arquivo (UTF-8, uma entrada por linha):
  *   TITULO=Ferramentas de rede        título da janela
@@ -10,6 +10,10 @@
  *   # comentário
  * Nos comandos: $(pergunta "Texto" [padrão]) abre o teclado e pede um dado; $(rede-local) dá a rede
  * da Wi-Fi. Botões grandes em 2 colunas; arrastar rola a lista.
+ * 1.1 (15/12): idioma (idioma.h; docs/19-idiomas.md). TITULO, AVISO, grupos, rótulos e descrições passam pelo
+ * catálogo "painel-<nome>" (/usr/share/estacao/idiomas/<código>/painel-<nome>.txt, que vem junto com o .painel na
+ * receita); os comandos não mudam. A variável PAINEL_CATALOGO=painel-<nome> vai para os comandos: o "pergunta"
+ * traduz o texto da pergunta pelo mesmo catálogo.
  */
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
@@ -20,11 +24,12 @@
 #include <string.h>
 #include <unistd.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define MAXI 64
 typedef struct { char rot[80], desc[160], cmd[512]; int grupo; } Item;   /* grupo: 1 = cabeçalho */
 static Item it[MAXI]; static int ni;
-static char titulo[80] = "Painel", aviso[200];
+static char titulo[80] = N_("Painel"), aviso[200];
 static Display *d; static Window win; static int W = 800, H = 451, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
 static int rol, rol_max;
@@ -32,7 +37,7 @@ static int rol, rol_max;
 static void apara(char *s) { size_t n = strlen(s); while (n && (s[n - 1] == '\n' || s[n - 1] == '\r' || s[n - 1] == ' ')) s[--n] = 0; }
 static void carrega(const char *arq) {
     FILE *f = fopen(arq, "r"); char l[900];
-    if (!f) { snprintf(aviso, sizeof aviso, "Não achei %s", arq); return; }
+    if (!f) { snprintf(aviso, sizeof aviso, _("Não achei %s"), arq); return; }
     while (fgets(l, sizeof l, f) && ni < MAXI) {
         apara(l); if (!l[0] || l[0] == '#') continue;
         if (!strncmp(l, "TITULO=", 7)) { snprintf(titulo, sizeof titulo, "%s", l + 7); continue; }
@@ -64,12 +69,13 @@ static void texto2(const char *s, double x, double y, double tam, double maxw) {
 #define CARD_H 76
 #define GRUPO_H 34
 static void desenha(void) {
+    if (idioma_confere()) est_janela_app(d, win, _(titulo), est_id.app);   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     est_fundo(cr, W, H);
     double y0 = 0;
     if (aviso[0]) {
         est_cor(cr, T.escuro ? "#4a3b12" : "#fff3cd", 1); cairo_rectangle(cr, 0, 0, W, 34); cairo_fill(cr);
-        est_cor(cr, T.escuro ? "#ffe08a" : "#7a5a00", 1); est_texto(cr, aviso, 14, 23, 13, 1, 0, W - 28);
+        est_cor(cr, T.escuro ? "#ffe08a" : "#7a5a00", 1); est_texto(cr, _(aviso), 14, 23, 13, 1, 0, W - 28);
         y0 = 34;
     }
     cairo_save(cr); cairo_rectangle(cr, 0, y0, W, H - y0); cairo_clip(cr);
@@ -78,14 +84,14 @@ static void desenha(void) {
         Item *x = &it[i];
         if (x->grupo) {
             if (col) { y += CARD_H + m; col = 0; }
-            est_cor(cr, T.texto2, 1); est_texto(cr, x->rot, m + 4, y + 24, 15, 1, 0, W - 2 * m);
+            est_cor(cr, T.texto2, 1); est_texto(cr, _(x->rot), m + 4, y + 24, 15, 1, 0, W - 2 * m);
             y += GRUPO_H; continue;
         }
         double cx = m + col * (cw + m);
         if (y + CARD_H > y0 && y < H) {
             est_cartao(cr, cx, y, cw, CARD_H, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, x->rot, cx + 14, y + 26, 16, 1, 0, cw - 28);
-            est_cor(cr, T.texto2, 1); texto2(x->desc, cx + 14, y + 47, 11.5, cw - 28);
+            est_cor(cr, T.texto, 1); est_texto(cr, _(x->rot), cx + 14, y + 26, 16, 1, 0, cw - 28);
+            est_cor(cr, T.texto2, 1); texto2(_(x->desc), cx + 14, y + 47, 11.5, cw - 28);
             if (y + CARD_H > y0 + 4) zona(cx, y < y0 ? y0 : y, cw, (y < y0 ? y + CARD_H - y0 : CARD_H), i);
         }
         if (++col == 2) { col = 0; y += CARD_H + m; }
@@ -103,7 +109,7 @@ static void roda(Item *x) {
     char c[1400], *o = c; const char *p;
     if (x->cmd[0] == '!') { est_executa(x->cmd + 1); return; }   /* sem terminal */
     o += sprintf(o, "painel-roda '");
-    for (p = x->rot; *p && o < c + 200; p++) { if (*p == '\'') o += sprintf(o, "'\\''"); else *o++ = *p; }
+    for (p = _(x->rot); *p && o < c + 200; p++) { if (*p == '\'') o += sprintf(o, "'\\''"); else *o++ = *p; }
     o += sprintf(o, "' '");
     for (p = x->cmd; *p && o < c + sizeof c - 8; p++) { if (*p == '\'') o += sprintf(o, "'\\''"); else *o++ = *p; }
     sprintf(o, "'");
@@ -116,9 +122,11 @@ int main(int argc, char **argv) {
     char *pt = strstr(classe, ".painel"); if (pt) *pt = 0;
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, classe)) return 0;
+    char cat[32]; snprintf(cat, sizeof cat, "%.31s", classe);   /* catálogo painel-<nome> */
+    tema_carrega(); idioma_inicia(cat); setenv("PAINEL_CATALOGO", cat, 1);
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, titulo, classe);
+    est_janela_app(d, win, _(titulo), classe);
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | PointerMotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

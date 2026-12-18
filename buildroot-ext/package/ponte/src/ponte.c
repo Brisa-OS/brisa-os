@@ -8,18 +8,20 @@
  * - RDP: fecha o teclado (ele cobria metade da tela e o rdesktop ficava cortado) e abre em tela cheia.
  * - Formulário nativo: um campo por vez, no alto, acima do teclado virtual (como a VPN); olho na senha;
  *   toque longo nos campos (Copiar/Colar/Selecionar tudo).
+ * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md).
  */
 #include <X11/Xlib.h>
 #include <X11/keysym.h>
 #include <cairo/cairo-xlib.h>
 #include <sys/stat.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define CONF "/mnt/sd/ponte.conf"
 #define MAXS 32
 enum { NOME, HOST, PORTA, USU, SENHA, NCAMPOS };
-static const char *ROT[NCAMPOS] = {"Nome", "Servidor", "Porta", "Usuário", "Senha"};
-static const char *DICA[NCAMPOS] = {"ex.: servidor do homelab", "nome ou IP (ex.: 192.168.0.20)", "", "seu usuário no servidor", "opcional: vazio = perguntar ao conectar"};
+static const char *ROT[NCAMPOS] = {N_("Nome"), N_("Servidor"), N_("Porta"), N_("Usuário"), N_("Senha")};
+static const char *DICA[NCAMPOS] = {N_("ex.: servidor do homelab"), N_("nome ou IP (ex.: 192.168.0.20)"), "", N_("seu usuário no servidor"), N_("opcional: vazio = perguntar ao conectar")};
 typedef struct { int rdp; char v[NCAMPOS][128]; } Serv;
 static Serv sv[MAXS]; static int ns;
 static Serv ed; static int ed_idx = -1, editando, foco = -1, confirma_excluir;   /* formulário */
@@ -45,7 +47,7 @@ static void carrega(void) {
 }
 static void grava(void) {
     char tmp[64]; snprintf(tmp, sizeof tmp, "%s.novo", CONF);
-    mode_t m = umask(077); FILE *f = fopen(tmp, "w"); umask(m); if (!f) { snprintf(msg, sizeof msg, "Não consegui gravar %s", CONF); return; }
+    mode_t m = umask(077); FILE *f = fopen(tmp, "w"); umask(m); if (!f) { snprintf(msg, sizeof msg, _("Não consegui gravar %s"), CONF); return; }
     for (int i = 0; i < ns; i++) fprintf(f, "%s\t%s\t%s\t%s\t%s\t%s\n", sv[i].rdp ? "rdp" : "ssh", sv[i].v[NOME], sv[i].v[HOST], sv[i].v[PORTA], sv[i].v[USU], sv[i].v[SENHA]);
     fclose(f); chmod(tmp, 0600); rename(tmp, CONF); sync();
 }
@@ -64,7 +66,7 @@ static void terminal(Serv *s) {
     est_executa("com-teclado xterm -fa DejaVuSansMono -fs 11 -T \"Ponte: $PONTE_NOME\" -e sh -c '"
                 "[ -n \"$PONTE_SENHA\" ] && export DROPBEAR_PASSWORD=\"$PONTE_SENHA\"; unset PONTE_SENHA; "
                 "dbclient -y -p \"$PONTE_PORTA\" \"$PONTE_DEST\"; echo; echo \"Conexão encerrada. Toque no ✕ para fechar.\"; read x'");
-    limpa_ambiente(); snprintf(msg, sizeof msg, "Abrindo o terminal em %s...", s->v[HOST]);
+    limpa_ambiente(); snprintf(msg, sizeof msg, _("Abrindo o terminal em %s..."), s->v[HOST]);
 }
 static void remoto(Serv *s) {
     ambiente(s);
@@ -72,17 +74,17 @@ static void remoto(Serv *s) {
     est_executa("teclado fechar; sleep 0.5; "
                 "if [ -n \"$PONTE_SENHA\" ]; then printf '%s\\n' \"$PONTE_SENHA\" | rdesktop -f -a 16 -x l -u \"$PONTE_USU\" -p - \"$PONTE_HOST:$PONTE_PORTA\"; "
                 "else rdesktop -f -a 16 -x l ${PONTE_USU:+-u \"$PONTE_USU\"} \"$PONTE_HOST:$PONTE_PORTA\"; fi > /tmp/ponte-rdp.log 2>&1");
-    limpa_ambiente(); snprintf(msg, sizeof msg, "Abrindo a área remota de %s (log: /tmp/ponte-rdp.log)", s->v[HOST]);
+    limpa_ambiente(); snprintf(msg, sizeof msg, _("Abrindo a área remota de %s (log: /tmp/ponte-rdp.log)"), s->v[HOST]);
 }
 static void arquivos_sftp(Serv *s) {
     ambiente(s);
     char r[200] = ""; FILE *p;
     struct sigaction sn = {0}, sa; sn.sa_handler = SIG_DFL; sigaction(SIGCHLD, &sn, &sa);
-    snprintf(msg, sizeof msg, "Conectando aos arquivos de %s...", s->v[HOST]);
+    snprintf(msg, sizeof msg, _("Conectando aos arquivos de %s..."), s->v[HOST]);
     if ((p = popen("ponte-sftp 2>&1 | tail -1", "r"))) { if (fgets(r, sizeof r, p)) r[strcspn(r, "\n")] = 0; pclose(p); }
     sigaction(SIGCHLD, &sa, NULL); limpa_ambiente();
-    if (!strncmp(r, "OK ", 3)) { char c[300]; snprintf(c, sizeof c, "arquivos '%s'", r + 3); est_executa(c); snprintf(msg, sizeof msg, "Arquivos de %s abertos no Arquivos (lugar Remoto)", s->v[HOST]); }
-    else snprintf(msg, sizeof msg, "%s", r[0] ? r : "Não conectou");
+    if (!strncmp(r, "OK ", 3)) { char c[300]; snprintf(c, sizeof c, "arquivos '%s'", r + 3); est_executa(c); snprintf(msg, sizeof msg, _("Arquivos de %s abertos no Arquivos (lugar Remoto)"), s->v[HOST]); }
+    else snprintf(msg, sizeof msg, "%s", r[0] ? r : _("Não conectou"));
 }
 
 /* ---- desenho ---- */
@@ -93,7 +95,7 @@ static void campo(double x, double y, double w, double h, int i) {
     if (i == SENHA && !est_ver_senha) { v[0] = 0; for (size_t k = 0; k < strlen(ed.v[i]) && k < 40; k++) strcat(v, "•"); }
     else snprintf(v, sizeof v, "%s", ed.v[i]);
     if (i == PORTA && !v[0]) snprintf(v, sizeof v, "%s", ed.rdp ? "3389" : "22");
-    if (!v[0]) { est_cor(cr, T.texto2, 0.7); est_texto(cr, DICA[i], x + 12, y + h / 2 + 6, 14, 0, 0, w - 60); }
+    if (!v[0]) { est_cor(cr, T.texto2, 0.7); est_texto(cr, DICA[i][0] ? _(DICA[i]) : "", x + 12, y + h / 2 + 6, 14, 0, 0, w - 60); }
     else {
         if (foco == i && est_mt.tudo) est_mt_realce(cr, x + 10, y + 8, w - 70, h - 16);
         est_cor(cr, T.texto, 1); double lw = est_texto(cr, v, x + 12, y + h / 2 + 6, 16, 0, 0, w - 60);
@@ -105,11 +107,11 @@ static void campo(double x, double y, double w, double h, int i) {
 static void desenha_form(void) {
     double m = 14;
     if (foco >= 0) {   /* um campo por vez, no alto (o teclado virtual ocupa a metade de baixo) */
-        est_cor(cr, T.texto2, 1); est_texto(cr, ROT[foco], m, 26, 14, 1, 0, W);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _(ROT[foco]), m, 26, 14, 1, 0, W);
         campo(m, 36, W - 2 * m, 56, foco);
         double bw = (W - 3 * m) / 2;
-        est_botao(cr, m, 104, bw, 50, foco < NCAMPOS - 1 ? "Próximo" : "Pronto", T.destaque, 16); zona(m, 104, bw, 50, 160);
-        est_botao(cr, 2 * m + bw, 104, bw, 50, "Salvar", T.ok, 16); zona(2 * m + bw, 104, bw, 50, 161);
+        est_botao(cr, m, 104, bw, 50, foco < NCAMPOS - 1 ? _("Próximo") : _("Pronto"), T.destaque, 16); zona(m, 104, bw, 50, 160);
+        est_botao(cr, 2 * m + bw, 104, bw, 50, _("Salvar"), T.ok, 16); zona(2 * m + bw, 104, bw, 50, 161);
         return;
     }
     est_cor(cr, T.texto, 1); est_texto(cr, ed_idx >= 0 ? "Editar servidor" : "Novo servidor", m, 28, 16, 1, 0, W);
@@ -118,13 +120,13 @@ static void desenha_form(void) {
     est_botao(cr, W - m - bw, 8, bw, 36, "RDP", ed.rdp ? T.destaque : "#8a9bb0", 14); zona(W - m - bw, 8, bw, 36, 171);
     double y = 52, lw = 100;
     for (int i = 0; i < NCAMPOS; i++) {
-        est_cor(cr, T.texto2, 1); est_texto(cr, ROT[i], m, y + 28, 13, 1, 0, lw - 6);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _(ROT[i]), m, y + 28, 13, 1, 0, lw - 6);
         campo(m + lw, y, W - 2 * m - lw, 44, i); y += 52;
     }
     double b3 = (W - 4 * m) / 3;
-    est_botao(cr, m, y + 4, b3, 50, "Salvar", T.ok, 15); zona(m, y + 4, b3, 50, 161);
-    est_botao(cr, 2 * m + b3, y + 4, b3, 50, "Cancelar", "#8a9bb0", 15); zona(2 * m + b3, y + 4, b3, 50, 162);
-    if (ed_idx >= 0) { est_botao(cr, 3 * m + 2 * b3, y + 4, b3, 50, confirma_excluir ? "Confirmar exclusão" : "Excluir", T.perigo, 15); zona(3 * m + 2 * b3, y + 4, b3, 50, 163); }
+    est_botao(cr, m, y + 4, b3, 50, _("Salvar"), T.ok, 15); zona(m, y + 4, b3, 50, 161);
+    est_botao(cr, 2 * m + b3, y + 4, b3, 50, _("Cancelar"), "#8a9bb0", 15); zona(2 * m + b3, y + 4, b3, 50, 162);
+    if (ed_idx >= 0) { est_botao(cr, 3 * m + 2 * b3, y + 4, b3, 50, confirma_excluir ? _("Confirmar exclusão") : _("Excluir"), T.perigo, 15); zona(3 * m + 2 * b3, y + 4, b3, 50, 163); }
 }
 static void desenha_lista(void) {
     double m = 12, y0 = 8 - rolagem, ch = 74;
@@ -139,19 +141,20 @@ static void desenha_lista(void) {
         est_cor(cr, T.texto2, 1); est_texto(cr, sub, m + 80, y + 54, 12, 0, 0, W - 470);
         double bx = W - m - 12, bw = 116;
         bx -= 52; est_botao(cr, bx, y + 14, 46, 46, "⋮", "#5b7894", 18); zona(bx, y + 14, 46, 46, 3000 + i);
-        if (s->rdp) { bx -= 2 * bw + 16; est_botao(cr, bx, y + 14, 2 * bw + 8, 46, "Conectar", T.ok, 15); zona(bx, y + 14, 2 * bw + 8, 46, 1000 + i); }
+        if (s->rdp) { bx -= 2 * bw + 16; est_botao(cr, bx, y + 14, 2 * bw + 8, 46, _("Conectar"), T.ok, 15); zona(bx, y + 14, 2 * bw + 8, 46, 1000 + i); }
         else {
-            bx -= bw + 8; est_botao(cr, bx, y + 14, bw, 46, "Arquivos", T.destaque, 14); zona(bx, y + 14, bw, 46, 2000 + i);
-            bx -= bw + 8; est_botao(cr, bx, y + 14, bw, 46, "Terminal", T.ok, 14); zona(bx, y + 14, bw, 46, 1000 + i);
+            bx -= bw + 8; est_botao(cr, bx, y + 14, bw, 46, _("Arquivos"), T.destaque, 14); zona(bx, y + 14, bw, 46, 2000 + i);
+            bx -= bw + 8; est_botao(cr, bx, y + 14, bw, 46, _("Terminal"), T.ok, 14); zona(bx, y + 14, bw, 46, 1000 + i);
         }
     }
-    if (!ns) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum servidor salvo. Toque em \"Novo servidor\".", W / 2.0, 90, 15, 0, 1, W - 40); }
+    if (!ns) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum servidor salvo. Toque em \"Novo servidor\"."), W / 2.0, 90, 15, 0, 1, W - 40); }
     rol_max = ns * (ch + 8) - (H - 78); if (rol_max < 0) rol_max = 0;
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, H - 64, W, 64); cairo_fill(cr);
-    est_botao(cr, 12, H - 56, 230, 48, "+ Novo servidor", T.destaque, 15); zona(12, H - 56, 230, 48, 10);
+    est_botao(cr, 12, H - 56, 230, 48, _("+ Novo servidor"), T.destaque, 15); zona(12, H - 56, 230, 48, 10);
     if (msg[0]) { est_cor(cr, T.barra_txt, 1); est_texto(cr, msg, 256, H - 26, 12, 0, 0, W - 270); }
 }
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("Ponte"), "ponte");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     if (editando) desenha_form(); else desenha_lista();
     est_mt_desenha(cr, W, H);
@@ -166,12 +169,12 @@ static void foca(int i) {
 }
 static int valido(const char *s) { for (; *s; s++) if (*s == '\t' || *s == '\n') return 0; return 1; }
 static void salvar(void) {
-    for (int i = 0; i < NCAMPOS; i++) if (!valido(ed.v[i])) { snprintf(msg, sizeof msg, "Campo com caractere inválido"); return; }
-    if (!ed.v[HOST][0]) { snprintf(msg, sizeof msg, "Preencha o servidor"); foca(HOST); return; }
-    for (const char *p = ed.v[PORTA]; *p; p++) if (*p < '0' || *p > '9') { snprintf(msg, sizeof msg, "Porta: só números"); foca(PORTA); return; }
+    for (int i = 0; i < NCAMPOS; i++) if (!valido(ed.v[i])) { snprintf(msg, sizeof msg, "%s", _("Campo com caractere inválido")); return; }
+    if (!ed.v[HOST][0]) { snprintf(msg, sizeof msg, "%s", _("Preencha o servidor")); foca(HOST); return; }
+    for (const char *p = ed.v[PORTA]; *p; p++) if (*p < '0' || *p > '9') { snprintf(msg, sizeof msg, "%s", _("Porta: só números")); foca(PORTA); return; }
     if (ed_idx >= 0) sv[ed_idx] = ed; else if (ns < MAXS) sv[ns++] = ed;
     grava(); foca(-1); editando = 0; memset(&ed, 0, sizeof ed); est_ver_senha = 0;
-    snprintf(msg, sizeof msg, "Servidor salvo");
+    snprintf(msg, sizeof msg, "%s", _("Servidor salvo"));
 }
 static void toque(int z) {
     if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, ed.v[foco], sizeof ed.v[0]); est_mt.aberto = 0; return; }
@@ -184,7 +187,7 @@ static void toque(int z) {
         case 162: foca(-1); editando = 0; memset(&ed, 0, sizeof ed); est_ver_senha = 0; msg[0] = 0; break;
         case 163: if (!confirma_excluir) { confirma_excluir = 1; return; }
                   for (int i = ed_idx; i < ns - 1; i++) sv[i] = sv[i + 1];
-                  ns--; grava(); editando = 0; memset(&ed, 0, sizeof ed); snprintf(msg, sizeof msg, "Servidor excluído"); break;
+                  ns--; grava(); editando = 0; memset(&ed, 0, sizeof ed); snprintf(msg, sizeof msg, "%s", _("Servidor excluído")); break;
         case 170: ed.rdp = 0; break;
         case 171: ed.rdp = 1; break;
         default: if (foco >= 0) foca(-1);
@@ -199,10 +202,12 @@ static void toque(int z) {
 }
 int main(void) {
     if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "ponte")) return 0;
+    idioma_inicia("ponte");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Ponte", "ponte");
+    est_janela_app(d, win, _("Ponte"), "ponte");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

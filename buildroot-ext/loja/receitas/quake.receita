@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-tyrquake quake-shareware painel"
 NOME="Quake"
 DESCRICAO="O clássico de tiro em 3D (1996), episódio shareware. Motor TyrQuake; controle virtual: ✕ atira, ○ pula, □/△ andam de lado."
+NOME_en="Quake"
+DESCRICAO_en="The classic 3D shooter (1996), shareware episode. TyrQuake engine; virtual gamepad: ✕ shoots, ○ jumps, □/△ strafe."
 CATEGORIA="Jogos"
 EXEC="jogo-quake"
 ICONE="quake/icone.png"

@@ -1,6 +1,8 @@
 PACOTE="dosbox painel"
 NOME="DOSBox"
 DESCRICAO="Jogos de DOS: cada pasta de Início/DOS vira um botão (toque para jogar, com o controle na tela ou o toque como mouse). Prompt do DOS com teclado para o resto."
+NOME_en="DOSBox"
+DESCRICAO_en="DOS games: each folder in Home/DOS becomes a button (tap to play, with the on-screen gamepad or touch as a mouse). DOS prompt with keyboard for the rest."
 CATEGORIA="Emuladores"
 EXEC="dos-jogos"
 ICONE="dosbox/icone.png"

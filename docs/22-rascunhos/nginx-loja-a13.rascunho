@@ -1,0 +1,34 @@
+# RASCUNHO (docs/22) — NÃO APLICADO. Acréscimos ao site "loja-a13" (porta 8088) do nginx do OMV.
+# Quem aplica: o Alan (mexer no NAS exige autorização). Guardar cópia antes, como no /backup/.
+# No contexto http (fora do server):
+#   limit_req_zone $binary_remote_addr zone=tubo:1m rate=5r/s;
+
+location /tubo/ {
+    allow 192.168.23.69;          # tablet
+    allow 192.168.10.0/24;        # LAN (ajustar)
+    deny all;
+    auth_basic "Brisa";
+    auth_basic_user_file /etc/nginx/brisa-servicos.htpasswd;   # usuário próprio; senha só com o Alan e no SD
+    limit_req zone=tubo burst=20 nodelay;
+
+    location /tubo/cache/ {     # HLS e MP4 prontos: arquivo estático, sem passar pelo Python
+        alias /srv/brisa/tubo/cache/;     # NAS: pasta do volume; VM: trocar por proxy_pass
+        types { application/vnd.apple.mpegurl m3u8; video/mp2t ts; video/mp4 mp4; }
+        add_header Cache-Control "no-cache" always;
+    }
+    proxy_pass http://127.0.0.1:8090/;    # VM: http://<ip-lan-da-vm>:8090/
+    proxy_buffering off;                  # /tubo/arquivo/ em fluxo
+    proxy_read_timeout 600s;
+}
+
+location /wrp/ {
+    allow 192.168.23.69;
+    allow 192.168.10.0/24;
+    deny all;
+    auth_basic "Brisa";
+    auth_basic_user_file /etc/nginx/brisa-servicos.htpasswd;
+    proxy_pass http://127.0.0.1:8091/;    # VM: http://<ip-lan-da-vm>:8091/
+    proxy_read_timeout 120s;
+    # Se o WRP gerar links absolutos ("/map/...", "/img/..."), usar sub_filter ou um server{} numa
+    # porta interna; conferir no 1º teste.
+}

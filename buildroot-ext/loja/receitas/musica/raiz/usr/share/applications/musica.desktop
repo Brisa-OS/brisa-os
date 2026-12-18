@@ -1,5 +1,6 @@
 [Desktop Entry]
 X-Categoria=Multimídia
 Name=Música
+Name[en]=Music
 Exec=musica
 Type=Application

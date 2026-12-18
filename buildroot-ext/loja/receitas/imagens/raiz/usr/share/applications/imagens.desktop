@@ -1,5 +1,6 @@
 [Desktop Entry]
 X-Categoria=Multimídia
 Name=Imagens
+Name[en]=Pictures
 Exec=imagens
 Type=Application

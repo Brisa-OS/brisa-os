@@ -1,0 +1,71 @@
+# armazenamento — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Memória interna	Internal memory
+Cartão SD	SD card
+Pendrives	USB drives
+NAS	NAS
+Apps	Apps
+RAM e swap	RAM and swap
+%s de %s  ·  %s livres	%s of %s  ·  %s free
+Memória interna (NAND)	Internal memory (NAND)
+Seus dados	Your data
+configurações, arquivos, apps da loja, Wi-Fi salvo	settings, files, store apps, saved Wi-Fi
+Sistema em uso (%s)	System in use (%s)
+a versão que está rodando agora	the version running now
+Versão guardada	Saved version
+%s, %s (para "Voltar à anterior")	%s, %s (for "Go back to previous")
+Seletor de boot	Boot selector
+%s de %s	%s of %s
+Saúde	Health
+Estado	Status
+boa ✓	good ✓
+atenção: veja abaixo	attention: see below
+Blocos ruins	Bad blocks
+%lld de %lld (reserva para trocar: %lld)%s	%lld of %lld (reserve for replacement: %lld)%s
+ · há blocos ruins na área de boot	 · there are bad blocks in the boot area
+Desgaste	Wear
+no máximo %lld apagamentos por bloco	at most %lld erases per block
+Correções de erro	Error corrections
+%lld bits corrigidos · %lld falhas	%lld bits corrected · %lld failures
+Chip Hynix MLC de 4 GB usado em modo SLC (2 GB, mais durável). Correções de bits são normais; falhas, não.	4 GB Hynix MLC chip used in SLC mode (2 GB, more durable). Bit corrections are normal; failures are not.
+Cartão microSD	microSD card
+Nenhum cartão no slot. O tablet funciona sem ele (tudo fica na memória interna).	No card in the slot. The tablet works without it (everything stays in the internal memory).
+Cartão	Card
+Espaço extra (/mnt/cartao)	Extra space (/mnt/cartao)
+aparece no Arquivos como Cartão	shows up in Files as SD card
+A partição de arquivos do cartão não está montada.	The card's file partition is not mounted.
+Swap no cartão	Swap on the card
+usado só quando a RAM e o zram enchem	used only when RAM and zram are full
+O slot tem mau contato: se o cartão sumir, encaixe-o de novo com firmeza.	The slot has a loose contact: if the card disappears, push it back in firmly.
+Pendrives e cartões USB	USB drives and cards
+aparece no Arquivos como Pendrive	shows up in Files as USB drive
+Nenhum pendrive conectado. Ligue pelo adaptador OTG (micro-USB): ele aparece aqui e no Arquivos.	No USB drive connected. Plug it in through the OTG adapter (micro-USB): it shows up here and in Files.
+Ejetar (pode tirar)	Eject (safe to remove)
+Servidor (loja e backup)	Server (store and backup)
+Consultando o NAS...	Checking the NAS...
+Loja e atualizações	Store and updates
+acessível ✓	reachable ✓
+sem acesso (fora de casa ou NAS desligado)	no access (away from home or NAS off)
+Backups no NAS	Backups on the NAS
+%d, ocupando %s	%d, using %s
+nenhum (ou sem acesso)	none (or no access)
+Último backup	Last backup
+Backups	Backups
+não configurado (app Backup)	not set up (Backup app)
+Pasta %s  (%s)	Folder %s  (%s)
+aparece no Arquivos como NAS	shows up in Files as NAS
+Pastas do NAS: não conectadas (Arquivos → NAS).	NAS folders: not connected (Files → NAS).
+Apps da loja	Store apps
+Instalados	Installed
+%d pacotes, %s no total	%d packages, %s in total
+Bibliotecas ("bib-") são compartilhadas: saem sozinhas quando nenhum app usa mais.	Libraries ("bib-") are shared: they are removed by themselves when no app uses them.
+Para remover um app: Loja → toque no app → Remover.	To remove an app: Store → tap the app → Remove.
+inclui %s de cache de arquivos, liberado quando precisa	includes %s of file cache, freed when needed
+RAM (512 MB, parte reservada ao vídeo)	RAM (512 MB, part reserved for video)
+%s de dados guardados em %s de RAM (%s, %.1f×)	%s of data stored in %s of RAM (%s, %.1f×)
+comprimido na própria RAM (%s), usado primeiro	compressed in RAM itself (%s), used first
+Swap comprimido (zram)	Compressed swap (zram)
+Swap no cartão SD	Swap on the SD card
+usado depois do zram	used after zram
+Reserva de vídeo (CMA)	Video reserve (CMA)
+%s livres de %s	%s free of %s
+Armazenamento	Storage

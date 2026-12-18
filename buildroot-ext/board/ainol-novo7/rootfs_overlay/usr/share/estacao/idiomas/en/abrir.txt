@@ -1,0 +1,6 @@
+# overlay/abrir — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Arquivo não encontrado	File not found
+Para abrir .{1} instale "{2}" na Loja ou escolha um app.	To open .{1}, install "{2}" from the Store or choose an app.
+O app fechou ao abrir: {1}	The app closed when opening: {1}
+sem extensão	no extension
+Não há app padrão para arquivos .{1}. Escolha um app.	There is no default app for .{1} files. Choose an app.

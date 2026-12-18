@@ -1,4 +1,4 @@
 #!/bin/sh
 case "$1" in start)
-  for m in silead mt7601u rtl8xxxu; do modprobe $m 2>/dev/null; done ;;
+  for m in silead mt7601u rtl8xxxu uinput; do modprobe $m 2>/dev/null; done ;;
 esac

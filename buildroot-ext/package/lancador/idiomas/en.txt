@@ -1,0 +1,16 @@
+# Brisa Início (lançador) — catálogo inglês (texto em português<TAB>tradução). Dias e meses vêm do comum.
+Não hibernar	Stay awake
+Economia	Power saving
+Modo escuro	Dark mode
+Teclado	Keyboard
+Capturar tela	Screenshot
+Apps abertos	Open apps
+Armazenamento	Storage
+Ajustes	Settings
+Wi-Fi desligado	Wi-Fi off
+%1$s, %2$d %3$s	%1$s, %3$s %2$d
+%1$s, %2$d de %3$s	%1$s, %3$s %2$d
+Atualizando %s: %.40s	Updating %s: %.40s
+Atualizando apps...	Updating apps...
+%d atualização na Loja	%d update in the Store
+%d atualizações na Loja	%d updates in the Store

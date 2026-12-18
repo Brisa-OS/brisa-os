@@ -1,0 +1,116 @@
+/*
+ * RASCUNHO (16/12/2026, docs/25-camera.md) — NÃO está no DTS de verdade.
+ * Acrescentar no fim de buildroot-ext/board/ainol-novo7/sun5i-a13-ainol-novo7.dts quando o sensor estiver
+ * identificado (passo T1 do plano de teste). Hipótese: GC0308 (o mais comum nos fex dos clones Q8 A13),
+ * I2C2 (PB17/PB18) no endereço 7 bits 0x21 (= 0x42 de 8 bits do fex), alimentação pelo AXP GPIO2 ("power2"),
+ * reset pelo AXP GPIO3 ("power3", ativo em 0), standby em PB10 (1 = dormindo).
+ * Itens marcados CONFERIR vêm dos fex de clones, não do firmware deste tablet (não temos o original).
+ * ATUALIZAÇÃO 16/12 (T1 falhou): o tablet tem DUAS câmeras; a frontal deve ser a "b" (PG3/PG4, que hoje estão no
+ * UART1). Ver dts-camera-sonda2.rascunho e docs/25 §6; os pinos abaixo valem até o resultado da sonda 2.
+ */
+
+/ {
+	/* "csi_power_en = port:power2<1><default><default><0>" nos fex: AXP GPIO2 liga a alimentação do módulo */
+	reg_camera: regulator-camera {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc-camera";
+		regulator-min-microvolt = <2800000>;
+		regulator-max-microvolt = <2800000>;
+		gpio = <&axp_gpio 2 GPIO_ACTIVE_HIGH>;		/* CONFERIR a polaridade (fex: saída, começa em 0) */
+		enable-active-high;
+		startup-delay-us = <20000>;
+		vin-supply = <&reg_ldo4>;
+	};
+};
+
+/* LDO4 do AXP = "axp20_hdmi" nos fex que dão csi_iovdd/avdd; hoje está desligado e sem uso (lido em 16/12:
+   "ldo4 disabled 3300000 users=0"). 2,8 V como no fex q8-v6.6 (ldo4_vol = 2800). CONFERIR se é mesmo a câmera. */
+&reg_ldo4 {
+	regulator-name = "vcc-csi";
+	regulator-min-microvolt = <2800000>;
+	regulator-max-microvolt = <2800000>;
+};
+
+&pio {
+	/* hog do próprio pinctrl (16/12): o MCLK (PE1) tem de estar no pino antes do sensor sondar, e com
+	   fw_devlink=permissive o sensor pode sondar antes do CSI */
+	pinctrl-names = "default";
+	pinctrl-0 = <&csi0_8bits_pins>;
+
+	/* CSI0 de 8 bits: PCK, CK (MCLK), HSYNC, VSYNC, D0–D7 = PE0–PE11, função 3 (pinctrl-sun5i "csi0").
+	   O PE está livre: o UART1 do tablet usa os pinos PG, a NAND usa PC. */
+	csi0_8bits_pins: csi0-8bits-pins {
+		pins = "PE0", "PE1", "PE2", "PE3", "PE4", "PE5",
+		       "PE6", "PE7", "PE8", "PE9", "PE10", "PE11";
+		function = "csi0";
+	};
+};
+
+&{/soc} {
+	/*
+	 * O sun5i.dtsi não tem o nó do CSI. O CSI0 do A13 é o mesmo bloco do A10 (sem os 4 canais/ISP do A20).
+	 * O driver sun4i-csi só reconhece "allwinner,sun4i-a10-csi1" (1 canal, sem relógio de ISP) e
+	 * "allwinner,sun7i-a20-csi0": usamos o 1º como alternativa. Bônus: "sun4i-a10-csi1" está na lista do
+	 * sunxi_mbus (deslocamento do DMA para a DRAM em 0x40000000) e "allwinner,sun5i-a13" está nas plataformas.
+	 * Sem patch no driver. O relógio "csi" (0x134) é o MCLK que sai em PE1 para o sensor: quem liga é o sensor.
+	 */
+	csi0: csi@1c09000 {
+		compatible = "allwinner,sun5i-a13-csi0", "allwinner,sun4i-a10-csi1";
+		reg = <0x01c09000 0x1000>;
+		interrupts = <42>;				/* CONFERIR no manual do A13 (no A10: CSI0 = 42, CSI1 = 43) */
+		clocks = <&ccu CLK_AHB_CSI>, <&ccu CLK_DRAM_CSI>;
+		clock-names = "bus", "ram";
+		resets = <&ccu RST_CSI>;
+		/* pinos: hog do &pio (acima) */
+		status = "okay";
+
+		port {
+			csi0_ep: endpoint {
+				remote-endpoint = <&camera_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;		/* CONFERIR: imagem deslocada/rolando = trocar */
+				vsync-active = <1>;
+				pclk-sample = <1>;		/* borda de subida */
+			};
+		};
+	};
+};
+
+&i2c2 {
+	status = "okay";				/* hoje "disabled": por isso o i2cdetect só vê os barramentos 0 e 1 */
+
+	camera@21 {
+		compatible = "galaxycore,gc0308";
+		reg = <0x21>;
+		clocks = <&ccu CLK_CSI>;
+		assigned-clocks = <&ccu CLK_CSI>;
+		assigned-clock-parents = <&ccu CLK_HOSC>;	/* o pai "hosc" é o gate da CCU; <&osc24M> dava -22 (16/12) */
+		assigned-clock-rates = <24000000>;	/* o gc0308.c avisa se não for 24 MHz */
+		vdd28-supply = <&reg_camera>;
+		powerdown-gpios = <&pio 1 10 GPIO_ACTIVE_HIGH>;	/* PB10 = csi_stby (1 = standby) */
+		reset-gpios = <&axp_gpio 3 GPIO_ACTIVE_LOW>;		/* AXP GPIO3 = csi_reset (ativo em 0) */
+
+		port {
+			camera_ep: endpoint {
+				remote-endpoint = <&csi0_ep>;
+				bus-width = <8>;
+				hsync-active = <1>;
+				vsync-active = <1>;
+				pclk-sample = <1>;
+			};
+		};
+	};
+};
+
+/*
+ * VARIANTE "SONDA" (passo T1, só para identificar o sensor; DTB novo pela RAM, nada gravado):
+ * o mesmo bloco acima, mas trocando o endereço do camera@21 a cada boot. O gc0308.c liga a alimentação, o MCLK,
+ * tira do standby e do reset e lê o registrador 0x00:
+ *   - "invalid chip ID (xx)"   → há um chip nesse endereço, mas não é GC0308: xx diz qual
+ *                                (GC0309 = 0xa0; OV7670 responde em 0x21 com 0x00/0x01 de ganho, ver 0x0a = 0x76)
+ *   - "failed to read chip ID" → ninguém respondeu nesse endereço/barramento
+ *   - probe ok + /dev/video1   → é GC0308: rodar "camera --teste-foto /tmp/t.jpg"
+ * Ordem dos endereços (7 bits): 0x21 (GC0308/GC0309/OV7670), 0x31 (GC0329), 0x30 (HI704), 0x3c (GC2035),
+ * 0x33 (SIV121D, 0x66 no fex), 0x18 (SP0838). Se nada responder no I2C2, repetir no &i2c1 (fex "alphard" usa twi1).
+ * Na sonda, com o probe falhando, o sensor é desligado de novo (devm): o i2cdetect depois não acha nada; é normal.
+ */

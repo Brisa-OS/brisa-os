@@ -1,5 +1,6 @@
 [Desktop Entry]
 X-Categoria=Escritório
 Name=Documentos PDF
+Name[en]=PDF documents
 Exec=unico 'mupdf' abrir-pdf
 Type=Application

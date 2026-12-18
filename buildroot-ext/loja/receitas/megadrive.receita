@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-picodrive painel"
 NOME="Mega Drive e Master System"
 DESCRICAO="Emulador de Mega Drive, Master System e Game Gear (PicoDrive, com recompilador ARM). Coloque as ROMs em Início/ROMs/MegaDrive. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+NOME_en="Mega Drive and Master System"
+DESCRICAO_en="Mega Drive, Master System and Game Gear emulator (PicoDrive, with ARM recompiler). Put the ROMs in Home/ROMs/MegaDrive. On-screen virtual gamepad; SELECT opens the menu (save, load, change game)."
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema MegaDrive picodrive megadrive"
 ICONE="megadrive/icone.png"

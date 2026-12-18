@@ -1,6 +1,8 @@
 PACOTE="sc-im"
 NOME="Planilha (sc-im)"
 DESCRICAO="Planilha leve: fórmulas, somas, ordenação e gráficos simples; abre e salva CSV. Toque seleciona a célula; = digita uma fórmula."
+NOME_en="Spreadsheet (sc-im)"
+DESCRICAO_en="Light spreadsheet: formulas, sums, sorting and simple charts; opens and saves CSV. Tap selects the cell; = types a formula."
 CATEGORIA="Escritório"
 EXEC="com-teclado xterm -fa DejaVuSansMono -fs 12 -T Planilha -e sc-im"
 ICONE="planilha/icone.png"

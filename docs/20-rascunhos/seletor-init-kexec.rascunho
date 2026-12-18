@@ -1,0 +1,96 @@
+#!/bin/sh
+# RASCUNHO (15/12) — NÃO INTEGRADO, NÃO EXECUTAR. Substituiria buildroot-ext/board/ainol-novo7/seletor/init.
+# Ver docs/20-kernel-pela-rede.md. Testar SÓ pelo FEL (RAIZ=nand) com a chave de FEL no SD.
+#
+# Seletor de boot A/B com kexec. O kernel da NAND ("K0", gravado pelo cabo uma última vez, com CONFIG_KEXEC) monta
+# ubi0:sistema e roda este init. Ele escolhe sistema-a ou sistema-b como antes e, se o sistema escolhido traz um
+# kernel diferente do K0 (/boot/zImage + /etc/estacao-kernel), carrega esse kernel com kexec e salta para ele,
+# acrescentando "brisa.kx=<a|b>" ao cmdline. Na 2ª passada (kernel do sistema) este mesmo init vê o brisa.kx,
+# NÃO conta tentativa de novo, NÃO faz kexec de novo e só dá o pivot_root no lado indicado.
+#
+# Arquivos no seletor (como antes): /ativo, /pendente (contador), /em-uso. Novos: /bin/kexec (kexec-tools estático,
+# sem zlib/lzma), /kexec-ok (marca de que este seletor sabe fazer kexec; o atualiza-sistema só aceita kernel novo
+# se ela existir), /kexec.log (últimos eventos, curto).
+#
+# Volta automática: cada boot pelo K0 conta uma tentativa enquanto /pendente existir. Antes do "kexec -e" o
+# watchdog é ARMADO (fd aberto, sem o "V"); o K0 e os kernels dos sistemas têm watchdog.stop_on_reboot=0 no
+# cmdline embutido (CONFIG_CMDLINE_EXTEND), então ele continua contando através do kexec. Kernel novo que trava cedo
+# = reset em 16 s = nova tentativa. Mais de 3 → volta para o outro lado (que tem o kernel antigo, já provado).
+PATH=/bin:/sbin
+mount -t proc proc /proc
+grep -q " /dev " /proc/mounts || mount -t devtmpfs dev /dev
+log() { echo "seletor: $*" > /dev/kmsg; }
+outra() { [ "$1" = a ] && echo b || echo a; }
+# valor de "chave=" no cmdline, só com builtins (o seletor roda antes de tudo, sem pressa mas sem sed)
+arg() { for w in $(cat /proc/cmdline); do case "$w" in "$1="*) echo "${w#*=}"; return 0;; esac; done; return 1; }
+
+KX=$(arg brisa.kx)        # vazio = 1ª passada (K0); a/b = já estamos no kernel do sistema
+K0=$(cat /proc/sys/kernel/version)
+
+A=$(cat /ativo 2>/dev/null); [ "$A" = b ] || A=a
+if [ -z "$KX" ] && [ -f /pendente ]; then
+  N=$(( $(cat /pendente 2>/dev/null || echo 0) + 1 )); echo $N > /pendente; sync
+  if [ $N -gt 3 ]; then
+    log "sistema-$A não completou o boot em 3 tentativas: voltando para sistema-$(outra $A)"
+    A=$(outra $A); echo $A > /ativo; rm -f /pendente; sync
+  fi
+fi
+# 2ª passada: o lado já foi escolhido na 1ª (pode ter sido trocado pela volta automática)
+[ -n "$KX" ] && A=$KX
+
+mkdir -p /novo
+monta() {   # $1 = a|b → 0 se montou e tem /sbin/init
+  mount -t ubifs -o rw ubi0:sistema-$1 /novo 2>/dev/null || return 1
+  { [ -e /novo/sbin/init ] || [ -L /novo/sbin/init ]; } && return 0
+  umount /novo; return 1
+}
+precisa_kx() {   # o sistema montado em /novo traz kernel próprio diferente do K0?
+  [ -f /novo/boot/zImage ] && [ -f /novo/etc/estacao-kernel ] && [ "$(cat /novo/etc/estacao-kernel)" != "$K0" ]
+}
+OK=""
+for s in $A $(outra $A); do
+  if monta $s; then OK=$s; break; fi
+  log "sistema-$s não serve (não montou ou sem /sbin/init)"
+done
+if [ -z "$OK" ]; then log "nenhum sistema utilizável: shell de emergência no console"; exec /bin/sh; fi
+
+# ---- kexec (só na 1ª passada, só se o seletor tiver o kexec e o sistema trouxer kernel diferente) ----
+if [ -z "$KX" ] && [ -x /bin/kexec ] && precisa_kx; then
+  DTB=""; [ -f /novo/boot/sun5i-a13-ainol-novo7.dtb ] && DTB="--dtb=/novo/boot/sun5i-a13-ainol-novo7.dtb"
+  CMD="$(cat /proc/cmdline) brisa.kx=$OK"
+  log "sistema-$OK usa o kernel $(cat /novo/etc/estacao-kernel) (K0: $K0): kexec"
+  if /bin/kexec -l /novo/boot/zImage $DTB --command-line="$CMD"; then
+    read u _ < /proc/uptime; echo "$u kexec $OK $(cat /novo/etc/estacao-kernel)" >> /kexec.log
+    umount /novo; mount -o remount,ro / ; sync
+    # arma o watchdog: aberto sem o "V" ele não para; stop_on_reboot=0 o mantém através do kexec
+    exec 3>/dev/watchdog
+    /bin/kexec -e
+    # só chega aqui se o kexec -e falhar: desarma o watchdog (fechar com "V") e segue sem kexec
+    echo V >&3; exec 3>&-
+    mount -o remount,rw /; log "kexec -e falhou"
+  else
+    log "kexec -l falhou (sistema-$OK)"
+    umount /novo
+  fi
+  # falhou: prefere o outro lado SE ele roda no próprio K0 (módulos batem); senão segue no K0 (degradado:
+  # /lib/modules do sistema não bate com o K0, sem Wi-Fi provavelmente) e registra
+  O=$(outra $OK)
+  if monta $O && ! precisa_kx; then
+    log "usando sistema-$O (roda no K0)"; OK=$O
+  else
+    grep -q " /novo " /proc/mounts && umount /novo
+    monta $OK || { log "sistema-$OK sumiu"; exec /bin/sh; }
+    log "ATENÇÃO: sistema-$OK no kernel K0 (kernel do sistema não carregou)"
+  fi
+fi
+
+echo $OK > /em-uso; sync
+log "iniciando sistema-$OK (kernel $K0)"
+mkdir -p /novo/mnt/seletor
+mount --move /dev /novo/dev 2>/dev/null
+umount /proc
+cd /novo
+pivot_root . mnt/seletor
+exec mnt/seletor/bin/busybox chroot . /sbin/init < dev/console > dev/console 2>&1
+echo "seletor: falhou ao iniciar o sistema-$OK" > /dev/kmsg
+exec mnt/seletor/bin/busybox sh

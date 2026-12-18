@@ -18,4 +18,6 @@ texture_filter=0
 language=pt_BR
 FIM
 fi
-exec flare "$@"
+# Mod brisa_toque (/usr/share/flare/mods): menus espaçados para o toque (cada botão com área de 44 px que
+# não invade o vizinho; a área maior vem do patch do flare-engine). Lista explícita: não depende do mods.txt.
+exec flare --mods=fantasycore,empyrean_campaign,brisa_toque "$@"

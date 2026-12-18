@@ -16,6 +16,7 @@
 #include <limits.h>
 #include <sys/stat.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define MAXF 512
 #define BARRA_B 64      /* barra de botões da foto */
@@ -75,11 +76,12 @@ static void abre_foto(int i) {
     atual = i; zoom = 1; px_off = py_off = 0;
     if (i < 0) return;
     foto = carrega(arq[i], W * 2, (H - BARRA_B) * 2, giro);   /* até 2x a tela: zoom com detalhe */
-    if (!foto) snprintf(msg, sizeof msg, "Não consegui abrir %s", arq[i]); else msg[0] = 0;
+    if (!foto) snprintf(msg, sizeof msg, _("Não consegui abrir %s"), arq[i]); else msg[0] = 0;
 }
-static const char *BOTOES[] = {"◀", "▶", "Girar", "−", "+", "Definir fundo", "Galeria"};
+static const char *BOTOES[] = {"◀", "▶", N_("Girar"), "−", "+", N_("Definir fundo"), N_("Galeria")};
 #define NBOT 7
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("Imagens"), "imagens");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     if (atual < 0) {   /* galeria */
         est_fundo(cr, W, H);
@@ -97,7 +99,7 @@ static void desenha(void) {
             est_cor(cr, T.texto, 1); est_texto(cr, arq[i], x + (CEL_W - 10) / 2.0, y + CEL_H - 18, 11, 0, 1, CEL_W - 24);
             if (y >= 40) zona(x, y, CEL_W - 10, CEL_H - 10, 100 + i);
         }
-        if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhuma imagem nesta pasta.", W / 2.0, H / 2.0, 15, 0, 1, 0); }
+        if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhuma imagem nesta pasta."), W / 2.0, H / 2.0, 15, 0, 1, 0); }
     } else {           /* foto */
         cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);
         if (foto) {
@@ -116,7 +118,7 @@ static void desenha(void) {
         double bw = (W - 8.0 * (NBOT + 1)) / NBOT;
         for (int k = 0; k < NBOT; k++) {
             double bx = 8 + k * (bw + 8);
-            est_botao(cr, bx, H - BARRA_B + 8, bw, BARRA_B - 16, BOTOES[k], k == 5 ? T.ok : k == 6 ? "#5b7894" : T.destaque, k < 2 ? 22 : 13);
+            est_botao(cr, bx, H - BARRA_B + 8, bw, BARRA_B - 16, _(BOTOES[k]), k == 5 ? T.ok : k == 6 ? "#5b7894" : T.destaque, k < 2 ? 22 : 13);
             zona(bx, H - BARRA_B + 8, bw, BARRA_B - 16, 10 + k);
         }
     }
@@ -127,7 +129,7 @@ static void define_fundo(void) {
     snprintf(p, sizeof p, "%s/%s", pasta, arq[atual]);
     q[k++] = '\''; for (const char *c = p; *c && k < sizeof q - 6; c++) { if (*c == '\'') { memcpy(q + k, "'\\''", 4); k += 4; } else q[k++] = *c; } q[k++] = '\''; q[k] = 0;
     snprintf(cmd, sizeof cmd, "cp %s /root/.fundo && killall -HUP lancador", q);
-    snprintf(msg, sizeof msg, est_sistema(cmd) == 0 ? "Papel de parede definido." : "Não consegui definir o papel de parede.");
+    snprintf(msg, sizeof msg, "%s", est_sistema(cmd) == 0 ? _("Papel de parede definido.") : _("Não consegui definir o papel de parede."));
 }
 static void toque(int z) {
     if (z >= 100) { giro = 0; abre_foto(z - 100); return; }
@@ -151,11 +153,13 @@ int main(int argc, char **argv) {
                else { snprintf(inicial, sizeof inicial, "%s", alvo); snprintf(pasta, sizeof pasta, "."); } }
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_unico(d, "imagens", argc > 1)) return 0;   /* instância única (28/11): com arquivo, troca pelo novo */
+    idioma_inicia("imagens");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     imlib_context_set_display(d); imlib_context_set_visual(DefaultVisual(d, scr));
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Imagens", "imagens");   /* maximizada abaixo da barra de status */
+    est_janela_app(d, win, _("Imagens"), "imagens");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

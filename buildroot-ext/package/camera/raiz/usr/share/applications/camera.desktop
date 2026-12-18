@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Câmera
+Name[en]=Camera
+X-Categoria=Multimídia
+Exec=camera

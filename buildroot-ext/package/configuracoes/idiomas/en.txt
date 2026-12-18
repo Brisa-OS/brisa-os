@@ -1,0 +1,177 @@
+# Brisa Configurações — catálogo inglês (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+# Textos que já estão no comum (Cancelar, Fechar, Salvar, Remover, Jogos, Sistema, dias e meses) não se repetem aqui.
+Tela	Display
+Som	Sound
+Wi-Fi	Wi-Fi
+Toque e teclado	Touch & keyboard
+Data e hora	Date and time
+Apps padrão	Default apps
+Atualizações	Updates
+Brilho, tema, texto, idioma e papel de parede	Brightness, theme, text, language and wallpaper
+Volume e teste do alto-falante	Volume and speaker test
+Redes sem fio e conexão	Wireless networks and connection
+Calibração, teclado virtual e toque longo	Calibration, on-screen keyboard and long press
+Relógio, fuso horário e sincronização	Clock, time zone and sync
+Navegador e "Sempre abrir com"	Browser and "Always open with"
+Controle virtual na tela, por jogo	On-screen game controller, per game
+Informações, preferências e energia	Information, preferences and power
+Sistema pela rede, com volta segura	System over the network, with safe rollback
+Toque numa imagem para usar como papel de parede	Tap an image to use it as wallpaper
+Nenhuma imagem em /root/Imagens. Copie fotos para lá (app Arquivos).	No images in /root/Imagens. Copy photos there (Files app).
+Sem imagem (degradê)	No image (gradient)
+(mostrando as 8 primeiras)	(showing the first 8)
+O Wi-Fi está reiniciando. Tente de novo em instantes.	Wi-Fi is restarting. Try again in a moment.
+O Wi-Fi parou de responder e está sendo reiniciado.	Wi-Fi stopped responding and is being restarted.
+Rede salva. Conectando em %s...	Network saved. Connecting to %s...
+Não consegui salvar %s (senha de 8 a 63 caracteres?)	Could not save %s (password must be 8 to 63 characters)
+Redes salvas — o tablet conecta sozinho na melhor disponível	Saved networks — the tablet connects to the best one available
+Nenhuma rede salva.	No saved networks.
+preferida	preferred
+Pequeno	Small
+Normal	Normal
+Grande	Large
+Muito grande	Extra large
+APARÊNCIA	APPEARANCE
+Modo escuro	Dark mode
+cores escuras em todos os apps	dark colors in all apps
+Tamanho do texto	Text size
+nos apps da Brisa e no GTK	in Brisa apps and GTK
+o sistema e os apps da Brisa	the system and Brisa apps
+Papel de parede	Wallpaper
+imagem definida	image set
+sem imagem (degradê)	no image (gradient)
+Escolher	Choose
+TELA	SCREEN
+Brilho	Brightness
+nunca	never
+Apagar a tela após	Turn screen off after
+sem toque; o botão Power acende	without touch; the Power button wakes it
+Volume	Volume
+os botões físicos + e − também ajustam	the + and − buttons also adjust it
+Testar o som	Test sound
+toca um som curto no alto-falante	plays a short sound on the speaker
+Tocar teste	Play test
+REDES ENCONTRADAS	NETWORKS FOUND
+Procurando redes...	Searching for networks...
+REDES ENCONTRADAS · toque para conectar	NETWORKS FOUND · tap to connect
+salva	saved
+Wi-Fi desligado	Wi-Fi off
+Reiniciando o módulo Wi-Fi...	Restarting the Wi-Fi module...
+Religando o Wi-Fi...	Turning Wi-Fi back on...
+Desconectado	Disconnected
+excelente	excellent
+bom	good
+fraco	weak
+muito fraco	very weak
+sinal %s dBm (%s)	signal %s dBm (%s)
+sinal —	signal —
+toque na chave abaixo para ligar	tap the switch below to turn it on
+o resto do tablet segue normal	the rest of the tablet keeps working
+economia de energia: volta em alguns segundos	power saving: back in a few seconds
+toque em Procurar redes	tap Search networks
+RÁDIO	RADIO
+ligado	on
+desligado: economiza bateria	off: saves battery
+Economia de energia	Power saving
+desliga o rádio com a tela apagada e a rede parada	turns the radio off when the screen is off and the network is idle
+Redes salvas (%d)	Saved networks (%d)
+Procurar de novo	Search again
+Procurar redes	Search networks
+DETALHES	DETAILS
+Endereço IP	IP address
+Velocidade	Speed
+Potência	TX power
+fixa (o módulo não permite ajuste)	fixed (the module does not allow changes)
+Endereço MAC	MAC address
+Módulo	Module
+Reiniciar o Wi-Fi	Restart Wi-Fi
+Não consegui gravar no cartão.	Could not write to storage.
+Endereço da loja salvo. O catálogo está sendo baixado de novo.	Store address saved. The catalog is being downloaded again.
+Digite um endereço.	Type an address.
+A loja respondeu: catálogo encontrado.	The store answered: catalog found.
+Sem resposta de %.120s (endereço ou rede).	No answer from %.120s (address or network).
+A loja respondeu %s: não há catálogo (loja.lista) nesse endereço.	The store answered %s: there is no catalog (loja.lista) at this address.
+Endereço da loja	Store address
+Vários endereços separados por espaço: vale o primeiro que responder.	Several addresses separated by spaces: the first one that answers is used.
+Padrão	Default
+Testar	Test
+Senha da rede "%s":	Password for "%s":
+Rede aberta: deixe em branco e toque em Conectar.	Open network: leave it blank and tap Connect.
+Teclado	Keyboard
+Conectar	Connect
+Calibrar o toque	Calibrate touch
+9 pontos; salvo no cartão SD	9 points; saved on the SD card
+Calibrar	Calibrate
+Teclado virtual	On-screen keyboard
+mostrar ou esconder	show or hide
+Segurar o dedo = clique direito	Long press = right click
+abre menus de contexto	opens context menus
+UTC−3 (Brasília)	UTC−3 (Brasília)
+%1$s, %2$d de %3$s de %4$d	%1$s, %3$s %2$d, %4$d
+Fuso horário	Time zone
+Acertar pela internet	Set from the internet
+precisa do Wi-Fi; grava no relógio interno	needs Wi-Fi; saves to the hardware clock
+Sincronizar	Sync
+Links (gráfico)	Links (graphical)
+Lynx (texto)	Lynx (text)
+NAVEGADOR PADRÃO · o ícone "Navegador" e os atalhos de busca abrem este	DEFAULT BROWSER · the "Browser" icon and search shortcuts open this one
+Nenhum navegador instalado (Loja → Internet).	No browser installed (Store → Internet).
+"SEMPRE ABRIR COM" · escolhidos no app Arquivos	"ALWAYS OPEN WITH" · chosen in the Files app
+Nenhum: o Arquivos usa o app padrão de cada tipo.	None: Files uses the default app for each type.
+Abre junto com o jogo; o ✕ vermelho do controle fecha os dois.	Opens with the game; the controller's red ✕ closes both.
+Instale o app "Controle virtual" na Loja (categoria Jogos).	Install the "Controle virtual" app from the Store (Games category).
+Controle virtual	On-screen controller
+joystick, botões, tamanho e teclas por jogo	joystick, buttons, size and keys per game
+Configurar	Configure
+Nenhum jogo instalado.	No games installed.
+usar o controle virtual	use the on-screen controller
+SOBRE	ABOUT
+Versão	Version
+%ld MB livres de %ld MB	%ld MB free of %ld MB
+Memória	Memory
+Dados	Data
+não encontrado	not found
+Ligado há	Uptime
+PREFERÊNCIAS	PREFERENCES
+padrão: %s	default: %s
+nenhum	none
+Alterar	Change
+Atualizar apps automaticamente	Update apps automatically
+no boot e a cada 6 h, pela Loja	at boot and every 6 h, through the Store
+Modo economia	Power saving mode
+CPU até 624 MHz: mais bateria, apps mais lentos	CPU up to 624 MHz: more battery, slower apps
+ENERGIA	POWER
+Toque de novo: reiniciar	Tap again: restart
+Reiniciar	Restart
+Toque de novo: desligar	Tap again: power off
+Desligar	Power off
+terminou	finished
+Em andamento: %s	In progress: %s
+começando...	starting...
+Instalado	Installed
+Versões	Versions
+Disponível	Available
+toque em Procurar	tap Check
+Procurar atualização	Check for updates
+Instalando...	Installing...
+Atualizar agora	Update now
+Voltar à anterior	Go back to previous
+A versão nova vai para o volume livre e a atual fica guardada. Se a nova não ligar,	The new version goes to the free volume and the current one is kept. If the new one does not boot,
+o tablet volta sozinho para a anterior depois de 3 tentativas. Seus dados não são tocados.	the tablet goes back to the previous one after 3 attempts. Your data is not touched.
+Navegador e Editor mudam de tema na próxima vez que o tablet ligar.	Browser and Editor change theme the next time the tablet starts.
+Idioma trocado. Programas de outros fabricantes continuam em inglês.	Language changed. Third-party programs stay in English.
+Papel de parede removido.	Wallpaper removed.
+Papel de parede definido.	Wallpaper set.
+Não consegui copiar a imagem.	Could not copy the image.
+Rede %s esquecida.	Network %s forgotten.
+Ligando o Wi-Fi...	Turning Wi-Fi on...
+Wi-Fi desligado.	Wi-Fi turned off.
+Economia ligada: com a tela apagada o Wi-Fi desliga e volta ao acender.	Power saving on: Wi-Fi turns off with the screen and comes back when it wakes.
+Economia desligada: o Wi-Fi fica sempre ligado.	Power saving off: Wi-Fi stays on.
+Conectando em %s (rede salva)...	Connecting to %s (saved network)...
+De volta ao endereço padrão do sistema.	Back to the system's default address.
+Testando...	Testing...
+Navegador padrão: %s	Default browser: %s
+.%s volta ao app padrão.	.%s goes back to the default app.
+Sincronizando a hora...	Syncing the time...
+procurando no NAS...	checking the NAS...

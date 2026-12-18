@@ -1,0 +1,37 @@
+# receita/seguranca/painel-seguranca — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Ferramentas de rede	Network tools
+Use só em redes e sistemas seus ou com autorização.	Use only on your own networks and systems, or with permission.
+Descobrir	Discover
+Aparelhos na Wi-Fi	Devices on the Wi-Fi
+Lista os aparelhos ligados à mesma rede (nmap, varredura rápida)	Lists the devices on the same network (nmap, quick scan)
+Aparelhos (ARP)	Devices (ARP)
+Lista IP, MAC e fabricante dos aparelhos da rede (arp-scan)	Lists IP, MAC and vendor of the devices on the network (arp-scan)
+Portas de um aparelho	Ports of a device
+As 100 portas mais comuns de um IP ou site (nmap)	The 100 most common ports of an IP or site (nmap)
+IP ou site	IP or site
+Serviços e versões	Services and versions
+Portas abertas com o nome e a versão do serviço (lento)	Open ports with the service name and version (slow)
+Sites	Sites
+Detectar firewall (WAF)	Detect firewall (WAF)
+Procura sinais de WAF/CDN nos cabeçalhos de um site	Looks for WAF/CDN signs in a site's headers
+Site (ex.: exemplo.com)	Site (e.g. example.com)
+Dono do domínio	Domain owner
+Consulta o registro de um domínio ou IP (whois)	Looks up the registration of a domain or IP (whois)
+Domínio ou IP	Domain or IP
+Rota até o destino	Route to the destination
+Cada salto até o site, com perda e atraso (mtr)	Each hop to the site, with loss and delay (mtr)
+Site ou IP	Site or IP
+Tráfego	Traffic
+Capturar pacotes (30 s)	Capture packets (30 s)
+Grava o tráfego da Wi-Fi em /root/capturas (abre no Wireshark do PC)	Records the Wi-Fi traffic in /root/capturas (opens in Wireshark on the PC)
+Ver tráfego ao vivo	View live traffic
+Mostra os pacotes passando (Ctrl+C ou ✕ para parar)	Shows the packets going by (Ctrl+C or ✕ to stop)
+Procurar texto no tráfego	Search text in the traffic
+Mostra pacotes HTTP que contêm um texto (ngrep)	Shows HTTP packets that contain a text (ngrep)
+Texto	Text
+Velocidade até um servidor	Speed to a server
+Mede a banda até um servidor iperf3 (ex.: homelab)	Measures the bandwidth to an iperf3 server (e.g. homelab)
+Servidor iperf3	iperf3 server
+Avançado	Advanced
+Terminal	Terminal
+Linha de comando com o teclado aberto (nmap, tcpdump etc.)	Command line with the keyboard open (nmap, tcpdump etc.)

@@ -1,0 +1,9 @@
+config BR2_PACKAGE_YT
+	bool "yt (Brisa YT)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Cliente do Brisa YT (projetos/brisa-yt), app da loja: busca e
+	  canais favoritos do YouTube com o trabalho pesado no servidor;
+	  o vídeo (H.264 <= 480p) toca no app Vídeos pelo VPU.

@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Configurações
+Name[en]=Settings
 X-Categoria=Sistema
 Exec=configuracoes

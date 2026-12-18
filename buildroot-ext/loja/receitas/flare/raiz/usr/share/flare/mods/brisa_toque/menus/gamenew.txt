@@ -1,0 +1,4 @@
+APPEND
+# Brisa OS (toque): "Morte permanente" ao lado do nome, longe de Cancelar/Criar
+button_permadeath=400,403
+permadeath_label=428,414,left,center

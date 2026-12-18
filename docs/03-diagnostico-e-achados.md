@@ -1271,3 +1271,387 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   antigo (vira WebDAV) e restaura backups antigos. Pendência: o app Armazenamento só entende o destino por URL.
 - **Backup no NAS ✅ (Alan, 15/12):** teste feito com sucesso (build 20261215-1512).
 - **Armazenamento ↔ Backup 2.0 (15/12):** a aba NAS lista os backups pelo `backup-nas-motor listar` (qualquer destino); sem o app novo, segue o curl antigo (WebDAV).
+- **Rumo à 1.0 — área de boot e bateria (15/12):**
+  - `vigia-boot.log` (44 leituras de 07 a 15/12): U-Boot pior 3–5/40 bits, kernel 3–8/40, **nenhuma falha** (só a
+    1ª leitura, de 07/12, logo após regravar, teve 27/40). Área de boot saudável (alerta ≥ 20).
+  - `bateria.csv` (1.770 linhas, 07–15/12; uma descarga completa em 12/12): ~**1.600 mAh úteis** a ~360 mA (4,4 h).
+    O % do AXP209 não é linear: cai 1%/5 min no começo e despenca no fim (36% → 4% em 45 min). Tabela de correção
+    `est_bateria_real()` no `estacao.h` (barra do lançador e Sobre) e `real()` no `guarda-bateria` (mesmos pontos):
+    AXP 50% = 31% reais, 20% = 10%, 5% = 2%. **Aviso de bateria baixa agora em 10% reais** (~25 min antes do fim;
+    antes saía em 5% do AXP = ~2% reais, ~13 min); desligamento de proteção igual (AXP ≤ 3% ou < 3,45 V).
+    Limitação: uma descarga só, numa carga de ~360 mA; refazer a tabela com mais descargas (jogo, tela apagada).
+  - Anomalia no CSV: uma sessão com duração negativa (relógio voltou no boot antes do NTP); não afeta a guarda.
+- **RPG na loja (15/12):** GBHack (roguelike tipo NetHack, MIT, 256 KB) e Labirinth (aventura/RPG do GB Studio,
+  CC BY-SA 4.0, 512 KB, em inglês), ROMs livres de Game Boy Color pelo gambatte com os botões do RetroArch (`dois`).
+  Pacotes `gb-gbhack`/`gb-labirinth` (espelho gbdev/database, commit d345ef2, sha256 conferido). Descartados:
+  Infinity (licença não comercial), Aevilia (abandonado), EasyRPG (núcleo novo + jogo livre de RPG Maker).
+- **GBHack ✅ funciona (Alan, 15/12)**, mas ele não sabe como jogar: fica na loja; seguir procurando RPG livre feito para Linux/toque, ou construir um próprio.
+- **Botões com nome nos jogos do RetroArch (15/12): descartado pelo Alan** antes de publicar ("fica melhor com o X, com a O… fica como está"). Overlays e REVs revertidos; nada chegou ao tablet.
+- **Labirinth ✅ (Alan, 15/12): "funcionou lindamente bem".** Alan escolheu fazer o RPG próprio **Brisa Masmorra** (esboço em docs/08).
+- **GitHub (15/12):** `17 loja` falhava com HTTP 422 "already exists" (o `delete-asset` ainda não tinha valido): upload
+  com `--clobber`; reenviados 103 pacotes e 76 ícones. Repositórios novos (privados): `brisa-backup` e `brisa-cobrinha`
+  (repos.conf e repos-en.conf), conferidos sem senha nem endereço.
+- **Em paralelo (15/12):** Brisa Masmorra (RPG próprio, v1) e menus maiores no Flare, cada um com um ajudante.
+- **Flare: menus no toque (15/12, REV 2, aguardando teste):** `virtual_height` < 480 descartado (o fantasycore exige
+  640x480 e os menus de 416 px cortavam + faixa preta). Solução: patch `patches/flare-engine/0001-toque-area-minima-44px.patch`
+  (com `touch_controls=1`, a área de toque de botões, caixas, abas e pino do deslizante vira ≥ 44x44 px, centrada no
+  desenho; na soltura +24 px para o widget apertado, cobrindo a deriva do touch; "+" de poderes fica de fora) e mod
+  `brisa_toque` (só posições, para as áreas de 44 px não se sobreporem: tela inicial com passo 44, OK/Padrões/Cancelar
+  numa linha, "Morte permanente" ao lado do nome etc.). `jogo-flare` roda `--mods=fantasycore,empyrean_campaign,brisa_toque`.
+  Validado no notebook (SDL dummy + toques injetados: o original ignora toques 7–10 px fora, o patch acerta).
+  Limites: ícones da barra de ações e grades do inventário seguem com 32 px. **Build: `flare-engine-dirclean` antes.**
+- **Testes do Alan (15/12, noite):** Libbet ✅; pendrive ✅ (considerado funcionando); Wolfenstein jogado por bastante
+  tempo **sem travar** (o travamento de 15/12 à tarde não se repetiu); Wi-Fi: **os ajustes de potência do sinal e de
+  economia de energia não fazem diferença** → investigar. Pedidos: uinput, estudo do Bluetooth, **inglês como 2º idioma**
+  (planejar idioma escolhido nas Configurações e lido por todos os apps e pelo sistema).
+- **Brisa Masmorra v1 (15/12):** pacote `masmorra` (C + cairo, arte Kenney Tiny Dungeon CC0 dentro do pacote,
+  tiles.png sha256 d24e60a4…), receita REV 1; robô de teste com ASan/UBSan (12 partidas) OK; ARM sem avisos (78 KB).
+  Teste: `scripts/testa-masmorra.sh`.
+- **Bluetooth (15/12): estudo pronto (docs/18) e cancelado por enquanto pelo Alan.**
+- **Wi-Fi: potência e economia não faziam nada (15/12):** o `rtl8xxxu` não declara `SUPPORTS_PS` (power_save on →
+  -EOPNOTSUPP, o script escondia o erro) e o `rtl8xxxu_config` ignora `CONF_CHANGE_POWER` (o `iw set txpower` só muda o
+  número exibido; o chip usa sempre a calibração do eFuse). O MT7601 também ignorava: os "10 dBm fixos" de 24–27/11 nunca
+  valeram. Correção: **potência saiu da interface** (DETALHES: "Potência: fixa"); **Economia** (desligada por padrão) agora
+  **desliga o rádio** 2 min após a tela apagar se passou < 30 KB (rx+tx); religa ao acender (`wifi tela apagada|acesa`
+  chamado pelo `energia`; `vigia-wifi` publica `estado=dormindo` e não reinicia o módulo). Com a economia ligada e a tela
+  apagada o SSH/scripts/18 não alcançam o tablet. Entra no próximo build.
+- **Idiomas (15/12): plano + prova de conceito** (`docs/19-idiomas.md`). Inventário: ~1.110 textos em C, ~270 em shell,
+  154 de receitas, 70 itens de painel. Achado: a imagem não tem **nenhum locale** (whitelist `C en_US`, nada gerado) e
+  nenhum `LANG`, então os terceiros já rodam em inglês/"C". Mecanismo escolhido: catálogo `texto<TAB>tradução` com o
+  português como chave (`package/comum/idioma.h` + `idioma.sh`, `scripts/idioma.py`). O Sobre foi convertido (1.1, modo
+  PNG novo); compila no ARM sem aviso novo (+4 KB); prévias em `docs/imagens/idioma-sobre-{pt,en}.png`. Shell medido: o
+  `read` do ash lê um byte por chamada (20 ms por busca relendo o arquivo) e `${v#*padrão}` numa variável grande é
+  quadrático (750 ms). Adotado: carga única repartida por tamanho do texto, ~0,25 ms por busca (notebook) e zero
+  processos. Ainda não testado no tablet: entra no próximo build, sem efeito enquanto `idioma` não for gravado.
+
+- **Idiomas, fase 1 (15/12, docs/19 "Fase 1 — feito"; decisões D1–D6 do Alan):** Configurações 2.1 **inteira**
+  traduzível (175 textos) com a linha **"Idioma / Language"** (Português / English) em Tela → Aparência; script novo
+  `aplicar-idioma` (SIGHUP no lançador e no menu + `redesenha`); lançador 3.1 (painel rápido, datas, alarme, aviso de
+  atualizações, `Name[xx]`) e menu 2.1 (categorias, cabeçalho, `Name[xx]`); Sobre 1.2 com **vírgula decimal** no
+  português (`idioma_dec` no `idioma.h`, sem `setlocale`); **locale C.UTF-8** (`BR2_GENERATE_LOCALE`, ~457 KB medidos)
+  e `LANG=C.UTF-8` no `.xinitrc` (o BusyBox não tem suporte a locale; `LC_NUMERIC`/`LC_TIME` do C.UTF-8 = C).
+  `idioma_confere` passou a comparar inode + mtime em ns (duas gravações no mesmo segundo). ARM sem aviso novo nos 4
+  apps; `idioma.py verificar` 0/0; prévias PT/EN no notebook. **D3 não foi aplicada:** o `/mnt/sd` já é o volume
+  `ubi0:dados` da NAND (o microSD fica em `/mnt/cartao`) e o `/root` é bind de `/mnt/sd/root` — tema, fonte e idioma
+  já estão na NAND; o aviso do docs/19 estava errado e foi corrigido. Falta: o `verificar` no `scripts/03`, `Name[en]`
+  nos `.desktop`. Nada publicado; entra no próximo build.
+- **Imagem 32 → 36 MB no build 20261215-1840 (15/12):** 269 arquivos do Flare (13,8 MB, `usr/share/flare/mods/default`,
+  unifont 12 MB) vazaram para a imagem. Causa: `flare-engine-dirclean` sem apagar antes os arquivos dele do target; ao
+  reinstalar, o Buildroot só registra no `.files-list.txt` o que é **novo** no target, então a pasta `default` ficou sem dono
+  e o `loja.py` não a tirou da imagem (pacote da loja). Correção: apagar `usr/share/flare*` do target + dirclean de
+  flare-engine e flare-game (lista agora com 126 arquivos, unifont incluso). Sai no próximo build. **Regra: dirclean de
+  pacote do Buildroot (não local) = apagar antes os arquivos dele do target, como o 03 faz para os locais.**
+- **Flare ✅ concluído (Alan, 15/12): "ficou ótimo agora"** (área de toque ≥ 44 px + mod brisa_toque, REV 2).
+- **Brisa Masmorra ✅ (Alan, 15/12): "ficou muito bom, funcionou".** v2 (rolar o mapa, largar itens, baús, mais itens/monstros, som) só se o Alan pedir.
+- **Caderno (Alan, 15/12):** ferramentas de terminal (H2–H7), Arquivos 2.0 (A1) e versão "Brisa 0.8 beta" (B1) ✅ concluídos.
+- **Controle virtual: saída por uinput (15/12, docs/17 §5):** opção nova **Saída: Teclado (X) / Teclado (uinput) /
+  Gamepad** (`saida=x|teclado|gamepad`, por jogo; padrão XTest). Teclado uinput = mesmas teclas (evdev = keycode − 8),
+  registrado com as teclas 1..255 para o udev marcar `ID_INPUT_KEYBOARD` e o X (CONFIG_UDEV + 40-libinput.conf, sem
+  mudar a config) adotá-lo. Gamepad = "Microsoft X-Box 360 pad" 045e:028e (botões/eixos do xpad), direcional = hat,
+  joystick = ABS_X/Y com a deflexão real (sem PWM). Sem `/dev/uinput` cai no XTest. Testado no notebook com o
+  `/dev/uinput` real (sem sudo): `ID_INPUT_JOYSTICK=1`, SDL2 abre como GameController "X360 Controller" com mapeamento
+  do banco, botões/hat/eixos/soltar certos; teclado com `ID_INPUT_KEYBOARD=1` (não enviei teclas para não digitar no
+  notebook). ARM sem aviso novo (os 5 avisos são antigos). Falta no tablet: `DISPLAY=:0 xinput list | grep Brisa` com
+  `saida=teclado`, e um jogo com controle (OpenTyrian, LTris) com `saida=gamepad`. Nada compilado no Buildroot.
+- **Idiomas fase 1 ✅ (Alan, 15/12, build 20261215-1913): "perfeito, o idioma funcionou"**, Sobre traduzido; I1–I3 aprovados.
+- **Brisa Masmorra v2 (15/12, aguardando build):** evolução com escolha de melhoria por nível, ficha, ouro, mercador
+  (andares 2/4/6, Comprar/Vender), 8 andares, baús e mímicos, pergaminhos, anéis, armaduras, monstros com manhas, arrastar
+  o mapa (> 20 px), Largar, diário rolável; salvo v2 (o da v1 vira jogo novo com aviso). Robô ASan/UBSan/LSan OK; ARM sem
+  avisos (114 KB). README próprio PT/EN com 10 capturas (o `17` agora mantém o README exportado pelo pacote).
+  **Repositório `brisa-masmorra` público** (Alan, 15/12): https://github.com/Brisa-OS/brisa-masmorra
+- **Brisa Wi-Fi ✅ concluído (Alan, 15/12):** W1–W5 aprovados (painel rápido, potência fixa, economia que desliga o rádio, estado após reiniciar).
+- **Slot do microSD ✅ consertado pelo Alan (15/12):** no boot o kernel lê o cartão (mmcblk0: p1 p2 p3), monta `/mnt/cartao` (ext4) e ativa o swap de 512 MiB no p2. Aviso: 'mounting unchecked fs, running e2fsck is recommended' no p3. A chave de FEL no setor 16 do SD volta a ser opção para os testes do kexec.
+
+### 15/12 — Idiomas, fase 2 (ajudante; só no notebook)
+
+- Apps convertidos para `_()` com catálogo `en`: alternador, toque-longo, calculadora, loja 3.1, painel, carga,
+  arquivos, armazenamento, calendário, relógio, backup-nas, vpn-fortinet, cobrinha, ponte, imagens e tocador.
+- Scripts convertidos: lojactl, atualiza-sistema, abrir, nas, pendrive, vigia-wifi, painel-roda/pergunta e
+  backup-nas-motor.
+- `Name[en]` nos `.desktop`; `NOME_en`/`DESCRICAO_en` nas receitas; `loja-en.lista`.
+- `LANG` no Weston; `scripts/03` só avisa quando o `idioma.py verificar` falha.
+- Detalhes, pendências e testes em `docs/19-idiomas.md` ("Fase 2 — feito").
+- **Atenção:** no próximo build, todos os apps da loja aparecem uma vez como atualização (o `.desktop` mudou).
+
+### 15/12 — VPU (cedrus) e vídeo pela GPU: causa provável dos riscos verdes (ajudante; detalhes em `docs/23-vpu-e-video.md`)
+
+- **Releitura do sintoma de 28/11:** as linhas zeradas (Y 12–15/28–31, UV 4–7/12–15/…) são **as 4 últimas linhas de
+  cada macrobloco** (luma 16, croma 8), justamente as que o H.264 só grava depois do deblocking da linha de baixo
+  (escrita atrasada).
+- **Descartadas, com evidência:**
+  - layout: o cedrus 6.12 só tem NV12_32L32 no sun5i, e o GStreamer 1.22 usa a mesma geometria;
+  - cache: o vb2-dma-contig entrega memória coerente sem cache, e o `DMA_BUF_IOCTL_SYNC` não tinha efeito;
+  - clocks: lidos no tablet pelo debugfs, montado e desmontado: VE 320, DDR 384, MBUS 200, AHB 300 MHz;
+  - SRAM C1: mapeada para o VE.
+- **Causa provável:** `cedrus_hw.c` fixa `VE_MODE_DDR_MODE_BW_128` (ddr_mode=3) + `REC_WR_MODE_2MB`, com um FIXME
+  ("only valid on 32-bits DDR's, we should test it on the A13"). A CedarX oficial (`VeSetDramType`) usa **ddr_mode=2 e
+  rec_wr_mode=0 para DDR3 de 16 bits**, que é a RAM do tablet. Patch preparado (não integrado; aplica limpo):
+  `patches/linux-proposto/0002-media-cedrus-a13-dram-16-bits.patch`. O cedrus é embutido: precisa de kernel novo.
+- **videos 3.0 (código, não publicado):**
+  - a GPU desladrilha no shader: textura "um ladrilho por linha", passo 1 no FBO em resolução nativa e passo 2
+    escalado com filtro linear. As contas foram simuladas em fp16, com 0 erros de 240p a 1024x576;
+  - zero cópia pela importação do dmabuf (R8/GR88 linear, que o lima aceita);
+  - reserva: upload do buffer ladrilhado cru;
+  - sonda que anuncia GstVideoMeta, senão o `v4l2slh264dec` copia cada quadro;
+  - saiu o `DMA_BUF_IOCTL_SYNC`; `VIDEOS_STATS=1` mostra as estatísticas.
+  Compila limpo com o `arm-linux-gcc`.
+- **mpv/FFmpeg 4.4.4:** sem v4l2-request (só v4l2_m2m, que é stateful), então não usam o VPU. O caminho é o
+  GStreamer v4l2codecs.
+- **Não testado no tablet:** o app Vídeos (videos-hw/GStreamer) não está instalado, e não instalei. Testes T0–T4 em
+  `docs/23` com o `scripts/teste-vpu.sh` (só GStreamer do sistema, quadros em `/tmp`) e o
+  `scripts/analisa-nv12-32l32.py`.
+
+### 15/12 — Brisa Tela Remota: projeto e protótipo (ajudante; só no notebook; detalhes em `docs/24-tela-remota.md`)
+- **Decisão do Alan:** o homelab roda o navegador e grava a tela; um app leve mostra a transmissão ao vivo com som.
+  Escolhidos Xvfb + Chromium + PulseAudio nulo → GStreamer → H.264 Constrained Baseline 3.0 (x264 zerolatency, sem
+  B-frames, GOP 2 s) + Opus, por **HTTP pela 8088** (formato BTL1 próprio, cabeçalho de 16 bytes), e entrada por POST
+  + xdotool. Prontas comparadas (Sunshine/Moonlight, Neko, VNC, xpra, RDP): nenhuma passa pela 8088 com toque e VPU
+  stateless; o Moonlight fica como plano B (exige UDP).
+- **Medido em loopback** (servidor em modo teste com openh264, `nice 15`, 3 x 20 s, `logs/tela-remota-20261215-2017.log`):
+  captura → decodificado 18–21 ms; comando "x" → imagem **54 ms** (mediana, 15 qps); banda 69 kbit/s com a tela
+  parada e ~1 Mbit/s rolando; servidor 18% de um núcleo. Achados: o Nagle somava 40 ms em cada POST (`TCP_NODELAY`
+  resolve); o quadrado de medição branco saía com Y=210 no compositor (trocado por preto + referência na mesma coluna);
+  o descarte no servidor (fila > 300 ms → espera quadro-chave) segurou um cliente a 40 kB/s.
+- **App `tela`** (`buildroot-ext/package/tela/`, fora do build): compila com o `arm-linux-gcc` (47 KB). Interface
+  `decod.h` para o VPU combinada com o `videos` 3.0 (`QF_NV12_32L32` e `QF_DMABUF_32L32`). **Não testado no tablet**
+  (precisa da `bib-ffmpeg` pela loja). No tablet só leitura por SSH: sem libavcodec/GStreamer na imagem, ALSA `sun4i-codec`.
+
+- **15/12 ~20:52 — T0 do VPU (kernel #3):** riscos confirmados (luma linhas 12–15 e croma 4–7 zeradas em 880/880 macroblocos, 20 quadros; 10 s de vídeo em 5,4 s). **Chave de FEL gravada no SD** pelo tablet (setores 16–31, sha256 19db8994…, autorizado pelo Alan) para o T1 (kernel kexec+cedrus+XZ pela RAM, RAIZ=nand).
+- **15/12 ~20:52 — T1 do VPU (kernel #5 kexec+cedrus 16 bits+XZ, pela RAM, raiz na NAND):** boot OK, mas **riscos IDÊNTICOS** ao T0 (luma 12–15, croma 4–7 em 880/880 MBs): **hipótese da DRAM de 16 bits descartada** (ou o ajuste não basta). Decodificação 5,4 s/10 s, CPU 295 jiffies. Chave de FEL apagada (setores 16–31 zerados) e tablet reiniciado no kernel #3 da NAND.
+- **VPU, rodada 2 (15/12, noite):** T0 (kernel #3) e T1 (kernel #5, com o patch 0002 do ddr_mode, pela RAM) deram
+  resultados idênticos: luma 12–15 e croma 4–7 zeradas em 880/880 MBs já no quadro I; VPU 5,4 s para 10 s de vídeo.
+  - **O ddr_mode está descartado.**
+  - **Não é erro de leitura/stride:** o quadro 0 desladrilhado (`logs/teste-vpu-20261215-2051-quadro0.png`) tem a
+    imagem contínua e alinhada; só faltam as linhas.
+  - **Causa nova, na libvdpau-sunxi:** "Engine version 0x1625 needs two extra buffers". O VE do A13 (0x1625) exige o
+    buffer de deblocking e o de intra-predição **na DRAM** (`VE_BUF_CTRL=0xa`) em qualquer largura. O mainline só faz
+    isso acima de 2048 e usa a SRAM interna abaixo disso, então a escrita atrasada das 4 linhas de baixo de cada MB
+    nunca acontece.
+  - **Patch:** `patches/linux-proposto/0003-media-cedrus-a13-h264-buffers-na-dram.patch` (sobre o 0002).
+  - **Kernel #6** (0002+0003+kexec) compilado isolado em `~/build/ainol-a13/kernel-kexec` e copiado para
+    `~/build/ainol-a13/kexec-teste/zImage` (o #5 ficou em `zImage-5`). **Não testado:** falta o T1b pela RAM. Detalhes
+    em `docs/23` §7.
+- **15/12 ~21:00 — ✅ VPU CONSERTADO (T1b, kernel #6 pela RAM, raiz na NAND):** com o patch 0003 (VE 0x1625 do A13 precisa dos
+  buffers de deblocking e intra-predição na DRAM em qualquer largura, como na libvdpau-sunxi; o mainline só faz isso > 2048 px)
+  os 20 quadros saem **sem nenhuma linha zerada** (antes 880/880 MBs) e a imagem está limpa (`logs/teste-vpu-20261215-2100-quadro0.png`).
+  10 s de vídeo 360p decodificados em 5,2 s. O 0002 (ddr_mode) sozinho não mudava nada; vai junto por seguir a CedarX.
+  **Idiomas fase 2 aprovados pelo Alan** (I4). Integrados no build: `patches/linux/0002`+`0003`, `linux.fragment` K0 (KEXEC,
+  CMDLINE watchdog/panic, XZ) → build `k0-vpu` + videos 3.0 (desladrilha na GPU, receita videos-hw REV 4). Kernel novo
+  exige gravação pelo cabo (`scripts/15`), autorizada pelo Alan ("se precisar pode gravar o novo kernel na NAND").
+- **15/12 21:17 — Masmorra v2 aprovada pelo Alan** ("ficou ótimo", M2).
+- **15/12 ~21:35 — Tyrian deslocado e X-Moto caindo (teste do controle com Saída → Gamepad):**
+  - **O gamepad não estava ativo nesse teste:** neste boot o kernel não registrou nenhum dispositivo uinput (o `dmesg` não
+    tem "input: Microsoft X-Box 360 pad"), nenhum `.conf` em `/mnt/sd/controles` tem `saida=` e o OpenTyrian disse
+    "no joysticks detected" (`/tmp/lancador.log`). Os dois jogos rodaram com o controle no XTest (teclas). Para testar o
+    gamepad: Controle virtual → jogo → Saída → Gamepad (grava `saida=gamepad` em `/mnt/sd/controles/<jogo>.conf`).
+  - **Tyrian à esquerda:** o `opentyrian.cfg` tinha `fullscreen 'no'` (padrão do jogo): o OpenTyrian (SDL 1.2) abre uma
+    janela de 640x400 (Scale2x) que o Matchbox estica para 800x480, e o SDL desenha no canto superior esquerdo. Em tela
+    cheia o SDL 1.2 usa o único modo do X (800x480, modesetting) e **centraliza** (80 px nas laterais, 40 em cima e
+    embaixo); a tela cheia "agarra" teclado e ponteiro no X, mas o controle lê o toque pelo `/dev/input` e as teclas
+    do Home vêm do `teclas` (evdev): nada muda para eles (o PrBoom já roda assim). O OpenTyrian não tem opção de linha de
+    comando para isso. **Correção:** script `jogo-tyrian` (receita `tyrian`, REV 2, `EXEC="jogo-tyrian"`), como o do
+    Rocks'n'Diamonds: liga `'fullscreen' 'yes'` no cfg (ou cria o mínimo) e chama `jogar tyrian opentyrian`. Testado o
+    sed no notebook. Alt+Enter no jogo continua alternando.
+  - **X-Moto, SIGSEGV (core 21:27):** core truncado em 30 MiB (sem a pilha), mas os registradores bastaram. O binário do
+    tablet é o do target (md5 igual) e o `.text` do `buildroot-build/src/xmoto` é idêntico (ambos sem símbolos; o
+    `~basic_stringbuf` era só o símbolo dinâmico mais próximo). A função (0xb26d8) usa `gettext("OK")` e varre
+    `m_pButtons`: é o `UIMsgBox::paint()`. Ele cai em `getFont()->getGlyph(s)` com a fonte da caixa (+116) **NULL** e o
+    `m_textEdit` com **1 caractere: " "** (0x20), em uma caixa de 1 botão sem campo de texto (`m_bTextInput` = 0).
+    Causa: o `UIMsgBox::textInput()` guarda todo `SDL_TEXTINPUT` mesmo sem campo de texto; o ✕ do controle é **espaço**
+    no perfil do xmoto, então apertar ✕ com qualquer caixa de mensagem aberta derruba o jogo (vale também para o teclado).
+    Não tem relação com o gamepad. Os cores de 08/12 podem ser o mesmo erro (não guardados).
+    **Correção:** `buildroot-ext/package/xmoto/0001-caixa-de-mensagem-sem-texto.patch` (textInput ignora quando não há
+    campo; paint só mede texto de caixa com campo e fonte). `GUI.cpp` com o patch compila isolado com o `arm-linux-g++`.
+    Receita `xmoto` REV 4. **Falta:** `xmoto-dirclean` + build + loja, e o Alan testar ✕ numa caixa de mensagem.
+- **15/12 22:13–22:21 — K0 gravado pelo cabo (scripts/15, APAGA_CHAVE_SD=1):** sistema 20261215-2154 em sistema-a, kernel #1 (XZ 4.387.728 B, KEXEC, cedrus 0002+0003) e DTB com conferência OK; boot pela NAND OK, chave de FEL apagada. Apps Vídeos 3.0-4, X-Moto 0.6.3-4, Tyrian -2 instalados. ⚠️ Imagem publicada com 45 MB (X-Moto vazou por `xmoto-dirclean` manual) → diretriz nova: `scripts/dirclean.sh` + guarda de +2 MB no 03; limpar no próximo build.
+- **VPU, rodada 3 (15/12, noite):** com o kernel #1 (patches 0002 e 0003) **os riscos sumiram**; o videos 3.0 (REV 6)
+  toca com som.
+  - **Sintel 480p:** a zero cópia foi recusada ("imported bo size is smaller than expected: 224256 < 229376") e o
+    plano B fez 11 q/s, com 72 ms por quadro.
+  - **Decodificação pura** (gst → fakesink): 240 quadros de 480p em 3,3 s (~72 q/s). O gargalo é a entrega à GPU.
+  - **Causa da recusa:** o lima arredonda a altura importada para múltiplo de 16 linhas, e o UV (216 linhas de 1024)
+    passava do fim do BO. Correção no `videos.c`: a imagem do UV começa `kuv` linhas antes (dentro do Y) e termina no
+    fim do plano; o shader soma `kuv`. Conferido para 180p/240p/360p/480p/720p.
+  - **Causa dos 72 ms:** a memória do VPU é sem cache, e o lima reladrilha lendo em pedaços pequenos (~9 MB/s).
+    Agora: memcpy em bloco para um buffer com cache, depois a textura, com anel de 3 texturas; o `VIDEOS_STATS`
+    separa cópia e textura.
+  - Compila limpo, **não testado**. Testes T5–T7 em `docs/23` §8.
+- **16/12 00:15 — Vídeos 3.0-7 (zero cópia corrigida + plano B em bloco) instalado pela loja:** Sintel 480p toca com imagem certa; processo videos 6% de CPU (antes 33% com a cópia a 11 qps), tablet 75–81% ocioso. O VIDEOS_STATS não imprimiu nada no caminho novo (a conferir); fluidez a confirmar pelo Alan. Antes (REV 5→6): áudio AAC por avdec_aac direto (decodebin dentro do pad-added dava not-negotiated → 'stream in the wrong format').
+- **Vídeos, rodada 4 (16/12):** o 3.0-7 congelava no 1º quadro com a zero cópia. O plano B (`VIDEOS_ZC=0`) tocava a
+  12 q/s (cópia 6,7 ms + textura 5 ms).
+  - **Causa:** o cache de EGLImage fazia `gst_memory_ref`, e a memória do v4l2codecs só volta ao pool com refcount 0.
+    O pool esgotava.
+  - **Correção:** cache sem ref (ponteiro + fd + inode); a sonda pede min 4 buffers; o plano B solta o buffer logo
+    após a cópia; um pipe acorda o laço principal. Compila limpo, não testado. Detalhes em `docs/23` §9.
+- **16/12 07:20–07:45 — "Sistema pesado" / Arquivos abre pastas ao arrastar (build 20261215-2253, kernel K0):**
+  - **Repouso normal:** 96% ocioso em 10 s (o resto é o próprio SSH), forks só do teste, CPU a 1008 MHz no arrasto
+    (schedutil sobe na hora). Relógios iguais aos do U-Boot `dbg-384-mbus200-axi3` (devmem: PLL5 0xB1049091 = DRAM
+    384 MHz, MBUS 0x81000002 = 200 MHz, AXI/AHB/APB0 0x00020192). Kernel HZ=100, PREEMPT_NONE, NO_HZ_IDLE. i2c0
+    (AXP) ~14 irq/s em repouso; gsl1680 em borda (3677 irq em 8 h). DTS sem mudança desde 28/11; os patches 0002/0003
+    só mexem no cedrus. **Nada no kernel K0 explica lentidão.**
+  - **Lógica do arrasto sem mudança:** o laço de eventos do `arquivos.c` é o mesmo de antes da fase 2 dos idiomas
+    (diff com a cópia `orig/`); o `idioma_confere()` custa só um `stat()` por quadro. `toque-longo` e `standby-tela`
+    leem o event2 sem grab; nada mais injeta cliques.
+  - **Arrasto simulado (xdotool, 25 passos de 10 px):** a lista rola certo e **não** entra em pasta (lógica ok com
+    eventos limpos), mas cada quadro custa **~60 ms de CPU do X** + ~12 ms do arquivos (X 165 ticks e arquivos 30 em
+    25 quadros; controle sem botão: X 14 ticks). Causa: o app desenha direto na janela (XRender sobre glamor/lima);
+    cada canto arredondado/círculo vira trapézio, que o glamor faz por software (lê e reenvia a textura). Vale para
+    todos os apps com `cairo_push_group` na janela xlib (todos os nossos). Com o X a ~15 q/s o arrasto engasga e o
+    retorno visual atrasa em relação ao dedo.
+  - **Hipótese para "o arrastar vira toque":** o touch solta e aperta de novo no meio do arrasto (silead com
+    INPUT_MT_DROP_UNUSED: um quadro sem dedo encerra o contato); o 2º aperto, solto a < 12 px, é um toque e abre o
+    que estiver embaixo. **Não medido** (sem dedo no tablet): captura `evtest` de 1 h deixada em `/tmp/toque.ev` desde
+    07:42; analisar com `python3 -I /home/usuario/.claude/jobs/b7e42680/tmp/toque/analisa-evtest.py <arquivo>` (conta "piscadas" solta→aperta < 300 ms).
+  - **Correção (arquivos 2.2, só código, não publicado):** `arquivos.c` desenha numa imagem na memória (pixman) e
+    copia o quadro pronto para a janela (MIT-SHM, que o X e a cairo têm); sem `push_group`. No arrasto: só redesenha
+    se a rolagem mudou (pasta curta = nenhum quadro), copia só a área da lista e não relê tema/idioma. Toque: soltar
+    a > 12 px de onde apertou é arrasto (mesmo sem MotionNotify); apertar < 300 ms depois de um arrasto, na lista,
+    continua o arrasto (não abre). Compila com o `arm-linux-gcc` (só os avisos antigos de truncamento).
+    **Falta:** build + Alan testar (arrastar rápido em /root e numa pasta longa, toque normal, toque longo, menu ⋮,
+    renomear) e medir de novo o X por quadro. Se o ganho se confirmar, levar o mesmo esquema (imagem + cópia) para o
+    `estacao.h` e os outros apps (lançador, menu, loja, configurações).
+- **Vídeos, rodada 5 (16/12):**
+  - Com o `GST_DEBUG=basesink:5`, o fakesink recebe 24 q/s no horário (jitter −32 ms, sem QoS). O app exibe 12 q/s
+    porque a thread principal leva ~83 ms por ciclo e o handoff descarta 1 de cada 2. O gargalo é o `desenha_video`
+    (swap com intervalo 1 no X/DRI + GPU).
+  - **Mudanças:** swap interval 0 (`VIDEOS_VSYNC=1` volta ao 1); stats com recebidos/descartados, desenho e swap;
+    `VIDEOS_STATS=2` com `glFinish`; shader mais curto (equivalência conferida em fp16). Compila limpo, não testado.
+    Detalhes em `docs/23` §10.
+- **Vídeos, rodada 6 (16/12):** o `VIDEOS_STATS=2` mostrou o passo 1 (desladrilhar no shader) com 79 ms de GPU em
+  480p e 14 ms em 180p; o swap custa 1 ms. O Mali-400 com o lima não dá conta.
+  - **Novo padrão:** desladrilhar na CPU, só no quadro exibido. Cada fileira de ladrilhos é lida com memcpy em bloco
+    da memória sem cache para um rascunho com cache e reembaralhada a partir dele. Depois, textura linear em anel de 3
+    + o shader simples. O buffer volta na hora. `VIDEOS_GPU=1` mantém o shader para teste.
+  - Compila limpo; o desladrilhar foi conferido contra a referência. **Não testado no tablet.** Detalhes em `docs/23`
+    §11.
+- **16/12 ~09:30 — Vídeos 3.0-10 (rodada 6: desladrilha na CPU com memcpy em bloco; GPU só YUV→RGB+escala), medido no tablet:** 180p 24 q/s (CPU ~33%), 360p 24 q/s, 480p 23,8 q/s (0 descartados, CPU ~99% no instante), 720p 23,5 q/s (CPU ~99%). Antes: GPU desladrilhando 79 ms/quadro em 480p. Falta: teste visual do Alan; 480p/720p no limite da CPU (próximo: cache no buffer do cedrus, V4L2_MEMORY_FLAG_NON_COHERENT).
+- **Vídeos, rodada 7 (16/12):** "trava ao tocar em Tela cheia" **não reproduzido** com `xdotool`: 4 idas e voltas, 24
+  q/s contínuos e capturas com o vídeo andando. O core (SIGABRT) mostrou o trabalho normal (memcpy do
+  desladrilhar).
+  - **Bug real corrigido:** tocar no vídeo não escondia a barra (faltava ButtonPress no `vwin`, o grab implícito ia
+    para a janela-mãe).
+  - Novo aviso "SEM QUADRO NOVO há X s" no `VIDEOS_STATS`, para reproduzir com toque real. Detalhes em `docs/23` §12.
+- **16/12 — Vídeos 3.0-11 aprovado pelo Alan** (V1–V3 ✅): VPU (cedrus 0002+0003) + desladrilhar na CPU + GPU YUV→RGB; 180p–720p a 24 q/s com som. Frente da VPU concluída.
+- **16/12 — Câmera: estudo + app "Brisa Câmera" (`docs/25-camera.md`, nada gravado, tablet só lido por SSH):**
+  - **Hardware:** não existe câmera no Linux hoje (o único `/dev/video0` é o cedrus). O `i2c-2` está `disabled` no DT.
+    O `i2cdetect -r -y 1` viu só 0x40 (GSL), 0x4c (acelerômetro) e 0x51 (RTC). O LDO4 está desligado e sem uso.
+  - Placa "single camera" e lente só na frente: muito provavelmente **uma câmera só, dianteira VGA**. O "defeito" da
+    traseira deve ser ausência.
+  - Os 8 fex de clones apontam quase todos para **GC0308 em TWI2 0x21** (0x42 no fex), PE0–PE11, power AXP GPIO2,
+    reset AXP GPIO3 e standby PB10. Não temos o fex original deste tablet.
+  - **Kernel 6.12:** `sun4i-csi` já compilado e serve para o CSI0 do A13 com o compatível `sun4i-a10-csi1` (sem
+    patch; o mbus já trata o DMA). Falta o nó no DTS (o `sun5i.dtsi` não tem).
+  - O `gc0308.c` existe; o fragment precisa de `MEDIA_CAMERA_SUPPORT` + `VIDEO_CAMERA_SENSOR` + `VIDEO_GC0308`.
+  - Rascunhos em `docs/25-rascunhos/`; o do DTS compila com o `dtc`.
+  - **Pegadinha anotada:** o CSI só entrega YUV420M e espera YUYV8_2X8, e o gc0308 começa em UYVY. O app acerta o
+    formato no subdev.
+  - **App:** `buildroot-ext/package/camera/` (C + cairo + GLES2 + libjpeg, ~700 linhas), **fora** do Config.in e do
+    defconfig.
+  - **Teste no notebook (webcam YUYV):** prévia pela GPU, foto JPEG direto do YUV, miniatura, telas de opções, "sem
+    câmera" e duas câmeras. O caminho 4:2:0 foi conferido com quadro sintético. Compila limpo para ARM.
+  - **Próximo (exige o Alan):** T1, identificar o sensor com o DTB "sonda" pela RAM (FEL, `RAIZ=nand scripts/04`,
+    chave de FEL no SD); depois T2/T3 (`camera --teste-foto` por SSH e toque).
+- **16/12 10:15–10:30 — Arquivos 2.3 (Opções, dois toques, ordem; desenho em cache). Só código, sem build:**
+  - **Medida do 2.2 no tablet (build 20261216-0858)**, com `tmp/toque/arrasto3.sh` (vaivém de 25 passos na lista de
+    /root, cada passo muda a rolagem): arquivos **98 ticks/25 quadros ≈ 39 ms por quadro**, X 24–29 ticks (≈ 14 são do
+    próprio xdotool) ≈ 0,5 ms. O X deixou de ser o gargalo (no 2.1 eram ~60 ms do X + 12 ms do app). Agora o custo é
+    o app redesenhar tudo a cada quadro: degradê da tela, cantos e círculos, textos, a coluna dos lugares (com
+    `/proc/mounts` e o estacao.conf relidos a cada quadro).
+  - **Desenho 2.3:** o degradê fica numa imagem (refeita só ao mudar tema/fonte/tamanho). Cada linha da lista fica
+    pronta numa imagem ARGB (cache de 12, `i % 12`; refeita ao mudar pasta/ordem/opção/tema/idioma/marca). No arrasto
+    (`pinta(1)`) só se copia o fundo da área da lista, as linhas guardadas e a barra de rolagem. As zonas de toque são
+    refeitas no quadro inteiro ao soltar. Medida no notebook (`ARQ_BENCH=100`, 11 itens): quadro inteiro 4,1 ms,
+    inteiro com linhas guardadas 2,2 ms, **arrasto 0,4 ms (10x menos)**. No tablet, pela proporção, ~4 ms por quadro
+    (contra 39). **Falta medir** depois do build: `arrasto3.sh` e
+    `ARQ_BENCH=100 ARQ_PNG=/tmp/b.png ARQ_DIR=/root arquivos` (modo prévia do binário instalado, sem X).
+  - **Opções (⚙ na barra; `~/.estacao/arquivos.conf`):**
+    - interruptores: dois toques para abrir (**padrão ligado**), pastas primeiro, mostrar ocultos (saiu da coluna
+      lateral), confirmar antes de excluir, tamanho e data na lista;
+    - pílulas: pasta ao abrir (Início/Última; a última só é gravada ao fechar o app), tamanho dos itens
+      (Normal 62 px / Grande 76 px), ordem da lista.
+    - Linhas de 64 px com a zona na linha inteira; "Pronto" fecha.
+  - **Dois toques:** o 1º toque marca a linha (fundo e borda na cor de destaque, "toque de novo para abrir/entrar").
+    O 2º toque no mesmo item abre. Arrastar nunca marca nem abre; trocar de pasta desmarca; ⋮ e segurar o dedo
+    continuam abrindo as ações.
+  - **Ordem:** botão "Nome ▲" na barra abre o menu: Nome, Data de modificação, Tamanho, Tipo (extensão),
+    Crescente/Decrescente. Tocar no critério atual inverte o sentido. Data e tamanho começam do maior/mais novo.
+    **Último uso (atime) ficou de fora:** `/root` e `/mnt/sd` (ubifs) e `/mnt/cartao` (ext4) montam com `noatime`.
+  - **Barra:** quando "Colar aqui" aparece, "+ Nova pasta" vira um "+" de 52 px, para o título caber.
+  - **Idioma:** 34 textos novos com `_()`/`N_()` no `arquivos/idiomas/en.txt` ("Ocultos: sim/não" saíram);
+    `idioma.py verificar en`: 0 erros, 0 avisos. `ARQUIVOS_VERSION = 2.3`.
+  - **Conferência:** compila limpo com o `arm-linux-gcc` (sem avisos além dos antigos de truncamento). Prévias PT/EN
+    em `/home/usuario/.claude/jobs/b7e42680/tmp/toque/v23-*.png`.
+  - **Testar:** arrasto rápido (não abre nada); toque, marca e 2º toque; Opções (cada interruptor, Grande, Última
+    pasta após fechar e abrir); menu da ordem pela barra e pelas Opções; excluir sem confirmação; Colar aqui;
+    tema escuro; inglês.
+- **16/12 10:50–11:05 — Câmera T1 (kernel #7 de teste pela RAM: sun4i-csi + gc0308 + DTS do rascunho docs/25):** o CSI e o LDO4
+  (vcc-csi 2,8 V) sobem; **nenhum sensor responde** (ENXIO no reg 0x00) em i2c2 0x21/0x31/0x30/0x3c/0x33/0x18 nem em i2c1
+  0x21/0x30/0x3c (sonda com 9 nós gc0308 ligados ao CSI por endpoints). Também "clk: failed to reparent csi to osc24M: -22"
+  (MCLK pode não estar saindo em PE1). Hipóteses: alimentação (polaridade do AXP GPIO2/reset GPIO3/PB10), MCLK, ou módulo
+  ausente/desconectado. Próximo: confirmar com o Alan se a câmera funcionava no Android e se o flat está conectado; conferir
+  o MCLK (parent do clock "csi"). Chave de FEL apagada e tablet de volta ao kernel da NAND.
+- **16/12 — Arquivos 2.3 aprovado pelo Alan (AR1–AR6 ✅):** arrasto sem abrir pasta, dois toques, ordenação, Opções.
+- **16/12 — Vídeos aprovado (VI1/VI2 ✅):** tela cheia sem barra, 5 min tocando sem a tela apagar. Câmera: Alan informa que a **frontal está conectada** e a **traseira tem o flat rasgado** (desconectada): o tablet é de DUAS câmeras → o pino de standby/reset da frontal deve ser outro (csi_stby_b etc.), não o PB10 do rascunho.
+- **16/12 — Câmera, análise do T1 + sonda 2 (`docs/25` §6):**
+  - **Bug do rascunho:** `assigned-clock-parents = <&osc24M>` está errado; o pai "hosc" do relógio `csi` é o
+    `CLK_HOSC` da CCU, daí o -22. Com o erro, o `i2c_device_probe` desiste antes do driver: o i2c2 0x21 nem foi
+    sondado.
+  - **Segundo problema:** o MCLK (PE1) só era ligado ao pino quando o CSI sondava; o sensor podia sondar antes.
+  - **Lido por devmem (só leitura):** PG3/PG4 estão no UART1 (`PG_CFG0=0x00044666`, ttyS0 sem uso) e
+    `CSI_CLK=0`. Nos fex de 2 câmeras (8 nossos + 23 do sunxi-boards) a câmera "b" usa PG3 (stby) e PG4 (reset),
+    PB4 ou AXP GPIO2. Com o TX do UART em 1, a frontal ficaria presa em standby.
+  - **Sonda 2** (DTB no `kexec-teste-cam/`; o antigo está guardado como `.dtb.sonda1`): UART1 desligado, MCLK pelo
+    `CLK_HOSC`, PE em hog e alimentação sempre ligada. O gc0308 em 0x21 controla PG3/PG4; hogs em PB10=0, PB4=0 e
+    AXP3=1.
+  - **Se o probe falhar:** `docs/25-rascunhos/sonda-cam.sh` (devmem + i2cset, só no boot de teste) roda 6
+    combinações com `i2cdetect`.
+  - O rascunho principal está corrigido (CLK_HOSC e pinos em hog).
+- **16/12 ~11:30 — Câmera, sonda 2 (kernel #7 + DTB sonda2 pela RAM):** sem o erro de reparent (MCLK por CLK_HOSC; PE0–PE11 em
+  hog; uart1 desligado para liberar PG3/PG4). gc0308 em i2c2 0x21: ENXIO de novo. `docs/25-rascunhos/sonda-cam.sh` (MCLK
+  ligado à mão, CSI_CLK=0x80000000) com 6 combinações de PB10/PB4/PG3/PG4/AXP GPIO2/GPIO3: **nada responde em i2c-2**; em
+  i2c-1 só 0x40/0x4c/0x51 e em i2c-0 só o AXP (0x34). Conclusão: o sensor frontal não responde em nenhum barramento com
+  nenhuma combinação conhecida dos clones → falta informação do hardware real (firmware original deste tablet ou
+  inspeção da placa: trilhas do I2C/alimentação no conector da câmera). Câmera **estacionada** (app pronto na loja).
+  Chave de FEL apagada; tablet de volta ao kernel da NAND.
+- **16/12 — Tela Remota vira projeto à parte e Brisa Monitor entra na lista.** Alan escolheu o servidor: **VM Ubuntu Server
+  24.04 LTS no Proxmox**. Feito: `servidor/tela-remota/` → `projetos/brisa-tela/servidor/`, `buildroot-ext/package/tela/src/` →
+  `projetos/brisa-tela/cliente/` (o `tela.mk` aponta para `$(BR2_EXTERNAL)/../projetos/...`; o `03` copia `projetos/` sem
+  `servidor/`, `coletor/` e `docs/`; o cliente compila para ARM no lugar novo). Novos: `instalar-ubuntu.sh` (Docker do
+  repositório do Ubuntu, token em `/etc/brisa-tela`, ufw, serviço `brisa-tela-firewall`), `firewall-docker.sh` (DOCKER-USER:
+  8095 só NAS/administração; contêiner sem LAN exceto DNS), compose para a VM (sub-rede fixa 172.30.0.0/24), docs de
+  instalação/rede/protocolo/multiarquitetura. Docker dentro da VM porque no Ubuntu 24.04 o Chromium/Firefox só existem em
+  snap. Nada rodou numa VM ainda. `docs/26-monitor-de-recursos.md`: coletor no NAS (o tablet só alcança o NAS:8088 e o WOL
+  é broadcast de camada 2), métodos nativos (SSH de comando forçado em Linux e Windows, API do Proxmox com token só
+  leitura, SNMPv3/API do FortiGate), WOL, alertas com histerese, fases e decisões.
+- **16/12 — Tela Remota: Firefox ESR e repositório.** Alan pediu navegador com versão LTS → **Firefox ESR** (o Chromium não tem
+  LTS). Servidor: URL/título lidos do `sessionstore-backups/recovery.jsonlz4` com um leitor LZ4 em Python puro (sem WebDriver;
+  testado com um Firefox headless real no notebook: leu a URL certa); endereço novo mandado para a instância em execução
+  (`firefox-esr --profile ... URL`, mesma aba pelo `user.js`) — **a validar na VM** (plano B: Ctrl+L pelo xdotool). `sessao.sh`
+  reescreve o `user.js` a cada início (antes crescia com `>>`). Dockerfile com `firefox-esr`. Repositório **Brisa-OS/brisa-tela**
+  criado (privado) pelo `scripts/17-publica-github.sh codigo brisa-tela` (ensaio antes; IPs da casa trocados pelo sanitizador).
+- **16/12 ~12:20 — Câmera, módulo trocado pelo Alan + busca ampla** (`docs/25-rascunhos/varre-gpio-cam.sh`, log
+  `logs/varre-cam-20261216.log`). Alan: há **um só conector**, com as duas câmeras no mesmo flat. Linhas do I2C2 em nível alto
+  (pull-ups vivos: o barramento está bom). Varredura: MCLK 24 MHz + base (AXP GPIO2/3=1, PB10=0, PG3=0, PG4 pulso), cada pino
+  livre (função 0/7) de PB (5–9, 11–14, 19–23) e PG (5–9) em 1 e em 0, AXP GPIO0/1 e GPIO2 invertido, com o LDO4 em 2,8/3,3/1,8 V;
+  i2cdetect em todos os endereços de i2c-0/1/2 a cada estado: **nenhum dispositivo novo**. Hipóteses que sobram: pinagem do
+  módulo diferente da placa (mesmo conector não garante mesma pinagem entre fabricantes), alimentação vinda de um regulador
+  da placa com enable em pino que não é GPIO livre, ou trilha/conector. Próximo: fotos do conector/flat e medição com
+  multímetro. Chave de FEL apagada; tablet de volta à NAND.
+- **16/12 12:27 — Câmera, módulo 3** (`scripts/teste-camera.sh modulo3`, log `logs/teste-camera-*-modulo3.log`): mesmo resultado, nenhum dispositivo em i2c-0/1/2 em 132 estados. **Três módulos diferentes mudos** → o problema está quase certamente do lado da placa (alimentação/enable que não alcançamos, conector ou trilha). Próximo: medir com multímetro no conector com o kernel de teste segurando a câmera ligada.
+- **16/12 12:38 — Câmera, módulo 4:** mudo também (132 estados, nada em i2c-0/1/2). Alan notou que alguns pinos da varredura fazem a **tela piscar branco ou apagar**: há um GPIO livre ligado à alimentação/controle do painel LCD → candidato a cortar o painel no standby (hoje só o backlight apaga). Próximo: medir a corrente da bateria (AXP) por pino, sem carregador, para achar o pino e o ganho.
+- **16/12 13:00 — menu do Power** (build `20261216-1240`, rootfs 34,66 MB): `standby-tela` mede o tempo apertado (toque curto apaga/acende ao soltar; ≥ 1,5 s abre o `menu-energia`, pacote `carga` 1.2: Desligar/Reiniciar/Cancelar, soltar no mesmo botão, fecha em 15 s). Tablet atualizado pelo `18`; menu aberto por SSH e capturado (ok). Caderno PW1–PW5.
+- **16/12 13:33 — menu do Power v2** (pedido do Alan: mais bonito, centralizado, só botões): janela override-redirect com cópia da tela (XGetImage, RGB565) escurecida, painel arredondado com 3 botões redondos (⏻ ↻ ✕); tocar fora cancela; instância única por flock. Captura no tablet ok.
+- **16/12 — Menu do Power aprovado pelo Alan (PW1–PW5 ✅).**
+- **16/12 15:42 — Tela Remota funcionando no tablet** (build `20261216-1525`, app `tela` 0.1-1 + `bib-ffmpeg` compartilhada com o Vídeos; acesso direto 192.168.23.69 → 192.168.21.22:8095 liberado pelo Alan no FortiGate; token gravado em `/mnt/sd/tela.conf` (600) direto do servidor). Medido com `TELA_MEDE=1`: **13 qps**, **toque→tela 161 ms**, 326 kbit/s, app com ~19% de CPU. Sem token: 403. Ajustes vistos: faixas pretas (640x344 numa área ~800x362: casar a proporção), fontes CJK faltando no contêiner (quadradinhos), barra de título do Matchbox ocupa espaço. Correção de build: `override CFLAGS` no Makefile do cliente (o Buildroot passava CFLAGS e sumia o -I do estacao.h).
+- **16/12 ~16h — Tela Remota alfa 0.1 aprovada como alfa pelo Alan** ("é incrível, quase inacreditável"), com problemas: rolar clica em tudo, muito zoom, vídeo pediu para reabrir (log: reconexões a cada ~1 min, 'Can't record audio fast enough'), decodificação na CPU, não sabe quando há vídeo. Plano em `projetos/brisa-tela/docs/roteiro.md` (0.2a toque, 0.2b tela 1:1 + zoom, 0.2c estabilidade, 0.3 VPU, 0.4 extensão do Brisa no Firefox, 0.5 vídeo em tela cheia).
+- **16/12 17:51 — Tela Remota 0.2 instalada** (app 0.2-2, servidor imagem 0.3): toque decidido ao soltar + filtro de repique de 70 ms, roda na posição do dedo (24,6 px/dente medidos), inércia, tela 1:1 (o app pediu 792x358; RandR no Xvfb), zoom −/+, log `/tmp/tela.log` no tablet, contêiner 3 GB, fontes CJK. Testes TR7–TR12.
+- **17/12 — Wi-Fi "instável" (Alan pensou em trocar a placa de novo): hardware OK.** RTL8188EUS no lugar de uso: −71/−73 dBm, MCS 0/1 (6–13 Mbit/s), 139 beacons perdidos, ping 2–115 ms, 0% de perda, 18 h sem reassociar. A 1–2 m do roteador: **−35/−38 dBm, MCS 4–6 (39–58 Mbit/s), ping 2–10 ms, download 4,1 MB/s (~33 Mbit/s)**. Conclusão: cobertura/antena no lugar de uso, não defeito. Software possível: `wireless-regdb` + país BR (hoje "country 00"; ganho pequeno); o rtl8xxxu escolhe marchas baixas com sinal fraco. Tela Remota: perfil vídeo a 1,2 Mbit/s precisa de folga → ajustar pela qualidade do enlace.
+- **17/12 11:14 — build `20261217-1059` no tablet: Wi-Fi com HT40** (`/etc/modprobe.d/rtl8xxxu.conf`: `options rtl8xxxu ht40_2g=1`; o rtl8xxxu vem com 40 MHz desligado em 2,4 GHz). Associou em 40 MHz. A −69 dBm: tx 40,5 Mbit/s MCS2 40MHz, rx 54 MCS3 40MHz, download 2,5 MB/s (~20 Mbit/s), ping 2–29 ms (antes, a −71 dBm em 20 MHz: 6–13 Mbit/s, picos de 115 ms). Falta medir colado no roteador. Tela Remota 0.4 no mesmo build (teclado automático por foco da página, VPU com compliance=flexible, 'i' a cada 0,5 s).
+- **17/12 13:05 — Tela Remota 0.4-6: VPU estável no modo vídeo.** Causas achadas no teste do Alan (TR13 ❌): (1) o VPU caía para software 10 s depois de abrir, na troca de perfil (pipeline novo no servidor = SPS novo; o v4l2slh264dec não troca de sequência com quadros presos) → o servidor manda um pacote 'I' a cada pipeline novo e o app recria o VPU (até 3 falhas seguidas antes de ir ao software; erro do GStreamer no log); (2) com espera síncrona o VPU dava só 20 qps (48 ms por quadro) → entrega assíncrona pelo handoff (`ao_quadro`): **24,0 qps, 1,2 Mbit/s, 0 descartes, app 43% de CPU**. (3) YouTube "Something went wrong" após 40–60 s em vários vídeos, no servidor (WebGL ok, filtro 480p não é a causa: já acontecia antes) → provável anti-robô sem login; teste: Alan entra numa conta Google pela Tela Remota. Extensão do Brisa (0.4) no servidor: limita sites a H.264 ≤480p30 (Big Buck Bunny 4K60 → 854x480) e liga o perfil vídeo sozinha.
+- **17/12 ~14h — Tela Remota 0.4-7: campo local para os campos da página.** Letras perdidas no login: (1) xdotool tecla a tecla perde caracteres (remapeia o teclado do X); (2) sem gerenciador de janelas o foco do X ficava em PointerRoot e o Firefox se achava inativo (sem cursor, foco não avisado). Correção: o servidor mantém o foco do X no Firefox; a extensão (0.4.2) recebe texto por long-poll (GET 127.0.0.1:8096/cmd) e insere com `execCommand('insertText')`; o app abre um campo local na barra quando a página foca um campo (senha em bolinhas + olho; Enviar = 'T', Enter = 'E' texto + Enter confiável pelo xdotool); senha apagada da memória ao enviar; nada vai para log. Teste no servidor: 40 caracteres com símbolos entraram exatos. Desenho do app de YouTube separado: `docs/27-app-youtube.md`.
+- **17/12 ~19h — Tela Remota pausada (0.4-8: teclado não recria a tela, campo local substitui o texto, VPU travado → software) e Brisa YT 0.1** (`projetos/brisa-yt`): servidor yt-dlp + ffmpeg (contêiner brisa-yt, 172.30.0.10:8097, acessado por /yt/ na porta 8095 do Tela, sem porta nova no FortiGate); remux do H.264 do YouTube (360p sem CPU), 180p por x264 Baseline, ao vivo por HLS; miniaturas 160x90 em paleta (~12 KB). App `yt` (loja 0.1-1) + Vídeos 3.1 (`--rede`, socket + fdsrc). Teste do tablet: busca ok, vídeo 360p a >4x o tempo real. Falha minha: o laço `while pgrep -f 03-build-linux` casava com o próprio shell e nunca saía (armadilha já conhecida do pkill -f).
+- **18/12 — Brisa YT 0.2** (loja 0.2-3, Vídeos 3.1-14; servidor 0.2.0): Configurações (dois toques, qualidade, ordem da busca, Shorts, histórico, CPU, conta), abas Vídeos/Canais (canais em inglês para o yt-dlp ler os inscritos), histórico no servidor (posição vem do Vídeos por /tmp/videos-rede.pos), continuar de onde parou (`videos --rede URL TÍTULO INÍCIO`). Login B: conta logada no Firefox da Tela Remota; o brisa-yt monta o volume do perfil só leitura e exporta os cookies a cada 60 s. Login de TV com código descartado (YouTube bloqueou OAuth para o yt-dlp). Tela Remota: uBlock com 32 listas por policies.json (3rdparty toOverwrite.filterLists); terra.com.br limpo.
+- **18/12 tarde — login do Brisa YT pelo notebook:** `scripts/vnc-servidor.sh` (x11vnc no contêiner da Tela, ouvindo só no IP da rede interna, -once -timeout 120; túnel SSH do notebook; o x11vnc -inetd pelo docker exec não respondeu). Tela Remota 0.5 (⚙; teclado manual). Brisa VNC 0.1 (cliente libvncclient + servidor x11vnc). GitHub: repos brisa-yt e brisa-vnc; sanitizador troca 192.168.21.x, 10.10.2.x, SERVIDOR-CASA e o usuário de serviço.
+- **18/12 ~15:50 — Alan logou a conta Google pelo VNC do notebook.** O servidor detectou (conta=firefox); Meus canais e Novidades vieram certos. **Achado:** com os cookies o yt-dlp usa o cliente "tv", o desafio "n" falha e só sobram miniaturas ("Requested format is not available"); o vídeo passou a vir **sem conta** (cliente anônimo funciona), com a conta só como reserva (idade restrita) e para as listas. Servidor 0.3.0 atualizado.
+- **18/12 — rolagem do Brisa YT "presa":** o Alan relatou que arrastar sempre rolava o mesmo pedaço (a posição seguia o dedo de forma absoluta). Causa provável: o touch às vezes não manda a soltura, e o toque novo chega como pulo do ponteiro com o botão apertado, contando da âncora antiga; além disso o laço juntava movimentos atravessando outros eventos. Correção (yt 0.3-2): movimentos lidos em ordem, pulo > 30 px após pausa > 120 ms = âncora nova, limite da rolagem aplicado no arrasto. **x11vnc 0.9.16 não ligava com o gcc 13** (multiple definition de pointerMutex, -fno-common): patch `buildroot-ext/patches/x11vnc/0001`.
+- **18/12 16:30 — Brisa VNC 0.1-2:** o x11vnc morria no tablet (`shmget: Function not implemented`: kernel sem SysV IPC) → `-noshm -noipv6`; o notebook conectou (RFB 003.008). Pasta do app servidor renomeada para `projetos/brisa-vnc/compartilhar` (o 03 não copia `servidor/`). Cliente: risco no olho da senha (caminho do cairo aberto antes do est_olho) e aviso "Conectando…"; `VNC_LOG=1` grava /tmp/vnc.log. Instalados: tela 0.5-1, yt 0.3-2, vnc 0.1-2, vnc-servidor 0.1-2.

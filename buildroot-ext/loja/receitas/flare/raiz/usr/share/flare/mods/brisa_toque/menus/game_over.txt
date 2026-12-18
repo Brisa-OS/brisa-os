@@ -1,0 +1,4 @@
+APPEND
+# Brisa OS (toque): Continuar/Sair com passo de 44 px
+button_continue=57,24
+button_exit=57,68

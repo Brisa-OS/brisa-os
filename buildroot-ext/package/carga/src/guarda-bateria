@@ -1,7 +1,7 @@
 #!/bin/sh
 # guarda-bateria: protege a bateria contra a descarga total (06/12; a bateria zerada deixou de carregar).
 # Fora da tomada, a cada minuto:
-#   ≤ 5% (ou < 3,55 V)                        → aviso na tela (uma vez por descarga)
+#   ≤ 10% reais (ou < 3,55 V)                 → aviso na tela (uma vez por descarga; ~25 min antes do fim)
 #   ≤ 3% (ou < 3,45 V) em 2 leituras seguidas → aviso e desligamento limpo ("desligar")
 # Log em /tmp/guarda-bateria.log. Parâmetros de teste: GB_INTERVALO (s).
 # Curva da bateria (06/12, para calibrar 0% e 100%; bateria de 2400 mAh): a cada 5 leituras grava uma linha em
@@ -11,6 +11,22 @@ P=/sys/class/power_supply
 INT=${GB_INTERVALO:-60}
 export DISPLAY=${DISPLAY:-:0}
 log() { echo "$(date +%T) $*" >> /tmp/guarda-bateria.log; }
+# avisos no idioma escolhido (15/12, docs/19-idiomas.md): idioma_le relê a chave só na hora de avisar (raro)
+IDIOMA_APP=carga . /usr/lib/estacao/idioma.sh
+# % real a partir do % do AXP (15/12, mesma tabela do est_bateria_real do estacao.h, da descarga completa de 12/12:
+# o AXP despenca no fim, 36% → 4% em 45 min). Só builtins (sem processo). Resultado em $r.
+real() {
+  a=$1; pa=0; pr=0
+  set -- 0 0 3 0 5 2 10 5 15 7 20 10 25 12 30 14 35 17 40 22 45 26 50 31 55 39 60 45 65 51 70 60 75 68 80 82 85 91 90 96 97 100
+  while [ $# -ge 2 ]; do
+    if [ "$a" -le "$1" ]; then
+      if [ "$1" = "$pa" ]; then r=$2; else r=$((pr + ($2 - pr) * (a - pa) / ($1 - pa))); fi
+      return
+    fi
+    pa=$1; pr=$2; shift 2
+  done
+  r=100
+}
 avisou=0; critica=0; n=0
 CSV=/root/.estacao/bateria.csv; mkdir -p /root/.estacao
 [ -s $CSV ] || echo "data;status;axp_pct;uV;uA;tomada" > $CSV
@@ -25,19 +41,22 @@ while sleep "$INT"; do
   if grep -qx 1 $P/axp20x-ac/online $P/axp20x-usb/online 2>/dev/null; then avisou=0; critica=0; continue; fi
   c=$(cat $B/capacity 2>/dev/null) || continue
   v=$(cat $B/voltage_now 2>/dev/null); v=${v:-4000000}
-  c=$((c * 100 / 97)); [ $c -gt 100 ] && c=100     # este AXP para em ~97% (igual à barra)
-  if [ $c -le 3 ] || [ $v -lt 3450000 ]; then
+  ca=$c; real "$ca"; c=$r                           # c = % real (igual à barra); ca = % do AXP
+  if [ $ca -le 3 ] || [ $v -lt 3450000 ]; then
     critica=$((critica + 1)); log "crítica ($critica): ${c}% ${v}uV"
     if [ $critica -ge 2 ]; then
       log "desligando para proteger a bateria"
-      aviso "Bateria esgotada" "O tablet vai desligar agora para proteger a bateria. Conecte o carregador." 10 &
+      idioma_le; t_var tit "Bateria esgotada"; t_var txt "O tablet vai desligar agora para proteger a bateria. Conecte o carregador."
+      aviso "$tit" "$txt" 10 &
       sleep 8; exec desligar
     fi
   else
     critica=0
-    if [ $avisou = 0 ] && { [ $c -le 5 ] || [ $v -lt 3550000 ]; }; then
+    if [ $avisou = 0 ] && { [ $c -le 10 ] || [ $v -lt 3550000 ]; }; then
       avisou=1; log "aviso: ${c}% ${v}uV"
-      aviso "Bateria muito baixa" "Restam ${c}%. Conecte o carregador: com 3% o tablet desliga sozinho para proteger a bateria." 60 &
+      idioma_le; t_var tit "Bateria muito baixa"
+      t_var txt "Restam {1}%. Conecte o carregador: com 3% o tablet desliga sozinho para proteger a bateria." "$c"
+      aviso "$tit" "$txt" 60 &
     fi
   fi
 done

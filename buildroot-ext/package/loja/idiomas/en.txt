@@ -1,0 +1,41 @@
+# loja — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Novos	New
+Atualizações	Updates
+Instalados	Installed
+Removendo	Removing
+Atualizando	Updating
+Instalando	Installing
+Na fila	Queued
+Loja de aplicativos	App Store
+1 atualização disponível	1 update available
+%d atualizações disponíveis	%d updates available
+atualizando um por vez, pode continuar usando o tablet	updating one at a time, you can keep using the tablet
+conferindo o catálogo...	checking the catalog...
+os apps ficam guardados; seus dados não são tocados	apps are kept; your data is not touched
+Atualizando...	Updating...
+Atualizar tudo	Update all
+NOVO	NEW
+nova revisão %s	new revision %s
+instalado	installed
+Sem a área de dados: os apps não podem ser instalados.	No data area: apps cannot be installed.
+Baixando o catálogo...	Downloading the catalog...
+Catálogo vazio ou sem conexão. Toque em ↻ para tentar de novo.	Empty catalog or no connection. Tap ↻ to try again.
+Nada novo nos últimos 7 dias. Veja "Todos".	Nothing new in the last 7 days. See "All".
+Tudo em dia: nenhum app precisa de atualização.	All up to date: no app needs updating.
+Nenhum app instalado ainda.	No apps installed yet.
+Nada nesta categoria.	Nothing in this category.
+1 app com atualização	1 app with an update
+%d apps com atualização	%d apps with updates
+Seus apps estão em dia.	Your apps are up to date.
+Atualizar tudo (%d)	Update all (%d)
+%d na fila	%d queued
+Conferindo o catálogo...	Checking the catalog...
+Removendo...	Removing...
+Atualizando todos os apps...	Updating all apps...
+Baixando e instalando...	Downloading and installing...
+Atualizando %d de %d: %s	Updating %d of %d: %s
+Baixando %s	Downloading %s
+seguindo a fila	continuing the queue
+último da fila	last in the queue
+Removido da fila: %s	Removed from the queue: %s
+Nenhum navegador instalado: escolha um e toque em Instalar.	No browser installed: choose one and tap Install.

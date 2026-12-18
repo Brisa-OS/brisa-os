@@ -12,6 +12,8 @@
  * 3.0 (08/12): tela inicial repaginada (relógio grande, dock de vidro com os essenciais, aviso de atualizações da
  * Loja); leveza: o teclado é procurado no /proc (antes, um "sh -c pidof" a cada 5 s) e a barra só é redesenhada
  * quando o que ela mostra muda (a cada 10 s no máximo).
+ * 3.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md): painel rápido, datas da barra e da tela inicial,
+ * alarme, aviso de atualizações e nome dos apps por Name[<idioma>] do .desktop. O SIGHUP (aplicar-idioma) relê tudo.
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -34,6 +36,7 @@
 #include <unistd.h>
 #include <stdarg.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define MAXAPPS 48
 #ifndef RAIZ
@@ -116,16 +119,19 @@ static void le_apps(void) {
         char *ext = strstr(e->d_name, ".desktop"); if (!ext) continue;
         snprintf(p, sizeof p, RAIZ "/usr/share/applications/%s", e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
-        App a = {0}; int esconder = 0, secao = 0; char *v;
+        App a = {0}; int esconder = 0, secao = 0; char *v, nome_tr[sizeof a.nome] = "";
+        char kn[16] = ""; if (strcmp(idioma_atual(), "pt")) snprintf(kn, sizeof kn, "Name[%s]", idioma_atual());   /* Name[en] */
         while (fgets(l, sizeof l, f)) {
             if (l[0] == '[') { secao = !strncmp(l, "[Desktop Entry]", 15); continue; }
             if (!secao) continue;
             if ((v = chave(l, "Name"))) snprintf(a.nome, sizeof a.nome, "%s", v);
+            else if (kn[0] && (v = chave(l, kn))) snprintf(nome_tr, sizeof nome_tr, "%s", v);
             else if ((v = chave(l, "Exec"))) {
                 snprintf(a.cmd, sizeof a.cmd, "%s", v); char *pc = strchr(a.cmd, '%'); if (pc) *pc = 0;
             } else if ((v = chave(l, "NoDisplay")) && !strcmp(v, "true")) esconder = 1;
         }
         fclose(f);
+        if (nome_tr[0]) snprintf(a.nome, sizeof a.nome, "%s", nome_tr);
         char base[256]; snprintf(base, sizeof base, "%.*s", (int)(ext - e->d_name), e->d_name);
         if (n_inicio >= 0) { int k = pos_inicio(base); if (k < 0) continue; a.x = k; esconder = 0; }   /* x = ordem (até o layout) */
         if (esconder || !a.nome[0] || !a.cmd[0]) continue;
@@ -282,7 +288,7 @@ static int PW = 800;
 #define NT 10
 #define TH 70
 enum { T_WIFI, T_VPN, T_ACORDADO, T_ECONOMIA, T_ESCURO, T_TECLADO, T_CAPTURA, T_APPS, T_ARMAZ, T_AJUSTES };
-static const char *TNOME[NT] = {"Wi-Fi", "VPN", "Não hibernar", "Economia", "Modo escuro", "Teclado", "Capturar tela", "Apps abertos", "Armazenamento", "Ajustes"};
+static const char *TNOME[NT] = {"Wi-Fi", "VPN", N_("Não hibernar"), N_("Economia"), N_("Modo escuro"), N_("Teclado"), N_("Capturar tela"), N_("Apps abertos"), N_("Armazenamento"), N_("Ajustes")};
 static int vpn_ligada(void) { return access("/sys/class/net/ppp0", F_OK) == 0; }
 /* estados lidos de fora (processos: iw, amixer, pidof) só ao abrir e a cada 5 s; o desenho só usa o cache
    (29/11: cada redesenho criava 4 processos, ~0,5 s no A8, e a cortina ficava instável) */
@@ -352,9 +358,9 @@ static void desenha_painel(void) {
         if (t == T_VPN && !tem_cmd("vpn-fortinet") && !tem_cmd("vpn")) on = -2;   /* VPN não instalada */
         est_cor(cr, on == 1 ? T.destaque : on == -2 ? "#3a4654" : "#4a5d72", 1); ret_arred(x, y, tw, TH, 12); cairo_fill(cr);
         ico(t, x + tw / 2, y + 26, 24);
-        const char *nome = TNOME[t]; char rot[64];
+        const char *nome = _(TNOME[t]); char rot[64];
         if (t == T_WIFI && on == 1 && est.ssid[0]) { snprintf(rot, sizeof rot, "%s", est.ssid); nome = rot; }
-        if (t == T_WIFI && on != 1) nome = "Wi-Fi desligado";
+        if (t == T_WIFI && on != 1) nome = _("Wi-Fi desligado");
         if (t == T_WIFI) {   /* "›" no canto: segurar abre as configurações do Wi-Fi */
             est_cor(cr, "#ffffff", 0.7); cairo_set_line_width(cr, 2); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
             cairo_move_to(cr, x + tw - 16, y + 9); cairo_line_to(cr, x + tw - 11, y + 14); cairo_line_to(cr, x + tw - 16, y + 19); cairo_stroke(cr);
@@ -457,8 +463,8 @@ static void desenha_barra(void) {
     cairo_save(cr); cairo_scale(cr, ESC_B, ESC_B); W = (int)(W_real / ESC_B);
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, 0, W, BARRA_L); cairo_fill(cr);
     time_t t = time(NULL); struct tm *tm = localtime(&t); char s[64];
-    static const char *dia[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
-    static const char *mes[] = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
+    static const char *dia[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
+    static const char *mes[] = {N_("jan"), N_("fev"), N_("mar"), N_("abr"), N_("mai"), N_("jun"), N_("jul"), N_("ago"), N_("set"), N_("out"), N_("nov"), N_("dez")};
     /* ⊞ menu iniciar (toque em x < 56) */
     hex("#2d6cdf", 1); ret_arred(2, 1, 40, BARRA_L - 2, 5); cairo_fill(cr);
     hex("#ffffff", 1);
@@ -466,7 +472,7 @@ static void desenha_barra(void) {
     strftime(s, sizeof s, "%H:%M", tm);
     cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 12);
     hex("#ffffff", 1); cairo_move_to(cr, 50, BARRA_L - 5); cairo_show_text(cr, s);
-    snprintf(s, sizeof s, "%s, %d %s", dia[tm->tm_wday], tm->tm_mday, mes[tm->tm_mon]);
+    snprintf(s, sizeof s, _("%1$s, %2$d %3$s"), _(dia[tm->tm_wday]), tm->tm_mday, _(mes[tm->tm_mon]));   /* en: "Tue, Dec 15" */
     cairo_select_font_face(cr, "DejaVu Sans", 0, 0); cairo_set_font_size(cr, 11);
     hex("#b9d0e8", 1); cairo_move_to(cr, 92, BARRA_L - 5); cairo_show_text(cr, s);
     /* ⌨ teclado virtual (liga/desliga) */
@@ -481,8 +487,8 @@ static void desenha_barra(void) {
         int carr = 0; FILE *f = fopen("/sys/class/power_supply/axp20x-battery/status", "r");
         int cheia = 0;
         if (f) { char st[32] = ""; if (fgets(st, sizeof st, f)) { if (!strncmp(st, "Charging", 8)) carr = 1; if (!strncmp(st, "Full", 4)) cheia = 1; } fclose(f); }
-        /* a bateria deste tablet para em ~97% (o AXP209 não chega a 100): 97% vira 100% */
-        cap = cheia ? 100 : cap * 100 / 97; if (cap > 100) cap = 100;
+        /* % real (calibrado, est_bateria_real; o AXP209 para em ~97%, que vira 100%) */
+        cap = cheia ? 100 : est_bateria_real(cap);
         int tomada = le_int("/sys/class/power_supply/axp20x-usb/online", 0) || le_int("/sys/class/power_supply/axp20x-ac/online", 0);
         snprintf(s, sizeof s, "%d%%", cap); x = txt_dir(s, x, 11, 1, "#ffffff") - 22;
         hex("#ffffff", 1); cairo_set_line_width(cr, 1.2); ret_arred(x, 4, 16, 10, 2); cairo_stroke(cr);
@@ -589,12 +595,12 @@ static void desenha_app(int i, int apertado) {
 static int ult_minuto = -1;
 static void desenha_relogio(void) {
     time_t t = time(NULL); struct tm *tm = localtime(&t); char s_[80];
-    static const char *dia[] = {"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"};
-    static const char *mes[] = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
+    static const char *dia[] = {N_("domingo"), N_("segunda-feira"), N_("terça-feira"), N_("quarta-feira"), N_("quinta-feira"), N_("sexta-feira"), N_("sábado")};
+    static const char *mes[] = {N_("janeiro"), N_("fevereiro"), N_("março"), N_("abril"), N_("maio"), N_("junho"), N_("julho"), N_("agosto"), N_("setembro"), N_("outubro"), N_("novembro"), N_("dezembro")};
     ult_minuto = tm->tm_hour * 60 + tm->tm_min;
     double x = 40, y = BARRA + 96;
     strftime(s_, sizeof s_, "%H:%M", tm); texto_sombra(s_, x - 3, y, 72, 1, 0, 1);
-    snprintf(s_, sizeof s_, "%s, %d de %s", dia[tm->tm_wday], tm->tm_mday, mes[tm->tm_mon]);
+    snprintf(s_, sizeof s_, _("%1$s, %2$d de %3$s"), _(dia[tm->tm_wday]), tm->tm_mday, _(mes[tm->tm_mon]));   /* en: "Tuesday, December 15" */
     texto_sombra(s_, x, y + 34, 19, 0, 0, 0.92);
     chip_x0 = -1; alrm_x0 = -1;
     {   /* próximo alarme (publicado pelo despertador do app Relógio): "epoch<TAB>HH:MM<TAB>rótulo" */
@@ -604,8 +610,8 @@ static void desenha_relogio(void) {
         if (h && r && ep > t && ep - t < 7 * 86400L) {
             *r++ = 0; r[strcspn(r, "\r\n")] = 0; h++;
             char rot[120]; struct tm ta; time_t e = ep; localtime_r(&e, &ta);
-            static const char *dc[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
-            const char *q = (ta.tm_yday == tm->tm_yday) ? "" : (ep - t < 2 * 86400L && ta.tm_wday == (tm->tm_wday + 1) % 7) ? "amanhã " : dc[ta.tm_wday];
+            static const char *dc[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
+            const char *q = (ta.tm_yday == tm->tm_yday) ? "" : (ep - t < 2 * 86400L && ta.tm_wday == (tm->tm_wday + 1) % 7) ? _("amanhã") : _(dc[ta.tm_wday]);
             snprintf(rot, sizeof rot, "%s%s%s%s%s", q, q[0] && q[strlen(q) - 1] != ' ' ? " " : "", h, r[0] ? " · " : "", r);
             cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
             cairo_text_extents_t te; cairo_text_extents(cr, rot, &te);
@@ -625,8 +631,8 @@ static void desenha_relogio(void) {
         if (loja_prog[0]) {   /* "i/n Nome" → "Atualizando i/n: Nome" */
             const char *sp = strchr(loja_prog, ' '); size_t k = sp ? (size_t)(sp - loja_prog) : 0;
             if (k && k < sizeof nn) { memcpy(nn, loja_prog, k); nn[k] = 0; nm = sp + 1; }
-            if (nn[0]) snprintf(r, sizeof r, "Atualizando %s: %.40s", nn, nm); else snprintf(r, sizeof r, "Atualizando apps...");
-        } else snprintf(r, sizeof r, n_atual == 1 ? "1 atualização na Loja" : "%d atualizações na Loja", n_atual);
+            if (nn[0]) snprintf(r, sizeof r, _("Atualizando %s: %.40s"), nn, nm); else snprintf(r, sizeof r, "%s", _("Atualizando apps..."));
+        } else snprintf(r, sizeof r, _n("%d atualização na Loja", "%d atualizações na Loja", n_atual), n_atual);
         cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
         cairo_text_extents_t te; cairo_text_extents(cr, r, &te);
         double cw = te.x_advance + 58, cy = y + 56;
@@ -665,7 +671,7 @@ static void desenha_tudo(int apertado) {
     cairo_surface_flush(sup); if (d) XFlush(d);
 }
 static void desenha(void) {
-    if (recarregar) { recarregar = 0; tema_carrega(); carrega_fundo(); recarrega_apps(); conta_atualizacoes();
+    if (recarregar) { recarregar = 0; tema_carrega(); idioma_confere(); carrega_fundo(); recarrega_apps(); conta_atualizacoes();
                       if (d && tem_cmd("despertador")) executa("despertador"); }   /* alarmes do Relógio (sai na hora se já roda) */
     desenha_tudo(-1);
 }
@@ -675,7 +681,7 @@ static void executa(const char *cmd) {
 int main(void) {
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup); signal(SIGUSR1, sig_usr1);
     if (getenv("LANCADOR_PNG")) {   /* pré-visualização sem X: tela inicial + barra num PNG */
-        W = 800; H = 480; tema_carrega(); le_apps(); conta_atualizacoes(); layout();
+        W = 800; H = 480; tema_carrega(); idioma_inicia("lancador"); le_apps(); conta_atualizacoes(); layout();
         cairo_surface_t *tudo = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H);
         sup = cairo_surface_create_for_rectangle(tudo, 0, 0, W, H); cr = cairo_create(sup);
         recarregar = 0; carrega_fundo(); desenha_tudo(getenv("LANCADOR_APERTA") ? atoi(getenv("LANCADOR_APERTA")) : -1);
@@ -686,7 +692,7 @@ int main(void) {
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
     /* tema carregado já na abertura (08/12): antes só no 1º desenho (Expose); no boot o Expose demorava > 5 s, a barra
        redesenhava antes com as cores do tema nulas e o lançador caía (SIGSEGV em est_cor, tela preta sem ícones) */
-    tema_carrega();
+    tema_carrega(); idioma_inicia("lancador");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     le_apps(); layout();
     XSetWindowAttributes at; at.background_pixel = WhitePixel(d, scr);

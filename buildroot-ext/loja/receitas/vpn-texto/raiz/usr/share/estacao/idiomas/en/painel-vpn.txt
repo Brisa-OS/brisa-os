@@ -1,0 +1,14 @@
+# receita/vpn-texto/painel-vpn — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+VPN Fortinet (texto)	Fortinet VPN (text)
+Conexão	Connection
+Conectar	Connect
+Pede a senha (e o código do FortiToken, se tiver) e liga a VPN	Asks for the password (and the FortiToken code, if any) and turns the VPN on
+Desconectar	Disconnect
+Desliga a VPN	Turns the VPN off
+Estado	Status
+Mostra se está ligada, o IP na VPN, as rotas e o DNS	Shows whether it is on, the VPN IP, the routes and the DNS
+Ajustes	Settings
+Configurar servidor	Set up server
+Servidor (pode colar https://host:porta), porta e usuário	Server (you can paste https://host:port), port and user
+Ver o log	View the log
+Mensagens detalhadas da última conexão	Detailed messages from the last connection

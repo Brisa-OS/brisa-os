@@ -1,0 +1,5 @@
+description=Brisa OS: menus spaced for touch screens (every button gets a 44 px touch area without overlapping its neighbours)
+requires=fantasycore
+game=flare-game
+version=1.0
+engine_version_min=1.14

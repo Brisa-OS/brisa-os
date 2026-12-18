@@ -53,6 +53,19 @@
 | Scripts do notebook (03, 04, 12–16, FEL, NAND) | `brisa-os` (pasta `scripts/`) | Build, boot pelo FEL, gravação na NAND, publicação |
 | Patches do U-Boot e do kernel | `brisa-os` (pasta `patches/`) | Incluindo o modo SLC da NAND (Hynix BTR) |
 
+## Projetos à parte (pasta `projetos/`, decisão de 16/12)
+
+Sistemas cliente-servidor que servem além do tablet: servidor, protocolo e clientes de várias arquiteturas no mesmo
+repositório. O Brisa OS só consome o cliente (pacote da loja, compilado a partir de `projetos/<nome>/cliente`; o
+`scripts/03` copia `projetos/` para o lado do `buildroot-ext`).
+
+| Pasta | Nome | Repositório | O que é |
+|---|---|---|---|
+| `projetos/brisa-tela` (pacote `tela`) | Brisa Tela Remota | `brisa-tela` (criado 16/12, privado) | Navegador no servidor (VM Ubuntu 24.04 no Proxmox), vídeo e som ao vivo no cliente (`docs/24`) |
+| `projetos/brisa-yt` (pacote `yt`) | Brisa YT | `brisa-yt` (18/12, privado) | YouTube leve: servidor com yt-dlp + ffmpeg (contêiner no SERVIDOR-CASA, `/yt/` na porta do Tela), app de toque, toca pelo Vídeos (VPU) |
+| `projetos/brisa-vnc` (pacotes `vnc`, `vnc-servidor`) | Brisa VNC / Brisa VNC Servidor | `brisa-vnc` (18/12, privado) | Cliente VNC de toque (libvncclient) e servidor x11vnc com senha nova a cada vez |
+| `projetos/brisa-monitor` (futuro) | Brisa Monitor | `brisa-monitor` | Coletor no homelab + painel no tablet: recursos, alertas de inatividade, Wake-on-LAN (`docs/26`) |
+
 ## Fora (terceiros, só empacotados)
 RetroArch e núcleos, DOSBox, ScummVM, sc-im, openfortivpn, Freedoom, jogos: não ganham nome Brisa nem repositório
 próprio; patches nossos ficam no `brisa-os`.

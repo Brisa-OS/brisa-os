@@ -1,0 +1,12 @@
+#!/bin/sh
+# Tyrian (15/12): sempre em tela cheia. Em janela, o OpenTyrian (SDL 1.2) desenha 640x400 (Scale2x) no canto
+# superior esquerdo da janela que o Matchbox estica para 800x480: o jogo ficava deslocado para a esquerda.
+# Em tela cheia o SDL 1.2 usa o único modo do X (800x480) e centraliza (80 px nas laterais, 40 em cima e embaixo).
+# O jogo grava o opentyrian.cfg inteiro ao sair; aqui só ligamos a tela cheia (ou criamos o mínimo, que ele completa).
+C="$HOME/.config/opentyrian/opentyrian.cfg"
+if [ -f "$C" ]; then
+  grep -q "'fullscreen' 'yes'" "$C" || sed -i "s/'fullscreen' 'no'/'fullscreen' 'yes'/" "$C"
+else
+  mkdir -p "${C%/*}" && printf "section 'video'\n\titem 'fullscreen' 'yes'\n\titem 'scaler' 'Scale2x'\n\n" > "$C"
+fi
+exec jogar tyrian opentyrian

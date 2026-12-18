@@ -1,0 +1,9 @@
+# galeria — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Não consegui abrir %s	Could not open %s
+Girar	Rotate
+Definir fundo	Set wallpaper
+Galeria	Gallery
+Imagens	Pictures
+Nenhuma imagem nesta pasta.	No pictures in this folder.
+Papel de parede definido.	Wallpaper set.
+Não consegui definir o papel de parede.	Could not set the wallpaper.

@@ -1,0 +1,3 @@
+# overlay/pendrive — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+em uso: {1} (feche os arquivos abertos dele)	in use: {1} (close the files open on it)
+pode tirar o pendrive	you can remove the USB drive

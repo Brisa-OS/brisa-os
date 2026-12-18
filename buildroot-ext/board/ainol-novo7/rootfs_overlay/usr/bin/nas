@@ -14,18 +14,21 @@
 C=/mnt/sd/nas.conf; B=/mnt/nas
 [ -n "${NAS_CONF:-}" ] && C=$NAS_CONF
 log() { echo "nas: $*" > /dev/kmsg 2>/dev/null; }
+# mensagens no idioma escolhido (15/12, docs/19-idiomas.md). O Arquivos procura "erro" no começo da linha: o inglês
+# ("error") também começa assim.
+IDIOMA_APP=nas . /usr/lib/estacao/idioma.sh
 montados() { awk -v b="$B/" 'index($2, b) == 1 && ($3 == "cifs" || $3 == "fuse.sshfs") { print $2 }' /proc/mounts; }
 # nome da pasta em /mnt/nas: o caminho com "/" trocado por "-" ("." ou vazio = nome do servidor)
 nome() { n=$(printf '%s' "$1" | sed 's|^/*||; s|/*$||' | tr '/' '-'); [ -n "$n" ] && [ "$n" != . ] || n=$2; printf '%s' "$n"; }
 conectar_sftp() {
-  command -v sshfs >/dev/null || { echo "erro: SFTP precisa do app Ponte (Loja → Internet)"; return 1; }
+  command -v sshfs >/dev/null || { t "erro: SFTP precisa do app Ponte (Loja → Internet)"; return 1; }
   modprobe fuse 2>/dev/null
   H=$(printf '%s' "$SERVIDOR" | sed 's|^sftp://||; s|^ssh://||; s|/*$||'); case "$H" in */*) PASTAS="/${H#*/} $PASTAS"; H=${H%%/*} ;; esac
   PO=22; case "$H" in *:*) PO=${H##*:}; H=${H%:*} ;; esac
   O="port=$PO,reconnect,ServerAliveInterval=15,ServerAliveCountMax=3,ConnectTimeout=10,StrictHostKeyChecking=accept-new"
   mkdir -p /mnt/sd/.ssh; O="$O,UserKnownHostsFile=/mnt/sd/.ssh/known_hosts"
   if [ -n "$CHAVE" ]; then
-    [ -f "$CHAVE" ] || { echo "erro: arquivo da chave não encontrado: $CHAVE"; return 1; }
+    [ -f "$CHAVE" ] || { t "erro: arquivo da chave não encontrado: {1}" "$CHAVE"; return 1; }
     chmod 600 "$CHAVE" 2>/dev/null; O="$O,IdentityFile=$CHAVE,IdentitiesOnly=yes"
   fi
   # a senha (ou a frase da chave) vai para o ssh pelo nas-askpass, que a lê do nas.conf: nunca na linha de comando
@@ -39,22 +42,22 @@ conectar_sftp() {
     else
       rmdir "$M" 2>/dev/null; R=1
       E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
-        *"timed out"*|*"refused"*|*"No route"*|*"unreachable"*|*"resolve"*) E="servidor inacessível (endereço, porta $PO ou firewall)";;
-        *"Permission denied"*) E="acesso recusado (usuário, senha ou chave)";;
-        *"Host key verification"*|*"HOST IDENTIFICATION"*) E="a identidade do servidor mudou (apague a linha dele em /mnt/sd/.ssh/known_hosts)";;
-        *"No such file"*) E="caminho \"$S\" não existe no servidor";;
-        *"bad permissions"*|*"UNPROTECTED"*|*"invalid format"*|*"load key"*) E="arquivo de chave inválido ou frase errada";;
+        *"timed out"*|*"refused"*|*"No route"*|*"unreachable"*|*"resolve"*) t_var E "servidor inacessível (endereço, porta {1} ou firewall)" "$PO";;
+        *"Permission denied"*) t_var E "acesso recusado (usuário, senha ou chave)";;
+        *"Host key verification"*|*"HOST IDENTIFICATION"*) t_var E "a identidade do servidor mudou (apague a linha dele em /mnt/sd/.ssh/known_hosts)";;
+        *"No such file"*) t_var E "caminho \"{1}\" não existe no servidor" "$S";;
+        *"bad permissions"*|*"UNPROTECTED"*|*"invalid format"*|*"load key"*) t_var E "arquivo de chave inválido ou frase errada";;
       esac
-      echo "erro em $S: $E"
+      t "erro em {1}: {2}" "$S" "$E"
     fi
   done
-  [ -n "$OKS" ] && { echo "conectado:$OKS"; log "conectado (sftp):$OKS"; }
+  [ -n "$OKS" ] && { t "conectado:{1}" "$OKS"; log "conectado (sftp):$OKS"; }
   return $R
 }
 conectar() {
-  [ -f "$C" ] || { echo "NAS não configurado"; return 1; }
+  [ -f "$C" ] || { t "NAS não configurado"; return 1; }
   TIPO=smb; DOMINIO=""; CHAVE=""
-  . "$C"; [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || { echo "faltam servidor ou usuário"; return 1; }
+  . "$C"; [ -n "$SERVIDOR" ] && [ -n "$USUARIO" ] || { t "faltam servidor ou usuário"; return 1; }
   if [ "$TIPO" = sftp ]; then conectar_sftp; R=$?; SENHA=""; return $R; fi
   # endereço completo no SERVIDOR: separa o servidor do caminho (que entra na lista de pastas)
   H=$(printf '%s' "$SERVIDOR" | sed 's|^smb://||; s|\\|/|g; s|^//*||; s|/*$||')
@@ -73,15 +76,15 @@ conectar() {
       rmdir "$M" 2>/dev/null; R=1
       # pelo texto do erro (não por números soltos: um IP como "192.168.20.30" no texto casava com "*2*", 29/11)
       E=$(tail -1 /tmp/nas-erro.txt); case "$E" in
-        *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) E="NAS inacessível (rede ou firewall: porta 445 liberada?)";;
-        *"denied"*|*"not permitted"*) E="usuário ou senha recusados";;
-        *"No such file"*) E="compartilhamento ou caminho \"$S\" não existe";;
+        *"in progress"*|*"timed out"*|*"unreachable"*|*"refused"*|*"No route"*) t_var E "NAS inacessível (rede ou firewall: porta 445 liberada?)";;
+        *"denied"*|*"not permitted"*) t_var E "usuário ou senha recusados";;
+        *"No such file"*) t_var E "compartilhamento ou caminho \"{1}\" não existe" "$S";;
       esac
-      echo "erro em $S: $E"
+      t "erro em {1}: {2}" "$S" "$E"
     fi
   done
   P=""; SENHA=""
-  [ -n "$OKS" ] && { echo "conectado:$OKS"; log "conectado:$OKS"; }
+  [ -n "$OKS" ] && { t "conectado:{1}" "$OKS"; log "conectado:$OKS"; }
   return $R
 }
 case "$1" in
@@ -91,10 +94,10 @@ case "$1" in
     fi
     conectar ;;
   desconectar)
-    for M in $(montados); do umount "$M" 2>/dev/null || umount -f "$M" 2>/dev/null || umount -l "$M"; rmdir "$M" 2>/dev/null; done; echo "desconectado" ;;
+    for M in $(montados); do umount "$M" 2>/dev/null || umount -f "$M" 2>/dev/null || umount -l "$M"; rmdir "$M" 2>/dev/null; done; t "desconectado" ;;
   estado)
     L=$(montados | sed "s|$B/||" | tr '\n' ' ')
-    [ -n "$L" ] && echo "conectado: $L" || { [ -f "$C" ] && echo "desconectado" || echo "não configurado"; } ;;
+    [ -n "$L" ] && t "conectado: {1}" "$L" || { [ -f "$C" ] && t "desconectado" || t "não configurado"; } ;;
   salvar)
     umask 077; T=$(mktemp); grep -E '^(TIPO|SERVIDOR|USUARIO|SENHA|PASTAS|DOMINIO|CHAVE)=' > "$T"
     # valores entre aspas simples (podem ter espaço e símbolos)

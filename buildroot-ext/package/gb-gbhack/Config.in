@@ -1,0 +1,4 @@
+config BR2_PACKAGE_GB_GBHACK
+	bool "gb-gbhack"
+	help
+	  GBHack, roguelike no estilo do NetHack para Game Boy Color (ROM livre, MIT; https://github.com/statico/gbhack).

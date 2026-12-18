@@ -1,6 +1,8 @@
 PACOTE="dillo"
 NOME="Dillo"
 DESCRICAO="Navegador gráfico levíssimo (FLTK): abre rápido, ideal para sites simples e documentação."
+NOME_en="Dillo"
+DESCRICAO_en="Very light graphical browser (FLTK): opens fast, ideal for simple sites and documentation."
 CATEGORIA="Internet"
 EXEC="dillo https://lite.duckduckgo.com/lite/"
 ICONE="/usr/share/icons/Pop/128x128/apps/web-browser.svg /usr/share/icons/Pop/128x128/apps/internet-web-browser.svg navegador/raiz/usr/share/estacao/icones/netsurf.png"

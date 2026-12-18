@@ -1,0 +1,19 @@
+# RASCUNHO (15/12) — NÃO INTEGRADO. Trecho para buildroot-ext/board/ainol-novo7/sun5i-a13-ainol-novo7.dts.
+# Motivo: no kexec o DTB vem do arquivo do sistema (/boot/*.dtb), SEM as correções que o U-Boot faz no boot normal.
+# Hoje o U-Boot acrescenta: /memory (reg = 0x40000000, 0x1e000000 = 480 MiB; os 32 MiB do topo são o framebuffer
+# simplefb em 0x5e000000), /chosen/framebuffer-lcd0-tve0, serial-number. Medido no tablet (15/12, só leitura):
+#   /proc/device-tree/memory/reg = 40000000 1e000000
+# O DTS próprio não tem /memory (nem o sun5i.dtsi). Sem ele o kernel do kexec pode não achar RAM (trava cedo →
+# watchdog → tentativa) ou, com 512 MiB, usar a área que o display ainda varre.
+# O U-Boot sobrescreve este nó no boot normal, então não muda nada para o K0.
+# Armadilha conhecida: mudar o DTS não recompila o DTB — rsync + linux-rebuild (ou dirclean) e conferir com dtc.
+
+/ {
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x40000000 0x1e000000>;   /* igual ao que o U-Boot passa (topo = framebuffer) */
+	};
+};
+
+# simplefb: o kernel do kexec fica sem o nó do framebuffer do U-Boot. O sun4i-drm assume a tela de qualquer jeito;
+# esperar só uns segundos a mais de tela parada/preta no boot com kexec. Medir no teste T1.

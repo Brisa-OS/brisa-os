@@ -1,6 +1,8 @@
 PACOTE="calculadora"
 NOME="Calculadora"
 DESCRICAO="Calculadora com botões grandes para toque (+ − × ÷, %, ±)."
+NOME_en="Calculator"
+DESCRICAO_en="Calculator with big buttons for touch (+ − × ÷, %, ±)."
 CATEGORIA="Utilitários"
 EXEC="calculadora"
 SEM_DESKTOP="1"

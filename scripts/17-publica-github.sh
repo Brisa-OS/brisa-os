@@ -44,7 +44,13 @@ licenca() {   # $1 = GPL-2.0 | GPL-3.0 | MIT, $2 = destino
 }
 
 leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
+  # 15/12: README próprio do programa = README.md / README.en.md exportados na raiz do repositório (ex.: dentro do
+  # pacote, com "@P/<pacote>=>."). Têm prioridade sobre o modelo; o scripts/github/README-<repo>.md continua vencendo.
+  # Os marcadores @HARDWARE@, @AUTORES@ e @DONO@ valem também neles. Repositórios sem README exportado: nada muda.
+  local proprio="" proprio_en=""
+  [ -f "$5/README.md" ] && proprio=1; [ -f "$5/README.en.md" ] && proprio_en=1
   if [ -f "$MOD/README-$1.md" ]; then cp "$MOD/README-$1.md" "$5/README.md"
+  elif [ -n "$proprio" ]; then :
   else sed -e "s|@NOME@|$2|g" -e "s|@DESC@|$3|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
       "$MOD/README-programa.modelo" > "$5/README.md"; fi
   # blocos comuns a todos os repositórios: hardware e autores
@@ -52,6 +58,7 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   sed -i "s|@DONO@|$DONO|g" "$5/README.md"
   # 12/12: versão em inglês (README.en.md), padrão de todos os repositórios
   if [ -f "$MOD/README-$1.en.md" ]; then cp "$MOD/README-$1.en.md" "$5/README.en.md"
+  elif [ -n "$proprio_en" ]; then :
   else
     local en; en=$(awk -F' [|] ' -v r="$1" '$1 == r {print $2}' "$MOD/repos-en.conf")
     sed -e "s|@NOME@|$2|g" -e "s|@DESC_EN@|${en:-$3}|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
@@ -147,6 +154,7 @@ case "${1:-}" in
   loja)   # incremental: sobe só os pacotes que faltam, troca catálogo/ícones e apaga os que saíram da loja
     L="$P/loja"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; R="$DONO/brisa-loja"
     cp "$L/loja.lista" "$L/loja.json" "$T/"; ( cd "$L/icones" && tar -cf "$T/icones.tar" . )
+    for f in "$L"/loja-??.lista; do [ -f "$f" ] && cp "$f" "$T/"; done   # nome/descrição traduzidos (15/12, docs/19)
     sed "s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-loja.md" > "$T/notas.md"
     limpa_e_confere "$T"
     if ! gh release view pacotes -R "$R" >/dev/null 2>&1; then
@@ -166,7 +174,7 @@ case "${1:-}" in
     comm -23 "$T/no-github" "$T/local" | grep -E '\.tar\.gz$|^icone-' | grep -v -F -x -f <(cd "$L/icones" && ls | sed 's/^/icone-/') > "$T/apagar" || true
     echo "loja: $(wc -l < "$T/subir") pacotes novos ou mudados, $(wc -l < "$T/apagar") retirados"
     while IFS= read -r a; do gh release delete-asset pacotes "$a" -R "$R" --yes; done < "$T/apagar"
-    [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" )
+    [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" --clobber )   # --clobber: o delete-asset acima às vezes ainda não valeu (HTTP 422 "already exists", 15/12)
     # ícones avulsos (icone-<id>.png: o lojactl baixa um por um): os que faltam e os de apps com pacote novo
     mkdir -p "$T/ic"; for f in "$L"/icones/*.png; do cp "$f" "$T/ic/icone-$(basename "$f")"; done
     ( cd "$T/ic" && ls ) | sort > "$T/ic-local"; grep '^icone-' "$T/no-github" > "$T/ic-gh" || true
@@ -176,7 +184,7 @@ case "${1:-}" in
     [ -s "$T/ic-subir" ] && xargs -a "$T/ic-subir" -n 10 gh release upload pacotes -R "$R" --clobber
     echo "loja: $(wc -l < "$T/ic-subir") ícones enviados"
     [ -f "$L/retirados.lista" ] && cp "$L/retirados.lista" "$T/" || : > "$T/retirados.lista"
-    gh release upload pacotes -R "$R" --clobber "$T/loja.lista" "$T/loja.json" "$T/icones.tar" "$T/retirados.lista"
+    gh release upload pacotes -R "$R" --clobber "$T/loja.lista" "$T/loja.json" "$T/icones.tar" "$T/retirados.lista" $(ls "$T"/loja-??.lista 2>/dev/null)
     gh release edit pacotes -R "$R" --title "Apps compilados da loja ($(date +%d/%m/%Y))" -F "$T/notas.md" >/dev/null
     echo "https://github.com/$R/releases/tag/pacotes" ;;
   fontes)   # código-fonte e licenças de todos os pacotes (make legal-info), exigência da GPL para os binários

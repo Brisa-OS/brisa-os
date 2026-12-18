@@ -1,5 +1,6 @@
 /*
  * Brisa Cobrinha 1.0 (14/12): o jogo da cobrinha nativo (C + cairo), feito para o toque e para o A13.
+ * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md).
  * Substitui o nSnake no xterm: o X desenhando um terminal colorido inteiro a cada quadro, com o controle virtual
  * por cima, deixava o jogo injogável (docs/17). Aqui:
  * - controles na própria janela (direcional grande à direita; deslizar o dedo no campo também vira a cobra);
@@ -18,6 +19,7 @@
 #include <sys/stat.h>
 #include <time.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define CEL 20
 #define MAXC 2048
@@ -105,7 +107,7 @@ static void placar(void) {   /* só a área do placar (redesenho parcial) */
     double x = PX + 10, w = PAINEL - 20;
     fundo_area(x, 8, w, 64);
     char b[64];
-    est_cor(cr, T.texto2, 1); est_texto(cr, "PONTOS", x + 10, 26, 11, 1, 0, 0); est_texto(cr, "RECORDE", x + w - 10, 26, 11, 1, 2, 0);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("PONTOS"), x + 10, 26, 11, 1, 0, 0); est_texto(cr, _("RECORDE"), x + w - 10, 26, 11, 1, 2, 0);
     snprintf(b, sizeof b, "%d", pontos); est_cor(cr, T.texto, 1); est_texto(cr, b, x + 10, 60, 28, 1, 0, 0);
     snprintf(b, sizeof b, "%d", recorde); est_cor(cr, T.destaque, 1); est_texto(cr, b, x + w - 10, 60, 28, 1, 2, 0);
 }
@@ -131,7 +133,7 @@ static void desenha_pad(void) {
 static void desenha_botao_acao(void) {
     double x = PX + 20, w = PAINEL - 40, y = H - 62, g = 52;
     fundo_area(x - 4, y - 4, w + 8, 56);
-    const char *r = estado == 1 ? "Pausar" : estado == 2 ? "Continuar" : estado == 3 ? "Jogar de novo" : "Começar";
+    const char *r = estado == 1 ? _("Pausar") : estado == 2 ? _("Continuar") : estado == 3 ? _("Jogar de novo") : _("Começar");
     est_pilula(cr, x + g + 8, y, w - g - 8, 46, r, estado == 1 ? "#8a9bb0" : T.ok, 0, 14); zona(x + g + 4, y - 6, w - g - 4, 58, 20);
     /* ⚙ ajustes */
     est_cor(cr, T.escuro ? "#3a4d61" : "#9db4cc", 1); est_ret(cr, x, y, g, 46, 23); cairo_fill(cr);
@@ -139,8 +141,8 @@ static void desenha_botao_acao(void) {
 }
 static void mensagem(void) {
     if (estado == 1) return;
-    const char *t = estado == 0 ? "Toque em Começar" : estado == 2 ? "Pausa" : "Fim de jogo";
-    const char *s = estado == 0 ? "setas ou deslize o dedo no campo" : estado == 2 ? "toque em Continuar" : "toque em Jogar de novo";
+    const char *t = estado == 0 ? _("Toque em Começar") : estado == 2 ? _("Pausa") : _("Fim de jogo");
+    const char *s = estado == 0 ? _("setas ou deslize o dedo no campo") : estado == 2 ? _("toque em Continuar") : _("toque em Jogar de novo");
     double w = 300, h = 96, x = fx + cols * CEL / 2.0 - w / 2, y = fy + lins * CEL / 2.0 - h / 2;
     est_cor(cr, "#0b1219", 0.88); est_ret(cr, x, y, w, h, 14); cairo_fill(cr);
     est_cor(cr, "#ffffff", 1); est_texto(cr, t, x + w / 2, y + 42, 22, 1, 1, 0);
@@ -164,14 +166,14 @@ static void desenha_config(void) {
     double w = cols * CEL - 20, h = lins * CEL - 20, x = fx + 10, y = fy + 10; if (w > 420) { x += (w - 420) / 2; w = 420; }
     est_cor(cr, "#0b1219", 1); est_ret(cr, x, y, w, h, 14); cairo_fill(cr);
     char b[32]; double lx = x + 20, rx = x + w - 20;
-    est_cor(cr, "#ffffff", 1); est_texto(cr, "Ajustes do direcional", lx, y + 36, 18, 1, 0, 0);
-    est_cor(cr, "#b8c6d4", 1); est_texto(cr, "Lado", lx, y + 86, 14, 1, 0, 0);
-    opc(rx - 214, y + 60, 104, "Esquerda", cfg_lado == 1, 40); opc(rx - 104, y + 60, 104, "Direita", cfg_lado == 0, 41);
-    est_cor(cr, "#b8c6d4", 1); est_texto(cr, "Tamanho", lx, y + 146, 14, 1, 0, 0);
+    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Ajustes do direcional"), lx, y + 36, 18, 1, 0, 0);
+    est_cor(cr, "#b8c6d4", 1); est_texto(cr, _("Lado"), lx, y + 86, 14, 1, 0, 0);
+    opc(rx - 214, y + 60, 104, _("Esquerda"), cfg_lado == 1, 40); opc(rx - 104, y + 60, 104, _("Direita"), cfg_lado == 0, 41);
+    est_cor(cr, "#b8c6d4", 1); est_texto(cr, _("Tamanho"), lx, y + 146, 14, 1, 0, 0);
     snprintf(b, sizeof b, "%d px", cfg_tam); maismenos(rx - 170, y + 120, b, 42, 43);
-    est_cor(cr, "#b8c6d4", 1); est_texto(cr, "Espaçamento", lx, y + 206, 14, 1, 0, 0);
+    est_cor(cr, "#b8c6d4", 1); est_texto(cr, _("Espaçamento"), lx, y + 206, 14, 1, 0, 0);
     snprintf(b, sizeof b, "%d px", cfg_esp); maismenos(rx - 170, y + 180, b, 44, 45);
-    est_pilula(cr, x + (w - 160) / 2, y + h - 60, 160, 44, "Pronto", T.ok, 0, 14); zona(x + (w - 160) / 2 - 4, y + h - 66, 168, 56, 46);
+    est_pilula(cr, x + (w - 160) / 2, y + h - 60, 160, 44, _("Pronto"), T.ok, 0, 14); zona(x + (w - 160) / 2 - 4, y + h - 66, 168, 56, 46);
 }
 static void desenha_campo(void) {
     est_cor(cr, "#0e151d", 1); cairo_rectangle(cr, fx, fy, cols * CEL, lins * CEL); cairo_fill(cr);
@@ -180,6 +182,7 @@ static void desenha_campo(void) {
     if (config_aberta) desenha_config(); else mensagem();
 }
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("Cobrinha"), "cobrinha");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     { int oc = cols, ol = lins; geometria(); if (oc != cols || ol != lins) reinicia(); }   /* mudou o campo: recomeça */
     est_fundo(cr, W, H);
@@ -221,7 +224,7 @@ static void passo(void) {
 int main(void) {
     const char *png = getenv("COBRINHA_PNG");   /* prévia no PC: COBRINHA_PNG=saida.png [COBRINHA_ESTADO=0..3] */
     if (png) {
-        tema_carrega(); W = 800; H = 440; sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        tema_carrega(); idioma_inicia("cobrinha"); W = 800; H = 440; sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         srand(7); if (getenv("COBRINHA_LADO")) cfg_lado = 1; geometria(); reinicia();
         if (getenv("COBRINHA_CONFIG")) config_aberta = 1;
         const char *es = getenv("COBRINHA_ESTADO"); estado = es ? atoi(es) : 0;
@@ -231,9 +234,10 @@ int main(void) {
     if (!(d = XOpenDisplay(NULL))) return 1;
     tema_carrega();
     if (est_ja_aberto(d, "cobrinha")) return 0;
+    idioma_inicia("cobrinha");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Cobrinha", "cobrinha");
+    est_janela_app(d, win, _("Cobrinha"), "cobrinha");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

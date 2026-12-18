@@ -1,10 +1,17 @@
 #!/bin/sh
 # pergunta "TEXTO" [PADRÃO]: abre o teclado virtual, pergunta e devolve a resposta no stdout
 # (para usar nos comandos do painel: IP=$(pergunta "IP do aparelho" 192.168.0.10)).
+# 15/12: o TEXTO é traduzido pelo catálogo do painel que chamou (PAINEL_CATALOGO, exportado pelo painel).
+# (vai pela loja: numa imagem sem o idioma.sh, só português, com o mesmo {1}..{9})
+_ID_SH=${IDIOMA_SH:-/usr/lib/estacao/idioma.sh}
+if [ -r "$_ID_SH" ]; then IDIOMA_APP=${PAINEL_CATALOGO:-painel} . "$_ID_SH"
+else t_var() { _tv_n=$1; _tv_s=$2; shift 2; _tv_i=1; for _tv_a; do case $_tv_s in *"{$_tv_i}"*) _tv_s=${_tv_s%%"{$_tv_i}"*}$_tv_a${_tv_s#*"{$_tv_i}"} ;; esac; _tv_i=$((_tv_i + 1)); done; eval "$_tv_n=\$_tv_s"; }
+  t() { t_var _t_saida "$@"; printf '%s\n' "$_t_saida"; }; idioma_le() { :; }; fi
+t_var q "$1"; t_var nada "Nada digitado."
 teclado mostrar 2>/dev/null
-if [ -n "$2" ]; then printf "%s [%s]: " "$1" "$2" >&2; else printf "%s: " "$1" >&2; fi
+if [ -n "$2" ]; then printf "%s [%s]: " "$q" "$2" >&2; else printf "%s: " "$q" >&2; fi
 read r
 teclado esconder 2>/dev/null
 [ -z "$r" ] && r="$2"
-[ -z "$r" ] && { echo "Nada digitado." >&2; exit 1; }
+[ -z "$r" ] && { echo "$nada" >&2; exit 1; }
 echo "$r"

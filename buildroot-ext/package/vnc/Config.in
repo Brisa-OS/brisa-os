@@ -1,0 +1,8 @@
+config BR2_PACKAGE_VNC
+	bool "vnc (Brisa VNC, cliente)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_LIBVNCSERVER
+	help
+	  Cliente VNC de toque (projetos/brisa-vnc/cliente), app da loja.

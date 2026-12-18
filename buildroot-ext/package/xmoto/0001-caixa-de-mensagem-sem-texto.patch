@@ -1,0 +1,39 @@
+From: Brisa OS <brisa-os@users.noreply.github.com>
+Subject: [PATCH] UIMsgBox: ignore text typed into a message box without a text field
+
+A message box without text input (m_bTextInput false) still stored every
+SDL_TEXTINPUT character in m_textEdit. On the next paint() the cursor offset
+was measured with the box's own font, which is NULL for these boxes, and the
+game crashed (SIGSEGV in UIMsgBox::paint). On the tablet the touch gamepad
+sends "space" for the X button, so pressing it while any message box was open
+killed X-Moto.
+
+- textInput(): do nothing unless the box has a text field;
+- paint(): only measure the text of a text-input box with a font.
+
+Signed-off-by: Brisa OS
+---
+--- a/src/gui/basic/GUI.cpp	2026-12-15 21:33:47.800253416 -0300
++++ b/src/gui/basic/GUI.cpp	2026-12-15 21:33:47.833850095 -0300
+@@ -415,7 +415,7 @@
+     setFont(m_textInputFont);
+   }
+ 
+-  if (m_textEdit.text() != "") {
++  if (m_bTextInput && m_textEdit.text() != "" && getFont() != NULL) {
+     FontManager *fm = getFont();
+     FontGlyph *fg = fm->getGlyph(s);
+     nCursorOffset = fg->realWidth();
+@@ -467,6 +467,12 @@
+ 
+ bool UIMsgBox::textInput(int nKey, SDL_Keymod mod, const std::string &i_utf8Char) {
+   // alt/... and special keys must not be kept
++  // Brisa OS: caixa de mensagem sem campo de texto não guarda o que se digita. Antes o
++  // espaço (botão do controle virtual) ia para o m_textEdit e o paint() media o texto com a
++  // fonte da própria caixa, que é NULL: SIGSEGV (core de 15/12).
++  if (!m_bTextInput)
++    return false;
++
+   if (utf8::utf8_length(i_utf8Char) != 1)
+     return true;
+ 

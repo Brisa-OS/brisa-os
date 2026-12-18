@@ -1,0 +1,87 @@
+diff -ruN a/drivers/staging/media/sunxi/cedrus/cedrus.c b/drivers/staging/media/sunxi/cedrus/cedrus.c
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.c	2026-12-15 20:55:40.783800210 -0300
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.c	2026-12-15 20:55:40.821280847 -0300
+@@ -578,7 +578,8 @@
+ 	.capabilities	= CEDRUS_CAPABILITY_MPEG2_DEC |
+ 			  CEDRUS_CAPABILITY_H264_DEC |
+ 			  CEDRUS_CAPABILITY_VP8_DEC |
+-			  CEDRUS_CAPABILITY_DDR_16BIT,
++			  CEDRUS_CAPABILITY_DDR_16BIT |
++			  CEDRUS_CAPABILITY_H264_EXT_BUFS,
+ 	.mod_rate	= 320000000,
+ };
+ 
+diff -ruN a/drivers/staging/media/sunxi/cedrus/cedrus.h b/drivers/staging/media/sunxi/cedrus/cedrus.h
+--- a/drivers/staging/media/sunxi/cedrus/cedrus.h	2026-12-15 20:55:40.783675245 -0300
++++ b/drivers/staging/media/sunxi/cedrus/cedrus.h	2026-12-15 20:55:40.820986173 -0300
+@@ -40,6 +40,13 @@
+  * deblocking (4 últimas linhas de cada macrobloco ficam zeradas = riscos verdes).
+  */
+ #define CEDRUS_CAPABILITY_DDR_16BIT	BIT(6)
++/*
++ * VE 0x1625 (A13/A10s): os buffers de deblocking e de intra-predição precisam
++ * ficar na DRAM em qualquer largura (libvdpau-sunxi: "Engine version 0x1625
++ * needs two extra buffers", VE_BUF_CTRL = 0xa). Com a SRAM interna as 4 últimas
++ * linhas de cada macrobloco (escrita atrasada do deblocking) nunca são gravadas.
++ */
++#define CEDRUS_CAPABILITY_H264_EXT_BUFS	BIT(7)
+ 
+ enum cedrus_irq_status {
+ 	CEDRUS_IRQ_NONE,
+diff -ruN a/drivers/staging/media/sunxi/cedrus/cedrus_h264.c b/drivers/staging/media/sunxi/cedrus/cedrus_h264.c
+--- a/drivers/staging/media/sunxi/cedrus/cedrus_h264.c	2026-12-15 20:55:40.783910046 -0300
++++ b/drivers/staging/media/sunxi/cedrus/cedrus_h264.c	2026-12-15 20:55:40.823189978 -0300
+@@ -366,7 +366,17 @@
+ 		     VE_H264_VLD_ADDR_FIRST | VE_H264_VLD_ADDR_VALID |
+ 		     VE_H264_VLD_ADDR_LAST);
+ 
+-	if (ctx->src_fmt.width > 2048) {
++	if (ctx->src_fmt.width <= 2048 &&
++	    (dev->capabilities & CEDRUS_CAPABILITY_H264_EXT_BUFS)) {
++		/* VE 0x1625: both buffers fully in DRAM (libvdpau-sunxi: 0xa) */
++		cedrus_write(dev, VE_BUF_CTRL,
++			     VE_BUF_CTRL_INTRAPRED_EXT_RAM |
++			     VE_BUF_CTRL_DBLK_EXT_RAM);
++		cedrus_write(dev, VE_DBLK_DRAM_BUF_ADDR,
++			     ctx->codec.h264.deblk_buf_dma);
++		cedrus_write(dev, VE_INTRAPRED_DRAM_BUF_ADDR,
++			     ctx->codec.h264.intra_pred_buf_dma);
++	} else if (ctx->src_fmt.width > 2048) {
+ 		cedrus_write(dev, VE_BUF_CTRL,
+ 			     VE_BUF_CTRL_INTRAPRED_MIXED_RAM |
+ 			     VE_BUF_CTRL_DBLK_MIXED_RAM);
+@@ -590,7 +600,33 @@
+ 		goto err_pic_buf;
+ 	}
+ 
+-	if (ctx->src_fmt.width > 2048) {
++	if (ctx->src_fmt.width <= 2048 &&
++	    (dev->capabilities & CEDRUS_CAPABILITY_H264_EXT_BUFS)) {
++		/* Sizes from libvdpau-sunxi (h264.c, VE 0x1625). */
++		unsigned int mbs = DIV_ROUND_UP(ctx->src_fmt.width, 16);
++
++		ctx->codec.h264.deblk_buf_size = ALIGN((mbs + 32) * 192, 4096);
++		ctx->codec.h264.deblk_buf =
++			dma_alloc_attrs(dev->dev,
++					ctx->codec.h264.deblk_buf_size,
++					&ctx->codec.h264.deblk_buf_dma,
++					GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
++		if (!ctx->codec.h264.deblk_buf) {
++			ret = -ENOMEM;
++			goto err_neighbor_buf;
++		}
++
++		ctx->codec.h264.intra_pred_buf_size = ALIGN((mbs + 64) * 80, 4096);
++		ctx->codec.h264.intra_pred_buf =
++			dma_alloc_attrs(dev->dev,
++					ctx->codec.h264.intra_pred_buf_size,
++					&ctx->codec.h264.intra_pred_buf_dma,
++					GFP_KERNEL, DMA_ATTR_NO_KERNEL_MAPPING);
++		if (!ctx->codec.h264.intra_pred_buf) {
++			ret = -ENOMEM;
++			goto err_deblk_buf;
++		}
++	} else if (ctx->src_fmt.width > 2048) {
+ 		/*
+ 		 * Formulas for deblock and intra prediction buffer sizes
+ 		 * are taken from CedarX source.

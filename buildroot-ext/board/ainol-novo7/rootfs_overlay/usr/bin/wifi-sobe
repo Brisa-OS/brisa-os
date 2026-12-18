@@ -1,11 +1,12 @@
 #!/bin/sh
 # wifi-sobe: associa o Wi-Fi com as redes salvas. Um lugar só para o S40wifi, o "wifi-redes aplicar" e o
 # vigia-wifi (depois de reiniciar o módulo) — 07/12.
-# Potência e economia de energia do rádio vêm das preferências ("wifi radio", Brisa Wi-Fi 08/12; antes: 10 dBm fixos
-# por causa do MT7601), aplicadas antes de associar e de novo 8 s depois (ao associar, o mac80211 volta a potência
-# para o máximo, 27/11). Wi-Fi desligado nas preferências: não sobe. Sem -q no udhcpc: renova a concessão (25/11).
+# Wi-Fi desligado nas preferências: não sobe. Sem -q no udhcpc: renova a concessão (25/11).
+# Potência e power save (15/12): nem o rtl8xxxu nem o mt7601u implementam (o "iw set txpower/power_save" de antes não
+# mudava nada no rádio); saíram daqui. Subir apaga a marca da economia (/tmp/wifi-cochilo: rádio dormindo).
 CONF=/etc/wpa_supplicant.conf; [ -f /tmp/wpa.conf ] && CONF=/tmp/wpa.conf
 [ -s "$CONF" ] || exit 0
+rm -f /tmp/wifi-cochilo
 wifi pref; L=1; [ -f /tmp/wifi-pref ] && while IFS='=' read -r k v; do [ "$k" = ligado ] && L=$v; done < /tmp/wifi-pref
 if [ "$L" = 0 ]; then killall wpa_supplicant udhcpc 2>/dev/null; ip link set wlan0 down 2>/dev/null; exit 0; fi
 for i in $(seq 20); do [ -d /sys/class/net/wlan0 ] && break; sleep 1; done
@@ -15,8 +16,7 @@ killall wpa_supplicant udhcpc 2>/dev/null; sleep 0.5
 # e as regras do firewall. Arquivo /mnt/sd/wifi-mac com o endereço (ex.: 02:00:00:00:00:01).
 if [ -f /mnt/sd/wifi-mac ]; then read -r MAC < /mnt/sd/wifi-mac; ip link set wlan0 down; ip link set wlan0 address "$MAC" 2>/dev/null; fi
 ip link set wlan0 up
-wifi radio
 wpa_supplicant -B -i wlan0 -c "$CONF" >/dev/null 2>&1
 udhcpc -i wlan0 -b -t 10 -x hostname:ainol-novo7 >/dev/null 2>&1
-( sleep 8; wifi radio; hora-internet ) >/dev/null 2>&1 &
+( sleep 8; hora-internet ) >/dev/null 2>&1 &
 exit 0

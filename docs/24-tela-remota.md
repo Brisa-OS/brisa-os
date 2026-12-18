@@ -1,0 +1,310 @@
+# Brisa Tela Remota: navegador no homelab, vídeo e som ao vivo no tablet (15/12/2026)
+
+> **Situação (15/12): PROJETO + PROTÓTIPO.** O servidor rodou no notebook em **modo teste** (padrão de vídeo + tique de
+> áudio, sem Xvfb e sem navegador, que o notebook não tem) e foi medido em loopback com um cliente de teste. O app do
+> tablet **compila** com o `arm-linux-gcc` do Buildroot, mas **não foi instalado nem rodado no tablet**. Nada foi
+> integrado ao build (sem `source` no `Config.in`), nada foi publicado, e não houve acesso ao NAS, ao homelab nem ao
+> firewall. No tablet só rodaram comandos de leitura por SSH (`ls` de bibliotecas, `/proc/asound/cards`, `free`).
+
+> **16/12: virou projeto à parte, `projetos/brisa-tela/`** (servidor, cliente, documentação de instalação, rede e
+> protocolo; repositório `brisa-tela`). **Decisão do Alan:** o servidor roda numa **VM Ubuntu Server 24.04 LTS no
+> Proxmox** (Docker dentro da VM, por causa do Chromium só em snap no Ubuntu). Passo a passo:
+> `projetos/brisa-tela/docs/instalacao-ubuntu-24.04.md`; portas: `projetos/brisa-tela/docs/rede-e-portas.md`.
+> Os caminhos `servidor/tela-remota/` e `buildroot-ext/package/tela/src/` citados abaixo agora são
+> `projetos/brisa-tela/servidor/` e `projetos/brisa-tela/cliente/`.
+
+Nome: **Brisa Tela Remota**. Servidor `brisa-tela-servidor` (`projetos/brisa-tela/servidor/`), app `tela`
+(pacote `buildroot-ext/package/tela/`, código em `projetos/brisa-tela/cliente/`). A base é a decisão do Alan de 15/12: "servidor Linux processa todo o pesado, grava a
+tela, um APP leve acessa esse serviço rodando no servidor e abre a transmissão ao vivo". Este documento substitui o
+caminho C (RDP) do `docs/22`, e tem som e vídeo de verdade sem abrir porta nova.
+
+## Resumo
+
+| Pergunta | Resposta |
+|---|---|
+| Arquitetura | Navegador (Chromium em quiosque) num **Xvfb** de 640x344 + **PulseAudio nulo** → **GStreamer** (`ximagesrc` + `pulsesrc`) → **H.264 Constrained Baseline nível 3.0** (x264 `zerolatency`, sem B-frames, GOP 2 s, 15 qps, ~600 kbit/s) + **Opus** 48 kbit/s → **HTTP pela 8088** (nginx do NAS, `location /tela/`) num formato próprio bem simples (**BTL1**, cabeçalho de 16 bytes por pacote). Toques e texto voltam por **POST** na mesma 8088 e o servidor injeta com **xdotool**. |
+| Pronta serve melhor? | **Não, para este tablet.** A mais próxima é Sunshine + moonlight-embedded (C, ARM, Opus, latência ótima), mas exige UDP e 5 portas no FortiGate, não passa pelo nginx, não tem barra de endereço nem gesto de rolar, e o teclado virtual (XTEST) não chega a ela. Fica como **plano B** para um teste de uma sessão (§2). |
+| Transporte | **HTTP com fluxo contínuo** (TCP) pela 8088, sem porta nova. A latência do TCP na Wi-Fi é controlada no servidor: fila acima de 300 ms → descarta o vídeo até o próximo quadro-chave e pede um novo (§3). |
+| Medido (loopback, notebook) | captura → quadro decodificado **18–21 ms**; comando "x" → mudança visível no quadro decodificado **54 ms** (mediana, 15 qps); RTT do canal de entrada **1 ms**; servidor **18% de um núcleo** x86; banda **69 kbit/s** com a tela quase parada e **~1 Mbit/s** na rolagem contínua (§7). |
+| Previsão no tablet | Software (CPU): **640x344 a 15 qps** cabe (~25% de CPU lendo, ~60–75% no pior caso, rolando a tela toda); **426x240 a 25 qps** para vídeo. Toque → tela estimado em **100–150 ms** na Wi-Fi. A medir (§8). |
+| Depende do VPU | Só a **resolução cheia** (800x480 a 25–30 qps, perfil `vpu`). O protocolo e o servidor não mudam: o app troca o decodificador pela interface `decod.h` (§4.3). |
+| Alan precisa | Escolher **onde** roda (VM Debian no Proxmox ou compose no NAS), aplicar a `location /tela/` no nginx da 8088, gerar o token e as regras `DOCKER-USER` (§9). **Sem UDP e sem porta nova no FortiGate**, se o NAS alcançar a VM. |
+
+## 1. Arquitetura
+
+```
+ HOMELAB (contêiner brisa-tela ou VM Debian)                         NAS 192.168.10.30        TABLET 192.168.23.69
+ ┌───────────────────────────────────────────────────────────┐      ┌────────────────┐     ┌──────────────────────────┐
+ │ Xvfb :99 640x344 ── Chromium --kiosk (CDP 127.0.0.1:9222) │      │ nginx :8088     │     │ app "tela" (C, estacao.h)│
+ │ PulseAudio: sink nulo "tela"  ◄── som do Chromium         │      │ location /tela/ │     │ thread fluxo:            │
+ │                                                           │      │  allow tablet   │     │  BTL1 → decod.h          │
+ │ tela-servidor.py (Python + GStreamer):                    │      │  proxy_buffering│     │   (lavc; VPU depois)     │
+ │  ximagesrc ─► compositor(+MARCA) ─► x264enc ─► h264parse ─┼─BTL1─┼► off ───────────┼─────┼►  → 1 quadro pendente   │
+ │  pulsesrc tela.monitor ─► opusenc ────────────────────────┤ HTTP │  (8095 interna) │Wi-Fi│   → GLES2 (YUV→RGB, esc.)│
+ │  HTTP :8095  GET /tela/fluxo  GET /tela/ts (depuração)    │      │                 │     │  áudio: Opus → ALSA      │
+ │              POST /tela/e  ◄── toques/teclas/navegação ◄──┼──────┼◄────────────────┼─────┼─ thread comandos (POST)  │
+ │  xdotool (DISPLAY=:99)  ◄── t/r/w/k/s/v/a/f/n             │      └────────────────┘     │ barra: ✕ ◀ ▶ ⟳ endereço ⌨│
+ └───────────────────────────────────────────────────────────┘                             └──────────────────────────┘
+```
+
+- **Uma sessão, um espectador.** Um segundo cliente derruba o primeiro (o tablet que reconecta não briga com a
+  conexão velha). Perfil do navegador num volume: cookies e logins persistem.
+- **Nada de proxy aberto para a LAN:** o navegador do contêiner só sai para a Internet (§6).
+
+## 2. Alternativas prontas, comparadas antes de fazer a nossa
+
+| Opção | Cliente no A13 | Vídeo/som | Rede | Toque/teclado | Veredito |
+|---|---|---|---|---|---|
+| **Sunshine + moonlight-embedded** | C, roda em ARM; decodifica por FFmpeg (software) ou por plataformas de hardware (MMAL, i.MX, Rockchip MPP, `v4l2m2m` **stateful**; o cedrus é **stateless**, então VPU não); saída SDL ou X11/EGL | H.264/HEVC com FEC, **Opus**; latência excelente | **UDP 47998–48000 + TCP 47984/47989/48010**: 5 portas no FortiGate, nada pelo nginx; pareamento por PIN | lê o teclado/mouse direto do **evdev** (o svkbd injeta por XTEST e não chega); com `-platform sdl` passa pelo X, mas o toque vira mouse relativo; sem endereço, voltar, rolar por arraste | **Plano B** (uma sessão de teste), se a nossa empacar. Sunshine no contêiner também pede `/dev/uinput` |
+| Neko (m1k1o/neko) | precisa de navegador com **WebRTC** | ótimo | UDP (WebRTC) | bom num navegador | **não roda** no NetSurf; um cliente WebRTC nativo (DTLS/SRTP/ICE) é pesado demais |
+| x11vnc / TigerVNC | viewer VNC (FLTK) | **sem codec H.264** (Tight/JPEG), **sem som** | TCP 5900 | mouse | **não** (pior que RDP, já descartado no `docs/22`) |
+| xpra | cliente Python + GTK3 (pesado) ou HTML5 | x264/vpx + som | TCP | — | **não** (512 MB de RAM) |
+| xrdp + FreeRDP (GFX/AVC420) | FreeRDP (~8 MB, não está na loja) | H.264 por software + conversão RGB na CPU | TCP 3389 (porta nova) | toque = mouse, arrastar seleciona | possível, mas pesado e sem gestos; era o caminho C do `docs/22` |
+| WRP (`docs/22` B) | NetSurf (já existe) | imagens, **sem vídeo nem som** | HTTP 8088 | clique em imagem | complementar (leitura), não resolve vídeo |
+| **Nossa (Brisa Tela Remota)** | ~47 KB (sem símbolos) + libavcodec (bib da loja) | H.264 Baseline + Opus, perfis por resolução | **HTTP 8088, sem porta nova** | toque nativo: tocar, arrastar = rolar, segurar = botão direito, svkbd, endereço/voltar | **escolhida**: ~560 linhas de Python + ~1.000 de C, encaixa na interface do VPU |
+
+Conclusão honesta: nenhuma pronta atende ao mesmo tempo a **8088 sem porta nova**, o **toque** (rolar por arraste, teclado
+virtual por XTEST) e o **VPU stateless** do A13. O Moonlight ganha em latência e robustez de rede (UDP + FEC) e vale como
+experiência se a nossa não ficar boa na Wi-Fi, mas aí a decisão de abrir UDP no FortiGate volta para o Alan.
+
+## 3. Transporte
+
+| Transporte | Passa pela 8088? | Latência na Wi-Fi | Perda de pacote | No tablet | Escolha |
+|---|---|---|---|---|---|
+| RTP/UDP (H.264 + Opus) | não (UDP, porta nova) | a menor | quadro corrompido até o próximo IDR (precisa NACK/FEC) | jitter buffer próprio, ~300 linhas | não (porta nova) |
+| SRT | não (UDP) | baixa, com ARQ (latência fixa ≥120 ms) | recupera | +libsrt | não |
+| MPEG-TS por HTTP | sim | TCP: engasga na perda; o multiplexador TS soma atraso | TCP recupera | libavformat (demux) | só **depuração** (`/tela/ts`, ffplay/mpv) |
+| WebSocket | sim (com `Upgrade` no nginx) | igual ao HTTP (TCP) | TCP | +~150 linhas de quadros WS | desnecessário: um sentido só basta |
+| **HTTP com fluxo BTL1** + POST para entrada | **sim** | TCP, com **descarte no servidor** | TCP recupera; o atraso vira descarte | ~250 linhas (`rede.c`), sem biblioteca | **escolhido** |
+
+**Formato BTL1** (big-endian): `tipo(1) flags(1) reservado(2) tamanho(4) carimbo_us(8)` + dados.
+Tipos: `I` informação (`w=640 h=344 qps=15 ... audio=opus/48000/2`), `V` uma unidade de acesso H.264 Annex-B
+(`flags&1` = quadro-chave; SPS/PPS repetidos em cada IDR), `A` um pacote Opus (ou MP2), `K` "vivo" (a cada 1 s sem
+dados). O carimbo é o relógio MONOTONIC do servidor no instante da **captura**; o app acerta o relógio pelo ping.
+
+**Por que dá certo em TCP:**
+- `GET .../fluxo HTTP/1.0`: o nginx não usa *chunked* e os bytes chegam crus;
+- `proxy_buffering off` + `X-Accel-Buffering: no`: o nginx não segura o fluxo;
+- `TCP_NODELAY` dos dois lados. Sem ele o Nagle somava 40 ms em cada POST (medido: RTT de 41 → 1 ms);
+- **descarte no servidor:** `SO_SNDBUF` de 64 KB, e a fila fica no Python, onde dá para medir. Se o pacote mais velho
+  passa de 300 ms (`TELA_ATRASO_MAX_MS`), o vídeo da fila vai fora, o servidor espera o próximo quadro-chave e pede um
+  ao codificador (`GstForceKeyUnit`). O áudio velho também é descartado. Testado com um cliente limitado a 40 kB/s:
+  23 descartes em 6 s, sem a fila crescer;
+- o app reconecta sozinho (5 s sem bytes = conexão morta; o servidor manda `K` todo segundo).
+
+**Canal de entrada:** `POST /tela/e`, conexão mantida (keep-alive), uma linha por comando. Coordenadas em pixels da tela
+**remota** (o app converte).
+
+| Comando | Faz | Comando | Faz |
+|---|---|---|---|
+| `t x y` | toque = clique esquerdo | `r x y` | toque longo = clique direito |
+| `d/m/u x y` | aperta/move/solta (arrastar de verdade; fase 4) | `w dx dy` | rolar (dentes da roda; o app manda 1 a cada 40 px de arraste) |
+| `k tecla` | tecla X (`Return`, `BackSpace`, `ctrl+l`) | `s texto` | digita texto UTF-8 |
+| `n endereço` | abre o endereço (ou busca no DuckDuckGo HTML) | `v` / `a` / `f` | voltar / avançar / recarregar |
+| `i` | responde `u <url>\t<título>` | `p id t` | ping: responde `p id t <relógio do servidor>` |
+| `c` | pede quadro-chave | `x` | **MARCA**: inverte um quadrado preto de 24x24 no canto (medição) |
+
+## 4. Servidor (`servidor/tela-remota/`)
+
+### 4.1 Sessão e captura
+- `sessao.sh`: Xvfb `-screen 0 640x344x24` + PulseAudio só com `module-null-sink sink_name=tela` (o servidor lê
+  `tela.monitor`) + Chromium em laço (se cair, sobe de novo) + `exec tela-servidor.py`.
+- **Chromium** em quiosque, com CDP em `127.0.0.1:9222` (só dentro do contêiner): `/json/list` dá a URL e o título,
+  `/json/new?<url>` (PUT) abre o endereço. Flags principais: `--kiosk --force-device-scale-factor=1
+  --disable-smooth-scrolling` (rolar com animação gasta quadros e banda) `--autoplay-policy=no-user-gesture-required
+  --overscroll-history-navigation=0 --disable-gpu --disable-dev-shm-usage`. `TELA_UA` com um user-agent de celular faz
+  os sites mandarem a versão leve. `TELA_NAVEGADOR=firefox` também funciona (endereço por `firefox --new-tab`, sem
+  título).
+- Por que **Xvfb** e não Weston headless/cage: o `ximagesrc` e o `xdotool` são diretos e maduros; no Wayland a injeção
+  precisaria de protocolo de teclado/ponteiro virtual (wlroots) ou uinput, e a captura de PipeWire/portal. O Xvfb com
+  Chromium usa ~0,5–1 GB de RAM por sessão.
+
+### 4.2 Codificação (valores padrão; todos por variável de ambiente)
+
+| Item | Valor | Por quê |
+|---|---|---|
+| Vídeo | H.264 **Constrained Baseline**, nível 3.0, **sem B-frames**, CAVLC (`cabac=0`), sem `8x8dct`/`weightp` | o mais barato de decodificar em software no Cortex-A8; e o cedrus decodifica |
+| Codificador | `x264enc tune=zerolatency speed-preset=superfast` (contêiner); `openh264enc usage-type=screen complexity=low` (reserva; foi o usado no notebook, que não tem x264) | zero lookahead, slices em threads, saída quadro a quadro |
+| Resolução / qps | **640x344 a 15 qps** (texto); 426x240 a 25 qps (vídeo); 800x480 a 25 qps só com VPU | 640x344 escala ×1,25 até 800x430 (a área abaixo da barra) |
+| Taxa | 600 kbit/s, VBV de 0,5 s (`vbv-maxrate` = 1,3×) | tela parada custa quase nada (69 kbit/s medido); rolar a tela inteira estoura no openh264 (~1 Mbit/s) |
+| GOP | 2 s (`key-int-max = 2 × qps`) + quadro-chave sob demanda (`c`, descarte, conexão nova) | recuperação rápida sem rajadas grandes |
+| Nível | 3.0 vale até 640x344 a 30 qps e 800x480 **a 27 qps**; 800x480 a 30 qps precisa do 3.1 | conta de macroblocos (1.500 MB/quadro) |
+| Áudio | **Opus 48 kbit/s, quadros de 20 ms**, 48 kHz estéreo | ver abaixo |
+
+**Áudio, qual decodifica leve no A13:** o FFmpeg 4.4 da imagem tem os decodificadores `opus` (nativo, ponto flutuante,
+sem otimização NEON em ARM 32 bits), `aac` e `mp2/mp3`; não tem o `libopus`. Estimativa (a medir, §8) num Cortex-A8
+de 1 GHz: **Opus 48k estéreo ~4–8%**, AAC-LC 96k ~3–5%, **MP2 128–192k ~1–2%** (o mais leve, porém o dobro da banda e
+mais atraso por quadro). Escolha: **Opus** (atraso baixo, qualidade boa a 48 kbit/s, aguenta perda); se a medição der
+mais que ~8%, o servidor troca para **MP2** (`TELA_AUDIO=mp2`) e o app já entende os dois. Outra opção é ligar o
+`libopus` (que tem NEON) no FFmpeg do Buildroot (`BR2_PACKAGE_OPUS` + `--enable-libopus`).
+
+### 4.3 Interface com o VPU (combinar com quem conserta o cedrus)
+`buildroot-ext/package/tela/src/decod.h` define o contrato: `envia(AU Annex-B, carimbo, chave)`, `pega(&Quadro)` sem
+bloquear, `solta(&Quadro)` de qualquer thread e `rapido(liga)` opcional. Formatos de quadro:
+
+| Formato | Quem entrega | Desenhista (`desenho-gl.c`) |
+|---|---|---|
+| `QF_I420` | `decod-lavc.c` (software, **pronto**) | 3 texturas L8 do tamanho do passo do libavcodec (sem cópia extra) |
+| `QF_NV12` | VPU com desladrilhamento já feito, ou outro decodificador | Y L8 + UV L8A8 (**pronto**) |
+| `QF_NV12_32L32` | `decod-vpu.c`, 1ª etapa (GStreamer `v4l2slh264dec`, como o `videos`) | desladrilha na CPU (~1 ms/quadro) e cai no NV12 (**pronto**) |
+| `QF_DMABUF_32L32` | `decod-vpu.c`, 2ª etapa | **a fazer**: trazer do `videos` 3.0 a importação EGL R8/GR88 "um ladrilho por linha" + desladrilhar no shader (`docs/23` §4) |
+
+O servidor já manda o que o VPU precisa: Baseline, sem reordenação, SPS/PPS em cada IDR. Quando o VPU funcionar,
+basta o perfil `vpu` no servidor (`TELA_LARG=800 TELA_ALT=480 TELA_QPS=25 TELA_KBPS=1500`).
+
+## 5. App no tablet (`buildroot-ext/package/tela/`)
+
+- **C + cairo + `estacao.h`**, ~1.000 linhas em 6 módulos: `tela.c` (janela, barra, gestos), `rede.c` (HTTP),
+  `decod-lavc.c`, `decod-vpu.c` (vazio, ver §4.3), `desenho-gl.c` (GLES2), `audio.c` (Opus/MP2 → ALSA).
+  Compila com `arm-linux-gcc` (47 KB sem símbolos). Depende de libX11, cairo, EGL/GLESv2 (já na imagem),
+  **libavcodec/libavutil** (FFmpeg 4.4; não está na imagem, viria como `bib-ffmpeg` da loja, a mesma do mpv) e alsa-lib.
+- **Threads, nenhuma em laço ocupado:**
+  - **fluxo:** bloqueada no `read` do socket. Decodifica e publica **1 quadro pendente**; se a tela não acompanhou,
+    fica o mais novo. Acorda a principal por um pipe;
+  - **comandos:** dorme numa condição. Manda os comandos em lote e faz ping a cada 2 s;
+  - **áudio:** dorme no `snd_pcm_writei`. Espera 60 ms de pacotes antes de tocar e, acima de 300 ms de fila,
+    descarta o excesso;
+  - **principal:** `select(X, pipe)` com prazo de 1 s (a barra se redesenha no máximo 1x por segundo).
+
+  Com a janela coberta (`VisibilityFullyObscured`), a thread do fluxo **fecha a conexão** e dorme: o app escondido
+  não gasta CPU nem rede.
+- **Decodificação adaptativa:** se a média passar de 50 ms por quadro, o app desliga o filtro de desblocagem
+  (`skip_loop_filter`, cerca de 20–30% mais rápido, com blocos visíveis) e religa abaixo de 25 ms.
+- **Barra (alto, 56 px, alvos de 48–52 px):** ✕ Sair · ◀ Voltar · ▶ Avançar · ⟳ Recarregar · **endereço** (título +
+  linha de estado: latência, RTT, qps, kbit/s, decodificador) · ⌨ Teclado · ⤢ Tela cheia. Fica em cima porque a faixa
+  de baixo do touch é imprecisa.
+- **Endereço:** tocar abre o campo com o texto todo selecionado, o `est_foca` e o `teclado mostrar`. Enter ou "Ir"
+  abre o endereço; Colar e toque longo (Copiar/Colar/Selecionar tudo) seguem o `estacao.h`.
+- **Gestos no vídeo:**
+  - **tocar** = clique na posição do **apertar** (o dedo deriva ao soltar);
+  - **arrastar** (>14 px) = rolar (1 dente da roda a cada 40 px, `tela_passo_rolagem` no `estacao.conf`);
+  - **segurar** = clique direito. É o botão 3 do `toque-longo`, então o `tela` **precisa entrar na lista `NATIVOS`**
+    do `toque-longo.c` (mudança de imagem);
+  - **⌨:** liga o teclado virtual. As teclas vão para a página remota (texto por `s`, especiais por `k`), e "Colar"
+    cola na página o texto da área de transferência do tablet.
+- **Tela não apaga** enquanto conectado e visível (SIGUSR1 ao `standby-tela` a cada 20 s, como o Controle).
+- **Instância única** (`est_ja_aberto`), janela normal do Matchbox (o teclado-dock encolhe a janela; o vídeo se ajusta
+  mantendo a proporção) e botão de tela cheia.
+- **Configuração:** `/mnt/sd/tela.conf` (`servidor=http://192.168.10.30:8088/tela`, `token=...`, chmod 600), modelo em
+  `tela.conf.exemplo`. Depois: um campo em Configurações → Sistema, como o endereço da loja.
+- **Medição no próprio app:** `TELA_MEDE=1` manda a MARCA a cada segundo e mostra "toque→tela" na barra (com o
+  servidor em `TELA_MODO=teste`).
+
+## 6. Segurança e rede
+
+- **Nada exposto para fora:** o serviço escuta em `127.0.0.1:8095` (compose no NAS) ou no IP da VM, liberado só para o
+  NAS. O tablet só fala com o nginx da 8088 (`nginx-tela.conf`): `allow 192.168.23.69; allow <LAN>; deny all;`,
+  `limit_req` no `/tela/e`. Fora de casa, só pela VPN.
+- **Token:** `X-Tela-Token` (ou `?t=`), comparado em tempo constante. No servidor, num `.env` fora do projeto
+  (`tela.env.exemplo`); no tablet, no `/mnt/sd/tela.conf` (600), como o `nas.conf`. Opcional: `auth_basic` do nginx
+  por cima.
+- **O navegador remoto é um proxy para a Internet:** a rede do contêiner não pode alcançar a LAN. Regras para o Alan
+  aplicar no host (exigem root):
+  ```
+  # sub-rede da rede "tela" do compose (docker network inspect tela-remota_tela), ex.: 172.30.0.0/24
+  iptables -I DOCKER-USER -s 172.30.0.0/24 -d 10.0.0.0/8     -j REJECT
+  iptables -I DOCKER-USER -s 172.30.0.0/24 -d 192.168.0.0/16 -j REJECT
+  iptables -I DOCKER-USER -s 172.30.0.0/24 -d 172.16.0.0/12  -m conntrack ! --ctstate ESTABLISHED,RELATED -j REJECT
+  ```
+  (o DNS do Docker, 127.0.0.11, continua funcionando). Numa VM dedicada, o mesmo vale no firewall do Proxmox.
+- **Entrada validada:** teclas só `[A-Za-z0-9_+]`, coordenadas limitadas à tela, endereço só `http`/`https` (nada de
+  `file:`, `chrome:`, `javascript:`), no máximo 200 linhas e 64 KB por POST.
+- **Chromium sem sandbox no Docker** (`TELA_SEM_SANDBOX=1`, padrão do Dockerfile): o contêiner é a barreira
+  (`no-new-privileges`, usuário sem root, limite de memória e CPU). Numa VM, dá para ligar o sandbox.
+
+## 7. Medições do protótipo (notebook, loopback, 15/12)
+
+Como foi: `servidor/tela-remota/prototipo-mede.sh 20` (3 cenários de 20 s, servidor e cliente com `nice -n 15`,
+tudo encerrado no fim; logs em `logs/tela-remota-20261215-2017.log` e `-2018.log`). Servidor em **modo teste**
+(`videotestsrc` + `audiotestsrc`, codificador **openh264**, porque o notebook não tem x264, ffmpeg, Xvfb nem Chromium);
+cliente `cliente-teste.py` (GStreamer: `openh264dec` + `opusdec`, sem janela e sem som). Carga do notebook antes:
+load 2,3–2,8.
+
+| Cenário | Resolução / qps / alvo | Conteúdo | Banda vídeo | Captura → decodificado (mediana / p95) | MARCA "x" → quadro decodificado | CPU servidor |
+|---|---|---|---|---|---|---|
+| A | 640x344 / 15 / 600k | **rolagem contínua** (pior caso) | 982 kbit/s | 20 / 24 ms | 26 ms (n=9, detecção ruidosa no padrão que rola) | 18% |
+| B | 640x344 / 15 / 600k | quase parado (bola) | **69 kbit/s** | 18 / 21 ms | **54 / 66 ms** (n=16) | 18% |
+| C | 426x240 / 25 / 500k | rolagem contínua | 763 kbit/s | 21 / 23 ms | 16 ms (n=3) | 19% |
+
+Outros resultados:
+- RTT do POST: **1 ms**. Era 41 ms antes do `TCP_NODELAY` no servidor: o Nagle segurava a resposta.
+- Os quadros chegaram completos (15,0 e 25,0 qps), com 1 quadro-chave a cada 2 s. O `/tela/ts` gerou MPEG-TS válido
+  (`gst-discoverer`: H.264 Constrained Baseline + Opus).
+- O `rede.c` do app (compilado para o notebook num teste sem X) leu o fluxo e as respostas do servidor. Token errado
+  deu `-2` (recusado).
+- O descarte foi testado com um cliente limitado a 40 kB/s: 23 descartes, a fila não cresceu.
+- O áudio de teste saiu com 9 kbit/s (tique com silêncio: o Opus quase não gasta). Som contínuo vai a ~48 kbit/s.
+
+**Leitura dos números:**
+- **Toque → imagem.** No loopback, o que sobra é esperar o próximo quadro (0–67 ms a 15 qps, média ~33 ms), mais
+  ~20 ms de codificar, enviar e decodificar. Daí os 54 ms do cenário B, que é o número confiável.
+- **Previsão para o tablet**, somando:
+  - Wi-Fi: 2 × 2–5 ms;
+  - decodificação no A13: 15–40 ms por quadro de 640x344;
+  - envio para a GPU e desenho: ~5–10 ms;
+  - latência do próprio touch e da tela.
+
+  Total: **~100–150 ms** de toque a imagem. É bom para navegar; para vídeo, o que conta é a fluidez, não o atraso.
+- **Banda:** com a tela parada, quase nada. Rolando a tela toda, o openh264 estourou o alvo (982 em vez de 600 kbit/s).
+  O x264 com VBV deve segurar perto do alvo (a medir no contêiner). Mesmo 1 Mbit/s é folgado na Wi-Fi do tablet
+  (10–30 Mbit/s).
+- **CPU do servidor:** ~18% de um núcleo x86 com openh264 + compositor + Python. Somando o Chromium, uma sessão cabe
+  em 2 vCPU e 1,5 GB.
+
+## 8. O que falta medir no tablet (sem alterar o sistema ao vivo)
+
+Pelo fluxo do projeto, o app só roda no tablet como **pacote da loja** (nunca binário em `/tmp`). Na fase 2:
+1. receita `tela` (+ `bib-ffmpeg`) na loja, publicar e instalar pela loja;
+2. com o servidor em modo teste no notebook (`TELA_MODO=teste`, porta local; o tablet alcança o notebook? Se não, o
+   servidor tem que estar atrás da 8088 do NAS, ou seja, depois da fase 1), rodar `TELA_MEDE=1 tela` e anotar:
+   - CPU (`top`) com 640x344/15 e 426x240/25, nos conteúdos "rolar" e "bola";
+   - quadros por segundo exibidos;
+   - "toque→tela";
+   - CPU do áudio: Opus vs. MP2, com `TELA_AUDIO=mp2`.
+3. Critério: **CPU < 70% rolando, < 30% lendo, 0 engasgos de som**. Senão, baixar para 534x288 ou 12 qps, ou MP2.
+
+## 9. Plano em fases
+
+| Fase | O quê | Quem | Situação |
+|---|---|---|---|
+| 0 | Projeto, servidor (modo teste e real), cliente de medição, app (compila), medições em loopback | nós | **feito (15/12)** |
+| 1 | Subir o contêiner no homelab + `location /tela/` na 8088. Testar do notebook pela Wi-Fi (192.168.23.57 → NAS:8088, o mesmo caminho do tablet) com `cliente-teste.py` e com `ffplay "http://192.168.10.30:8088/tela/ts?t=…"` (`TELA_TS=1`) | **Alan** (instalar, nginx, token, `DOCKER-USER`), nós (ajustes do x264, Chromium) | depende das decisões |
+| 2 | App no tablet pela loja: receita `tela` + `bib-ffmpeg` + ícone (`scripts/gera-icone.py`); `tela` na lista `NATIVOS` do `toque-longo` (imagem); campo servidor/token em Configurações; medições do §8; caderno de testes (`docs/13`) | nós; testes no tablet: Alan | — |
+| 3 | VPU: `decod-vpu.c` (1ª etapa `QF_NV12_32L32`, 2ª zero cópia `QF_DMABUF_32L32`) e perfil `vpu` 800x480 | quem conserta o cedrus + nós | depende do `docs/23` |
+| 4 | Refinamentos: resolução que acompanha o teclado (o servidor redimensiona o Xvfb/Chromium quando o dock abre), taxa adaptativa (descartes → baixa a taxa), modo "arrastar de verdade" (`d/m/u`, para controles deslizantes e seleção), favoritos, só áudio com a tela apagada | nós | — |
+
+## 10. Decisões do Alan
+
+1. ✅ **Onde roda (Alan, 16/12):** VM Ubuntu Server 24.04 LTS no Proxmox, com o contêiner dentro (instalador
+   `projetos/brisa-tela/servidor/instalar-ubuntu.sh`).
+2. **Porta interna:** 8095 (sugestão). Se for VM, o NAS alcança a VM pela LAN? Se sim, **o FortiGate não muda**. Se
+   não, abrir NAS → VM:8095/TCP (LAN → LAN, não a Wi-Fi).
+3. **Nada de UDP nem porta nova para a Wi-Fi.** Só se um dia quisermos testar o Moonlight (plano B): UDP
+   47998–48000 + TCP 47984/47989/48010, do tablet para a VM.
+4. **Token:** gravado no `/mnt/sd/tela.conf` (como o `nas.conf`) ou pedido a cada uso? Somar `auth_basic` no nginx?
+5. ✅ **Navegador (Alan, 16/12: "pense em versões LTS"):** **Firefox ESR** (suporte estendido; o Chromium não tem LTS).
+   URL e título lidos do arquivo de sessão (`recovery.jsonlz4`, leitor LZ4 em Python puro, testado com um Firefox de
+   verdade); endereço enviado à instância em execução. Chromium continua como opção (`TELA_NAVEGADOR=chromium`).
+6. **Perfil padrão:** 640x344 a 15 qps (texto legível) ou 426x240 a 25 qps (vídeo mais fluido, texto ruim)? Dá para
+   trocar por botão na fase 4.
+7. **Tela acesa** enquanto conectado (gasta bateria; hoje é o padrão)?
+8. **Nome e projeto (16/12):** "Brisa Tela Remota", projeto à parte `brisa-tela` (Alan: "talvez faça sentido virar um
+   projeto à parte"; recomendado, estrutura já montada; repositório `Brisa-OS/brisa-tela` criado em 16/12, privado).
+9. **Prioridade** frente ao `docs/22`: este projeto cobre o caminho C (RDP) e, em 240p, também o YouTube dentro do
+   navegador remoto. O "tubo" (A) continua mais leve para vídeo longo, com HLS em cache, avançar e voltar.
+
+## Arquivos
+
+| Caminho | O que é |
+|---|---|
+| `servidor/tela-remota/tela-servidor.py` | servidor (HTTP + GStreamer + injeção), modos `real` e `teste` |
+| `servidor/tela-remota/sessao.sh` | Xvfb + PulseAudio nulo + navegador (laço) + servidor |
+| `servidor/tela-remota/Dockerfile`, `docker-compose.yml`, `tela.env.exemplo` | contêiner (rascunho, **não construído**) |
+| `servidor/tela-remota/nginx-tela.conf` | `location /tela/` para o site `loja-a13` (8088) |
+| `servidor/tela-remota/cliente-teste.py`, `prototipo-mede.sh` | cliente de medição e roteiro de teste em loopback |
+| `buildroot-ext/package/tela/src/` | app: `tela.c`, `rede.[ch]`, `decod.h`, `decod-lavc.c`, `decod-vpu.c`, `desenho-gl.[ch]`, `audio.[ch]`, `Makefile` |
+| `buildroot-ext/package/tela/Config.in`, `tela.mk`, `tela.conf.exemplo` | pacote (fora do build: sem `source`) |
+| `logs/tela-remota-20261215-2017.log`, `-2018.log` | medições |
+
+Para repetir a medição: `servidor/tela-remota/prototipo-mede.sh 20 ABC` (precisa de `python3-gi` e do GStreamer com
+`openh264` ou `x264`, `opus`, `mpegtsmux`; sem sudo).

@@ -17,8 +17,10 @@
 #     10 min.
 # Leveza (08/12, tarde): o vigia criava ~4 processos/s (date a cada segundo, sed por campo, dmesg|grep) e era a maior
 # parte dos ~8% de CPU em repouso. Agora: relógio por /proc/uptime e leitura dos arquivos com "read" (builtins, sem
-# fork); a sonda grava a saída do iw em arquivo; txpower a cada 60 s; erros do driver a cada 30 s; o estado só é
-# regravado quando muda. Resultado: ~0,5 processo/s.
+# fork); a sonda grava a saída do iw em arquivo; erros do driver a cada 30 s; o estado só é regravado quando muda.
+# Resultado: ~0,5 processo/s. (15/12: a leitura/reaplicação do txpower saiu: o driver não ajusta a potência.)
+# Economia do Wi-Fi (15/12, comando "wifi"): com /tmp/wifi-cochilo o rádio está desligado de propósito (tela
+# apagada): o vigia não consulta nem reinicia nada e publica estado=dormindo.
 # Log: /mnt/sd/logs/wifi.log.  Teste: "vigia-wifi --reinicia" pede um reinício do módulo ao vigia em execução.
 E=/tmp/wifi-estado; S=/tmp/.wifi-sonda; PEDIDO=/tmp/.wifi-reinicia
 LOG=/mnt/sd/logs/wifi.log; [ -d /mnt/sd/logs ] || LOG=/tmp/wifi.log
@@ -46,13 +48,11 @@ ip=$5"
 erros() { dmesg 2>/dev/null | grep -c '\(mt7601u\|rtl8xxxu\).*\(failed\|error\|Error\)'; }   # MT7601U ou RTL8188EUS
 
 SEQ=0; SONDA_T=0
-sonda() {   # tudo que pode travar no kernel roda aqui, em segundo plano; $1=1 também lê o txpower
+sonda() {   # tudo que pode travar no kernel roda aqui, em segundo plano
   SEQ=$((SEQ + 1)); relogio; SONDA_T=$AGORA
   ( n=$SEQ
     iw dev wlan0 link > $S.l 2>/dev/null
     ip -4 -o addr show wlan0 > $S.i 2>/dev/null
-    t=""; [ "$1" = 1 ] && { iw dev wlan0 info > $S.t 2>/dev/null
-      while read -r a b c; do [ "$a" = txpower ] && t=${b%%.*}; done < $S.t; }
     ss=""; si=""; ve=""; i=""
     while read -r a b c; do
       case $a in SSID:) ss="$b${c:+ $c}" ;; signal:) si=$b ;; tx) [ "$b" = bitrate: ] && ve=${c%%[!0-9]*} ;; esac
@@ -62,19 +62,18 @@ sonda() {   # tudo que pode travar no kernel roda aqui, em segundo plano; $1=1 t
 sinal=$si
 vel=$ve
 ip=$i
-tx=$t
 fim=$n" > $S.n && mv $S.n $S ) 2>/dev/null &
 }
 le_sonda() {   # lê o resultado da sonda sem processos (read é builtin)
-  S_SSID=""; S_SINAL=""; S_VEL=""; S_IP=""; S_TX=""; S_FIM=""
+  S_SSID=""; S_SINAL=""; S_VEL=""; S_IP=""; S_FIM=""
   [ -f $S ] || return 0
   while IFS='=' read -r k v; do
-    case $k in ssid) S_SSID=$v ;; sinal) S_SINAL=$v ;; vel) S_VEL=$v ;; ip) S_IP=$v ;; tx) S_TX=$v ;; fim) S_FIM=$v ;; esac
+    case $k in ssid) S_SSID=$v ;; sinal) S_SINAL=$v ;; vel) S_VEL=$v ;; ip) S_IP=$v ;; fim) S_FIM=$v ;; esac
   done < $S
 }
-le_pref() {   # preferências do Brisa Wi-Fi (comando "wifi", 08/12): ligado e potência desejada; sem processos
-  P_LIG=1; P_TX=0; [ -f /tmp/wifi-pref ] || return 0
-  while IFS='=' read -r k v; do case $k in ligado) P_LIG=$v ;; tx) P_TX=$v ;; esac; done < /tmp/wifi-pref
+le_pref() {   # preferências do Brisa Wi-Fi (comando "wifi", 08/12): ligado; sem processos
+  P_LIG=1; [ -f /tmp/wifi-pref ] || return 0
+  while IFS='=' read -r k v; do case $k in ligado) P_LIG=$v ;; esac; done < /tmp/wifi-pref
 }
 conf_wifi() { if [ -f /tmp/wpa.conf ]; then CONFW=/tmp/wpa.conf; else CONFW=/etc/wpa_supplicant.conf; fi; }
 
@@ -100,31 +99,33 @@ log "iniciado"
 publica desconectado "" "" "" ""
 [ -f /tmp/wifi-pref ] || wifi pref
 BASE=$(erros); FALHAS=0; AVISOU=0; SEM_WLAN=0; PROXIMA=0; VOLTA=0; DESL=0
-sonda 1
+sonda
 while dorme 10; do
   relogio; agora=$AGORA; motivo=""; VOLTA=$((VOLTA + 1))
   # 0. desligado pelo usuário (painel rápido/Configurações): não consulta nem reinicia nada
+  # 0b. rádio dormindo pela economia (tela apagada, comando "wifi"): idem; o "wifi" religa ao acender a tela
   le_pref
   if [ "$P_LIG" = 0 ]; then
     [ $DESL = 0 ] && { DESL=1; log "desligado pelo usuário"; }
     publica desligado "" "" "" ""; continue
   fi
-  if [ $DESL = 1 ]; then DESL=0; log "ligado pelo usuário"; BASE=$(erros); SEM_WLAN=0; FALHAS=0; PROXIMA=0; sonda 1; continue; fi
+  if [ -e /tmp/wifi-cochilo ]; then DESL=2; publica dormindo "" "" "" ""; continue; fi
+  if [ $DESL != 0 ]; then [ $DESL = 1 ] && log "ligado pelo usuário"
+    DESL=0; BASE=$(erros); SEM_WLAN=0; FALHAS=0; PROXIMA=0; sonda; continue; fi
   # 1. erros novos do driver no log do kernel, a cada 30 s (o anel pode girar: se o total cair, recomeça a conta)
   if [ $((VOLTA % 3)) = 0 ]; then
     n=$(erros); [ "$n" -lt "$BASE" ] && BASE=$n
     [ $((n - BASE)) -ge 3 ] && motivo="$((n - BASE)) erros do Wi-Fi no kernel"
     BASE=$n
   fi
-  # 2. sonda: terminou → publica e lança outra (txpower a cada 60 s); presa há 30 s → travado
+  # 2. sonda: terminou → publica e lança outra; presa há 30 s → travado
   le_sonda
   if [ "$S_FIM" = "$SEQ" ]; then
     # (sem "wait": uma sonda antiga presa no kernel o deixaria preso; o ash recolhe as que terminam)
     if [ -n "$S_SSID" ]; then publica conectado "$S_SSID" "$S_SINAL" "$S_VEL" "$S_IP"
-      [ "$P_TX" != 0 ] && [ -n "$S_TX" ] && [ "$S_TX" != "$P_TX" ] && ( wifi radio ) >/dev/null 2>&1 &
     else publica desconectado "" "" "" "$S_IP"; fi
     FALHAS=0; AVISOU=0
-    if [ $((VOLTA % 6)) = 0 ]; then sonda 1; else sonda 0; fi
+    sonda
   elif [ $((agora - SONDA_T)) -ge 30 ]; then
     motivo="${motivo:-a consulta ao Wi-Fi não respondeu em $((agora - SONDA_T)) s}"
   fi
@@ -145,8 +146,11 @@ while dorme 10; do
     if [ $FALHAS -ge 3 ]; then
       PROXIMA=$((AGORA + 600))
       [ $AVISOU = 0 ] && { AVISOU=1; log "desisto por 10 min; avisando na tela"
-        DISPLAY=:0 aviso "Wi-Fi" "O Wi-Fi travou e não voltou sozinho. O resto do tablet continua funcionando normalmente; vou tentar de novo a cada 10 minutos. Se precisar da rede antes, reinicie o tablet." 0 >/dev/null 2>&1 & }
+        # idioma (15/12): o idioma.sh só é lido aqui, na hora do aviso (raro); em português nenhum arquivo é lido
+        IDIOMA_APP=wifi . /usr/lib/estacao/idioma.sh
+        t_var _vw_m "O Wi-Fi travou e não voltou sozinho. O resto do tablet continua funcionando normalmente; vou tentar de novo a cada 10 minutos. Se precisar da rede antes, reinicie o tablet."
+        DISPLAY=:0 aviso "Wi-Fi" "$_vw_m" 0 >/dev/null 2>&1 & }
     else PROXIMA=$((AGORA + 30)); fi
   fi
-  BASE=$(erros); SEM_WLAN=0; sonda 1
+  BASE=$(erros); SEM_WLAN=0; sonda
 done

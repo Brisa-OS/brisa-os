@@ -1,6 +1,8 @@
 PACOTE="sgt-puzzles painel"
 NOME="Quebra-cabeças"
 DESCRICAO="40 quebra-cabeças de Simon Tatham: Campo Minado, Sudoku, Quinze, Resta Um, Pontes, Laço, Rede... Feitos para jogar com o dedo."
+NOME_en="Puzzles"
+DESCRICAO_en="40 puzzles by Simon Tatham: Mines, Sudoku, Fifteen, Pegs, Bridges, Loopy, Net... Made to play with your finger."
 CATEGORIA="Jogos"
 EXEC="painel /usr/share/estacao/paineis/puzzles.painel"
 ICONE="puzzles/icone.png"

@@ -1,0 +1,5 @@
+APPEND
+# Brisa OS (toque): setas com passo de 44 px e OK fora da area das setas
+increase=192,10
+decrease=192,54
+confirm=40,64

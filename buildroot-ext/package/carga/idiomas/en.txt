@@ -1,0 +1,17 @@
+# Brisa Energia (carga) — catálogo inglês: avisos do guarda-bateria e do vigia-boot. O modo-carga roda antes da
+# área de dados montar e fica em português (docs/19-idiomas.md).
+Bateria esgotada	Battery empty
+O tablet vai desligar agora para proteger a bateria. Conecte o carregador.	The tablet will shut down now to protect the battery. Connect the charger.
+Bateria muito baixa	Battery very low
+Restam {1}%. Conecte o carregador: com 3% o tablet desliga sozinho para proteger a bateria.	{1}% left. Connect the charger: at 3% the tablet shuts down by itself to protect the battery.
+Manutenção do boot	Boot maintenance
+A área de boot da memória interna está se degradando ({1} ). Conecte o tablet ao notebook pelo cabo para regravar o boot antes que ele deixe de ligar.	The boot area of the internal memory is degrading ({1} ). Connect the tablet to the notebook with the cable to rewrite the boot before it stops starting.
+Energia	Power
+Desligar	Shut down
+Reiniciar	Restart
+Cancelar	Cancel
+desliga o tablet	turns the tablet off
+liga de novo	turns it back on
+volta ao que estava	back to what you were doing
+Desligando…	Shutting down…
+Reiniciando…	Restarting…

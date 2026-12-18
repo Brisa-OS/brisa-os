@@ -1,6 +1,7 @@
 [Desktop Entry]
 X-Categoria=Diagnóstico
 Name=Calibrar toque
+Name[en]=Calibrate touch
 Exec=calibra-toque
 Icon=minisys.png
 Type=Application

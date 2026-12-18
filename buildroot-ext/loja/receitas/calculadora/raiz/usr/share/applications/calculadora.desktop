@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Calculadora
+Name[en]=Calculator
 X-Categoria=Utilitários
 Exec=calculadora

@@ -1,6 +1,8 @@
 PACOTE="mesa3d-demos"
 NOME="Teste de GPU"
 DESCRICAO="Mede a GPU Mali-400 (glxgears e es2gears) e mostra o resultado em quadros por segundo."
+NOME_en="GPU test"
+DESCRICAO_en="Benchmarks the Mali-400 GPU (glxgears and es2gears) and shows the result in frames per second."
 CATEGORIA="Diagnóstico"
 EXEC="teste-gpu"
 ICONE="/usr/share/icons/Pop/128x128/apps/preferences-system-performance.svg"

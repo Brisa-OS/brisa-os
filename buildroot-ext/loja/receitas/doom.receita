@@ -1,6 +1,8 @@
 PACOTE="prboom doom-wad"
 NOME="DOOM"
 DESCRICAO="O clássico de tiro em primeira pessoa (1993), episódio shareware. Motor PrBoom; controle virtual na tela."
+NOME_en="DOOM"
+DESCRICAO_en="The classic first-person shooter (1993), shareware episode. PrBoom engine; on-screen virtual gamepad."
 CATEGORIA="Jogos"
 EXEC="jogar doom /usr/games/prboom -width 800 -height 480 -fullscreen"
 ICONE="doom/icone.png"

@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-nxengine cavestory-data painel"
 NOME="Cave Story"
 DESCRICAO="Aventura de plataforma e tiro em pixel art (2004), freeware, em inglês. Motor NXEngine; controle virtual na tela."
+NOME_en="Cave Story"
+DESCRICAO_en="Pixel art platform and shooting adventure (2004), freeware, in English. NXEngine; on-screen virtual gamepad."
 CATEGORIA="Jogos"
 EXEC="jogo-cavestory"
 ICONE="cavestory/icone.png"

@@ -1,0 +1,4 @@
+# Brisa Painel — catálogo inglês (painel-roda; os textos de cada .painel ficam no catálogo painel-<nome> da receita)
+Concluído.	Done.
+Terminou com erro ({1}).	Finished with an error ({1}).
+Toque no ✕ da barra para fechar.	Tap the ✕ on the bar to close.

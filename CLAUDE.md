@@ -76,10 +76,30 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
     - barra de rolagem no terminal;
     - instância única;
     - sem zumbis.
-  - Vídeo pelo VPU despriorizado. Testado e aprovado: backup, captura (novo gatilho), VPN (falha era AD da
+  - Vídeo pelo VPU: ✅ resolvido em 16/12 (ver abaixo). Testado e aprovado: backup, captura (novo gatilho), VPN (falha era AD da
     infra), teclado novo, terminal encaixado no teclado.
+- **15–16/12 — kernel K0 gravado pelo cabo** (XZ 4,4 MB, `CONFIG_KEXEC`, cmdline watchdog/panic, cedrus `patches/linux/0002`+`0003`):
+  **VPU consertado** (o VE 0x1625 do A13 precisa dos buffers de deblocking/intra-predição na DRAM em qualquer largura);
+  **Vídeos 3.0-11** aprovado: 180p–720p a 24 q/s com som (desladrilha na CPU com memcpy em bloco; a GPU do Mali-400 levava
+  79 ms/quadro no shader). Diagnóstico: `scripts/teste-vpu.sh`, `docs/23-vpu-e-video.md`. Idiomas fase 2, Masmorra v2,
+  Gamepad, Tyrian e X-Moto aprovados.
+- **16/12 — build `20261216-1036` no tablet:** Arquivos 2.3 (AR1–AR6 ✅), Vídeos tela cheia/tela acesa (VI1–VI2 ✅), app Câmera
+  (CA1 ✅). **Menu do Power** (segurar 1,5 s: Desligar/Reiniciar/Cancelar, painel flutuante; build `20261216-1307`, PW1–PW5 ✅). **Câmera: sensor não responde** (2 sondas pela RAM, todos os endereços/pinos dos clones; frontal conectada, traseira
+  com flat rasgado) → **estacionada** (Alan, 16/12: 4 módulos testados, todos mudos; defeito do lado da placa; `docs/25`). **Tela Remota virou projeto à
+  parte** (`projetos/brisa-tela/`, servidor em VM Ubuntu 24.04 no Proxmox, aguardando o Alan criar a VM). **Brisa Monitor**
+  planejado (`docs/26`). Imagem limpa: ver diretriz básica nas Regras.
+- **17–18/12 — Brisa YT** (`projetos/brisa-yt`, app `yt` 0.3 + Vídeos 3.1 `--rede`): YouTube com o trabalho pesado no
+  servidor (contêiner `brisa-yt` no SERVIDOR-CASA, acessado por `/yt/` na porta 8095 do Tela; token em `/etc/brisa-yt/yt.env` e
+  `/mnt/sd/yt.conf`). 0.2: Configurações (dois toques, qualidade, ordem, Shorts, histórico, CPU), abas Vídeos/Canais, histórico com
+  "continuar"; 0.3: início com Novidades / Meus canais (da conta) / Favoritos. **Conta (login "B"):** o Google fica logado no
+  Firefox da Tela Remota; o brisa-yt lê os cookies do perfil (volume `brisa-tela_perfil`, só leitura) a cada 60 s. Para logar
+  com o teclado do notebook: `scripts/vnc-servidor.sh` (VNC por túnel SSH até o contêiner, sem porta nova).
+  YT1–YT5 aprovados (vídeo de 21 min sem travar); YT6–YT10 pendentes. Login de TV por código: impossível (YouTube barrou o OAuth do yt-dlp).
+- **18/12 — Tela Remota 0.5** (pausada para uso geral): ⚙ Configurações; teclado só abre no ⌨ (pedido do Alan); uBlock com 32 listas.
+  **Brisa VNC** (`projetos/brisa-vnc`, apps `vnc` cliente de toque com libvncclient e `vnc-servidor` com x11vnc e senha nova a cada vez).
+  Repositórios novos no GitHub: `brisa-yt`, `brisa-vnc` (privados); o sanitizador passou a trocar 192.168.21.x, 10.10.2.x e o nome do servidor.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
-- **No tablet:** build `20261212-1447`. **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: detecção (gpio-192) presa em "presente", nem rebind lê o cartão (12/12).
+- **No tablet:** build `20261216-1307` (16/12). **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: **consertado pelo Alan (15/12)**; cartão lido no boot (mmcblk0 p1–p3, `/mnt/cartao` ext4, swap no p2). Antes (12/12): detecção presa em "presente", cartão ilegível.
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.
   **Frente atual (28/11): sistema na NAND interna** (`docs/11-nand-interna.md`):
   - fases 1–3 prontas: dados e raiz na NAND (UBI em modo SLC com o esquema de pares BTR, kernel com patch);
@@ -126,7 +146,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
    RAM; unificar depois): `VERTENTE=leve` (padrão, Xorg+Matchbox+GPU, Weston fora da imagem →
    `build/linux-leve`) e `VERTENTE=mobile` (com Weston → `build/linux-mobile`). O 04 usa o mesmo
    `VERTENTE=`. Ele recompila sozinho os pacotes locais (`<pkg>-dirclean`).
-   - Mudou opção de um pacote do Buildroot? Faça `<pkg>-dirclean` desse pacote antes.
+   - Mudou opção de um pacote do Buildroot? Dirclean **só** com `scripts/dirclean.sh <pkg>` (nunca `make <pkg>-dirclean` à mão).
    - O Buildroot não remove do target os arquivos que saíram do overlay.
 3. **O tablet dá boot sozinho pela NAND desde 28/11** (SPL + U-Boot + kernel na NAND, sistema e dados
    no UBI). O `reboot` **não cai mais no FEL**. Fluxo de desenvolvimento:
@@ -180,6 +200,15 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   gravar; apagar arquivos temporários), chaves. Repositório público (GitHub) só com conteúdo
   revisado.
 - Firmwares de terceiros: conferir hash e tamanho e usar só imagens **A13 / sun5i**.
+- **DIRETRIZ BÁSICA — imagem limpa (Alan, 15/12):** jogo, app da loja ou qualquer programa não essencial **nunca pode
+  vazar para dentro da imagem do sistema**. O `make <pkg>-dirclean` à mão deixa no target os arquivos antigos do pacote
+  sem dono, a loja não os leva e eles entram na imagem (08/12: 64 MB; 15/12: Flare +13,8 MB; X-Moto 33 → 45 MB).
+  Regras:
+  - dirclean só pelo `scripts/dirclean.sh <pkg>` (tira os arquivos do target antes);
+  - o `03` aborta (código 4) se a imagem crescer mais de 2 MB em relação à anterior; crescimento esperado = `TAMANHO_OK=1`
+    e justificar no `docs/03`;
+  - antes de publicar, conferir o tamanho do sistema (~33–35 MB na vertente leve) e, se vazou, limpar e recompilar
+    antes de gravar ou atualizar o tablet.
 - **Diretrizes de produto (Alan, 28/11):**
   - **nenhum app abre 2x**: tocar de novo traz a janela para a frente; visualizadores com outro arquivo
     trocam pelo novo; exceções na receita (`UNICO="0"`): Editor, SSH, Área remota, terminais;
@@ -200,7 +229,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
     `CONFIG`, `REV`, `JANELA`, `UNICO`, `SEM_DESKTOP`;
   - patches do svkbd são gerados por `scripts/gera-svkbd-NNNN.py` e `scripts/regera-svkbd-patch.sh`
     (sobre o código original + patches anteriores);
-  - depois de mudar patch/opção de pacote do Buildroot: `<pkg>-dirclean`.
+  - depois de mudar patch/opção de pacote do Buildroot: `scripts/dirclean.sh <pkg>` (o `03` já faz isso sozinho para os pacotes de `buildroot-ext/package` que mudaram).
 - **Testes no tablet por SSH:** permitido diagnosticar e rodar nossas ferramentas sem alterar o sistema:
   - `xdotool` para medir janelas;
   - `evtest` para o touch;
@@ -291,6 +320,10 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 | `docs/13-caderno-de-testes.md` | **Caderno de testes** da rodada atual (o Alan marca ✅/❌) |
 | `docs/12-catalogo-de-apps.md` | **Apps a compilar para a loja** (lotes 1 e 2; lote 3 descartado) |
 | `docs/14-nomes-e-repositorios.md` | **Nomes Brisa** de cada programa e repositório no Bitbucket |
+| `docs/26-monitor-de-recursos.md` | **Brisa Monitor** (planejado): coletor no NAS + painel no tablet, alertas, Wake-on-LAN |
+| `docs/27-app-youtube.md` | **App de vídeos online** (desenho, 17/12): yt-dlp no servidor, H.264 ≤480p pelo VPU no tablet; separado da Tela Remota |
+| `projetos/` | **Projetos à parte** (cliente-servidor, repo próprio): `brisa-tela` (Tela Remota: servidor em VM Ubuntu 24.04, protocolo BTL1, cliente multiarquitetura). O `03` copia `projetos/` (sem `servidor/`, `docs/`) para o build |
+| `docs/19-idiomas.md` | **Idiomas** (pt + en): catálogo próprio (`idioma.h`, `idioma.sh`, `scripts/idioma.py`), plano em fases, decisões pendentes |
 | `docs/09-estado-do-projeto.md` | **Visão geral:** versões, funcionalidades prontas, lições aprendidas, roadmap |
 | `buildroot-ext/` | BR2_EXTERNAL: DTS, configs (`ainol_novo7_defconfig`, `weston.fragment`), overlay, pacotes próprios (lancador, menu-iniciar, loja, botoes-tela, calibra-toque, config-wifi, standby-tela, svkbd), `loja/receitas/` |
 | `loja/` | O que o NAS serve: `loja.lista`, `loja.json`, `pacotes/`, `icones/` (gerado pelo build) |

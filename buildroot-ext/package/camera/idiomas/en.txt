@@ -1,0 +1,20 @@
+# camera — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Câmera	Camera
+Câmera dianteira	Front camera
+Câmera em pausa	Camera paused
+Câmera traseira	Rear camera
+Desative a câmera com defeito: com uma só ativa, o botão de trocar some.	Turn off a broken camera: with only one active, the switch button goes away.
+Dianteira	Front
+Espelhar a prévia da dianteira	Mirror the front camera preview
+Foto salva	Photo saved
+Não consegui abrir a câmera	Could not open the camera
+Não consegui salvar a foto	Could not save the photo
+Não encontrada	Not found
+Nenhuma câmera ativa: ative uma em Opções	No camera active: turn one on in Options
+Nenhuma câmera encontrada	No camera found
+Opções da câmera	Camera options
+Sem OpenGL ES: não dá para mostrar a imagem	No OpenGL ES: cannot show the picture
+%s: formato de imagem não suportado	%s: unsupported image format
+Só na tela: a foto sai como as outras pessoas veem	Screen only: the photo comes out the way others see you
+Traseira	Rear
+Voltar	Back

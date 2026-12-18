@@ -13,6 +13,10 @@ if grep -qs '^tema=escuro' /mnt/sd/estacao.conf; then
 fi
 # o último arquivo vale: /tmp/gtkrc-fonte tem o tamanho do texto (gerado pelo aplicar-tema)
 export GTK2_RC_FILES=$GTKRC:/tmp/gtkrc-fonte
+# idioma (15/12, docs/19-idiomas.md, decisão D4): a imagem só gera o locale C.UTF-8 (BR2_GENERATE_LOCALE). Com ele
+# xterm, htop, mc e sc-im mostram acentos certos; os programas de terceiros seguem em inglês nos dois idiomas (os
+# números continuam com ponto: o LC_NUMERIC do C.UTF-8 é igual ao do C). Os apps da Brisa leem a chave "idioma".
+export LANG=C.UTF-8
 # SDL2 tem GLES2 e OpenGL (08/12, pelo XMoto): os jogos que usam o renderizador do SDL continuam no GLES2 (o testado)
 export SDL_RENDER_DRIVER=opengles2
 aplicar-tema --so-xrdb

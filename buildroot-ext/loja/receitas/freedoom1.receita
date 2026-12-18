@@ -1,6 +1,8 @@
 PACOTE="prboom freedoom"
 NOME="Freedoom: Fase 1"
 DESCRICAO="DOOM livre e completo: 4 episódios, 36 fases (compatível com o DOOM original)."
+NOME_en="Freedoom: Phase 1"
+DESCRICAO_en="Free and complete DOOM: 4 episodes, 36 levels (compatible with the original DOOM)."
 CATEGORIA="Jogos"
 EXEC="jogar freedoom1 /usr/games/prboom -iwad /usr/share/games/doom/freedoom1.wad -width 800 -height 480 -fullscreen"
 ICONE="freedoom1/icone.png"

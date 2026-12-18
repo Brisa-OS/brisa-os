@@ -1,6 +1,8 @@
 PACOTE="galeria"
 NOME="Imagens"
 DESCRICAO="Galeria de fotos com miniaturas, deslizar para trocar, zoom, girar e \"Definir como fundo\"."
+NOME_en="Pictures"
+DESCRICAO_en="Photo gallery with thumbnails, swipe to switch, zoom, rotate and \"Set as wallpaper\"."
 CATEGORIA="Multimídia"
 EXEC="imagens"
 SEM_DESKTOP="1"

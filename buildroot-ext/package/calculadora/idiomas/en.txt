@@ -1,0 +1,2 @@
+# calculadora — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Calculadora	Calculator

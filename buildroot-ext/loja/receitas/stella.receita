@@ -3,6 +3,8 @@
 PACOTE="retroarch libretro-stella2014 painel"
 NOME="Atari 2600"
 DESCRICAO="Emulador de Atari 2600 (Stella 2014, leve). Coloque as ROMs em Início/ROMs/Atari. Botões na tela; ≡ abre o menu (salvar, carregar), ✕ sai."
+NOME_en="Atari 2600"
+DESCRICAO_en="Atari 2600 emulator (Stella 2014, light). Put the ROMs in Home/ROMs/Atari. On-screen buttons; ≡ opens the menu (save, load), ✕ exits."
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema Atari stella2014 atari"
 ICONE="stella/icone.png"

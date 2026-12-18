@@ -1,0 +1,5 @@
+APPEND
+# Brisa OS (toque): OK / Padroes / Cancelar numa linha so (empilhados com passo de 28 px, as areas de toque se invadiam)
+button_ok=-150,0,bottom
+button_defaults=0,0,bottom
+button_cancel=150,0,bottom

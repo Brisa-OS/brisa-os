@@ -5,6 +5,8 @@
  * (/mnt/sd/brilho, standby-tela). Avisa o lançador (SIGHUP) quando muda tema/fundo.
  * 2.0 (08/12): visual da Loja 3.0 — coluna lateral com ícones, cabeçalho da seção, linhas agrupadas em cartões
  * (chaves, −/+ em pílula, botões em pílula) e rolagem vertical; Atualizações sem processos a cada 2 s (cache).
+ * 2.1 (15/12): textos traduzíveis (idioma.h, catálogo em ../idiomas/; docs/19-idiomas.md) e a linha
+ * "Idioma / Language" em Tela → Aparência (grava idioma= e roda aplicar-idioma; a tela troca ao vivo).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -23,17 +25,19 @@
 #include <Imlib2.h>
 #endif
 #include "estacao.h"
+#include "idioma.h"
 
 #define TOPO 0   /* sem cabeçalho próprio: título e ✕ na barra do Matchbox */
 #define ESQ 200
 #define CAT_H 44   /* 9 seções (com Atualizações, 29/11): 9 × 44 + 8 = 404 px ≤ ~414 da janela; 44 = alvo mínimo de toque */
-static const char *SECOES[] = {"Tela", "Som", "Wi-Fi", "Toque e teclado", "Data e hora", "Apps padrão", "Jogos", "Sistema", "Atualizações"};
+/* N_: chaves em português (também servem de argumento: "configuracoes Sistema"); traduzidas no desenho com _() */
+static const char *SECOES[] = {N_("Tela"), N_("Som"), N_("Wi-Fi"), N_("Toque e teclado"), N_("Data e hora"), N_("Apps padrão"), N_("Jogos"), N_("Sistema"), N_("Atualizações")};
 static const char *SEC_ICO[] = {"sol", "som", "wifi", "mao", "relogio", "grade", "controle", "chip", "setas"};
 static const char *SEC_COR[] = {"#e0a32e", "#d94f8a", "#2d6cdf", "#16a394", "#8b5cf6", "#e07a2e", "#4f9a2f", "#5b7894", "#2e9e5b"};
-static const char *SEC_DESC[] = {"Brilho, tema, texto e papel de parede", "Volume e teste do alto-falante", "Redes sem fio e conexão",
-                                 "Calibração, teclado virtual e toque longo", "Relógio, fuso horário e sincronização",
-                                 "Navegador e \"Sempre abrir com\"", "Controle virtual na tela, por jogo",
-                                 "Informações, preferências e energia", "Sistema pela rede, com volta segura"};
+static const char *SEC_DESC[] = {N_("Brilho, tema, texto, idioma e papel de parede"), N_("Volume e teste do alto-falante"), N_("Redes sem fio e conexão"),
+                                 N_("Calibração, teclado virtual e toque longo"), N_("Relógio, fuso horário e sincronização"),
+                                 N_("Navegador e \"Sempre abrir com\""), N_("Controle virtual na tela, por jogo"),
+                                 N_("Informações, preferências e energia"), N_("Sistema pela rede, com volta segura")};
 #define NSEC 9
 static int rol, rol_max;   /* rolagem do conteúdo (arrastar o dedo) */
 static int sec;
@@ -116,7 +120,7 @@ static void abre_seletor_fundo(void) {
 }
 static void desenha_seletor_fundo(void) {
     est_fundo(cr, W, H); zonas_limpa();
-    est_faixa(cr, W, "Toque numa imagem para usar como papel de parede", 40);
+    est_faixa(cr, W, _("Toque numa imagem para usar como papel de parede"), 40);
     int cols = 4; double cw = (W - 10.0) / cols, ch = 120;
     for (int i = 0; i < nfundos && i < 8; i++) {
         double x = 5 + (i % cols) * cw, y = 46 + (i / cols) * (ch + 8);
@@ -128,22 +132,22 @@ static void desenha_seletor_fundo(void) {
         }
         zona(x + 4, y, cw - 8, ch, 900 + i);
     }
-    if (!nfundos) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhuma imagem em /root/Imagens. Copie fotos para lá (app Arquivos).", W / 2.0, H / 2.0 - 30, 13, 0, 1, W - 40); }
+    if (!nfundos) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhuma imagem em /root/Imagens. Copie fotos para lá (app Arquivos)."), W / 2.0, H / 2.0 - 30, 13, 0, 1, W - 40); }
     double by = H - 58;
-    est_botao(cr, 14, by, 220, 46, "Sem imagem (degradê)", "#5b7894", 14); zona(14, by, 220, 46, 951);
-    est_botao(cr, W - 164, by, 150, 46, "Cancelar", "#8a9bb0", 14); zona(W - 164, by, 150, 46, 950);
-    if (nfundos > 8) { est_cor(cr, T.texto2, 1); est_texto(cr, "(mostrando as 8 primeiras)", W / 2.0, by + 28, 11, 0, 1, 0); }
+    est_botao(cr, 14, by, 220, 46, _("Sem imagem (degradê)"), "#5b7894", 14); zona(14, by, 220, 46, 951);
+    est_botao(cr, W - 164, by, 150, 46, _("Cancelar"), "#8a9bb0", 14); zona(W - 164, by, 150, 46, 950);
+    if (nfundos > 8) { est_cor(cr, T.texto2, 1); est_texto(cr, _("(mostrando as 8 primeiras)"), W / 2.0, by + 28, 11, 0, 1, 0); }
 }
 static void procura_redes(void) {
     /* 07/12: com o módulo travado a varredura ficaria presa no kernel e congelava as Configurações: não varre
        enquanto o vigia-wifi reinicia o módulo, e lê com prazo (est_le_cmd) — estourou, desiste e segue */
     nredes = 0;
-    if (!est_wifi_livre()) { snprintf(aviso, sizeof aviso, "O Wi-Fi está reiniciando. Tente de novo em instantes."); return; }
+    if (!est_wifi_livre()) { snprintf(aviso, sizeof aviso, "%s", _("O Wi-Fi está reiniciando. Tente de novo em instantes.")); return; }
     static char saida[4096];
     int r = est_le_cmd("ip link set wlan0 up; iw dev wlan0 scan 2>/dev/null | awk '"
         "/^BSS/{if(s!=\"\")print g\"\\t\"s; s=\"\"; g=\"\"} /signal:/{g=$2} /SSID:/{sub(/^[ \\t]*SSID: /,\"\"); s=$0} "
         "END{if(s!=\"\")print g\"\\t\"s}' | sort -t'\t' -k1 -g -r | awk -F'\\t' '!v[$2]++' | head -12", saida, sizeof saida, 25);
-    if (r <= 0 && !est_wifi_livre()) snprintf(aviso, sizeof aviso, "O Wi-Fi parou de responder e está sendo reiniciado.");
+    if (r <= 0 && !est_wifi_livre()) snprintf(aviso, sizeof aviso, "%s", _("O Wi-Fi parou de responder e está sendo reiniciado."));
     for (char *l = strtok(saida, "\n"); l && nredes < MAXR; l = strtok(NULL, "\n")) {
         char *tab = strchr(l, '\t'); if (!tab || !tab[1]) continue;
         *tab = 0; snprintf(rede[nredes], sizeof rede[0], "%s", tab + 1); rede_sinal[nredes] = atoi(l); nredes++;
@@ -170,7 +174,7 @@ static void conecta(const char *ssid, const char *pw) {
     if (p) { fprintf(p, "%s\n", pw); pclose(p); }
     sigaction(SIGCHLD, &velho, NULL);
     carrega_salvas();
-    snprintf(aviso, sizeof aviso, eh_salva(ssid) ? "Rede salva. Conectando em %s..." : "Não consegui salvar %s (senha de 8 a 63 caracteres?)", ssid);
+    snprintf(aviso, sizeof aviso, eh_salva(ssid) ? _("Rede salva. Conectando em %s...") : _("Não consegui salvar %s (senha de 8 a 63 caracteres?)"), ssid);
 }
 static void wifi_cmd(const char *verbo, const char *ssid) {
     char q[200], cmd[300]; aspas(q, sizeof q, ssid);
@@ -178,16 +182,16 @@ static void wifi_cmd(const char *verbo, const char *ssid) {
 }
 static void desenha_salvas(void) {
     est_fundo(cr, W, H); zonas_limpa();
-    est_faixa(cr, W, "Redes salvas — o tablet conecta sozinho na melhor disponível", 40);
-    if (!nsalvas) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhuma rede salva.", W / 2.0, H / 2.0, 14, 0, 1, 0); }
+    est_faixa(cr, W, _("Redes salvas — o tablet conecta sozinho na melhor disponível"), 40);
+    if (!nsalvas) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhuma rede salva."), W / 2.0, H / 2.0, 14, 0, 1, 0); }
     for (int i = 0; i < nsalvas && i < 6; i++) {
         double y = 50 + i * 56;
         est_cartao(cr, 14, y, W - 28, 50, 0);
         est_cor(cr, T.texto, 1); est_texto(cr, salva[i], 30, y + 31, 15, 1, 0, W - 260);
-        if (i == 0) { est_cor(cr, T.texto2, 1); est_texto(cr, "preferida", W - 196, y + 31, 11, 0, 2, 0); }
-        est_botao(cr, W - 150, y + 6, 124, 38, "Esquecer", T.perigo, 13); zona(W - 150, y + 6, 124, 38, 960 + i);
+        if (i == 0) { est_cor(cr, T.texto2, 1); est_texto(cr, _("preferida"), W - 196, y + 31, 11, 0, 2, 0); }
+        est_botao(cr, W - 150, y + 6, 124, 38, _("Esquecer"), T.perigo, 13); zona(W - 150, y + 6, 124, 38, 960 + i);
     }
-    est_botao(cr, W - 164, H - 54, 150, 44, "Fechar", "#8a9bb0", 14); zona(W - 164, H - 54, 150, 44, 959);
+    est_botao(cr, W - 164, H - 54, 150, 44, _("Fechar"), "#8a9bb0", 14); zona(W - 164, H - 54, 150, 44, 959);
 }
 
 /* linha com rótulo à esquerda; devolve y da próxima */
@@ -201,8 +205,8 @@ static double XDIR(void) { return X0() + CW() - 14; }   /* borda direita dos con
 static void cabecalho_secao(void) {
     est_cor(cr, SEC_COR[sec], 1); est_ret(cr, X0(), Y + 10, 42, 42, 12); cairo_fill(cr);
     est_glifo(cr, SEC_ICO[sec], X0() + 21, Y + 31, 24, "#ffffff", 1);
-    est_cor(cr, T.texto, 1); est_texto(cr, SECOES[sec], X0() + 56, Y + 29, 19, 1, 0, CW() - 60);
-    est_cor(cr, T.texto2, 1); est_texto(cr, SEC_DESC[sec], X0() + 56, Y + 48, 12, 0, 0, CW() - 60);
+    est_cor(cr, T.texto, 1); est_texto(cr, _(SECOES[sec]), X0() + 56, Y + 29, 19, 1, 0, CW() - 60);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _(SEC_DESC[sec]), X0() + 56, Y + 48, 12, 0, 0, CW() - 60);
     Y += 68;
 }
 static void grupo_lh(const char *titulo, int n, double lh) {
@@ -270,7 +274,7 @@ static void botoes_largos(int n, const char **rot, const char **cor, const int *
 /* − valor + (ids id_menos, id_mais) */
 
 static const int FONTES[] = {90, 100, 115, 125};
-static const char *FONTES_NOME[] = {"Pequeno", "Normal", "Grande", "Muito grande"};
+static const char *FONTES_NOME[] = {N_("Pequeno"), N_("Normal"), N_("Grande"), N_("Muito grande")};
 static void muda_fonte(int passo) {
     int f = conf_le_int("fonte", 100), i = 0; while (i < 3 && FONTES[i] != f) i++;
     i += passo; if (i < 0) i = 0; if (i > 3) i = 3;
@@ -279,43 +283,48 @@ static void muda_fonte(int passo) {
 }
 static void secao_tela(void) {
     char v[32];
-    grupo("APARÊNCIA", 3);
-    chave_lig(linha("Modo escuro", "cores escuras em todos os apps"), T.escuro, 14);
+    grupo(_("APARÊNCIA"), 4);
+    chave_lig(linha(_("Modo escuro"), _("cores escuras em todos os apps")), T.escuro, 14);
     { int f = conf_le_int("fonte", 100), i = 0; while (i < 3 && FONTES[i] != f) i++;
-      controle_w(linha("Tamanho do texto", "nos apps da Brisa e no GTK"), FONTES_NOME[i], 17, 18, 200); }
-    { int tem = access("/root/.fundo", F_OK) == 0; double ry = linha("Papel de parede", tem ? "imagem definida" : "sem imagem (degradê)");
-      botao_dir_w(ry, "Escolher", T.destaque, 0, 15, 112, 0);
-      if (tem) botao_dir_w(ry, "Remover", T.perigo, 1, 16, 104, 122); }
-    grupo("TELA", 2);
+      controle_w(linha(_("Tamanho do texto"), _("nos apps da Brisa e no GTK")), _(FONTES_NOME[i]), 17, 18, 200); }
+    /* 15/12 (docs/19, D2): rótulo nos dois idiomas, para quem trocou sem querer achar o caminho de volta; o nome de
+       cada idioma fica sempre na própria língua. Pílulas de 38 px com zona de 50 (botao_dir_w) */
+    { int en = !strcmp(idioma_atual(), "en"); double ry = linha("Idioma / Language", _("o sistema e os apps da Brisa"));
+      botao_dir_w(ry, "English", T.destaque, !en, 25, 112, 0);
+      botao_dir_w(ry, "Português", T.destaque, en, 24, 112, 122); }
+    { int tem = access("/root/.fundo", F_OK) == 0; double ry = linha(_("Papel de parede"), tem ? _("imagem definida") : _("sem imagem (degradê)"));
+      botao_dir_w(ry, _("Escolher"), T.destaque, 0, 15, 112, 0);
+      if (tem) botao_dir_w(ry, _("Remover"), T.perigo, 1, 16, 104, 122); }
+    grupo(_("TELA"), 2);
     int b = brilho_pct(0); snprintf(v, sizeof v, "%d%%", b);
-    controle(linha("Brilho", NULL), v, 10, 11);
+    controle(linha(_("Brilho"), NULL), v, 10, 11);
     int s = conf_le_int("standby", 30), k = 0; while (k < 5 && STANDBY[k] != s) k++;
     if (STANDBY[k]) { if (STANDBY[k] < 60) snprintf(v, sizeof v, "%d s", STANDBY[k]); else snprintf(v, sizeof v, "%d min", STANDBY[k] / 60); }
-    else snprintf(v, sizeof v, "nunca");
-    controle(linha("Apagar a tela após", "sem toque; o botão Power acende"), v, 12, 13);
+    else snprintf(v, sizeof v, "%s", _("nunca"));
+    controle(linha(_("Apagar a tela após"), _("sem toque; o botão Power acende")), v, 12, 13);
 }
 static void secao_som(void) {
     char v[16]; int vo = volume_pct(0); snprintf(v, sizeof v, "%d%%", vo < 0 ? 0 : vo);
     grupo(NULL, 2);
-    controle(linha("Volume", "os botões físicos + e − também ajustam"), v, 20, 21);
-    botao_dir(linha("Testar o som", "toca um som curto no alto-falante"), "Tocar teste", T.destaque, 22);
+    controle(linha(_("Volume"), _("os botões físicos + e − também ajustam")), v, 20, 21);
+    botao_dir(linha(_("Testar o som"), _("toca um som curto no alto-falante")), _("Tocar teste"), T.destaque, 22);
 }
 /* barrinhas de sinal (0..4) */
 static void barras_sinal(double x, double yb, int q, const char *cor) {
     for (int i = 0; i < 4; i++) { est_cor(cr, i < q ? cor : T.texto2, i < q ? 1 : 0.25); est_ret(cr, x + i * 6, yb - 4 - i * 3.5, 4, 4 + i * 3.5, 1); cairo_fill(cr); }
 }
 static void secao_wifi_redes(void) {
-    if (procurando) { grupo_lh("REDES ENCONTRADAS", 1, LH); double ry = linha(NULL, NULL);
-        est_cor(cr, T.texto2, 1); est_texto(cr, "Procurando redes...", X0() + 18, ry + LH / 2 + 5, 14, 0, 0, 0); return; }
+    if (procurando) { grupo_lh(_("REDES ENCONTRADAS"), 1, LH); double ry = linha(NULL, NULL);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _("Procurando redes..."), X0() + 18, ry + LH / 2 + 5, 14, 0, 0, 0); return; }
     if (!nredes) return;
     int n = nredes < 5 ? nredes : 5;
-    grupo_lh("REDES ENCONTRADAS · toque para conectar", n, 52);
+    grupo_lh(_("REDES ENCONTRADAS · toque para conectar"), n, 52);
     for (int i = 0; i < n; i++) {
         double ry = linha(NULL, NULL);
         est_cor(cr, T.texto, 1); double tw = est_texto(cr, rede[i], X0() + 18, ry + 31, 14, 1, 0, CW() - 220);
         if (eh_salva(rede[i])) {
             est_cor(cr, T.ok, T.escuro ? 0.28 : 0.14); est_ret(cr, X0() + 28 + tw, ry + 17, 52, 18, 9); cairo_fill(cr);
-            est_cor(cr, T.ok, 1); est_texto(cr, "salva", X0() + 54 + tw, ry + 30, 10.5, 1, 1, 0);
+            est_cor(cr, T.ok, 1); est_texto(cr, _("salva"), X0() + 54 + tw, ry + 30, 10.5, 1, 1, 0);
         }
         int q = rede_sinal[i] > -55 ? 4 : rede_sinal[i] > -65 ? 3 : rede_sinal[i] > -75 ? 2 : 1;
         char sg[16]; snprintf(sg, sizeof sg, "%d dBm", rede_sinal[i]);
@@ -324,16 +333,11 @@ static void secao_wifi_redes(void) {
         zona(X0(), ry, CW(), 52, 70 + i);
     }
 }
-/* Brisa Wi-Fi (08/12): liga/desliga, potência e economia pelo comando "wifi" (nunca iw aqui); detalhes vindos do
-   vigia-wifi (/tmp/wifi-estado, /tmp/.wifi-sonda) e do sysfs (MAC e driver: leitura de arquivo, não fala com o módulo) */
-static const int POT[] = {5, 8, 11, 14, 17, 20, 0};   /* dBm; 0 = automática (o máximo do módulo) */
-#define NPOT 7
-static int pot_idx(void) { int v = conf_le_int("wifi_potencia", 0); for (int i = 0; i < NPOT; i++) if (POT[i] == v) return i; return NPOT - 1; }
-static void le_campo(const char *arq, const char *k, char *o, size_t n) {
-    o[0] = 0; FILE *f = fopen(arq, "r"); if (!f) return; char l[160]; size_t kl = strlen(k);
-    while (fgets(l, sizeof l, f)) if (!strncmp(l, k, kl) && l[kl] == '=') { l[strcspn(l, "\n")] = 0; snprintf(o, n, "%s", l + kl + 1); }
-    fclose(f);
-}
+/* Brisa Wi-Fi (08/12): liga/desliga e economia pelo comando "wifi" (nunca iw aqui); detalhes vindos do vigia-wifi
+   (/tmp/wifi-estado) e do sysfs (MAC e driver: leitura de arquivo, não fala com o módulo).
+   15/12: a "Potência do sinal" saiu e a economia mudou: nem o rtl8xxxu (RTL8188EUS) nem o mt7601u implementam a
+   potência de transmissão ou o power save do mac80211 (os "iw set" eram aceitos ou recusados sem efeito). A economia
+   agora desliga o rádio com a tela apagada e a rede parada (ver /usr/bin/wifi). */
 static void secao_wifi(void) {
     char ssid[96], ip[64], sinal[16], vel[16], estado[24];
     est_wifi("ssid", ssid, sizeof ssid); est_wifi("ip", ip, sizeof ip); est_wifi("estado", estado, sizeof estado);
@@ -345,44 +349,42 @@ static void secao_wifi(void) {
     est_cor(cr, con ? T.ok : "#8a9bb0", 1); cairo_arc(cr, X0() + 40, Y + 41, 24, 0, 2 * M_PI); cairo_fill(cr);
     est_glifo(cr, "wifi", X0() + 40, Y + 40, 26, "#ffffff", 1);
     est_cor(cr, T.texto, 1);
-    est_texto(cr, !ligado ? "Wi-Fi desligado" : !livre ? "Reiniciando o módulo Wi-Fi..." : con ? ssid : "Desconectado", X0() + 76, Y + 36, 17, 1, 0, CW() - 220);
+    int dorme = !strcmp(estado, "dormindo");   /* economia: o rádio volta sozinho ao acender a tela */
+    est_texto(cr, !ligado ? _("Wi-Fi desligado") : !livre ? _("Reiniciando o módulo Wi-Fi...") : con ? ssid : dorme ? _("Religando o Wi-Fi...") : _("Desconectado"), X0() + 76, Y + 36, 17, 1, 0, CW() - 220);
     char l2[140]; int dbm = atoi(sinal);
-    const char *q = !sinal[0] ? "" : dbm > -55 ? "excelente" : dbm > -65 ? "bom" : dbm > -75 ? "fraco" : "muito fraco";
-    if (con) snprintf(l2, sizeof l2, "sinal %s%s%s%s%s", sinal[0] ? sinal : "—", sinal[0] ? " dBm (" : "", q, sinal[0] ? ")" : "", vel[0] ? "" : "");
-    else snprintf(l2, sizeof l2, "%s", !ligado ? "toque na chave abaixo para ligar" : livre ? "toque em Procurar redes" : "o resto do tablet segue normal");
+    const char *q = !sinal[0] ? "" : dbm > -55 ? _("excelente") : dbm > -65 ? _("bom") : dbm > -75 ? _("fraco") : _("muito fraco");
+    if (con && sinal[0]) snprintf(l2, sizeof l2, _("sinal %s dBm (%s)"), sinal, q);
+    else if (con) snprintf(l2, sizeof l2, "%s", _("sinal —"));
+    else snprintf(l2, sizeof l2, "%s", !ligado ? _("toque na chave abaixo para ligar") : !livre ? _("o resto do tablet segue normal")
+                                     : dorme ? _("economia de energia: volta em alguns segundos") : _("toque em Procurar redes"));
     est_cor(cr, T.texto2, 1); est_texto(cr, l2, X0() + 76, Y + 58, 12, 0, 0, CW() - 220);
-    if (con) { double bx = XDIR() - 116, by = Y + 22; est_pilula(cr, bx, by, 116, 38, "Esquecer", T.perigo, 1, 13.5); zona(bx - 4, by - 6, 124, 50, 31); }
+    if (con) { double bx = XDIR() - 116, by = Y + 22; est_pilula(cr, bx, by, 116, 38, _("Esquecer"), T.perigo, 1, 13.5); zona(bx - 4, by - 6, 124, 50, 31); }
     Y += 96;
     /* rádio */
-    grupo("RÁDIO", ligado ? 3 : 1);
-    chave_lig(linha("Wi-Fi", ligado ? "ligado" : "desligado: economiza bateria"), ligado, 33);
-    if (ligado) {
-        int pi = pot_idx(); char pv[32];
-        if (POT[pi]) snprintf(pv, sizeof pv, "%d dBm", POT[pi]); else snprintf(pv, sizeof pv, "Máxima");
-        controle_w(linha("Potência do sinal", POT[pi] ? "menos potência gasta menos bateria" : "automática: o máximo do módulo"), pv, 34, 35, 190);
-        chave_lig(linha("Economia de energia", "o rádio cochila entre pacotes (resposta mais lenta)"), conf_le_int("wifi_economia", 0), 36);
-    }
+    grupo(_("RÁDIO"), ligado ? 2 : 1);
+    chave_lig(linha("Wi-Fi", ligado ? _("ligado") : _("desligado: economiza bateria")), ligado, 33);
+    if (ligado)
+        chave_lig(linha(_("Economia de energia"), _("desliga o rádio com a tela apagada e a rede parada")), conf_le_int("wifi_economia", 0), 36);
     if (!ligado) return;
-    char r[32]; snprintf(r, sizeof r, "Redes salvas (%d)", nsalvas);
-    const char *rot[] = {nredes ? "Procurar de novo" : "Procurar redes", r}, *cor[] = {T.destaque, T.destaque};
+    char r[48]; snprintf(r, sizeof r, _("Redes salvas (%d)"), nsalvas);
+    const char *rot[] = {nredes ? _("Procurar de novo") : _("Procurar redes"), r}, *cor[] = {T.destaque, T.destaque};
     int ct[] = {0, 1}, id[] = {30, 32};
     botoes_largos(2, rot, cor, ct, id);
     secao_wifi_redes();
     /* detalhes */
-    char mac[32] = "—", drv[64] = "—", tx[16]; char lk[256];
+    char mac[32] = "—", drv[64] = "—"; char lk[256];
     FILE *f = fopen("/sys/class/net/wlan0/address", "r"); if (f) { if (fgets(mac, sizeof mac, f)) mac[strcspn(mac, "\n")] = 0; fclose(f); }
     ssize_t n = readlink("/sys/class/net/wlan0/device/driver", lk, sizeof lk - 1);
     if (n > 0) { lk[n] = 0; const char *b = strrchr(lk, '/'); snprintf(drv, sizeof drv, "%s", b ? b + 1 : lk); }
-    le_campo("/tmp/.wifi-sonda", "tx", tx, sizeof tx);
-    grupo_lh("DETALHES", 5, 44);
+    grupo_lh(_("DETALHES"), 5, 44);
     char v[64];
-    info("Endereço IP", con && ip[0] ? ip : "—");
-    snprintf(v, sizeof v, "%s%s", vel[0] ? vel : "—", vel[0] ? " Mbit/s" : ""); info("Velocidade", con ? v : "—");
-    snprintf(v, sizeof v, "%s%s", tx[0] ? tx : "—", tx[0] ? " dBm" : ""); info("Potência atual", con ? v : "—");
-    info("Endereço MAC", mac);
+    info(_("Endereço IP"), con && ip[0] ? ip : "—");
+    snprintf(v, sizeof v, "%s%s", vel[0] ? vel : "—", vel[0] ? " Mbit/s" : ""); info(_("Velocidade"), con ? v : "—");
+    info(_("Potência"), _("fixa (o módulo não permite ajuste)"));
+    info(_("Endereço MAC"), mac);
     snprintf(v, sizeof v, "%s", !strcmp(drv, "rtl8xxxu") ? "Realtek RTL8188EUS (rtl8xxxu)" : !strcmp(drv, "mt7601u") ? "MediaTek MT7601U" : drv);
-    info("Módulo", v);
-    double ry = Y; botao_dir_w(ry - 8, "Reiniciar o Wi-Fi", T.destaque, 1, 37, 190, 0); Y += 48; if (Y > FIM) FIM = Y;
+    info(_("Módulo"), v);
+    double ry = Y; botao_dir_w(ry - 8, _("Reiniciar o Wi-Fi"), T.destaque, 1, 37, 190, 0); Y += 48; if (Y > FIM) FIM = Y;
 }
 /* ---- endereço da loja (09/12): /mnt/sd/loja.conf vale por cima do /etc/loja.conf da imagem ---- */
 static void loja_le(const char *arq, char *o, size_t n) {   /* última linha ESPELHOS="..." do arquivo */
@@ -403,27 +405,27 @@ static void loja_salva(const char *v) {   /* o arquivo é lido pelo shell: só c
     for (const char *c = v; *c && k < sizeof limpo - 1; c++)
         if (isalnum((unsigned char)*c) || strchr(":/._-~%?=&+@ ", *c)) limpo[k++] = *c;
     limpo[k] = 0;
-    FILE *f = fopen("/mnt/sd/loja.conf.n", "w"); if (!f) { snprintf(aviso, sizeof aviso, "Não consegui gravar no cartão."); return; }
+    FILE *f = fopen("/mnt/sd/loja.conf.n", "w"); if (!f) { snprintf(aviso, sizeof aviso, "%s", _("Não consegui gravar no cartão.")); return; }
     fprintf(f, "# Endereço da loja escolhido em Configurações → Sistema (vale por cima do /etc/loja.conf)\nESPELHOS=\"%s\"\n", limpo);
     fclose(f); rename("/mnt/sd/loja.conf.n", "/mnt/sd/loja.conf"); sync();
     est_executa("lojactl atualizar >/dev/null 2>&1");
-    snprintf(aviso, sizeof aviso, "Endereço da loja salvo. O catálogo está sendo baixado de novo.");
+    snprintf(aviso, sizeof aviso, "%s", _("Endereço da loja salvo. O catálogo está sendo baixado de novo."));
 }
 static void loja_testa(const char *v) {
     char u[256], cmd[400], r[32] = ""; snprintf(u, sizeof u, "%s", v); u[strcspn(u, " ")] = 0;
-    if (!u[0]) { snprintf(aviso, sizeof aviso, "Digite um endereço."); return; }
+    if (!u[0]) { snprintf(aviso, sizeof aviso, "%s", _("Digite um endereço.")); return; }
     for (char *c = u; *c; c++) if (*c == '\'' || *c == '"' || *c == '`' || *c == '$' || *c == '\\') *c = '_';
     snprintf(cmd, sizeof cmd, "curl -s -L -m 8 -o /dev/null -w '%%{http_code}' '%s/loja.lista'", u);
     est_le_cmd(cmd, r, sizeof r, 10);
-    if (!strcmp(r, "200")) snprintf(aviso, sizeof aviso, "A loja respondeu: catálogo encontrado.");
-    else if (!r[0] || !strcmp(r, "000")) snprintf(aviso, sizeof aviso, "Sem resposta de %.120s (endereço ou rede).", u);
-    else snprintf(aviso, sizeof aviso, "A loja respondeu %s: não há catálogo (loja.lista) nesse endereço.", r);
+    if (!strcmp(r, "200")) snprintf(aviso, sizeof aviso, "%s", _("A loja respondeu: catálogo encontrado."));
+    else if (!r[0] || !strcmp(r, "000")) snprintf(aviso, sizeof aviso, _("Sem resposta de %.120s (endereço ou rede)."), u);
+    else snprintf(aviso, sizeof aviso, _("A loja respondeu %s: não há catálogo (loja.lista) nesse endereço."), r);
 }
 static void desenha_loja_campo(void) {
     est_cor(cr, "#000000", 0.45); cairo_paint(cr); zonas_limpa();
     double px = 40, pw = W - 80, py = 12, ph = 190;
     est_cartao(cr, px, py, pw, ph, 0);
-    est_cor(cr, T.texto, 1); est_texto(cr, "Endereço da loja", px + 20, py + 32, 15, 1, 0, pw - 40);
+    est_cor(cr, T.texto, 1); est_texto(cr, _("Endereço da loja"), px + 20, py + 32, 15, 1, 0, pw - 40);
     est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px + 20, py + 46, pw - 40, 46, 8); cairo_fill(cr);
     zona(px + 20, py + 46, pw - 40, 46, 83);
     if (est_mt.tudo && senha[0]) est_mt_realce(cr, px + 30, py + 54, pw - 70, 30);
@@ -431,12 +433,12 @@ static void desenha_loja_campo(void) {
     snprintf(v, sizeof v, "%s%s▏", n > 70 ? "…" : "", ini);
     est_cor(cr, T.texto, 1); est_texto(cr, v, px + 32, py + 76, 14, 0, 0, pw - 60);
     est_cor(cr, T.texto2, 1);
-    est_texto(cr, aviso[0] ? aviso : "Vários endereços separados por espaço: vale o primeiro que responder.", px + 20, py + 112, 11.5, 0, 0, pw - 40);
+    est_texto(cr, aviso[0] ? aviso : _("Vários endereços separados por espaço: vale o primeiro que responder."), px + 20, py + 112, 11.5, 0, 0, pw - 40);
     double by = py + 128, bw = (pw - 40 - 3 * 10) / 4;
-    est_pilula(cr, px + 20, by, bw, 42, "Cancelar", "#8a9bb0", 1, 13.5); zona(px + 20, by - 4, bw, 50, 80);
-    est_pilula(cr, px + 30 + bw, by, bw, 42, "Padrão", T.destaque, 1, 13.5); zona(px + 30 + bw, by - 4, bw, 50, 85);
-    est_pilula(cr, px + 40 + 2 * bw, by, bw, 42, "Testar", T.destaque, 1, 13.5); zona(px + 40 + 2 * bw, by - 4, bw, 50, 87);
-    est_pilula(cr, px + 50 + 3 * bw, by, bw, 42, "Salvar", T.ok, 0, 13.5); zona(px + 50 + 3 * bw, by - 4, bw, 50, 86);
+    est_pilula(cr, px + 20, by, bw, 42, _("Cancelar"), "#8a9bb0", 1, 13.5); zona(px + 20, by - 4, bw, 50, 80);
+    est_pilula(cr, px + 30 + bw, by, bw, 42, _("Padrão"), T.destaque, 1, 13.5); zona(px + 30 + bw, by - 4, bw, 50, 85);
+    est_pilula(cr, px + 40 + 2 * bw, by, bw, 42, _("Testar"), T.destaque, 1, 13.5); zona(px + 40 + 2 * bw, by - 4, bw, 50, 87);
+    est_pilula(cr, px + 50 + 3 * bw, by, bw, 42, _("Salvar"), T.ok, 0, 13.5); zona(px + 50 + 3 * bw, by - 4, bw, 50, 86);
 }
 static void abre_loja_campo(void) {
     int p; loja_atual(senha, sizeof senha, &p); campo_loja = 1; est_mt.tudo = 0; aviso[0] = 0; pedindo_senha = 1;
@@ -448,7 +450,7 @@ static void desenha_senha(void) {
     est_cor(cr, "#000000", 0.45); cairo_paint(cr); zonas_limpa();
     double px = 60, pw = W - 120, py = 16, ph = 170;
     est_cartao(cr, px, py, pw, ph, 0);
-    char t[120]; snprintf(t, sizeof t, "Senha da rede \"%s\":", senha_ssid);
+    char t[120]; snprintf(t, sizeof t, _("Senha da rede \"%s\":"), senha_ssid);
     est_cor(cr, T.texto, 1); est_texto(cr, t, px + 20, py + 32, 15, 1, 0, pw - 40);
     est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px + 20, py + 46, pw - 40, 46, 8); cairo_fill(cr);
     zona(px + 20, py + 46, pw - 40, 46, 83);   /* o campo: segurar o dedo = Colar/Selecionar tudo */
@@ -459,20 +461,20 @@ static void desenha_senha(void) {
     if (est_ver_senha) snprintf(v, sizeof v, "%.60s", senha);
     est_olho(cr, px + pw - 66, py + 49, 40); zona(px + pw - 66, py + 46, 46, 46, 84);   /* 👁 mostrar a senha */
     strcat(v, "▏"); est_cor(cr, T.texto, 1); est_texto(cr, v, px + 32, py + 76, 17, 0, 0, pw - 60);
-    est_cor(cr, T.texto2, 1); est_texto(cr, "Rede aberta: deixe em branco e toque em Conectar.", px + 20, py + 112, 11.5, 0, 0, pw - 40);
-    est_botao(cr, px + 20, py + 120, 150, 42, "Cancelar", "#8a9bb0", 14); zona(px + 20, py + 120, 150, 42, 80);
-    est_botao(cr, px + 190, py + 120, 130, 42, "Teclado", "#5b7894", 14); zona(px + 190, py + 120, 130, 42, 82);
-    est_botao(cr, px + pw - 170, py + 120, 150, 42, "Conectar", T.ok, 14); zona(px + pw - 170, py + 120, 150, 42, 81);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("Rede aberta: deixe em branco e toque em Conectar."), px + 20, py + 112, 11.5, 0, 0, pw - 40);
+    est_botao(cr, px + 20, py + 120, 150, 42, _("Cancelar"), "#8a9bb0", 14); zona(px + 20, py + 120, 150, 42, 80);
+    est_botao(cr, px + 190, py + 120, 130, 42, _("Teclado"), "#5b7894", 14); zona(px + 190, py + 120, 130, 42, 82);
+    est_botao(cr, px + pw - 170, py + 120, 150, 42, _("Conectar"), T.ok, 14); zona(px + pw - 170, py + 120, 150, 42, 81);
 }
 static void secao_toque(void) {
     grupo(NULL, 3);
-    botao_dir(linha("Calibrar o toque", "9 pontos; salvo no cartão SD"), "Calibrar", T.destaque, 40);
-    botao_dir(linha("Teclado virtual", "mostrar ou esconder"), "Teclado", T.destaque, 41);
-    chave_lig(linha("Segurar o dedo = clique direito", "abre menus de contexto"), conf_le_int("clique_longo", 1), 42);
+    botao_dir(linha(_("Calibrar o toque"), _("9 pontos; salvo no cartão SD")), _("Calibrar"), T.destaque, 40);
+    botao_dir(linha(_("Teclado virtual"), _("mostrar ou esconder")), _("Teclado"), T.destaque, 41);
+    chave_lig(linha(_("Segurar o dedo = clique direito"), _("abre menus de contexto")), conf_le_int("clique_longo", 1), 42);
 }
 /* fusos do Brasil (arquivos mantidos na imagem pelo post-fakeroot.sh) */
 static const char *FUSO_ZONA[] = {"America/Noronha", "America/Sao_Paulo", "America/Manaus", "America/Rio_Branco", "UTC"};
-static const char *FUSO_NOME[] = {"UTC−2 (Noronha)", "UTC−3 (Brasília)", "UTC−4 (Amazonas)", "UTC−5 (Acre)", "UTC 0"};
+static const char *FUSO_NOME[] = {"UTC−2 (Noronha)", N_("UTC−3 (Brasília)"), "UTC−4 (Amazonas)", "UTC−5 (Acre)", "UTC 0"};
 #define NFUSO 5
 static int fuso_atual(void) { const char *z = conf_le("fuso", "America/Sao_Paulo"); for (int i = 0; i < NFUSO; i++) if (!strcmp(z, FUSO_ZONA[i])) return i; return 1; }
 static void aplica_fuso(int i) {
@@ -485,20 +487,21 @@ static void aplica_fuso(int i) {
 }
 static void secao_hora(void) {
     time_t t = time(NULL); struct tm *tm = localtime(&t); char s[64];
-    static const char *dia[] = {"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"};
-    static const char *mes[] = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
+    static const char *dia[] = {N_("domingo"), N_("segunda-feira"), N_("terça-feira"), N_("quarta-feira"), N_("quinta-feira"), N_("sexta-feira"), N_("sábado")};
+    static const char *mes[] = {N_("janeiro"), N_("fevereiro"), N_("março"), N_("abril"), N_("maio"), N_("junho"), N_("julho"), N_("agosto"), N_("setembro"), N_("outubro"), N_("novembro"), N_("dezembro")};
     est_cartao(cr, X0(), Y, CW(), 96, 0);
     strftime(s, sizeof s, "%H:%M", tm); est_cor(cr, T.texto, 1); est_texto(cr, s, X0() + 20, Y + 58, 46, 1, 0, 0);
-    snprintf(s, sizeof s, "%s, %d de %s de %d", dia[tm->tm_wday], tm->tm_mday, mes[tm->tm_mon], tm->tm_year + 1900);
+    /* posicionais: em inglês a ordem muda ("Tuesday, December 15, 2026") */
+    snprintf(s, sizeof s, _("%1$s, %2$d de %3$s de %4$d"), _(dia[tm->tm_wday]), tm->tm_mday, _(mes[tm->tm_mon]), tm->tm_year + 1900);
     est_cor(cr, T.texto2, 1); est_texto(cr, s, X0() + 22, Y + 82, 13, 0, 0, CW() - 40);
     Y += 110;
     grupo(NULL, 2);
-    controle_w(linha("Fuso horário", NULL), FUSO_NOME[fuso_atual()], 52, 53, 236);
-    botao_dir_w(linha("Acertar pela internet", "precisa do Wi-Fi; grava no relógio interno"), "Sincronizar", T.destaque, 0, 50, 140, 0);
+    controle_w(linha(_("Fuso horário"), NULL), _(FUSO_NOME[fuso_atual()]), 52, 53, 236);
+    botao_dir_w(linha(_("Acertar pela internet"), _("precisa do Wi-Fi; grava no relógio interno")), _("Sincronizar"), T.destaque, 0, 50, 140, 0);
 }
 /* ---- Apps padrão: navegador padrão (chave "navegador") e "Sempre abrir .x com" (abrir-com.conf) ---- */
 static const char *NAV_DESK[] = {"netsurf", "loja-dillo", "loja-links-grafico", "loja-lynx"};
-static const char *NAV_NOME[] = {"NetSurf", "Dillo", "Links (gráfico)", "Lynx (texto)"};
+static const char *NAV_NOME[] = {"NetSurf", "Dillo", N_("Links (gráfico)"), N_("Lynx (texto)")};
 #define NNAV 4
 static char abr_ext[8][16], abr_cmd[8][120]; static int nabr;
 static const char *abr_arq(void) { return access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/abrir-com.conf" : "/tmp/abrir-com.conf"; }
@@ -521,24 +524,24 @@ static void secao_padrao(void) {
         char p[200]; snprintf(p, sizeof p, "/usr/share/applications/%s.desktop", NAV_DESK[i]);
         if (!access(p, F_OK)) idx[n++] = i;
     }
-    grupo_lh("NAVEGADOR PADRÃO · o ícone \"Navegador\" e os atalhos de busca abrem este", n, 50);
-    if (!n) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum navegador instalado (Loja → Internet).", X0() + 18, ry + 30, 13, 0, 0, CW() - 36); }
+    grupo_lh(_("NAVEGADOR PADRÃO · o ícone \"Navegador\" e os atalhos de busca abrem este"), n, 50);
+    if (!n) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum navegador instalado (Loja → Internet)."), X0() + 18, ry + 30, 13, 0, 0, CW() - 36); }
     for (int k = 0; k < n; k++) {
         int i = idx[k], sel = !strcmp(atual, NAV_DESK[i]) || (!atual[0] && k == 0);
-        double ry = linha(NAV_NOME[i], NULL), cx = XDIR() - 14, cy = ry + 25;
+        double ry = linha(_(NAV_NOME[i]), NULL), cx = XDIR() - 14, cy = ry + 25;
         if (sel) { est_cor(cr, T.ok, 1); cairo_arc(cr, cx, cy, 13, 0, 2 * M_PI); cairo_fill(cr); est_glifo(cr, "check", cx, cy, 15, "#ffffff", 1); }
         else { est_cor(cr, T.texto2, 0.6); cairo_set_line_width(cr, 2); cairo_arc(cr, cx, cy, 12, 0, 2 * M_PI); cairo_stroke(cr); }
         zona(X0(), ry, CW(), 50, 700 + i);
     }
     le_abrir_com();
     int m = nabr < 4 ? nabr : 4;
-    grupo_lh("\"SEMPRE ABRIR COM\" · escolhidos no app Arquivos", m, 50);
-    if (!m) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum: o Arquivos usa o app padrão de cada tipo.", X0() + 18, ry + 30, 13, 0, 0, CW() - 36); }
+    grupo_lh(_("\"SEMPRE ABRIR COM\" · escolhidos no app Arquivos"), m, 50);
+    if (!m) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum: o Arquivos usa o app padrão de cada tipo."), X0() + 18, ry + 30, 13, 0, 0, CW() - 36); }
     for (int i = 0; i < m; i++) {
         char t[160]; snprintf(t, sizeof t, ".%s → %s", abr_ext[i], abr_cmd[i]);
         double ry = linha(NULL, NULL);
         est_cor(cr, T.texto, 1); est_texto(cr, t, X0() + 18, ry + 30, 13, 0, 0, CW() - 170);
-        botao_dir_w(ry, "Esquecer", T.perigo, 1, 750 + i, 116, 0);
+        botao_dir_w(ry, _("Esquecer"), T.perigo, 1, 750 + i, 116, 0);
     }
 }
 /* ---- Jogos: controle virtual por jogo (chave controle_<perfil>, padrão ligado; usada pelo "jogar") ---- */
@@ -554,42 +557,42 @@ static void le_jogos(void) {
 static void secao_jogos(void) {
     int tem = est_sistema("command -v controle >/dev/null 2>&1") == 0;
     est_cor(cr, T.texto2, 1);
-    est_texto(cr, tem ? "Abre junto com o jogo; o ✕ vermelho do controle fecha os dois." :
-                        "Instale o app \"Controle virtual\" na Loja (categoria Jogos).", X0() + 6, Y + 6, 12, 0, 0, CW());
+    est_texto(cr, tem ? _("Abre junto com o jogo; o ✕ vermelho do controle fecha os dois.") :
+                        _("Instale o app \"Controle virtual\" na Loja (categoria Jogos)."), X0() + 6, Y + 6, 12, 0, 0, CW());
     Y += 20;
-    if (tem) { grupo(NULL, 1); botao_dir(linha("Controle virtual", "joystick, botões, tamanho e teclas por jogo"), "Configurar", T.destaque, 799); }
+    if (tem) { grupo(NULL, 1); botao_dir(linha(_("Controle virtual"), _("joystick, botões, tamanho e teclas por jogo")), _("Configurar"), T.destaque, 799); }
     le_jogos();
     int n = njogos < 6 ? njogos : 6;
     grupo(NULL, n);
-    if (!n) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum jogo instalado.", X0() + 18, ry + 34, 13, 0, 0, 0); return; }
+    if (!n) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum jogo instalado."), X0() + 18, ry + 34, 13, 0, 0, 0); return; }
     for (int i = 0; i < n; i++) {
         char k[64]; snprintf(k, sizeof k, "controle_%s", jogo_perfil[i]);
-        chave_lig(linha(jogo_perfil[i], "usar o controle virtual"), tem && conf_le_int(k, 1), 800 + i);
+        chave_lig(linha(jogo_perfil[i], _("usar o controle virtual")), tem && conf_le_int(k, 1), 800 + i);
     }
 }
 static void secao_sistema(void) {
     char v[160], s[96]; struct utsname u; uname(&u);
     FILE *f = fopen("/etc/estacao-versao", "r"); if (f) { if (!fgets(s, sizeof s, f)) s[0] = 0; fclose(f); s[strcspn(s, "\n")] = 0; } else snprintf(s, sizeof s, "?");
-    grupo_lh("SOBRE", 6, LHI);
-    info("Versão", s);
+    grupo_lh(_("SOBRE"), 6, LHI);
+    info(_("Versão"), s);
     info("Kernel", u.release);
     snprintf(v, sizeof v, "%d MHz (Cortex-A8)", le_int("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", 0) / 1000); info("CPU", v);
     long mt = 0, ma = 0; char l[128]; f = fopen("/proc/meminfo", "r");
     if (f) { while (fgets(l, sizeof l, f)) { sscanf(l, "MemTotal: %ld", &mt); sscanf(l, "MemAvailable: %ld", &ma); } fclose(f); }
-    snprintf(v, sizeof v, "%ld MB livres de %ld MB", ma / 1024, mt / 1024); info("Memória", v);
+    snprintf(v, sizeof v, _("%ld MB livres de %ld MB"), ma / 1024, mt / 1024); info(_("Memória"), v);
     struct statvfs sv; if (statvfs("/mnt/sd", &sv) == 0 && access("/mnt/sd/lost+found", F_OK) == 0) {
-        snprintf(v, sizeof v, "%.0f MB livres de %.0f MB", sv.f_bavail * (double)sv.f_frsize / 1048576, sv.f_blocks * (double)sv.f_frsize / 1048576);
-        info("Dados", v); } else info("Dados", "não encontrado");
+        snprintf(v, sizeof v, _("%ld MB livres de %ld MB"), (long)(sv.f_bavail * (double)sv.f_frsize / 1048576 + 0.5), (long)(sv.f_blocks * (double)sv.f_frsize / 1048576 + 0.5));
+        info(_("Dados"), v); } else info(_("Dados"), _("não encontrado"));
     double up = 0; f = fopen("/proc/uptime", "r"); if (f) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
-    snprintf(v, sizeof v, "%dh%02d", (int)up / 3600, ((int)up % 3600) / 60); info("Ligado há", v);
-    grupo("PREFERÊNCIAS", 3);
+    snprintf(v, sizeof v, "%dh%02d", (int)up / 3600, ((int)up % 3600) / 60); info(_("Ligado há"), v);
+    grupo(_("PREFERÊNCIAS"), 3);
     {   char la[256]; int prop; loja_atual(la, sizeof la, &prop); char sub[300];
-        snprintf(sub, sizeof sub, "%s%s", prop ? "" : "padrão: ", la[0] ? la : "nenhum");
-        botao_dir_w(linha("Endereço da loja", sub), "Alterar", T.destaque, 1, 88, 116, 0); }
-    chave_lig(linha("Atualizar apps automaticamente", "no boot e a cada 6 h, pela Loja"), conf_le_int("loja_auto", 1), 62);
-    chave_lig(linha("Modo economia", "CPU até 624 MHz: mais bateria, apps mais lentos"), conf_le_int("economia", 0), 63);
-    est_cor(cr, T.texto2, 1); est_texto(cr, "ENERGIA", X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 24;
-    const char *rot[] = {confirma == 1 ? "Toque de novo: reiniciar" : "Reiniciar", confirma == 2 ? "Toque de novo: desligar" : "Desligar"};
+        snprintf(sub, sizeof sub, prop ? "%s" : _("padrão: %s"), la[0] ? la : _("nenhum"));
+        botao_dir_w(linha(_("Endereço da loja"), sub), _("Alterar"), T.destaque, 1, 88, 116, 0); }
+    chave_lig(linha(_("Atualizar apps automaticamente"), _("no boot e a cada 6 h, pela Loja")), conf_le_int("loja_auto", 1), 62);
+    chave_lig(linha(_("Modo economia"), _("CPU até 624 MHz: mais bateria, apps mais lentos")), conf_le_int("economia", 0), 63);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("ENERGIA"), X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 24;
+    const char *rot[] = {confirma == 1 ? _("Toque de novo: reiniciar") : _("Reiniciar"), confirma == 2 ? _("Toque de novo: desligar") : _("Desligar")};
     const char *cor[] = {confirma == 1 ? T.perigo : T.destaque, T.perigo};
     int ct[] = {0, confirma == 2 ? 0 : 1}, id[] = {60, 61};
     botoes_largos(2, rot, cor, ct, id);
@@ -610,26 +613,27 @@ static void secao_atualizacao(void) {
         char l[200]; atu_ultimo_log(l, sizeof l);
         if (access("/tmp/atualiza-sistema.fim", F_OK) == 0) {
             atu_rodando = 0; atu_pronta = strstr(l, "OK:") != NULL; atu_cache = 0;
-            snprintf(atu_msg, sizeof atu_msg, "%s", l[0] ? l : "terminou");
-        } else snprintf(atu_msg, sizeof atu_msg, "Em andamento: %s", l[0] ? l : "começando...");
+            snprintf(atu_msg, sizeof atu_msg, "%s", l[0] ? l : _("terminou"));
+        } else snprintf(atu_msg, sizeof atu_msg, _("Em andamento: %s"), l[0] ? l : _("começando..."));
     }
     grupo_lh(NULL, 3, LHI);
-    info("Instalado", atu_inst);
-    info("Versões", atu_uso[0] ? atu_uso : "—");
-    info("Disponível", atu_msg[0] ? atu_msg : "toque em Procurar");
-    { const char *rot[] = {"Procurar atualização", atu_rodando ? "Instalando..." : "Atualizar agora"};
+    info(_("Instalado"), atu_inst);
+    info(_("Versões"), atu_uso[0] ? atu_uso : "—");
+    info(_("Disponível"), atu_msg[0] ? atu_msg : _("toque em Procurar"));
+    { const char *rot[] = {_("Procurar atualização"), atu_rodando ? _("Instalando...") : _("Atualizar agora")};
       const char *cor[] = {T.destaque, atu_rodando ? "#8a9bb0" : T.ok}; int ct[] = {1, 0}, id[] = {64, atu_rodando ? -1 : 65};
       botoes_largos(2, rot, cor, ct, id); }
-    { const char *rot[] = {confirma == 3 ? "Toque de novo: reiniciar" : "Reiniciar", "Voltar à anterior"};
+    { const char *rot[] = {confirma == 3 ? _("Toque de novo: reiniciar") : _("Reiniciar"), _("Voltar à anterior")};
       const char *cor[] = {atu_pronta || confirma == 3 ? T.ok : "#5b7894", T.perigo}; int ct[] = {atu_pronta || confirma == 3 ? 0 : 1, 1}, id[] = {66, 67};
       botoes_largos(2, rot, cor, ct, id); }
     est_cor(cr, T.texto2, 1);
-    est_texto(cr, "A versão nova vai para o volume livre e a atual fica guardada. Se a nova não ligar,", X0() + 6, Y + 4, 11.5, 0, 0, CW());
-    est_texto(cr, "o tablet volta sozinho para a anterior depois de 3 tentativas. Seus dados não são tocados.", X0() + 6, Y + 22, 11.5, 0, 0, CW());
+    est_texto(cr, _("A versão nova vai para o volume livre e a atual fica guardada. Se a nova não ligar,"), X0() + 6, Y + 4, 11.5, 0, 0, CW());
+    est_texto(cr, _("o tablet volta sozinho para a anterior depois de 3 tentativas. Seus dados não são tocados."), X0() + 6, Y + 22, 11.5, 0, 0, CW());
     Y += 34; if (Y > FIM) FIM = Y;
 }
 static void desenha(void) {
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
+    if (idioma_confere() && d) est_janela_app(d, win, _("Configurações"), "configuracoes");   /* idioma trocado: título novo */
     est_fundo(cr, W, H);
     Y = TOPO + 8 - rol; FIM = 0;
     cabecalho_secao();
@@ -661,7 +665,7 @@ static void desenha(void) {
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, TOPO, 3, H - TOPO); cairo_fill(cr);
     for (int i = 0; i < NSEC; i++) {
         double cy = TOPO + 8 + i * CAT_H;
-        est_item_lateral(cr, 8, cy, ESQ - 16, CAT_H - 6, i == sec, SEC_ICO[i], SEC_COR[i], SECOES[i], -1, 0);
+        est_item_lateral(cr, 8, cy, ESQ - 16, CAT_H - 6, i == sec, SEC_ICO[i], SEC_COR[i], _(SECOES[i]), -1, 0);
         zona(0, cy, ESQ, CAT_H - 4, 1000 + i);
     }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
@@ -680,52 +684,57 @@ static int toque(int z) {   /* devolve 1 para sair */
     case 12: if (k > 0) aplica_standby(STANDBY[k - 1]); break;
     case 13: if (k < 5) aplica_standby(STANDBY[k + 1]); break;
     case 14: conf_grava("tema", T.escuro ? "claro" : "escuro"); est_executa("aplicar-tema");
-             snprintf(aviso, sizeof aviso, "Navegador e Editor mudam de tema na próxima vez que o tablet ligar."); break;
+             snprintf(aviso, sizeof aviso, "%s", _("Navegador e Editor mudam de tema na próxima vez que o tablet ligar.")); break;
+    case 24: case 25: {   /* idioma (15/12, docs/19): grava, recarrega aqui na hora e avisa o resto da sessão */
+        const char *novo = z == 25 ? "en" : "pt";
+        if (!strcmp(idioma_atual(), novo)) break;
+        conf_grava("idioma", novo); est_executa("aplicar-idioma");
+        if (idioma_confere() && d) est_janela_app(d, win, _("Configurações"), "configuracoes");
+        snprintf(aviso, sizeof aviso, "%s", _("Idioma trocado. Programas de outros fabricantes continuam em inglês."));
+        break; }
     case 15: abre_seletor_fundo(); break;
     case 17: muda_fonte(-1); break;
     case 18: muda_fonte(1); break;
     case 16: unlink("/root/.fundo"); avisa_lancador(); break;
     case 950: escolhendo_fundo = 0; break;
-    case 951: escolhendo_fundo = 0; unlink("/root/.fundo"); avisa_lancador(); snprintf(aviso, sizeof aviso, "Papel de parede removido."); break;
+    case 951: escolhendo_fundo = 0; unlink("/root/.fundo"); avisa_lancador(); snprintf(aviso, sizeof aviso, "%s", _("Papel de parede removido.")); break;
     case 900: case 901: case 902: case 903: case 904: case 905: case 906: case 907: {
         char cmd[700], q[640]; size_t n = 0; const char *p = fundo_arq[z - 900];
         q[n++] = '\''; for (; *p && n < sizeof q - 6; p++) { if (*p == '\'') { memcpy(q + n, "'\\''", 4); n += 4; } else q[n++] = *p; } q[n++] = '\''; q[n] = 0;
         snprintf(cmd, sizeof cmd, "cp %s /root/.fundo", q);
         escolhendo_fundo = 0;
-        if (est_sistema(cmd) == 0) { avisa_lancador(); snprintf(aviso, sizeof aviso, "Papel de parede definido."); }
-        else snprintf(aviso, sizeof aviso, "Não consegui copiar a imagem.");
+        if (est_sistema(cmd) == 0) { avisa_lancador(); snprintf(aviso, sizeof aviso, "%s", _("Papel de parede definido.")); }
+        else snprintf(aviso, sizeof aviso, "%s", _("Não consegui copiar a imagem."));
         break; }
     case 20: volume_pct(-5); break;
     case 21: volume_pct(5); break;
     case 22: est_executa("aplay -q /usr/share/estacao/teste-som.wav"); break;
     case 30: procurando = 1; desenha(); procura_redes(); procurando = 0; break;
     case 31: { char ss[96]; est_wifi("ssid", ss, sizeof ss);
-               if (ss[0]) { wifi_cmd("esquecer", ss); snprintf(aviso, sizeof aviso, "Rede %s esquecida.", ss); } } break;
+               if (ss[0]) { wifi_cmd("esquecer", ss); snprintf(aviso, sizeof aviso, _("Rede %s esquecida."), ss); } } break;
     case 32: carrega_salvas(); vendo_salvas = 1; break;
     case 33: { int lig = !conf_le_int("wifi_ligado", 1);   /* grava aqui (a tela já reflete) e o "wifi" aplica */
              conf_grava("wifi_ligado", lig ? "1" : "0"); est_executa(lig ? "wifi liga" : "wifi desliga");
-             snprintf(aviso, sizeof aviso, lig ? "Ligando o Wi-Fi..." : "Wi-Fi desligado."); break; }
-    case 34: case 35: { int pi = pot_idx() + (z == 35 ? 1 : -1); if (pi < 0) pi = 0; if (pi >= NPOT) pi = NPOT - 1;
-             char v[8]; snprintf(v, sizeof v, "%d", POT[pi]); conf_grava("wifi_potencia", v);   /* grava antes: a tela já reflete */
-             char c[40]; snprintf(c, sizeof c, "wifi potencia %d", POT[pi]); est_executa(c); break; }
+             snprintf(aviso, sizeof aviso, "%s", lig ? _("Ligando o Wi-Fi...") : _("Wi-Fi desligado.")); break; }
     case 36: { int e = !conf_le_int("wifi_economia", 0); conf_grava("wifi_economia", e ? "1" : "0");
-             char c[32]; snprintf(c, sizeof c, "wifi economia %d", e); est_executa(c); break; }
-    case 37: est_executa("vigia-wifi --reinicia"); snprintf(aviso, sizeof aviso, "Reiniciando o módulo Wi-Fi..."); break;
+             char c[32]; snprintf(c, sizeof c, "wifi economia %d", e); est_executa(c);
+             snprintf(aviso, sizeof aviso, "%s", e ? _("Economia ligada: com a tela apagada o Wi-Fi desliga e volta ao acender.")
+                                                   : _("Economia desligada: o Wi-Fi fica sempre ligado.")); break; }
+    case 37: est_executa("vigia-wifi --reinicia"); snprintf(aviso, sizeof aviso, "%s", _("Reiniciando o módulo Wi-Fi...")); break;
     case 959: vendo_salvas = 0; break;
     case 960: case 961: case 962: case 963: case 964: case 965:
-        if (z - 960 < nsalvas) { char ss[64]; snprintf(ss, sizeof ss, "%s", salva[z - 960]); wifi_cmd("esquecer", ss); snprintf(aviso, sizeof aviso, "Rede %s esquecida.", ss); } break;
-             snprintf(aviso, sizeof aviso, "Rede esquecida."); break;
+        if (z - 960 < nsalvas) { char ss[64]; snprintf(ss, sizeof ss, "%s", salva[z - 960]); wifi_cmd("esquecer", ss); snprintf(aviso, sizeof aviso, _("Rede %s esquecida."), ss); } break;
     case 70: case 71: case 72: case 73: case 74:
         if (eh_salva(rede[z - 70])) {   /* rede salva: conecta direto, sem pedir a senha de novo */
             char ss[64]; snprintf(ss, sizeof ss, "%s", rede[z - 70]); wifi_cmd("preferir", ss);
-            snprintf(aviso, sizeof aviso, "Conectando em %s (rede salva)...", ss); break;
+            snprintf(aviso, sizeof aviso, _("Conectando em %s (rede salva)..."), ss); break;
         }
         snprintf(senha_ssid, sizeof senha_ssid, "%s", rede[z - 70]); senha[0] = 0; est_mt.tudo = 0; est_ver_senha = 0; pedindo_senha = 1; est_foca(d, win); est_executa("teclado mostrar"); break;
     case 80: pedindo_senha = 0; campo_loja = 0; aviso[0] = 0; est_executa("teclado esconder"); break;
     case 85: unlink("/mnt/sd/loja.conf"); sync(); { int p; loja_atual(senha, sizeof senha, &p); }
-             est_executa("lojactl atualizar >/dev/null 2>&1"); snprintf(aviso, sizeof aviso, "De volta ao endereço padrão do sistema."); break;
+             est_executa("lojactl atualizar >/dev/null 2>&1"); snprintf(aviso, sizeof aviso, "%s", _("De volta ao endereço padrão do sistema.")); break;
     case 86: loja_salva(senha); pedindo_senha = 0; campo_loja = 0; est_executa("teclado esconder"); break;
-    case 87: snprintf(aviso, sizeof aviso, "Testando..."); desenha(); loja_testa(senha); break;
+    case 87: snprintf(aviso, sizeof aviso, "%s", _("Testando...")); desenha(); loja_testa(senha); break;
     case 88: abre_loja_campo(); break;
     case 81: pedindo_senha = 0; est_executa("teclado esconder"); conecta(senha_ssid, senha); memset(senha, 0, sizeof senha); break;
     case 82: est_executa("teclado"); break;
@@ -735,21 +744,21 @@ static int toque(int z) {   /* devolve 1 para sair */
         char k[64]; snprintf(k, sizeof k, "controle_%s", jogo_perfil[z - 800]);
         conf_grava(k, conf_le_int(k, 1) ? "0" : "1"); break; }
     case 700: case 701: case 702: case 703:
-        conf_grava("navegador", NAV_DESK[z - 700]); snprintf(aviso, sizeof aviso, "Navegador padrão: %s", NAV_NOME[z - 700]); break;
+        conf_grava("navegador", NAV_DESK[z - 700]); snprintf(aviso, sizeof aviso, _("Navegador padrão: %s"), _(NAV_NOME[z - 700])); break;
     case 750: case 751: case 752: case 753:
-        le_abrir_com(); if (z - 750 < nabr) { snprintf(aviso, sizeof aviso, ".%s volta ao app padrão.", abr_ext[z - 750]); esquece_abrir_com(z - 750); } break;
+        le_abrir_com(); if (z - 750 < nabr) { snprintf(aviso, sizeof aviso, _(".%s volta ao app padrão."), abr_ext[z - 750]); esquece_abrir_com(z - 750); } break;
     case 40: est_executa("calibra-toque"); return 1;
     case 41: est_executa("teclado"); return 1;
     case 42: conf_grava("clique_longo", conf_le_int("clique_longo", 1) ? "0" : "1"); est_executa("killall -HUP toque-longo"); break;
-    case 50: snprintf(aviso, sizeof aviso, "Sincronizando a hora..."); est_executa("hora-internet"); break;
+    case 50: snprintf(aviso, sizeof aviso, "%s", _("Sincronizando a hora...")); est_executa("hora-internet"); break;
     case 52: { int f = fuso_atual(); if (f > 0) aplica_fuso(f - 1); break; }
     case 53: { int f = fuso_atual(); if (f < NFUSO - 1) aplica_fuso(f + 1); break; }
     case 60: if (confirma == 1) { est_executa("sync; reboot"); return 1; } confirma = 1; break;
-    case 64: { char r[200]; atu_cache = 0; snprintf(atu_msg, sizeof atu_msg, "procurando no NAS..."); desenha();
+    case 64: { char r[200]; atu_cache = 0; snprintf(atu_msg, sizeof atu_msg, "%s", _("procurando no NAS...")); desenha();
                le_linha("atualiza-sistema verificar 2>&1 | tail -1", r, sizeof r); snprintf(atu_msg, sizeof atu_msg, "%s", r); } break;
     case 65: unlink("/tmp/atualiza-sistema.fim"); unlink("/tmp/atualiza-sistema.log");
              est_executa("atualiza-sistema instalar > /tmp/atualiza-sistema.out 2>&1; touch /tmp/atualiza-sistema.fim");
-             atu_rodando = 1; atu_pronta = 0; atu_cache = 0; snprintf(atu_msg, sizeof atu_msg, "Em andamento: começando..."); break;
+             atu_rodando = 1; atu_pronta = 0; atu_cache = 0; snprintf(atu_msg, sizeof atu_msg, _("Em andamento: %s"), _("começando...")); break;
     case 66: if (confirma == 3) { est_executa("sync; reboot"); return 1; } confirma = 3; break;
     case 67: { char r[200]; atu_cache = 0; le_linha("atualiza-sistema voltar 2>&1 | tail -1", r, sizeof r); snprintf(atu_msg, sizeof atu_msg, "%s", r); } break;
     case 62: conf_grava("loja_auto", conf_le_int("loja_auto", 1) ? "0" : "1"); break;
@@ -760,14 +769,14 @@ static int toque(int z) {   /* devolve 1 para sair */
 }
 int main(int argc, char **argv) {
     if (getenv("CONF_PNG")) {   /* pré-visualização sem X: CONF_PNG=saida.png [CONF_SEC=n] [CONF_ROL=px] */
-        W = 800; H = 414; tema_carrega(); sec = getenv("CONF_SEC") ? atoi(getenv("CONF_SEC")) : 0;
+        W = 800; H = 414; tema_carrega(); idioma_inicia("configuracoes"); sec = getenv("CONF_SEC") ? atoi(getenv("CONF_SEC")) : 0;
         rol = getenv("CONF_ROL") ? atoi(getenv("CONF_ROL")) : 0; if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO"));
         if (getenv("CONF_LOJA")) { abre_loja_campo(); if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO")); }
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();
         cairo_surface_write_to_png(sup, getenv("CONF_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
-    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
+    tema_carrega(); idioma_inicia("configuracoes");   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "configuracoes")) return 0;   /* já aberto: traz para a frente */
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     int abrir_loja = 0;
@@ -777,7 +786,7 @@ int main(int argc, char **argv) {
     carrega_salvas();   /* redes Wi-Fi salvas (para marcar na lista) */
     tema_carrega();
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Configurações", "configuracoes");   /* maximizada abaixo da barra de status */
+    est_janela_app(d, win, _("Configurações"), "configuracoes");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

@@ -19,9 +19,18 @@ echo "== Buildroot $BR_TAG, saída $OUT"
 if [ ! -d "$WORK/buildroot/.git" ]; then
   git clone --depth 1 --branch "$BR_TAG" https://gitlab.com/buildroot.org/buildroot.git "$WORK/buildroot"
 fi
+# idiomas (15/12, docs/19-idiomas.md): confere os catálogos de tradução; só AVISA (nunca interrompe o build)
+if ! python3 "$PROJ/scripts/idioma.py" verificar > "/tmp/idioma-verificar.$$" 2>&1; then
+  echo "== AVISO (idiomas): catálogos com problema, o build segue (textos podem sair em português):"; cat "/tmp/idioma-verificar.$$"
+else
+  tail -1 "/tmp/idioma-verificar.$$" | sed 's/^/== idiomas: /'
+fi
+rm -f "/tmp/idioma-verificar.$$"
 # external no disco local (o NAS CIFS não lida bem com os symlinks/timestamps do build)
 EXT="$WORK/buildroot-ext${KVER:+-k${KVER%.*}}"; EXT="${EXT//./}"
 rsync -a --delete "$PROJ/buildroot-ext/" "$EXT/"
+# projetos à parte (docs/14): só o código dos clientes entra no build (o tela.mk aponta para $EXT/../projetos/...)
+[ -d "$PROJ/projetos" ] && rsync -a --delete --exclude "servidor/" --exclude "coletor/" --exclude "docs/" "$PROJ/projetos/" "$WORK/projetos/"
 # kernel >= 6.5: DTS do sunxi mudou para arch/arm/boot/dts/allwinner/
 [ -n "${KVER:-}" ] && sed -i 's|#include "sun5i-a13-q8-tablet.dts"|#include "allwinner/sun5i-a13-q8-tablet.dts"|' "$EXT/board/ainol-novo7/sun5i-a13-ainol-novo7.dts"
 cd "$WORK/buildroot"
@@ -91,6 +100,17 @@ make O="$OUT" -j"$(nproc)" ${1:-}
 [ "${LOJA:-1}" = 1 ] && for r in "$EXT"/loja/receitas-fora/*.receita; do [ -f "$r" ] && basename "$r" .receita; done > "$PROJ/loja/retirados.lista"
 I="$OUT/images"
 ls -l "$I"
+# Guarda contra vazamento de apps da loja na imagem (diretriz do Alan, 15/12): a imagem não pode crescer mais de
+# 2 MB em relação à anterior sem explicação. Crescimento esperado (pacote novo no sistema base): TAMANHO_OK=1.
+if [ -f "$DEST/rootfs.cpio.uboot" ] && [ "${TAMANHO_OK:-0}" != 1 ]; then
+  a=$(stat -c %s "$DEST/rootfs.cpio.uboot"); n=$(stat -c %s "$I/rootfs.cpio.uboot")
+  if [ $((n - a)) -gt $((2*1024*1024)) ]; then
+    echo "### ERRO: a imagem cresceu $(( (n-a)/1024/1024 )) MB ($a -> $n bytes): app da loja vazou para a imagem?"
+    echo "### Veja os maiores diretórios novos em $OUT/target (ex.: usr/share/<jogo>) e use scripts/dirclean.sh."
+    echo "### Se o crescimento é esperado: TAMANHO_OK=1 scripts/03-build-linux.sh"
+    exit 4
+  fi
+fi
 mkdir -p "$DEST"; cp -v "$I"/{sdcard.img,zImage,sun5i-a13-ainol-novo7.dtb,rootfs.cpio.uboot,boot-fel.scr,u-boot-sunxi-with-spl.bin,sunxi-spl.bin} "$DEST/"
 ( cd "$DEST" && sha256sum * > SHA256SUMS )
 echo "== OK"

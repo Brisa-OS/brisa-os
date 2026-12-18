@@ -1,6 +1,8 @@
 PACOTE="relogio"
 NOME="Relógio"
 DESCRICAO="Alarmes (tocam com o app fechado), cronômetro com voltas e temporizador. Avisa os compromissos do Calendário."
+NOME_en="Clock"
+DESCRICAO_en="Alarms (they ring with the app closed), stopwatch with laps and timer. Reminds you of Calendar appointments."
 CATEGORIA="Utilitários"
 EXEC="relogio"
 ICONE="relogio/icone.png"

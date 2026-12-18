@@ -16,6 +16,7 @@
 #include <sys/select.h>
 #include <sys/stat.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define MAXF 512
 #define PAINEL 150     /* área de baixo: faixa atual + progresso + botões */
@@ -83,7 +84,7 @@ static int le_mpg123(void) {
                 if ((int)s != (int)seg || (int)st != (int)seg_total) mudou = 1;   /* só redesenha quando o segundo muda */
                 seg = s; seg_total = st; } }
         else if (!strncmp(ini, "@P 0", 4) && tocando) { tocando = 0; mudou = 1; if (atual + 1 < nf) toca(atual + 1); }
-        else if (!strncmp(ini, "@E ", 3)) { snprintf(msg, sizeof msg, "Erro: %s", ini + 3); mudou = 1; }
+        else if (!strncmp(ini, "@E ", 3)) { snprintf(msg, sizeof msg, _("Erro: %s"), ini + 3); mudou = 1; }
         ini = nl + 1;
     }
     nbuf = strlen(ini); memmove(buf, ini, nbuf + 1);
@@ -96,6 +97,7 @@ static void limites(void) {
 }
 static void tempo(double s, char *o, size_t n) { int t = (int)s; snprintf(o, n, "%d:%02d", t / 60, t % 60); }
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("Tocador"), "tocador");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     est_fundo(cr, W, H);
     cairo_save(cr); cairo_rectangle(cr, 0, 0, W, H - PAINEL); cairo_clip(cr);
@@ -105,13 +107,13 @@ static void desenha(void) {
         est_cor(cr, i == atual ? T.destaque : T.texto, 1); est_texto(cr, fx[i], 24, y + 26, 14, i == atual, 0, W - 60);
         zona(10, y, W - 20, LINHA - 6, 100 + i);
     }
-    if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum MP3 nesta pasta (coloque músicas em /root/Musica).", W / 2.0, (H - PAINEL) / 2.0, 14, 0, 1, W - 30); }
+    if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum MP3 nesta pasta (coloque músicas em /root/Musica)."), W / 2.0, (H - PAINEL) / 2.0, 14, 0, 1, W - 30); }
     cairo_restore(cr);
     /* painel de controle */
     double py = H - PAINEL;
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, py, W, PAINEL); cairo_fill(cr);
     est_cor(cr, T.barra_txt, 1);
-    est_texto(cr, msg[0] ? msg : atual >= 0 ? fx[atual] : "Escolha uma música", 16, py + 24, 14, 1, 0, W - 32);
+    est_texto(cr, msg[0] ? msg : atual >= 0 ? fx[atual] : _("Escolha uma música"), 16, py + 24, 14, 1, 0, W - 32);
     /* progresso */
     double bx = 70, bw = W - 140, by = py + 38;
     est_cor(cr, "#ffffff", 0.25); est_ret(cr, bx, by, bw, 10, 5); cairo_fill(cr);
@@ -163,15 +165,17 @@ int main(int argc, char **argv) {
                if (b) { snprintf(inicial, sizeof inicial, "%s", b + 1); if (b == pasta) b[1] = 0; else *b = 0; } }
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_unico(d, "tocador", argc > 1)) return 0;   /* instância única (28/11): com arquivo, troca pelo novo */
+    idioma_inicia("tocador");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Tocador", "tocador");   /* maximizado abaixo da barra de status */
+    est_janela_app(d, win, _("Tocador"), "tocador");   /* maximizado abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     le_pasta(); limites();
-    if (inicia_mpg123()) snprintf(msg, sizeof msg, "mpg123 não encontrado");
+    if (inicia_mpg123()) snprintf(msg, sizeof msg, "%s", _("mpg123 não encontrado"));
     if (inicial[0]) for (int i = 0; i < nf; i++) if (!strcmp(fx[i], inicial)) { toca(i); break; }
     int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0, alvo = -1; XEvent e;
     for (;;) {

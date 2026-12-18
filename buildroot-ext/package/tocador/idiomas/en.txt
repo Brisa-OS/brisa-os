@@ -1,0 +1,6 @@
+# tocador — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Erro: %s	Error: %s
+Tocador	Music Player
+Nenhum MP3 nesta pasta (coloque músicas em /root/Musica).	No MP3 in this folder (put music in /root/Musica).
+Escolha uma música	Choose a song
+mpg123 não encontrado	mpg123 not found

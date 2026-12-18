@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-pce-fast painel"
 NOME="PC Engine"
 DESCRICAO="Emulador de PC Engine / TurboGrafx-16 (Beetle PCE Fast). Coloque as ROMs em Início/ROMs/PCEngine. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+NOME_en="PC Engine"
+DESCRICAO_en="PC Engine / TurboGrafx-16 emulator (Beetle PCE Fast). Put the ROMs in Home/ROMs/PCEngine. On-screen virtual gamepad; SELECT opens the menu (save, load, change game)."
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema PCEngine mednafen_pce_fast pcengine"
 ICONE="pcengine/icone.png"

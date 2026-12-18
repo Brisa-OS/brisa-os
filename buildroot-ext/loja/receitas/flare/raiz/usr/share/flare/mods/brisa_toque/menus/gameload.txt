@@ -1,0 +1,4 @@
+APPEND
+# Brisa OS (toque): Carregar/Excluir 14 px acima, longe do "Novo"
+button_load=338,370
+button_delete=480,370

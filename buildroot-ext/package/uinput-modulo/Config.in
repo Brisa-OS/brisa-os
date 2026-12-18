@@ -1,0 +1,5 @@
+config BR2_PACKAGE_UINPUT_MODULO
+	bool "uinput-modulo"
+	depends on BR2_LINUX_KERNEL
+	help
+	  /dev/uinput como módulo do kernel (dispositivos de entrada virtuais), sem trocar o kernel da NAND.

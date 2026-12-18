@@ -1,6 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=Navegador
+Name[en]=Browser
 Comment=Abre o navegador padrão (Configurações → Apps padrão)
+Comment[en]=Opens the default browser (Settings → Default apps)
 Exec=navegador
 NoDisplay=true

@@ -1,0 +1,4 @@
+config BR2_PACKAGE_GB_LABIRINTH
+	bool "gb-labirinth"
+	help
+	  Labirinth, aventura/RPG para Game Boy Color feita no GB Studio (CC BY-SA 4.0; https://github.com/godai78/labirinth).

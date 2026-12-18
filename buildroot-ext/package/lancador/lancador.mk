@@ -1,4 +1,4 @@
-LANCADOR_VERSION = 2.2
+LANCADOR_VERSION = 3.1
 LANCADOR_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/lancador/src
 LANCADOR_SITE_METHOD = local
 LANCADOR_LICENSE = GPL-3.0+
@@ -9,5 +9,9 @@ define LANCADOR_BUILD_CMDS
 endef
 define LANCADOR_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/lancador $(TARGET_DIR)/usr/bin/lancador
+	# catálogos de tradução (15/12, docs/19-idiomas.md) → /usr/share/estacao/idiomas/<código>/lancador.txt
+	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/lancador/idiomas/*.txt; do \
+		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/lancador.txt || exit 1; \
+	done
 endef
 $(eval $(generic-package))

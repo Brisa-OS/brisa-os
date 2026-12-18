@@ -1,6 +1,8 @@
 PACOTE="sobre"
 NOME="Sobre o tablet"
 DESCRICAO="Processador, memória, bateria, Wi-Fi, GPU e armazenamento ao vivo (estilo CPU-Z)."
+NOME_en="About the tablet"
+DESCRICAO_en="Live processor, memory, battery, Wi-Fi, GPU and storage (CPU-Z style)."
 CATEGORIA="Diagnóstico"
 EXEC="sobre"
 ICONE="sobre/icone.png"

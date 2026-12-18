@@ -1,0 +1,13 @@
+# 15/12 (docs/08, "RPG para toque"): Brisa Masmorra, RPG de masmorra por turnos nativo (pacote "masmorra", C + cairo),
+# feito para o toque: toque na casa = anda, no monstro = ataca. Arte Kenney "Tiny Dungeon" (CC0) dentro do pacote.
+# v1 aprovada pelo Alan (15/12). v2 (REV 2): evolução com escolha de melhorias, ficha, ouro e mercador (comprar/vender),
+# baús, pergaminhos, anéis e armaduras, 8 andares, arrastar o mapa, diário. O salvo da v1 vira jogo novo com aviso.
+# Ícone: scripts/gera-icone-masmorra.py. Teste no PC: scripts/testa-masmorra.sh.
+PACOTE="masmorra"
+NOME="Masmorra"
+DESCRICAO="RPG de masmorra por turnos: toque no chão para andar e nos monstros para lutar. Suba de nível, junte ouro, negocie com o mercador e traga o Amuleto da Brisa do 8º andar."
+CATEGORIA="Jogos"
+EXEC="masmorra"
+ICONE="masmorra/icone.png"
+REV="2"
+JANELA="masmorra"

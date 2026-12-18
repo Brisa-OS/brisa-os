@@ -1,0 +1,2 @@
+# overlay/wifi — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+O Wi-Fi travou e não voltou sozinho. O resto do tablet continua funcionando normalmente; vou tentar de novo a cada 10 minutos. Se precisar da rede antes, reinicie o tablet.	The Wi-Fi got stuck and did not come back by itself. The rest of the tablet keeps working normally; I will try again every 10 minutes. If you need the network sooner, restart the tablet.

@@ -1,5 +1,6 @@
 [Desktop Entry]
 X-Categoria=Internet
 Name=Busca (DuckDuckGo)
+Name[en]=Search (DuckDuckGo)
 Exec=navegador https://lite.duckduckgo.com/lite/
 Type=Application

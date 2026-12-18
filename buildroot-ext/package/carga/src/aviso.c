@@ -2,6 +2,7 @@
  * aviso: mensagem do sistema na tela (06/12; primeiro uso: bateria baixa).
  *   aviso "Título" "Texto" [segundos]     fecha no OK, no ✕ ou sozinho depois de N s (padrão 30; 0 = só no OK)
  * Instância única (classe "aviso"): um aviso novo com outro já aberto só traz o antigo para a frente.
+ * 15/12: botão OK no idioma escolhido (idioma.h, catálogo comum); título e texto já vêm traduzidos de quem chama.
  */
 #include <X11/Xlib.h>
 #include <cairo/cairo-xlib.h>
@@ -13,6 +14,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "estacao.h"
+#include "idioma.h"
 
 static Display *d; static Window win; static int W = 800, H = 451;
 static cairo_surface_t *sup; static cairo_t *cr;
@@ -40,7 +42,7 @@ static void desenha(void) {
     est_cor(cr, T.perigo, 1); est_texto(cr, titulo, W / 2.0, cy + 58, 26, 1, 1, cw - 40);
     est_cor(cr, T.texto, 1); paragrafo(msg, W / 2.0, cy + 110, 18, cw - 60);
     double bw = 200, bh = 56, bx = (W - bw) / 2, by = cy + ch - bh - 24;
-    est_botao(cr, bx, by, bw, bh, "OK", T.destaque, 20); zona(bx - 10, by - 10, bw + 20, bh + 20, 1);
+    est_botao(cr, bx, by, bw, bh, _("OK"), T.destaque, 20); zona(bx - 10, by - 10, bw + 20, bh + 20, 1);
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
 int main(int argc, char **argv) {
@@ -48,6 +50,7 @@ int main(int argc, char **argv) {
     titulo = argv[1]; msg = argv[2]; int seg = argc > 3 ? atoi(argv[3]) : 30;
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, "aviso")) return 0;
+    tema_carrega(); idioma_inicia("aviso");
     int scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, titulo, "aviso");

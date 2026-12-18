@@ -1,0 +1,7 @@
+config BR2_PACKAGE_VNC_SERVIDOR
+	bool "vnc-servidor (Brisa VNC Servidor)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	help
+	  Liga/desliga o x11vnc com senha nova a cada vez (projetos/brisa-vnc/compartilhar), app da loja.

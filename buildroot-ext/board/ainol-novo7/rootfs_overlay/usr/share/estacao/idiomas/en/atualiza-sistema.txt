@@ -1,0 +1,27 @@
+# Brisa Configurações (atualiza-sistema) — catálogo inglês. Os prefixos "OK: " e "ERRO: " ficam (as Configurações procuram "OK:").
+{1} ({2}) — instalada pela rede em {3}	{1} ({2}) — installed over the network on {3}
+ (nova, aguardando confirmação)	 (new, waiting for confirmation)
+versão em uso: sistema-{1}; próximo boot: sistema-{2}{3}	version in use: sistema-{1}; next boot: sistema-{2}{3}
+A/B: não preparado	A/B: not set up
+ERRO: {1}	ERRO: {1}
+OK: {1}	OK: {1}
+não consegui ler a bateria	could not read the battery
+bateria em {1}%: carregue acima de {2}% para atualizar o sistema	battery at {1}%: charge above {2}% to update the system
+sem conexão com o servidor de atualizações	no connection to the update server
+em dia: {1} ({2})	up to date: {1} ({2})
+em dia: a versão instalada ({1}) é mais nova que a do servidor ({2})	up to date: the installed version ({1}) is newer than the server's ({2})
+disponível: {1} ({2}), mas exige kernel novo: atualize pelo cabo	available: {1} ({2}), but it needs a new kernel: update over the cable
+disponível: {1} ({2})	available: {1} ({2})
+A/B não preparado (falta o seletor ou os volumes sistema-a/sistema-b)	A/B not set up (the selector or the sistema-a/sistema-b volumes are missing)
+baixando {1} ({2} MB)...	downloading {1} ({2} MB)...
+falha no download	download failed
+SHA256 não confere	SHA256 does not match
+arquivo corrompido	corrupted file
+gravando em sistema-{1} (a versão em uso, sistema-{2}, não é tocada)...	writing to sistema-{1} (the version in use, sistema-{2}, is not touched)...
+não consegui esvaziar sistema-{1}	could not empty sistema-{1}
+não montei sistema-{1}	could not mount sistema-{1}
+o sistema baixado não passou na conferência (nada foi ativado)	the downloaded system failed the check (nothing was activated)
+{1} ({2}) instalada em sistema-{3}. Reinicie para usar (volta sozinho se falhar).	{1} ({2}) installed in sistema-{3}. Restart to use it (it goes back by itself if it fails).
+A/B não preparado	A/B not set up
+não há outra versão	there is no other version
+no próximo boot volta para sistema-{1}. Reinicie.	the next boot goes back to sistema-{1}. Restart.

@@ -1,6 +1,8 @@
 PACOTE="armazenamento"
 NOME="Armazenamento"
 DESCRICAO="Espaço e saúde da memória interna, cartão SD, pendrives, NAS, apps e RAM/swap."
+NOME_en="Storage"
+DESCRICAO_en="Space and health of the internal memory, SD card, USB drives, NAS, apps and RAM/swap."
 CATEGORIA="Diagnóstico"
 EXEC="armazenamento"
 ICONE="armazenamento/icone.png"

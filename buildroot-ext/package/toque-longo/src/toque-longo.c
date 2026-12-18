@@ -8,6 +8,7 @@
  * Lê o touch (silead_ts) direto do /dev/input, sem grab (o X continua recebendo tudo normal); o menu é uma
  * janela override-redirect que pega o ponteiro depois que o dedo sobe (toque fora = fecha).
  * Ligado/desligado pela chave "clique_longo" do /mnt/sd/estacao.conf (SIGHUP relê).
+ * 2.1 (15/12): rótulos traduzíveis (idioma.h; o catálogo comum já tem Copiar/Colar/Selecionar tudo/Mais…).
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -21,6 +22,7 @@
 #include <signal.h>
 #include <time.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define ESPERA_MS 700
 #define TOLERANCIA 40      /* movimento máximo em unidades cruas do touch (~1/2 dedo) */
@@ -85,19 +87,19 @@ static void clique_direito(int x, int y) {
 
 /* ---- o menu ---- */
 enum { COPIAR, COLAR, TUDO, MAIS };
-static const char *ROT[4] = {"Copiar", "Colar", "Selecionar tudo", "Mais…"};
+static const char *ROT[4] = {N_("Copiar"), N_("Colar"), N_("Selecionar tudo"), N_("Mais…")};
 static Window menu; static cairo_surface_t *sup; static cairo_t *cr;
 static int aberto, pegou, terminal, nb, ids[4], mx, my, mw, mh, ox, oy;   /* ox,oy = onde o dedo segurou */
 #define BW 118
 #define BH 54
 #define G 8
 static void desenha_menu(int apertado) {
-    tema_carrega();
+    tema_carrega(); idioma_confere();
     cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); est_cor(cr, T.lateral, 1); cairo_paint(cr); cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
     est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 2); cairo_rectangle(cr, 1, 1, mw - 2, mh - 2); cairo_stroke(cr);
     for (int i = 0; i < nb; i++) {
         double x = G + i * (BW + G);
-        est_botao(cr, x, G, BW, BH, ROT[ids[i]], ids[i] == COLAR ? T.ok : ids[i] == MAIS ? "#5b7894" : T.destaque, 14);
+        est_botao(cr, x, G, BW, BH, _(ROT[ids[i]]), ids[i] == COLAR ? T.ok : ids[i] == MAIS ? "#5b7894" : T.destaque, 14);
         if (i == apertado) { cairo_set_source_rgba(cr, 0, 0, 0, 0.28); est_ret(cr, x, G, BW, BH, 12); cairo_fill(cr); }
     }
     cairo_surface_flush(sup); XFlush(d);

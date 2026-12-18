@@ -1,6 +1,8 @@
 PACOTE="calendario"
 NOME="Calendário"
 DESCRICAO="Mês em grade, feriados nacionais e compromissos. Toque no relógio da tela inicial para abrir."
+NOME_en="Calendar"
+DESCRICAO_en="Month grid, national holidays and appointments. Tap the clock on the home screen to open it."
 CATEGORIA="Escritório"
 EXEC="calendario"
 ICONE="calendario/icone.png"

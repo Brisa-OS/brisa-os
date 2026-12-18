@@ -1,6 +1,7 @@
 [Desktop Entry]
 X-Categoria=Utilitários
 Name=Terminal
+Name[en]=Terminal
 Exec=com-teclado xterm -fa DejaVuSansMono -fs 11
 Icon=xterm_48x48.xpm
 Type=Application

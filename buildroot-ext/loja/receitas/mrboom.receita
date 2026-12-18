@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-mrboom painel"
 NOME="Mr.Boom"
 DESCRICAO="Bombas, labirinto e power-ups para até 8 jogadores (contra o computador ou amigos). ✕ solta a bomba, ○ aciona."
+NOME_en="Mr.Boom"
+DESCRICAO_en="Bombs, maze and power-ups for up to 8 players (against the computer or friends). ✕ drops a bomb, ○ triggers."
 CATEGORIA="Jogos"
 EXEC="jogo-mrboom"
 ICONE="mrboom/icone.png"

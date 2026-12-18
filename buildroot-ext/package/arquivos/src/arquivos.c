@@ -1,13 +1,26 @@
 /*
  * Brisa Arquivos 2.0 (08/12): gerenciador de arquivos touch (visual da Loja 3.0: lugares na coluna lateral,
  * cabeçalho com voltar/pasta/caminho, lista em cartões, avisos em pílula). Pré-visualização: ARQ_PNG=saida.png [ARQ_DIR].
- * arquivos 1.0: gerenciador de arquivos touch da Estação A13 (substitui o MC na tela inicial).
+ * arquivos 1.0: gerenciador de arquivos touch da Brisa (substitui o MC na tela inicial).
  * - Lugares: Início (/root), Dados (/mnt/sd, memória interna), Cartão (/mnt/cartao), Pendrive (/mnt/pendrive),
  *   NAS (/mnt/nas) e Sistema (/); Cartão, Pendrive e NAS só aparecem quando estão montados (29/11).
  * - Tocar: entra na pasta / abre o arquivo pelo script "abrir" (escolhe o app pela extensão).
  * - Segurar o dedo (clique direito do toque-longo) ou o botão ⋮ da linha: Copiar, Recortar,
  *   Renomear, Excluir. Rodapé: Nova pasta, Colar, mostrar ocultos.
  * - Renomear/Nova pasta: campo de texto + teclado virtual (svkbd pelo script "teclado").
+ * 2.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md). Os nomes dos lugares continuam em português na
+ * chave arquivos_ocultar (são chaves) e são traduzidos só na tela; "Abrir com" usa Name[<idioma>] dos .desktop.
+ * 2.2 (16/12): desenho na memória do app (imagem cairo/pixman) e uma cópia para a janela por quadro. Desenhar direto
+ * na janela (XRender sobre o glamor/lima) custava ~60 ms de CPU do X por quadro (cada canto arredondado/círculo é um
+ * trapézio que o glamor faz por software, com leitura e envio da textura): o arrastar engasgava e os eventos
+ * atrasavam. Arrastar: redesenha só se a rolagem mudou e copia só a lista; soltar longe de onde apertou não é toque;
+ * um novo aperto logo depois de um arrasto (<300 ms, dedo que "pisca" no touch) continua o arrasto (docs/03, 16/12).
+ * 2.3 (16/12): tela de Opções (⚙ na barra; ~/.estacao/arquivos.conf): dois toques para abrir (padrão: o 1º marca, o 2º
+ * abre; arrastar nunca marca nem abre), pastas primeiro, ocultos, confirmar antes de excluir, tamanho e data na lista,
+ * itens normais/grandes, pasta ao abrir (Início/última). Ordem (nome, data, tamanho, tipo; ▲/▼) no botão da barra.
+ * "Último uso" (atime) ficou de fora: /root, /mnt/sd e /mnt/cartao montam com noatime.
+ * Desenho: degradê do fundo e cada linha da lista ficam prontos em imagens (cache de 12 linhas); no arrasto só se
+ * copia o fundo da lista e as linhas já desenhadas (sem cantos/círculos/texto por quadro). ARQ_BENCH=n mede (ms/quadro).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -23,30 +36,69 @@
 #include <sys/wait.h>
 #include <time.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define ESQ 200      /* coluna dos lugares */
 #define CAB 62       /* cabeçalho: voltar, pasta, caminho, botões */
-#define LINHA 62
+#define LINHA (op.grande ? 76 : 62)
 #define MAXE 2048
 typedef struct { char nome[256]; int pasta; long long tam; time_t mt; } Ent;
 static Ent ent[MAXE]; static int ne;
+/* opções (2.3), em ~/.estacao/arquivos.conf; ordem: 0 nome, 1 data, 2 tamanho, 3 tipo */
+static struct { int dois_toques, pastas_primeiro, confirmar, detalhes, grande, inicio_ultima, ordem, desc; } op = {1, 1, 1, 1, 0, 0, 0, 0};
+static char op_arq[300], op_ultima[PATH_MAX];
+static int marcado = -1;                                 /* dois toques: item marcado pelo 1º toque */
 static char dir_atual[PATH_MAX] = "/root";
 static int ocultos, rolagem, rol_max;
+static const char *ORD_CURTO[4] = {N_("Nome"), N_("Data"), N_("Tamanho"), N_("Tipo")};
+static const char *ORD_LONGO[4] = {N_("Nome"), N_("Data de modificação"), N_("Tamanho"), N_("Tipo (extensão)")};
+static const char *ORD_CHAVE[4] = {"nome", "data", "tamanho", "tipo"};
+static void op_le(void) {
+    const char *h = getenv("HOME"); snprintf(op_arq, sizeof op_arq, "%s/.estacao/arquivos.conf", h && *h ? h : "/root");
+    FILE *f = fopen(op_arq, "r"); char l[PATH_MAX + 32]; if (!f) return;
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0; char *v = strchr(l, '='); if (!v) continue; *v++ = 0; int n = atoi(v);
+        if (!strcmp(l, "dois_toques")) op.dois_toques = n != 0;
+        else if (!strcmp(l, "pastas_primeiro")) op.pastas_primeiro = n != 0;
+        else if (!strcmp(l, "confirmar")) op.confirmar = n != 0;
+        else if (!strcmp(l, "detalhes")) op.detalhes = n != 0;
+        else if (!strcmp(l, "ocultos")) ocultos = n != 0;
+        else if (!strcmp(l, "itens")) op.grande = !strcmp(v, "grande");
+        else if (!strcmp(l, "inicio")) op.inicio_ultima = !strcmp(v, "ultima");
+        else if (!strcmp(l, "ordem")) { for (int k = 0; k < 4; k++) if (!strcmp(v, ORD_CHAVE[k])) op.ordem = k; }
+        else if (!strcmp(l, "decrescente")) op.desc = n != 0;
+        else if (!strcmp(l, "ultima")) snprintf(op_ultima, sizeof op_ultima, "%s", v);
+    }
+    fclose(f);
+}
+/* grava tudo (arquivo novo + rename); só quando o usuário muda algo ou fecha com "última pasta" */
+static void op_grava(void) {
+    char dir_[300], tmp[310]; snprintf(dir_, sizeof dir_, "%s", op_arq); char *b = strrchr(dir_, '/'); if (b) { *b = 0; mkdir(dir_, 0755); }
+    snprintf(tmp, sizeof tmp, "%s.novo", op_arq);
+    FILE *f = fopen(tmp, "w"); if (!f) return;
+    fprintf(f, "dois_toques=%d\npastas_primeiro=%d\nconfirmar=%d\ndetalhes=%d\nocultos=%d\nitens=%s\ninicio=%s\nordem=%s\ndecrescente=%d\n",
+            op.dois_toques, op.pastas_primeiro, op.confirmar, op.detalhes, ocultos, op.grande ? "grande" : "normal",
+            op.inicio_ultima ? "ultima" : "inicio", ORD_CHAVE[op.ordem], op.desc);
+    if (op_ultima[0]) fprintf(f, "ultima=%s\n", op_ultima);
+    fclose(f); rename(tmp, op_arq);
+}
 static Display *d; static Window win; static int W = 800, H = 480, scr;
-static cairo_surface_t *sup; static cairo_t *cr;
+static cairo_surface_t *sup; static cairo_t *cr;     /* sup = quadro na memória (imagem); cr desenha nele */
+static cairo_surface_t *jan; static cairo_t *crj;    /* janela X: só recebe a cópia do quadro pronto */
+static int arrastando;                                /* no meio de um arrasto: não relê tema/idioma */
 static char msg[200];
 static char area[PATH_MAX]; static int area_recortar;   /* "área de transferência" */
-enum { NADA, MENU, CONFIRMA, TEXTO, ABRIRCOM, NASCONF, LUGCONF } modo = NADA;
+enum { NADA, MENU, CONFIRMA, TEXTO, ABRIRCOM, NASCONF, LUGCONF, OPCOES, ORDEM } modo = NADA;
 /* NAS (29/11): formulário nativo → "nas salvar" (grava /mnt/sd/nas.conf, 600) e monta em /mnt/nas/<pasta> */
 /* 12/12: dois tipos. SMB (Windows/Samba, domínio opcional) e SFTP (SSH, com chave/certificado; sshfs do app Ponte).
  * Campos: 0 servidor, 1 usuário, 2 senha, 3 pastas, 4 domínio (SMB), 5 chave (SFTP); a 5ª linha mostra 4 ou 5. */
 static int nas_sftp;
-static const char *NAS_ROT_SMB[6] = {"Servidor ou caminho", "Usuário", "Senha", "Pastas ou caminhos", "Domínio", "Chave"};
-static const char *NAS_ROT_SFTP[6] = {"Servidor[:porta]", "Usuário", "Senha ou frase", "Pastas ou caminhos", "Domínio", "Chave"};
-static const char *NAS_DICA_SMB[6] = {"ex.: 192.168.0.10 ou \\\\servidor\\Dados\\Fotos", "usuário no NAS", "senha do usuário no NAS",
-                                      "ex.: Dados  Musica  Dados/Fotos (separe com espaço)", "opcional: só em rede com domínio (AD)", ""};
-static const char *NAS_DICA_SFTP[6] = {"ex.: 192.168.0.10 ou nas.local:2222", "usuário SSH", "vazio se a chave não tiver senha",
-                                       "ex.: /srv/fotos  Documentos (vazio = pasta do usuário)", "", "ex.: /mnt/sd/chaves/id_ed25519"};
+static const char *NAS_ROT_SMB[6] = {N_("Servidor ou caminho"), N_("Usuário"), N_("Senha"), N_("Pastas ou caminhos"), N_("Domínio"), N_("Chave")};
+static const char *NAS_ROT_SFTP[6] = {N_("Servidor[:porta]"), N_("Usuário"), N_("Senha ou frase"), N_("Pastas ou caminhos"), N_("Domínio"), N_("Chave")};
+static const char *NAS_DICA_SMB[6] = {N_("ex.: 192.168.0.10 ou \\\\servidor\\Dados\\Fotos"), N_("usuário no NAS"), N_("senha do usuário no NAS"),
+                                      N_("ex.: Dados  Musica  Dados/Fotos (separe com espaço)"), N_("opcional: só em rede com domínio (AD)"), ""};
+static const char *NAS_DICA_SFTP[6] = {N_("ex.: 192.168.0.10 ou nas.local:2222"), N_("usuário SSH"), N_("vazio se a chave não tiver senha"),
+                                       N_("ex.: /srv/fotos  Documentos (vazio = pasta do usuário)"), "", N_("ex.: /mnt/sd/chaves/id_ed25519")};
 #define NAS_ROT (nas_sftp ? NAS_ROT_SFTP : NAS_ROT_SMB)
 #define NAS_DICA (nas_sftp ? NAS_DICA_SFTP : NAS_DICA_SMB)
 static char nas_v[6][128], nas_msg[200]; static int txt_nas = -1;
@@ -92,10 +144,12 @@ static void le_apps_com(void) {
         if (!strstr(e->d_name, ".desktop")) continue;
         snprintf(p, sizeof p, "/usr/share/applications/%s", e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
-        char nome[48] = "", cmd[1024] = ""; int esconde = 0;   /* 03/12: 200 cortava o Exec */
+        char nome[48] = "", cmd[1024] = ""; int esconde = 0, tem_tr = 0;   /* 03/12: 200 cortava o Exec */
+        char kn[16] = ""; if (strcmp(idioma_atual(), "pt")) snprintf(kn, sizeof kn, "Name[%s]=", idioma_atual());   /* Name[en] */
         while (fgets(l, sizeof l, f)) {
             l[strcspn(l, "\r\n")] = 0;
-            if (!strncmp(l, "Name=", 5)) snprintf(nome, sizeof nome, "%s", l + 5);
+            if (kn[0] && !strncmp(l, kn, strlen(kn))) { snprintf(nome, sizeof nome, "%s", l + strlen(kn)); tem_tr = 1; }
+            else if (!strncmp(l, "Name=", 5) && !tem_tr) snprintf(nome, sizeof nome, "%s", l + 5);
             else if (!strncmp(l, "Exec=", 5)) { snprintf(cmd, sizeof cmd, "%s", l + 5); char *pc = strchr(cmd, '%'); if (pc) *pc = 0; }
             else if (!strcmp(l, "NoDisplay=true")) esconde = 1;
         }
@@ -111,13 +165,20 @@ static void le_apps_com(void) {
 static const char *extensao(const char *nome) { const char *p = strrchr(nome, '.'); return p && p != nome ? p + 1 : ""; }
 
 static int cmp_ent(const void *a, const void *b) {
-    const Ent *x = a, *y = b;
-    if (x->pasta != y->pasta) return y->pasta - x->pasta;
-    return strcasecmp(x->nome, y->nome);
+    const Ent *x = a, *y = b; int r = 0;
+    if (op.pastas_primeiro && x->pasta != y->pasta) return y->pasta - x->pasta;
+    switch (op.ordem) {
+    case 1: r = x->mt < y->mt ? -1 : x->mt > y->mt; break;
+    case 2: { long long a_ = x->pasta ? -1 : x->tam, b_ = y->pasta ? -1 : y->tam; r = a_ < b_ ? -1 : a_ > b_; break; }   /* pasta: sem tamanho */
+    case 3: r = strcasecmp(x->pasta ? "" : extensao(x->nome), y->pasta ? "" : extensao(y->nome)); break;
+    }
+    if (op.desc) r = -r;
+    return r ? r : strcasecmp(x->nome, y->nome);
 }
+static int geracao = 1;                                   /* muda = as linhas guardadas (cache) são redesenhadas */
 static void le_dir(void) {
     ne = 0; DIR *dp = opendir(dir_atual); struct dirent *e;
-    if (!dp) { snprintf(msg, sizeof msg, "Não consegui abrir %s", dir_atual); return; }
+    if (!dp) { snprintf(msg, sizeof msg, _("Não consegui abrir %s"), dir_atual); return; }
     while ((e = readdir(dp)) && ne < MAXE) {
         if (!strcmp(e->d_name, ".") || !strcmp(e->d_name, "..")) continue;
         if (!ocultos && e->d_name[0] == '.') continue;
@@ -129,8 +190,9 @@ static void le_dir(void) {
     }
     closedir(dp);
     qsort(ent, ne, sizeof(Ent), cmp_ent);
-    rolagem = 0;
+    rolagem = 0; marcado = -1; geracao++;
 }
+static void reordena(void) { qsort(ent, ne, sizeof(Ent), cmp_ent); rolagem = 0; marcado = -1; geracao++; }
 static void caminho(int i, char *out, size_t n) { snprintf(out, n, "%s/%s", strcmp(dir_atual, "/") ? dir_atual : "", ent[i].nome); }
 static void limites(void) {
     rol_max = ne * LINHA - (H - CAB) + 12; if (rol_max < 0) rol_max = 0;
@@ -139,10 +201,10 @@ static void limites(void) {
 }
 static void tamanho(long long b, char *s, size_t n) {
     if (b >= 1048576) snprintf(s, n, "%.1f MB", b / 1048576.0); else if (b >= 1024) snprintf(s, n, "%.0f KB", b / 1024.0); else snprintf(s, n, "%lld B", b);
-    for (char *p = s; *p; p++) if (*p == '.') *p = ',';
+    if (strcmp(idioma_atual(), "en")) for (char *p = s; *p; p++) if (*p == '.') *p = ',';   /* D5: vírgula fora do inglês */
 }
 /* ícone desenhado: pasta ou folha colorida com a extensão (2.0) */
-static void icone(double x, double y, const Ent *e) {
+static void icone(cairo_t *cr, double x, double y, const Ent *e) {   /* cr local: desenha também nas linhas guardadas */
     if (e->pasta) {
         est_cor(cr, "#2f6fd6", 1); est_ret(cr, x + 2, y + 6, 18, 10, 3); cairo_fill(cr);
         est_cor(cr, "#4f8ef2", 1); est_ret(cr, x + 2, y + 11, 40, 29, 6); cairo_fill(cr);
@@ -165,8 +227,8 @@ static void icone(double x, double y, const Ent *e) {
     est_texto(cr, ex, x + 22, strcmp(gl, "documento") ? y + 38 : y + 28, strcmp(gl, "documento") ? 8 : 9.5, 1, 1, 32);
 }
 #define NTL 7
-static const char *TODOS_LUG[NTL][2] = {{"Início", "/root"}, {"Dados", "/mnt/sd"}, {"Cartão", "/mnt/cartao"},
-                                      {"Pendrive", "/mnt/pendrive"}, {"NAS", "/mnt/nas"}, {"Remoto", "/mnt/remoto"}, {"Sistema", "/"}};
+static const char *TODOS_LUG[NTL][2] = {{N_("Início"), "/root"}, {N_("Dados"), "/mnt/sd"}, {N_("Cartão"), "/mnt/cartao"},
+                                      {N_("Pendrive"), "/mnt/pendrive"}, {N_("NAS"), "/mnt/nas"}, {N_("Remoto"), "/mnt/remoto"}, {N_("Sistema"), "/"}};
 /* lugares que o usuário escondeu (botão "Lugares", 29/11): chave arquivos_ocultar=Dados,Cartão,... */
 static int lug_oculto(int k) {
     char l[256]; snprintf(l, sizeof l, ",%s,", conf_le("arquivos_ocultar", ""));
@@ -192,54 +254,121 @@ static void lugares(void) {   /* Cartão/Pendrive/NAS só quando há algo montad
     nlug = 0;
     for (int k = 0; k < NTL; k++) if (tem[k] && (k == 0 || !lug_oculto(k))) { LUGARES[nlug][0] = TODOS_LUG[k][0]; LUGARES[nlug][1] = TODOS_LUG[k][1]; nlug++; }
 }
-static const char *ACOES[] = {"Abrir", "Abrir com…", "Copiar", "Recortar", "Renomear", "Excluir", "Cancelar"};
+static const char *ACOES[] = {N_("Abrir"), N_("Abrir com…"), N_("Copiar"), N_("Recortar"), N_("Renomear"), N_("Excluir"), N_("Cancelar")};
 #define NACOES 7
-static void desenha(void) {
-    cairo_push_group(cr); zonas_limpa(); tema_carrega();
-    est_fundo(cr, W, H);
-    double X = ESQ + 14, CW_ = W - ESQ - 28;
-    /* lista */
-    double y0 = CAB;
+/* copia um retângulo do quadro pronto para a janela (uma imagem só; com MIT-SHM, sem passar pelo socket) */
+static void mostra(int x, int y, int w, int h) {
+    if (!crj) return;
+    cairo_surface_flush(sup);
+    cairo_set_source_surface(crj, sup, 0, 0); cairo_rectangle(crj, x, y, w, h); cairo_fill(crj);
+    cairo_surface_flush(jan); XFlush(d);
+}
+/* ---- imagens guardadas (2.3) ---- */
+static cairo_surface_t *fundo_img;                         /* degradê da janela inteira (refeito ao mudar tema/tamanho) */
+#define NCACHE 12                                          /* linhas visíveis ≤ 9 e contíguas: i % 12 não colide */
+static struct { cairo_surface_t *s; int idx, gen, marca, w, h; } lc[NCACHE];
+static const char *tema_ant; static double fonte_ant;
+static void fundo_refaz(void) {
+    if (fundo_img) cairo_surface_destroy(fundo_img);
+    fundo_img = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H);
+    cairo_t *c = cairo_create(fundo_img); est_fundo(c, W, H); cairo_destroy(c);
+}
+/* uma linha da lista em (0,0): cartão, ícone, nome, detalhes, ⋮ */
+static void linha_pinta(cairo_t *c, int i, double w, double h, int marca) {
+    est_cartao(c, 0, 0, w, h, 0);
+    if (marca) {   /* marcada pelo 1º toque: fundo e borda na cor de destaque */
+        est_cor(c, T.destaque, T.escuro ? 0.30 : 0.16); est_ret(c, 0, 0, w, h, 14); cairo_fill(c);
+        est_cor(c, T.destaque, 1); cairo_set_line_width(c, 2.5); est_ret(c, 1.25, 1.25, w - 2.5, h - 2.5, 13); cairo_stroke(c);
+    }
+    double esc = op.grande ? 1.2 : 1, isz = 44 * esc;
+    cairo_save(c); cairo_translate(c, 12, (h - isz) / 2); cairo_scale(c, esc, esc); icone(c, 0, 0, &ent[i]); cairo_restore(c);
+    double tx = 12 + isz + 10, tw = w - tx - 74, fn = op.grande ? 16.5 : 14.5, fi = op.grande ? 12.5 : 11.5;
+    int sub = op.detalhes || marca;
+    est_cor(c, T.texto, 1); est_texto(c, ent[i].nome, tx, sub ? h / 2 - 3 : h / 2 + fn * 0.36, fn, ent[i].pasta, 0, tw);
+    if (marca && op.dois_toques) { est_cor(c, T.destaque, 1); est_texto(c, ent[i].pasta ? _("toque de novo para entrar") : _("toque de novo para abrir"), tx, h / 2 + 16, fi, 1, 0, tw); }
+    else if (sub) {
+        char inf[64], t[32], dt[24]; struct tm *tm = localtime(&ent[i].mt); strftime(dt, sizeof dt, "%d/%m/%Y %H:%M", tm);
+        if (ent[i].pasta) snprintf(inf, sizeof inf, _("pasta · %s"), dt); else { tamanho(ent[i].tam, t, sizeof t); snprintf(inf, sizeof inf, "%s · %s", t, dt); }
+        est_cor(c, T.texto2, 1); est_texto(c, inf, tx, h / 2 + 16, fi, 0, 0, tw);
+    }
+    /* ⋮ ações */
+    est_cor(c, T.texto2, 0.12); cairo_arc(c, w - 30, h / 2.0, 18, 0, 2 * M_PI); cairo_fill(c);
+    est_cor(c, T.texto2, 1); for (int k = 0; k < 3; k++) { cairo_arc(c, w - 30, h / 2.0 - 8 + k * 8, 2.4, 0, 2 * M_PI); cairo_fill(c); }
+}
+/* imagem pronta da linha i (desenha só se mudou: outra pasta/ordem/tema/opção, marca ou largura) */
+static cairo_surface_t *linha_img(int i, int w, int h) {
+    int k = i % NCACHE, mc = i == marcado;
+    if (lc[k].s && lc[k].idx == i && lc[k].gen == geracao && lc[k].marca == mc && lc[k].w == w && lc[k].h == h) return lc[k].s;
+    if (lc[k].s && (lc[k].w != w || lc[k].h != h)) { cairo_surface_destroy(lc[k].s); lc[k].s = NULL; }
+    if (!lc[k].s) lc[k].s = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w + 2, h + 4);   /* + sombra */
+    cairo_t *c = cairo_create(lc[k].s);
+    cairo_set_operator(c, CAIRO_OPERATOR_CLEAR); cairo_paint(c); cairo_set_operator(c, CAIRO_OPERATOR_OVER);
+    linha_pinta(c, i, w, h, mc); cairo_destroy(c); cairo_surface_flush(lc[k].s);
+    lc[k].idx = i; lc[k].gen = geracao; lc[k].marca = mc; lc[k].w = w; lc[k].h = h;
+    return lc[k].s;
+}
+/* so_lista = 1 (arrasto): só a área da lista (fundo + linhas guardadas + barra de rolagem); as zonas ficam como
+   estavam e são refeitas no quadro inteiro ao soltar */
+static void pinta_lista(int so_lista) {
+    double X = ESQ + 14, CW_ = W - ESQ - 28, y0 = CAB;
     cairo_save(cr); cairo_rectangle(cr, ESQ, y0, W - ESQ, H - y0); cairo_clip(cr);
+    if (so_lista) { cairo_set_source_surface(cr, fundo_img, 0, 0); cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); cairo_paint(cr); cairo_set_operator(cr, CAIRO_OPERATOR_OVER); }
+    int lw = (int)CW_, lh = LINHA - 8;
     for (int i = 0; i < ne; i++) {
         double y = y0 + 4 + i * LINHA - rolagem; if (y > H || y + LINHA < y0) continue;
-        est_cartao(cr, X, y, CW_, LINHA - 8, 0);
-        icone(X + 12, y + 5, &ent[i]);
-        est_cor(cr, T.texto, 1); est_texto(cr, ent[i].nome, X + 66, y + 24, 14.5, ent[i].pasta, 0, CW_ - 140);
-        char inf[64], t[32]; struct tm *tm = localtime(&ent[i].mt); char dt[24]; strftime(dt, sizeof dt, "%d/%m/%Y %H:%M", tm);
-        if (ent[i].pasta) snprintf(inf, sizeof inf, "pasta · %s", dt); else { tamanho(ent[i].tam, t, sizeof t); snprintf(inf, sizeof inf, "%s · %s", t, dt); }
-        est_cor(cr, T.texto2, 1); est_texto(cr, inf, X + 66, y + 43, 11.5, 0, 0, CW_ - 140);
-        /* ⋮ ações */
-        est_cor(cr, T.texto2, 0.12); cairo_arc(cr, X + CW_ - 30, y + (LINHA - 8) / 2.0, 18, 0, 2 * M_PI); cairo_fill(cr);
-        est_cor(cr, T.texto2, 1); for (int k = 0; k < 3; k++) { cairo_arc(cr, X + CW_ - 30, y + (LINHA - 8) / 2.0 - 8 + k * 8, 2.4, 0, 2 * M_PI); cairo_fill(cr); }
-        if (y >= y0 - 10) { zona(X + CW_ - 70, y, 70, LINHA - 8, 2000 + i); zona(X, y, CW_ - 72, LINHA - 8, 1000 + i); }
+        cairo_set_source_surface(cr, linha_img(i, lw, lh), X, (int)y); cairo_paint(cr);
+        if (!so_lista && y >= y0 - 10) { zona(X + CW_ - 70, y, 70, lh, 2000 + i); zona(X, y, CW_ - 72, lh, 1000 + i); }
     }
     if (!ne) {
         double cx = X + CW_ / 2, cy = y0 + 90;
         est_cor(cr, T.texto2, 0.15); cairo_arc(cr, cx, cy, 34, 0, 2 * M_PI); cairo_fill(cr);
         est_glifo(cr, "pasta", cx, cy, 30, T.texto2, 0.9);
-        est_cor(cr, T.texto2, 1); est_texto(cr, "Pasta vazia", cx, cy + 62, 14, 1, 1, 0);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _("Pasta vazia"), cx, cy + 62, 14, 1, 1, 0);
     }
-    cairo_restore(cr);
     if (rol_max > 0) { double area = H - y0 - 16, alt = area * ((H - y0) / (double)(H - y0 + rol_max)); if (alt < 30) alt = 30;
-        est_cor(cr, T.texto2, 0.35); est_ret(cr, W - 7, y0 + 8 + (area - alt) * rolagem / (double)rol_max, 4, alt, 2); cairo_fill(cr); }
-    /* cabeçalho: voltar + pasta + caminho + botões */
-    cairo_save(cr); cairo_rectangle(cr, ESQ, 0, W - ESQ, CAB); cairo_clip(cr); est_fundo(cr, W, H); cairo_restore(cr);
+        est_cor(cr, T.texto2, 0.35); cairo_rectangle(cr, W - 7, y0 + 8 + (area - alt) * rolagem / (double)rol_max, 4, alt); cairo_fill(cr); }
+    cairo_restore(cr);
+}
+/* interruptor (padrão das Configurações 2.0) com a área de toque na linha inteira */
+static void chave_lig(double x, double cy, int ligado) {
+    est_cor(cr, ligado ? T.ok : (T.escuro ? "#4a5d72" : "#b8c6d4"), 1); est_ret(cr, x, cy - 16, 54, 32, 16); cairo_fill(cr);
+    est_cor(cr, "#000000", 0.15); cairo_arc(cr, ligado ? x + 38 : x + 16, cy + 1.5, 12.5, 0, 2 * M_PI); cairo_fill(cr);
+    est_cor(cr, "#ffffff", 1); cairo_arc(cr, ligado ? x + 38 : x + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(cr);
+}
+static void pinta(int so_lista) {
+    if (so_lista && fundo_img) { pinta_lista(1); return; }
+    if (!arrastando) {
+        if (idioma_confere() && d) { est_janela_app(d, win, _("Arquivos"), "arquivos"); geracao++; }   /* idioma trocado ao vivo */
+        tema_carrega();
+    }
+    if (!fundo_img || T.fundo1 != tema_ant || EST_FONTE != fonte_ant) { tema_ant = T.fundo1; fonte_ant = EST_FONTE; fundo_refaz(); geracao++; }
+    zonas_limpa();
+    cairo_set_source_surface(cr, fundo_img, 0, 0); cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); cairo_paint(cr); cairo_set_operator(cr, CAIRO_OPERATOR_OVER);
+    double X = ESQ + 14, CW_ = W - ESQ - 28;
+    double y0 = CAB;
+    pinta_lista(0);
+    (void)y0;
+    /* cabeçalho: voltar + pasta + caminho + botões (Nova pasta, Colar, ordem, ⚙) */
     est_cor(cr, "#000000", T.escuro ? 0.18 : 0.05); cairo_rectangle(cr, ESQ, CAB - 1, W - ESQ, 1); cairo_fill(cr);
     int raiz = !strcmp(dir_atual, "/");
     est_cor(cr, raiz ? "#8a9bb0" : T.destaque, raiz ? 0.4 : 1); cairo_arc(cr, X + 21, 31, 21, 0, 2 * M_PI); cairo_fill(cr);
     est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 3); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
     cairo_move_to(cr, X + 24, 22); cairo_line_to(cr, X + 15, 31); cairo_line_to(cr, X + 24, 40); cairo_stroke(cr);
     zona(X - 6, 4, 54, 54, 10);
-    { const char *b = strrchr(dir_atual, '/'); const char *nome = (b && b[1]) ? b + 1 : (raiz ? "Sistema" : dir_atual);
-      for (int k = 0; k < NTL; k++) if (!strcmp(dir_atual, TODOS_LUG[k][1])) nome = TODOS_LUG[k][0];
-      double bw = (area[0] ? 128 + 10 : 0) + 132;
-      est_cor(cr, T.texto, 1); est_texto(cr, nome, X + 54, 28, 17, 1, 0, CW_ - 60 - bw);
-      char sub[PATH_MAX + 40]; snprintf(sub, sizeof sub, "%s · %d %s", dir_atual, ne, ne == 1 ? "item" : "itens");
-      est_cor(cr, T.texto2, 1); est_texto(cr, sub, X + 54, 47, 11.5, 0, 0, CW_ - 60 - bw);
-      double bx = X + CW_ - 132;
-      est_pilula(cr, bx, 13, 132, 38, "+ Nova pasta", T.ok, 0, 13); zona(bx - 4, 6, 140, 52, 20);
-      if (area[0]) { bx -= 138; est_pilula(cr, bx, 13, 128, 38, area_recortar ? "Mover aqui" : "Colar aqui", T.destaque, 1, 13); zona(bx - 4, 6, 136, 52, 21); } }
+    { const char *b = strrchr(dir_atual, '/'); const char *nome = (b && b[1]) ? b + 1 : (raiz ? _("Sistema") : dir_atual);
+      for (int k = 0; k < NTL; k++) if (!strcmp(dir_atual, TODOS_LUG[k][1])) nome = _(TODOS_LUG[k][0]);
+      double bx = X + CW_ - 42;   /* ⚙ opções: círculo de 42, zona de 50 */
+      est_cor(cr, T.texto2, T.escuro ? 0.22 : 0.14); cairo_arc(cr, bx + 21, 31, 21, 0, 2 * M_PI); cairo_fill(cr);
+      est_glifo(cr, "engrenagem", bx + 21, 31, 22, T.texto, 1); zona(bx - 4, 6, 50, 52, 24);
+      char ord[48]; snprintf(ord, sizeof ord, "%s %s", _(ORD_CURTO[op.ordem]), op.desc ? "▼" : "▲");
+      bx -= 8 + 104; est_pilula(cr, bx, 13, 104, 38, ord, T.destaque, 1, 13); zona(bx - 4, 6, 112, 52, 25);
+      if (area[0]) { bx -= 8 + 52; est_pilula(cr, bx, 13, 52, 38, "+", T.ok, 0, 18); zona(bx - 4, 6, 60, 52, 20); }   /* com "Colar" o título precisa do espaço */
+      else { bx -= 8 + 132; est_pilula(cr, bx, 13, 132, 38, _("+ Nova pasta"), T.ok, 0, 13); zona(bx - 4, 6, 140, 52, 20); }
+      if (area[0]) { bx -= 8 + 128; est_pilula(cr, bx, 13, 128, 38, area_recortar ? _("Mover aqui") : _("Colar aqui"), T.destaque, 1, 13); zona(bx - 4, 6, 136, 52, 21); }
+      double tw = bx - 10 - (X + 54);
+      est_cor(cr, T.texto, 1); est_texto(cr, nome, X + 54, 28, 17, 1, 0, tw);
+      char sub[PATH_MAX + 40]; snprintf(sub, sizeof sub, "%s · %d %s", dir_atual, ne, ne == 1 ? _("item") : _("itens"));
+      est_cor(cr, T.texto2, 1); est_texto(cr, sub, X + 54, 47, 11.5, 0, 0, tw); }
     /* coluna dos lugares */
     est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ, H); cairo_fill(cr);
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, 0, 3, H); cairo_fill(cr);
@@ -247,12 +376,11 @@ static void desenha(void) {
     for (int k = 0; k < nlug; k++) {
         double cy = 8 + k * 44; int at = !strcmp(dir_atual, LUGARES[k][1]) || (strcmp(LUGARES[k][1], "/") && !strncmp(dir_atual, LUGARES[k][1], strlen(LUGARES[k][1])) && dir_atual[strlen(LUGARES[k][1])] == '/');
         int li = lug_idx(LUGARES[k][0]);
-        est_item_lateral(cr, 8, cy, ESQ - 16, 38, at, LUG_ICO[li], LUG_COR[li], LUGARES[k][0], -1, 0);
+        est_item_lateral(cr, 8, cy, ESQ - 16, 38, at, LUG_ICO[li], LUG_COR[li], _(LUGARES[k][0]), -1, 0);
         zona(0, cy, ESQ, 42, 11 + k);
     }
-    { double by = H - 96;
-      est_item_lateral(cr, 8, by, ESQ - 16, 38, 0, ocultos ? "check" : "pontos", "#5b7894", ocultos ? "Ocultos: sim" : "Ocultos: não", -1, 0); zona(0, by, ESQ, 42, 22);
-      est_item_lateral(cr, 8, by + 44, ESQ - 16, 38, 0, "engrenagem", "#5b7894", "Lugares…", -1, 0); zona(0, by + 44, ESQ, 42, 23); }
+    { double by = H - 52;   /* 2.3: "Ocultos" foi para as Opções (⚙) */
+      est_item_lateral(cr, 8, by, ESQ - 16, 38, 0, "engrenagem", "#5b7894", _("Lugares…"), -1, 0); zona(0, by, ESQ, 42, 23); }
     /* aviso em pílula */
     if (msg[0]) {
         cairo_select_font_face(cr, "DejaVu Sans", 0, 0); cairo_set_font_size(cr, 12.5 * EST_FONTE);
@@ -265,7 +393,60 @@ static void desenha(void) {
     if (modo != NADA) {
         est_cor(cr, "#000000", 0.45); cairo_paint(cr); zonas_limpa();
         double pw = 360, px = (W - pw) / 2;
-        if (modo == MENU) {   /* 2 colunas: cabe na área abaixo da barra */
+        if (modo == OPCOES) {   /* 2.3: duas colunas, linhas de 64 px com a zona na linha inteira */
+            double mx = 12, py = 6, mw = W - 24, ph = H - 12;
+            est_cartao(cr, mx, py, mw, ph, 0);
+            est_cor(cr, T.texto, 1); est_texto(cr, _("Opções do Arquivos"), mx + 18, py + 32, 17, 1, 0, mw - 200);
+            est_pilula(cr, mx + mw - 18 - 130, py + 10, 130, 40, _("Pronto"), T.destaque, 0, 14); zona(mx + mw - 18 - 130, py + 6, 130, 48, 950);
+            double cw = (mw - 36 - 16) / 2, c0 = mx + 18, c1 = c0 + cw + 16, r0 = py + 58, rh = (ph - 66) / 5; if (rh > 64) rh = 64;
+            for (int col = 0; col < 2; col++) { est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", T.escuro ? 0.6 : 0.8); est_ret(cr, col ? c1 : c0, r0, cw, rh * 5, 12); cairo_fill(cr); }
+            static const char *ROT[5] = {N_("Dois toques para abrir"), N_("Pastas primeiro"), N_("Mostrar ocultos"), N_("Confirmar antes de excluir"), N_("Tamanho e data na lista")};
+            static const char *SUB[5] = {N_("o 1º toque marca, o 2º abre"), N_("pastas antes dos arquivos"), N_("arquivos que começam com ponto"),
+                                         N_("pergunta antes de apagar"), N_("linha de detalhes em cada item")};
+            int val[5] = {op.dois_toques, op.pastas_primeiro, ocultos, op.confirmar, op.detalhes};
+            for (int k = 0; k < 5; k++) {
+                double ry = r0 + k * rh;
+                if (k) { est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, c0 + 14, ry, cw - 28, 1); cairo_fill(cr); }
+                est_cor(cr, T.texto, 1); est_texto(cr, _(ROT[k]), c0 + 14, ry + rh / 2 - 3, 14, 1, 0, cw - 90);
+                est_cor(cr, T.texto2, 1); est_texto(cr, _(SUB[k]), c0 + 14, ry + rh / 2 + 15, 11.5, 0, 0, cw - 90);
+                chave_lig(c0 + cw - 14 - 54, ry + rh / 2, val[k]); zona(c0, ry + 4, cw, rh - 8, 960 + k);
+            }
+            /* coluna da direita: escolhas em pílulas */
+            static const char *ROT2[3] = {N_("Pasta ao abrir"), N_("Tamanho dos itens"), N_("Ordem da lista")};
+            static const char *SUB2[3] = {N_("onde o Arquivos começa"), N_("altura das linhas"), N_("também no botão da barra")};
+            for (int k = 0; k < 3; k++) {
+                double ry = r0 + k * rh, cy = ry + rh / 2;
+                if (k) { est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, c1 + 14, ry, cw - 28, 1); cairo_fill(cr); }
+                double bx = c1 + cw - 14 - 174, lw = bx - (c1 + 14) - 10;
+                est_cor(cr, T.texto, 1); est_texto(cr, _(ROT2[k]), c1 + 14, cy - 3, 14, 1, 0, lw);
+                est_cor(cr, T.texto2, 1); est_texto(cr, _(SUB2[k]), c1 + 14, cy + 15, 11.5, 0, 0, lw);
+                if (k < 2) {
+                    int dir = k == 0 ? op.inicio_ultima : op.grande;
+                    const char *a_ = k == 0 ? _("Início") : _("Normal"), *b_ = k == 0 ? _("Última") : _("Grande");
+                    est_pilula(cr, bx, cy - 20, 84, 40, a_, T.destaque, dir, 13); zona(bx, cy - 24, 84, 48, k == 0 ? 965 : 967);
+                    est_pilula(cr, bx + 90, cy - 20, 84, 40, b_, T.destaque, !dir, 13); zona(bx + 90, cy - 24, 84, 48, k == 0 ? 966 : 968);
+                } else {
+                    char ord[64]; snprintf(ord, sizeof ord, "%s %s", _(ORD_CURTO[op.ordem]), op.desc ? "▼" : "▲");
+                    est_pilula(cr, bx, cy - 20, 174, 40, ord, T.destaque, 1, 13); zona(bx, cy - 24, 174, 48, 25);
+                }
+            }
+            est_cor(cr, T.texto2, 1);
+            est_texto(cr, _("Segurar o dedo num item ou tocar em ⋮"), c1 + 14, r0 + 3 * rh + 30, 12, 0, 0, cw - 28);
+            est_texto(cr, _("mostra as ações do item."), c1 + 14, r0 + 3 * rh + 50, 12, 0, 0, cw - 28);
+            est_texto(cr, _("Arrastar a lista nunca marca nem abre."), c1 + 14, r0 + 3 * rh + 78, 12, 0, 0, cw - 28);
+        } else if (modo == ORDEM) {   /* 2.3: menu da ordem, embaixo do botão da barra */
+            double mw = 300, mx = W - mw - 14, my = 56, ph = 34 + 4 * 46 + 8 + 46 + 12;
+            est_cartao(cr, mx, my, mw, ph, 0);
+            est_cor(cr, T.texto, 1); est_texto(cr, _("Ordenar por"), mx + 16, my + 26, 15, 1, 0, mw - 32);
+            for (int k = 0; k < 4; k++) {
+                double y = my + 36 + k * 46; char r[64];
+                if (k == op.ordem) snprintf(r, sizeof r, "%s %s", _(ORD_LONGO[k]), op.desc ? "▼" : "▲"); else snprintf(r, sizeof r, "%s", _(ORD_LONGO[k]));
+                est_pilula(cr, mx + 12, y, mw - 24, 40, r, T.destaque, k != op.ordem, 14); zona(mx + 12, y - 2, mw - 24, 44, 900 + k);
+            }
+            double y = my + 36 + 4 * 46 + 8, bw = (mw - 24 - 8) / 2; char r[48];
+            snprintf(r, sizeof r, "▲ %s", _("Crescente")); est_pilula(cr, mx + 12, y, bw, 40, r, T.ok, op.desc, 13); zona(mx + 12, y - 2, bw, 44, 904);
+            snprintf(r, sizeof r, "▼ %s", _("Decrescente")); est_pilula(cr, mx + 20 + bw, y, bw, 40, r, T.ok, !op.desc, 13); zona(mx + 20 + bw, y - 2, bw, 44, 905);
+        } else if (modo == MENU) {   /* 2 colunas: cabe na área abaixo da barra */
             double mw = 440, mx = (W - mw) / 2, bw = (mw - 48) / 2, ph = 4 * 56 + 60, py = (H - ph) / 2;
             est_cartao(cr, mx, py, mw, ph, 0);
             est_cor(cr, T.texto, 1); est_texto(cr, ent[sel].nome, mx + mw / 2, py + 32, 15, 1, 1, mw - 30);
@@ -273,80 +454,80 @@ static void desenha(void) {
                 if (k == 1 && ent[sel].pasta) continue;   /* pasta não tem "Abrir com" */
                 double bx = mx + 16 + (k % 2) * (bw + 16), by = py + 50 + (k / 2) * 56;
                 if (k == NACOES - 1) { bx = mx + 16; bw = mw - 32; }   /* Cancelar ocupa a linha toda */
-                est_pilula(cr, bx, by, bw, 48, ACOES[k], k == 5 ? T.perigo : k == 6 ? "#8a9bb0" : T.destaque, k != 0, 15);
+                est_pilula(cr, bx, by, bw, 48, _(ACOES[k]), k == 5 ? T.perigo : k == 6 ? "#8a9bb0" : T.destaque, k != 0, 15);
                 zona(bx, by, bw, 48, 300 + k);
                 if (k == NACOES - 1) bw = (mw - 48) / 2;
             }
         } else if (modo == ABRIRCOM) {
             double mw = W - 60, mx = 30, py = 10, ph = H - 20; char t[300];
             est_cartao(cr, mx, py, mw, ph, 0);
-            snprintf(t, sizeof t, "Abrir \"%s\" com:", ent[sel].nome);
+            snprintf(t, sizeof t, _("Abrir \"%s\" com:"), ent[sel].nome);
             est_cor(cr, T.texto, 1); est_texto(cr, t, mx + 18, py + 30, 15, 1, 0, mw - 36);
             double bw = (mw - 36 - 2 * 10) / 3, bh = 44;
             for (int k = 0; k < ncom && k < 15; k++) {
                 double bx = mx + 18 + (k % 3) * (bw + 10), by = py + 44 + (k / 3) * (bh + 8);
                 est_pilula(cr, bx, by, bw, bh, com_nome[k], T.destaque, 0, 13); zona(bx, by, bw, bh, 600 + k);
             }
-            if (!ncom) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum app instalado. Veja a Loja.", mx + mw / 2, py + 100, 14, 0, 1, 0); }
+            if (!ncom) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum app instalado. Veja a Loja."), mx + mw / 2, py + 100, 14, 0, 1, 0); }
             const char *ex = extensao(ent[sel].nome); double fy = py + ph - 58;
             if (*ex) {
-                char s[64]; snprintf(s, sizeof s, "%s Sempre usar para .%s", com_sempre ? "☑" : "☐", ex);
+                char s[64]; snprintf(s, sizeof s, _("%s Sempre usar para .%s"), com_sempre ? "☑" : "☐", ex);
                 est_pilula(cr, mx + 18, fy, 300, 46, s, com_sempre ? T.ok : "#5b7894", !com_sempre, 14); zona(mx + 18, fy, 300, 46, 650);
             }
-            est_pilula(cr, mx + mw - 168, fy, 150, 46, "Cancelar", "#8a9bb0", 1, 14); zona(mx + mw - 168, fy, 150, 46, 651);
+            est_pilula(cr, mx + mw - 168, fy, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(mx + mw - 168, fy, 150, 46, 651);
         } else if (modo == CONFIRMA) {
             double ph = 170, py = (H - ph) / 2; char q[300];
             est_cartao(cr, px, py, pw, ph, 0);
-            snprintf(q, sizeof q, "Excluir \"%s\"?", ent[sel].nome);
+            snprintf(q, sizeof q, _("Excluir \"%s\"?"), ent[sel].nome);
             est_cor(cr, T.texto, 1); est_texto(cr, q, px + pw / 2, py + 44, 15, 1, 1, pw - 30);
-            est_cor(cr, T.texto2, 1); est_texto(cr, ent[sel].pasta ? "A pasta e tudo dentro dela serão apagados." : "Não dá para desfazer.", px + pw / 2, py + 70, 12, 0, 1, pw - 30);
-            est_pilula(cr, px + 16, py + 100, pw / 2 - 24, 52, "Cancelar", "#8a9bb0", 1, 15); zona(px + 16, py + 100, pw / 2 - 24, 52, 400);
-            est_pilula(cr, px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, "Excluir", T.perigo, 0, 15); zona(px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, 401);
+            est_cor(cr, T.texto2, 1); est_texto(cr, ent[sel].pasta ? _("A pasta e tudo dentro dela serão apagados.") : _("Não dá para desfazer."), px + pw / 2, py + 70, 12, 0, 1, pw - 30);
+            est_pilula(cr, px + 16, py + 100, pw / 2 - 24, 52, _("Cancelar"), "#8a9bb0", 1, 15); zona(px + 16, py + 100, pw / 2 - 24, 52, 400);
+            est_pilula(cr, px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, _("Excluir"), T.perigo, 0, 15); zona(px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, 401);
         } else if (modo == LUGCONF) {
             double mw = 420, mx = (W - mw) / 2, ph = 44 + (NTL - 1) * 48 + 62, py = (H - ph) / 2; if (py < 4) py = 4;
             est_cartao(cr, mx, py, mw, ph, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, "Lugares que aparecem", mx + 18, py + 30, 16, 1, 0, mw - 36);
+            est_cor(cr, T.texto, 1); est_texto(cr, _("Lugares que aparecem"), mx + 18, py + 30, 16, 1, 0, mw - 36);
             for (int k = 1; k < NTL; k++) {
                 double y = py + 44 + (k - 1) * 48; int on = !lug_oculto(k); char r2[64];
-                snprintf(r2, sizeof r2, "%s %s", on ? "☑" : "☐", TODOS_LUG[k][0]);
+                snprintf(r2, sizeof r2, "%s %s", on ? "☑" : "☐", _(TODOS_LUG[k][0]));
                 est_pilula(cr, mx + 18, y, mw - 36, 42, r2, on ? T.ok : "#8a9bb0", !on, 15); zona(mx + 18, y, mw - 36, 42, 800 + k);
             }
             double by = py + 44 + (NTL - 1) * 48 + 4;
-            est_pilula(cr, mx + 18, by, mw - 36, 46, "Pronto", T.destaque, 0, 15); zona(mx + 18, by, mw - 36, 46, 799);
+            est_pilula(cr, mx + 18, by, mw - 36, 46, _("Pronto"), T.destaque, 0, 15); zona(mx + 18, by, mw - 36, 46, 799);
         } else if (modo == NASCONF) {
             double mw = W - 40, mx = 20, py = 8, ph = H - 16;
             est_cartao(cr, mx, py, mw, ph, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, "NAS / servidor de arquivos", mx + 18, py + 28, 16, 1, 0, 260);
+            est_cor(cr, T.texto, 1); est_texto(cr, _("NAS / servidor de arquivos"), mx + 18, py + 28, 16, 1, 0, 260);
             /* tipo: SMB | SFTP (pílulas no canto) */
             double tw = 92, tx = mx + mw - 18 - 2 * tw - 8;
             est_pilula(cr, tx, py + 6, tw, 34, "SMB", nas_sftp ? "#8a9bb0" : T.destaque, nas_sftp, 13.5); zona(tx, py, tw, 46, 706);
             est_pilula(cr, tx + tw + 8, py + 6, tw, 34, "SFTP", nas_sftp ? T.destaque : "#8a9bb0", !nas_sftp, 13.5); zona(tx + tw + 8, py, tw, 46, 707);
             int con = nas_montado();
             est_cor(cr, con ? T.ok : T.texto2, 1);
-            est_texto(cr, nas_msg[0] ? nas_msg : con ? "conectado" : "desconectado", mx + 290, py + 28, 12, 1, 0, tx - mx - 300);
+            est_texto(cr, nas_msg[0] ? nas_msg : con ? _("conectado") : _("desconectado"), mx + 290, py + 28, 12, 1, 0, tx - mx - 300);
             for (int i = 0; i < 5; i++) {
                 int k = i < 4 ? i : (nas_sftp ? 5 : 4);
                 double y = py + 46 + i * 46;
-                est_cor(cr, T.texto2, 1); est_texto(cr, NAS_ROT[k], mx + 18, y + 25, 12, 1, 0, 150);
+                est_cor(cr, T.texto2, 1); est_texto(cr, _(NAS_ROT[k]), mx + 18, y + 25, 12, 1, 0, 150);
                 est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, mx + 176, y, mw - 194, 40, 8); cairo_fill(cr);
                 if (k == 2) { est_olho(cr, mx + mw - 18 - 44, y, 40); zona(mx + mw - 18 - 46, y - 2, 46, 44, 709); }
                 char v[140]; if (k == 2 && !est_ver_senha) { v[0] = 0; for (size_t q = 0; q < strlen(nas_v[2]) && q < 30; q++) strcat(v, "•"); } else snprintf(v, sizeof v, "%s", nas_v[k]);
-                est_cor(cr, v[0] ? T.texto : T.texto2, 1); est_texto(cr, v[0] ? v : NAS_DICA[k], mx + 188, y + 26, v[0] ? 15 : 12.5, 0, 0, mw - 220 - (k == 2 ? 46 : 0));
+                est_cor(cr, v[0] ? T.texto : T.texto2, 1); est_texto(cr, v[0] ? v : _(NAS_DICA[k]), mx + 188, y + 26, v[0] ? 15 : 12.5, 0, 0, mw - 220 - (k == 2 ? 46 : 0));
                 zona(mx + 176, y - 3, mw - 194 - (k == 2 ? 48 : 0), 46, 700 + k);
             }
             double by = py + 46 + 5 * 46 + 6, bw = (mw - 36 - 20) / 3;
-            est_pilula(cr, mx + 18, by, bw, 46, "Conectar", T.ok, 0, 15); zona(mx + 18, by, bw, 46, 710);
-            est_pilula(cr, mx + 28 + bw, by, bw, 46, "Desconectar", con ? T.perigo : "#8a9bb0", 1, 15); zona(mx + 28 + bw, by, bw, 46, 711);
-            est_pilula(cr, mx + 38 + 2 * bw, by, bw, 46, "Fechar", "#5b7894", 1, 15); zona(mx + 38 + 2 * bw, by, bw, 46, 712);
+            est_pilula(cr, mx + 18, by, bw, 46, _("Conectar"), T.ok, 0, 15); zona(mx + 18, by, bw, 46, 710);
+            est_pilula(cr, mx + 28 + bw, by, bw, 46, _("Desconectar"), con ? T.perigo : "#8a9bb0", 1, 15); zona(mx + 28 + bw, by, bw, 46, 711);
+            est_pilula(cr, mx + 38 + 2 * bw, by, bw, 46, _("Fechar"), "#5b7894", 1, 15); zona(mx + 38 + 2 * bw, by, bw, 46, 712);
             est_cor(cr, T.texto2, 1);
-            est_texto(cr, nas_sftp ? (access("/usr/bin/sshfs", X_OK) ? "SFTP precisa do app Ponte (Loja → Internet). A chave privada pode ser copiada para /mnt/sd/chaves pelo Arquivos."
-                                                                     : "Chave: arquivo id_ed25519/id_rsa (copie para /mnt/sd/chaves). A senha fica só no tablet (/mnt/sd/nas.conf).")
-                                   : "Caminhos: \"Dados/Fotos\" abre direto a subpasta. A senha fica no tablet (/mnt/sd/nas.conf) e conecta ao ligar.",
+            est_texto(cr, nas_sftp ? (access("/usr/bin/sshfs", X_OK) ? _("SFTP precisa do app Ponte (Loja → Internet). A chave privada pode ser copiada para /mnt/sd/chaves pelo Arquivos.")
+                                                                     : _("Chave: arquivo id_ed25519/id_rsa (copie para /mnt/sd/chaves). A senha fica só no tablet (/mnt/sd/nas.conf)."))
+                                   : _("Caminhos: \"Dados/Fotos\" abre direto a subpasta. A senha fica no tablet (/mnt/sd/nas.conf) e conecta ao ligar."),
                       mx + 18, by + 66, 11, 0, 0, mw - 36);
         } else {   /* TEXTO: fica no alto para o teclado virtual caber embaixo */
             double ph = 160, py = 20;
             est_cartao(cr, px - 60, py, pw + 120, ph, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, txt_nas >= 0 ? NAS_ROT[txt_nas] : txt_renomear ? "Novo nome:" : "Nome da nova pasta:", px - 40, py + 30, 14, 1, 0, 0);
+            est_cor(cr, T.texto, 1); est_texto(cr, txt_nas >= 0 ? _(NAS_ROT[txt_nas]) : txt_renomear ? _("Novo nome:") : _("Nome da nova pasta:"), px - 40, py + 30, 14, 1, 0, 0);
             est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px - 40, py + 44, pw + 80, 44, 8); cairo_fill(cr);
             zona(px - 40, py + 44, pw + 80, 44, 503);   /* o campo: segurar o dedo = Copiar/Colar/Selecionar tudo */
             if (est_mt.tudo && txt[0]) { cairo_text_extents_t te; cairo_set_font_size(cr, 16 * EST_FONTE); cairo_text_extents(cr, txt, &te);
@@ -355,14 +536,15 @@ static void desenha(void) {
             if (txt_nas == 2) { est_olho(cr, px + pw + 40 - 46, py + 46, 40); zona(px + pw + 40 - 46, py + 44, 46, 44, 504); }
             if (txt_nas == 2 && !est_ver_senha) { size_t n = strlen(txt); vis[0] = 0; for (size_t k = 0; k < n && k < 60; k++) strcat(vis, "•"); strcat(vis, "▏"); }
             est_cor(cr, T.texto, 1); est_texto(cr, vis, px - 30, py + 73, 16, 0, 0, pw + 60);
-            est_pilula(cr, px - 40, py + 100, 150, 46, "Cancelar", "#8a9bb0", 1, 14); zona(px - 40, py + 100, 150, 46, 500);
-            est_pilula(cr, px + 120, py + 100, 120, 46, "Teclado", "#5b7894", 1, 14); zona(px + 120, py + 100, 120, 46, 502);
-            est_pilula(cr, px + pw + 40 - 150, py + 100, 150, 46, "OK", T.ok, 0, 14); zona(px + pw + 40 - 150, py + 100, 150, 46, 501);
+            est_pilula(cr, px - 40, py + 100, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(px - 40, py + 100, 150, 46, 500);
+            est_pilula(cr, px + 120, py + 100, 120, 46, _("Teclado"), "#5b7894", 1, 14); zona(px + 120, py + 100, 120, 46, 502);
+            est_pilula(cr, px + pw + 40 - 150, py + 100, 150, 46, _("OK"), T.ok, 0, 14); zona(px + pw + 40 - 150, py + 100, 150, 46, 501);
         }
     }
     est_mt_desenha(cr, W, H);
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
+    cairo_surface_flush(sup);
 }
+static void desenha(void) { pinta(0); mostra(0, 0, W, H); }
 /* roda um comando e espera; devolve a 1ª linha da saída em msg se falhar */
 static int roda(const char *fmt, const char *a, const char *b) {
     char cmd[3 * PATH_MAX + 64], qa[2 * PATH_MAX], qb[2 * PATH_MAX]; size_t k = 0;
@@ -377,7 +559,7 @@ static int roda(const char *fmt, const char *a, const char *b) {
     char lixo[256]; while (fgets(lixo, sizeof lixo, p)) ;
     int st = pclose(p); l[strcspn(l, "\n")] = 0;
     int rc = WIFEXITED(st) ? WEXITSTATUS(st) : -1;
-    if (rc) snprintf(msg, sizeof msg, "%s", l[0] ? l : "falhou");
+    if (rc) snprintf(msg, sizeof msg, "%s", l[0] ? l : _("falhou"));
     return rc;
 }
 static void entra(const char *p) { snprintf(dir_atual, sizeof dir_atual, "%s", p); msg[0] = 0; le_dir(); limites(); }
@@ -392,7 +574,7 @@ static void abre_item(int i) {
     if (ent[i].pasta) { entra(p); return; }
     msg[0] = 0;
     int rc = roda("abrir %s", p, NULL);
-    if (rc == 0) snprintf(msg, sizeof msg, "Aberto: %s", ent[i].nome);
+    if (rc == 0) snprintf(msg, sizeof msg, _("Aberto: %s"), ent[i].nome);
     else if (rc == 2) {   /* sem app: oferece "Abrir com..." */
         if (!strncmp(msg, "SEM_APP: ", 9)) memmove(msg, msg + 9, strlen(msg + 9) + 1);
         abre_com_menu(i);
@@ -415,27 +597,53 @@ static void abre_com(int k) {
     }
     msg[0] = 0;
     if (roda("abrir --com %s %s", com_cmd[k], p) == 0)
-        snprintf(msg, sizeof msg, com_sempre && *ex ? "Aberto (.%s agora abre sempre com %s)" : "Aberto com %s", com_sempre && *ex ? ex : com_nome[k], com_nome[k]);
+        snprintf(msg, sizeof msg, com_sempre && *ex ? _("Aberto (.%s agora abre sempre com %s)") : _("Aberto com %s"), com_sempre && *ex ? ex : com_nome[k], com_nome[k]);
 }
 static void conclui_texto(void) {
     if (txt_nas >= 0) { snprintf(nas_v[txt_nas], 128, "%s", txt); memset(txt, 0, sizeof txt); txt_nas = -1; modo = NASCONF; return; }
-    if (!txt[0] || strchr(txt, '/')) { snprintf(msg, sizeof msg, "Nome inválido"); return; }
+    if (!txt[0] || strchr(txt, '/')) { snprintf(msg, sizeof msg, "%s", _("Nome inválido")); return; }
     char novo[PATH_MAX]; snprintf(novo, sizeof novo, "%s/%s", strcmp(dir_atual, "/") ? dir_atual : "", txt);
-    if (txt_renomear) { char ant[PATH_MAX]; caminho(sel, ant, sizeof ant); if (rename(ant, novo)) snprintf(msg, sizeof msg, "Erro ao renomear: %s", strerror(errno)); }
-    else if (mkdir(novo, 0755)) snprintf(msg, sizeof msg, "Erro ao criar: %s", strerror(errno));
+    if (txt_renomear) { char ant[PATH_MAX]; caminho(sel, ant, sizeof ant); if (rename(ant, novo)) snprintf(msg, sizeof msg, _("Erro ao renomear: %s"), strerror(errno)); }
+    else if (mkdir(novo, 0755)) snprintf(msg, sizeof msg, _("Erro ao criar: %s"), strerror(errno));
     sync(); le_dir(); limites();
 }
+static int ordem_volta;
+static void exclui(void) {
+    char p[PATH_MAX]; caminho(sel, p, sizeof p); if (roda("rm -rf %s", p, NULL) == 0) snprintf(msg, sizeof msg, "%s", _("Excluído")); sync(); le_dir(); limites();
+}
 static void toque(int z) {
+    if (modo == OPCOES) {
+        switch (z) {
+        case 950: modo = NADA; return;
+        case 960: op.dois_toques = !op.dois_toques; marcado = -1; break;
+        case 961: op.pastas_primeiro = !op.pastas_primeiro; reordena(); break;
+        case 962: ocultos = !ocultos; le_dir(); limites(); break;
+        case 963: op.confirmar = !op.confirmar; break;
+        case 964: op.detalhes = !op.detalhes; break;
+        case 965: case 966: op.inicio_ultima = z == 966; break;
+        case 967: case 968: op.grande = z == 968; limites(); break;
+        case 25: modo = ORDEM; ordem_volta = 1; return;
+        default: return;   /* fora das opções: fica (só "Pronto" fecha) */
+        }
+        geracao++; op_grava(); return;
+    }
+    if (modo == ORDEM) {
+        modo = ordem_volta ? OPCOES : NADA; ordem_volta = 0;   /* aberto pelas Opções: volta para elas */
+        if (z >= 900 && z <= 903) { int c = z - 900; if (c == op.ordem) op.desc = !op.desc; else { op.ordem = c; op.desc = c == 1 || c == 2; } }   /* data e tamanho: maiores/mais novos primeiro */
+        else if (z == 904 || z == 905) op.desc = z == 905;
+        else return;   /* tocou fora: só fecha */
+        reordena(); limites(); op_grava(); return;
+    }
     if (modo == MENU) {
         modo = NADA; if (z < 300 || z > 306) return;
         char p[PATH_MAX]; caminho(sel, p, sizeof p);
         switch (z - 300) {
         case 0: abre_item(sel); break;
         case 1: abre_com_menu(sel); break;
-        case 2: snprintf(area, sizeof area, "%s", p); area_recortar = 0; snprintf(msg, sizeof msg, "Copiado: %s", ent[sel].nome); break;
-        case 3: snprintf(area, sizeof area, "%s", p); area_recortar = 1; snprintf(msg, sizeof msg, "Recortado: %s", ent[sel].nome); break;
+        case 2: snprintf(area, sizeof area, "%s", p); area_recortar = 0; snprintf(msg, sizeof msg, _("Copiado: %s"), ent[sel].nome); break;
+        case 3: snprintf(area, sizeof area, "%s", p); area_recortar = 1; snprintf(msg, sizeof msg, _("Recortado: %s"), ent[sel].nome); break;
         case 4: snprintf(txt, sizeof txt, "%s", ent[sel].nome); txt_renomear = 1; est_mt.tudo = 0; modo = TEXTO; est_foca(d, win), est_executa("teclado mostrar"); break;
-        case 5: modo = CONFIRMA; break;
+        case 5: if (op.confirmar) modo = CONFIRMA; else exclui(); break;
         }
         return;
     }
@@ -457,7 +665,7 @@ static void toque(int z) {
             return; }
         if (z >= 700 && z < 706) { txt_nas = z - 700; snprintf(txt, sizeof txt, "%s", nas_v[txt_nas]); est_mt.tudo = 0; modo = TEXTO; est_foca(d, win), est_executa("teclado mostrar"); }
         else if (z == 710) {
-            snprintf(nas_msg, sizeof nas_msg, "conectando..."); desenha();
+            snprintf(nas_msg, sizeof nas_msg, "%s", _("conectando...")); desenha();
             struct sigaction sn = {0}, sv; sn.sa_handler = SIG_DFL; sigaction(SIGCHLD, &sn, &sv);
             FILE *p = popen("nas salvar > /tmp/nas-saida.txt 2>&1", "w");
             if (p) { fprintf(p, "TIPO=%s\nSERVIDOR=%s\nUSUARIO=%s\nSENHA=%s\nPASTAS=%s\nDOMINIO=%s\nCHAVE=%s\n", nas_sftp ? "sftp" : "smb",
@@ -467,13 +675,13 @@ static void toque(int z) {
             if (f) { char l[200]; while (fgets(l, sizeof l, f)) { l[strcspn(l, "\n")] = 0; if (!strncmp(l, "erro", 4) || !nas_msg[0]) snprintf(nas_msg, sizeof nas_msg, "%s", l); } fclose(f); }
             unlink("/tmp/nas-saida.txt");
             if (nas_montado() && strncmp(nas_msg, "erro", 4)) { modo = NADA; nas_msg[0] = 0; entra("/mnt/nas"); }
-        } else if (z == 711) { est_sistema("nas desconectar >/dev/null 2>&1"); snprintf(nas_msg, sizeof nas_msg, "desconectado"); if (!strncmp(dir_atual, "/mnt/nas", 8)) entra("/root"), modo = NASCONF; }
+        } else if (z == 711) { est_sistema("nas desconectar >/dev/null 2>&1"); snprintf(nas_msg, sizeof nas_msg, "%s", _("desconectado")); if (!strncmp(dir_atual, "/mnt/nas", 8)) entra("/root"), modo = NASCONF; }
         else if (z == 712) { modo = NADA; est_ver_senha = 0; }
         return;
     }
     if (modo == CONFIRMA) {
         modo = NADA;
-        if (z == 401) { char p[PATH_MAX]; caminho(sel, p, sizeof p); if (roda("rm -rf %s", p, NULL) == 0) snprintf(msg, sizeof msg, "Excluído"); sync(); le_dir(); limites(); }
+        if (z == 401) exclui();
         return;
     }
     if (modo == TEXTO) {
@@ -486,7 +694,11 @@ static void toque(int z) {
         return;
     }
     if (z >= 2000) { sel = z - 2000; modo = MENU; return; }
-    if (z >= 1000) { abre_item(z - 1000); return; }
+    if (z >= 1000) {   /* dois toques (2.3): o 1º marca, o 2º no mesmo item abre */
+        int i = z - 1000; if (i >= ne) return;
+        if (op.dois_toques && marcado != i) { marcado = i; return; }
+        abre_item(i); return;
+    }
     switch (z) {
     case 10: sobe(); break;
     case 11: case 12: case 13: case 14: case 15: case 16: case 17:
@@ -496,42 +708,65 @@ static void toque(int z) {
     case 20: txt[0] = 0; txt_renomear = 0; est_mt.tudo = 0; modo = TEXTO; est_foca(d, win); est_executa("teclado mostrar"); break;
     case 21: {
         const char *b = strrchr(area, '/'); char dest[PATH_MAX]; snprintf(dest, sizeof dest, "%s/%s", strcmp(dir_atual, "/") ? dir_atual : "", b ? b + 1 : area);
-        if (!strcmp(dest, area)) { snprintf(msg, sizeof msg, "Já está nesta pasta"); break; }
-        snprintf(msg, sizeof msg, "%s...", area_recortar ? "Movendo" : "Copiando"); desenha();
-        if (roda(area_recortar ? "mv %s %s" : "cp -a %s %s", area, dest) == 0) { snprintf(msg, sizeof msg, "Pronto"); if (area_recortar) area[0] = 0; }
+        if (!strcmp(dest, area)) { snprintf(msg, sizeof msg, "%s", _("Já está nesta pasta")); break; }
+        snprintf(msg, sizeof msg, "%s...", area_recortar ? _("Movendo") : _("Copiando")); desenha();
+        if (roda(area_recortar ? "mv %s %s" : "cp -a %s %s", area, dest) == 0) { snprintf(msg, sizeof msg, "%s", _("Pronto")); if (area_recortar) area[0] = 0; }
         sync(); le_dir(); limites(); break; }
-    case 22: ocultos = !ocultos; le_dir(); limites(); break;
+    case 22: ocultos = !ocultos; le_dir(); limites(); op_grava(); break;
     case 23: modo = LUGCONF; break;
+    case 24: modo = OPCOES; break;
+    case 25: modo = ORDEM; break;
     }
 }
 int main(int argc, char **argv) {
+    op_le();
     if (argc > 1) snprintf(dir_atual, sizeof dir_atual, "%s", argv[1]);
+    else if (op.inicio_ultima && op_ultima[0]) { struct stat st; if (stat(op_ultima, &st) == 0 && S_ISDIR(st.st_mode)) snprintf(dir_atual, sizeof dir_atual, "%s", op_ultima); }
     if (getenv("ARQ_PNG")) {   /* pré-visualização sem X */
         if (getenv("ARQ_DIR")) snprintf(dir_atual, sizeof dir_atual, "%s", getenv("ARQ_DIR"));
-        H = 414; tema_carrega(); le_dir(); limites(); if (getenv("ARQ_MSG")) snprintf(msg, sizeof msg, "%s", getenv("ARQ_MSG"));
+        H = 414; tema_carrega(); idioma_inicia("arquivos"); le_dir(); limites(); if (getenv("ARQ_MSG")) snprintf(msg, sizeof msg, "%s", getenv("ARQ_MSG"));
         if (getenv("ARQ_AREA")) snprintf(area, sizeof area, "/root/x");
         if (getenv("ARQ_MENU")) { sel = 0; modo = MENU; }
         if (getenv("ARQ_NAS")) { nas_v[0][0] = 0; nas_v[3][0] = 0; nas_sftp = atoi(getenv("ARQ_NAS")) == 2; modo = NASCONF; }
+        if (getenv("ARQ_OPCOES")) modo = OPCOES;
+        if (getenv("ARQ_ORDEM")) modo = ORDEM;
+        if (getenv("ARQ_MARCA")) marcado = atoi(getenv("ARQ_MARCA"));
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();
+        if (getenv("ARQ_BENCH")) {   /* ms por quadro: inteiro e só a lista (arrasto) */
+            int n = atoi(getenv("ARQ_BENCH")); if (n < 1) n = 1; struct timespec a, b;
+            clock_gettime(CLOCK_MONOTONIC, &a); for (int k = 0; k < n; k++) { geracao++; pinta(0); } clock_gettime(CLOCK_MONOTONIC, &b);
+            double t0 = ((b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6) / n;
+            clock_gettime(CLOCK_MONOTONIC, &a); for (int k = 0; k < n; k++) pinta(0); clock_gettime(CLOCK_MONOTONIC, &b);
+            double t1 = ((b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6) / n;
+            arrastando = 1; clock_gettime(CLOCK_MONOTONIC, &a);
+            for (int k = 0; k < n; k++) { rolagem = rol_max ? (k * 7) % (rol_max + 1) : 0; pinta(1); }
+            clock_gettime(CLOCK_MONOTONIC, &b); arrastando = 0;
+            double t2 = ((b.tv_sec - a.tv_sec) * 1e3 + (b.tv_nsec - a.tv_nsec) / 1e6) / n;
+            printf("quadro inteiro (linhas redesenhadas) %.2f ms; inteiro (linhas guardadas) %.2f ms; arrasto %.2f ms (%d itens, rol_max %d)\n", t0, t1, t2, ne, rol_max);
+        }
         cairo_surface_write_to_png(sup, getenv("ARQ_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_unico(d, "arquivos", argc > 1)) return 0;   /* instância única (28/11): com arquivo, troca pelo novo */
+    tema_carrega(); idioma_inicia("arquivos");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Arquivos", "arquivos");   /* maximizada abaixo da barra de status */
+    est_janela_app(d, win, _("Arquivos"), "arquivos");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
-    sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
+    jan = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); crj = cairo_create(jan);
+    sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
     signal(SIGCHLD, SIG_DFL);
     le_dir(); limites();
-    int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0, alvo = -1; XEvent e;
+    int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0, alvo = -1; Time fim_arrasto = 0; XEvent e;
     for (;;) {
         XNextEvent(d, &e);
         if (est_pediu_fechar(&e)) break;
         if (e.type == Expose && e.xexpose.count == 0) desenha();
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
-            W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); limites(); desenha();
+            W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(jan, W, H);
+            cairo_destroy(cr); cairo_surface_destroy(sup); if (fundo_img) { cairo_surface_destroy(fundo_img); fundo_img = NULL; }
+            sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); limites(); desenha();
         } else if (e.type == KeyPress) {
             char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
             if (modo == TEXTO) {
@@ -553,22 +788,31 @@ int main(int argc, char **argv) {
             rolagem += e.xbutton.button == 4 ? -LINHA : LINHA; limites(); desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
             px = e.xbutton.x; py = e.xbutton.y; rol0 = rolagem; arrastou = 0; apertado = 1; alvo = zona_em(px, py);
-            est_realca(cr, sup, px, py); XFlush(d);
+            /* 16/12: o touch às vezes "solta" e "aperta" de novo no meio do arrasto: aperto até 300 ms depois de um
+               arrasto, na lista, é o mesmo arrasto (como no celular: tocar durante a rolagem não abre nada) */
+            if (fim_arrasto && modo == NADA && px > ESQ && py > CAB && e.xbutton.time - fim_arrasto < 300) { arrastou = 1; arrastando = 1; }
+            else { arrastando = 0; est_realca(cr, sup, px, py); mostra(0, 0, W, H); }
         } else if (e.type == MotionNotify && apertado && modo == NADA) {
             while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
             int dy = e.xmotion.y - py;
-            if (abs(dy) > 12 && px > ESQ && py > CAB) arrastou = 1;
-            if (arrastou) { rolagem = rol0 - dy; limites(); desenha(); }
+            if (!arrastou && abs(dy) > 12 && px > ESQ && py > CAB) { arrastou = 1; arrastando = 1; msg[0] = 0; pinta(0); mostra(0, 0, W, H); }   /* tira o realce e o aviso */
+            if (arrastou) { int r = rolagem; rolagem = rol0 - dy; limites();
+                if (rolagem != r) { pinta(1); mostra(ESQ, CAB, W - ESQ, H - CAB); } }   /* só a lista muda */
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && apertado) {
             apertado = 0;
-            if (arrastou) continue;
+            /* soltou longe de onde apertou (o movimento pode não ter chegado como MotionNotify): é arrasto, não toque */
+            if (!arrastou && modo == NADA && px > ESQ && py > CAB && abs(e.xbutton.y - py) > 12) arrastou = 1;
+            if (arrastou) { arrastando = 0; desenha(); fim_arrasto = e.xbutton.time ? e.xbutton.time : 1; continue; }   /* refaz as zonas */
+            fim_arrasto = 0;
             int z = zona_em(e.xbutton.x, e.xbutton.y);
             if (z == 1 && modo == NADA) break;
             if (est_mt.aberto && z != alvo) { est_mt.aberto = 0; }
             else if (z == alvo) toque(z);
             else if (modo == MENU || modo == CONFIRMA) modo = NADA;   /* tocou fora: cancela */
+            else if (modo == ORDEM) { modo = ordem_volta ? OPCOES : NADA; ordem_volta = 0; }
             desenha();   /* tira o realce do toque */
         }
     }
+    if (op.inicio_ultima) { snprintf(op_ultima, sizeof op_ultima, "%s", dir_atual); op_grava(); }   /* "última pasta": grava só ao fechar */
     return 0;
 }

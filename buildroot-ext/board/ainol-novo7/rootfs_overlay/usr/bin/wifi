@@ -1,19 +1,26 @@
 #!/bin/sh
-# wifi (Brisa Wi-Fi, 08/12): liga/desliga o Wi-Fi e aplica as preferências do rádio. Um lugar só para o painel
-# rápido, as Configurações, o wifi-sobe e o vigia-wifi. Os apps chamam este comando e nunca o iw direto (com o
-# módulo travado o iw fica preso no kernel): o iw roda aqui em segundo plano.
+# wifi (Brisa Wi-Fi, 08/12): liga/desliga o Wi-Fi e cuida da economia de energia do rádio. Um lugar só para o
+# painel rápido, as Configurações, o energia, o wifi-sobe e o vigia-wifi. Os apps chamam este comando e nunca o
+# iw/ip direto (com o módulo travado eles ficam presos no kernel): o ip roda aqui em segundo plano.
 #
 #   wifi liga | desliga | alterna       liga/desliga (fica gravado: vale depois de reiniciar)
-#   wifi potencia 0|5..20               potência de transmissão em dBm; 0 = automática (o máximo do módulo/país)
-#   wifi economia 0|1                   economia de energia do rádio (power save)
+#   wifi economia 0|1                   economia: desliga o rádio com a tela apagada e a rede parada
+#   wifi tela apagada|acesa             avisado pelo "energia" (standby-tela) ao apagar/acender a tela
 #   wifi aplica                         reaplica tudo (sem mudar nada)
-#   wifi radio                          só potência e economia (uso interno: wifi-sobe e vigia-wifi)
 #
-# Preferências em /mnt/sd/estacao.conf (wifi_ligado, wifi_potencia, wifi_economia); cópia de leitura rápida em
-# /tmp/wifi-pref (o vigia lê com "read", sem processos).
-# Histórico: com o MT7601 a potência ficava fixa em 10 dBm (travava em potência alta, 24–27/11). Com o RTL8188EUS
-# (08/12) o padrão passou a ser automático.
+# Preferências em /mnt/sd/estacao.conf (wifi_ligado, wifi_economia); cópia de leitura rápida em /tmp/wifi-pref
+# (o vigia lê com "read", sem processos).
+# Economia (15/12): os drivers dos dois módulos (rtl8xxxu do RTL8188EUS e mt7601u) NÃO implementam o power save do
+# mac80211 ("iw set power_save on" volta "Operation not supported") nem a potência de transmissão (o "iw set
+# txpower" só muda o número que o iw mostra; o driver grava sempre a potência da eFuse). Por isso a antiga
+# "Potência do sinal" saiu e a economia virou: tela apagada há 2 min e rede parada (< 30 KB em 2 min: rádio online,
+# downloads e atualizações seguem) → wpa_supplicant/udhcpc param e o wlan0 desce (o driver desliga o RF); ao
+# acender a tela, o wifi-sobe reconecta (alguns segundos). Marca: /tmp/wifi-cochilo (o vigia não mexe nesse tempo).
 C=${WIFI_CONF:-/mnt/sd/estacao.conf}; P=${WIFI_PREF:-/tmp/wifi-pref}   # WIFI_*: teste isolado
+COCHILO=${WIFI_COCHILO:-/tmp/wifi-cochilo}; VEZ=${WIFI_VEZ:-/tmp/.wifi-tela-apagada}
+ESPERA=${WIFI_ESPERA:-120}; PARADA=${WIFI_PARADA:-30000}   # s de tela apagada; bytes no período = rede parada
+NET=${WIFI_NET:-/sys/class/net/wlan0}
+LOG=/mnt/sd/logs/wifi.log; [ -d /mnt/sd/logs ] || LOG=/tmp/wifi.log
 
 le() {   # $1 chave, $2 padrão (builtins: este comando é chamado pelo vigia)
   _v=""; [ -f $C ] && while IFS='=' read -r _k _x; do [ "$_k" = "$1" ] && _v=$_x; done < $C
@@ -24,32 +31,68 @@ grava() {
   if grep -q "^$1=" $C; then sed -i "s/^$1=.*/$1=$2/" $C; else echo "$1=$2" >> $C; fi
 }
 pref() {
-  L=$(le wifi_ligado 1); T=$(le wifi_potencia 0); E=$(le wifi_economia 0)
-  printf 'ligado=%s\ntx=%s\neco=%s\n' "$L" "$T" "$E" > $P.n && mv $P.n $P
+  L=$(le wifi_ligado 1); E=$(le wifi_economia 0)
+  printf 'ligado=%s\neco=%s\n' "$L" "$E" > $P.n && mv $P.n $P
 }
-radio() {   # em segundo plano: se o módulo travar, quem fica preso é o subshell
-  [ -d /sys/class/net/wlan0 ] || return 0
-  ( if [ "$T" = 0 ]; then iw dev wlan0 set txpower auto; else iw dev wlan0 set txpower fixed "${T}00"; fi
-    if [ "$E" = 1 ]; then iw dev wlan0 set power_save on; else iw dev wlan0 set power_save off; fi ) >/dev/null 2>&1 &
+le_pref() {   # da cópia rápida, sem processos (o energia chama a cada apagar/acender da tela)
+  L=1; E=0; [ -f $P ] || pref
+  while IFS='=' read -r _k _x; do case $_k in ligado) L=$_x ;; eco) E=$_x ;; esac; done < $P
+}
+trafego() {   # bytes recebidos + enviados (sysfs, builtins)
+  _r=0; _t=0
+  { read -r _r < $NET/statistics/rx_bytes; read -r _t < $NET/statistics/tx_bytes; } 2>/dev/null
+  B=$((_r + _t))
+}
+acorda() {   # quem conseguir apagar a marca reconecta (o rm sem -f falha se o outro já apagou)
+  rm $COCHILO 2>/dev/null || return 0
+  echo "$(date '+%F %T') economia: tela acesa, religando o rádio" >> $LOG
+  [ -n "$WIFI_TESTE" ] && { echo "(teste) wifi-sobe"; return 0; }
+  ( wifi-sobe ) >/dev/null 2>&1 &
+}
+cochila() {   # $1 = senha desta tela apagada; sai se a tela acender (o arquivo $VEZ some ou muda)
+  trafego; _ant=$B
+  while :; do
+    sleep $ESPERA                                    # sem filhos aqui: o sleep do BusyBox espera o prazo todo
+    { read -r _v < $VEZ; } 2>/dev/null || return 0; [ "$_v" = "$1" ] || return 0
+    [ -d $NET ] || return 0
+    trafego; [ $((B - _ant)) -lt $PARADA ] && break; _ant=$B   # rede em uso: tenta de novo no próximo período
+  done
+  : > $COCHILO
+  { read -r _v < $VEZ; } 2>/dev/null; [ "$_v" = "$1" ] || { rm -f $COCHILO; return 0; }
+  echo "$(date '+%F %T') economia: tela apagada e rede parada, desligando o rádio" >> $LOG
+  if [ -n "$WIFI_TESTE" ]; then echo "(teste) rádio desligado"
+  else killall wpa_supplicant udhcpc hora-internet 2>/dev/null; ip link set wlan0 down 2>/dev/null; fi
+  # a tela pode ter acendido enquanto o rádio descia: então religa aqui
+  { read -r _v < $VEZ; } 2>/dev/null && [ "$_v" = "$1" ] || acorda
 }
 
 case "$1" in
   liga) grava wifi_ligado 1 ;;
   desliga) grava wifi_ligado 0 ;;
   alterna) if [ "$(le wifi_ligado 1)" = 1 ]; then grava wifi_ligado 0; else grava wifi_ligado 1; fi ;;
-  potencia) case "$2" in 0|5|6|7|8|9|1[0-9]|20) grava wifi_potencia "$2" ;; *) echo "potência: 0 (automática) ou 5..20 dBm"; exit 1 ;; esac ;;
-  economia) case "$2" in 0|1) grava wifi_economia "$2" ;; *) echo "economia: 0 ou 1"; exit 1 ;; esac ;;
-  radio) pref; radio; exit 0 ;;
+  economia) case "$2" in 0|1) grava wifi_economia "$2"; pref; exit 0 ;; *) echo "economia: 0 ou 1"; exit 1 ;; esac ;;
+  potencia) echo "o driver do módulo Wi-Fi não permite ajustar a potência (rtl8xxxu e mt7601u usam a da eFuse)"; exit 1 ;;
+  radio) exit 0 ;;   # compatibilidade (wifi-sobe antigo): não há mais nada a ajustar no rádio
+  tela)
+    case "$2" in
+      apagada) le_pref; [ "$L" = 1 ] && [ "$E" = 1 ] || exit 0
+               echo $$ > $VEZ
+               if [ -n "$WIFI_TESTE" ]; then cochila $$; else ( cochila $$ ) >/dev/null 2>&1 </dev/null & fi ;;
+      acesa) rm -f $VEZ; [ -e $COCHILO ] && acorda ;;
+      *) echo "tela: apagada ou acesa"; exit 1 ;;
+    esac
+    exit 0 ;;
   pref) pref; exit 0 ;;
   aplica|"") ;;
-  *) sed -n '2,12s/^# \{0,1\}//p' "$0"; exit 1 ;;
+  *) sed -n '2,11s/^# \{0,1\}//p' "$0"; exit 1 ;;
 esac
 pref
 if [ "$L" = 0 ]; then
+  rm -f $COCHILO $VEZ
   killall wpa_supplicant udhcpc hora-internet 2>/dev/null
   ( ip link set wlan0 down ) >/dev/null 2>&1 &
   exit 0
 fi
-# ligado: se a conexão não está de pé (acabou de ligar), sobe tudo; senão só ajusta o rádio
-if pidof wpa_supplicant >/dev/null; then radio; else ( wifi-sobe ) >/dev/null 2>&1 & fi
+# ligado: se a conexão não está de pé (acabou de ligar), sobe tudo
+pidof wpa_supplicant >/dev/null || ( wifi-sobe ) >/dev/null 2>&1 &
 exit 0

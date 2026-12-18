@@ -45,6 +45,20 @@ O que a sessão Matchbox (BETA 0.2) tinha e ainda falta na sessão Weston. Cada 
 marcado como **CORRIGIR** (já tem caminho), **DECISÃO** (o Alan escolhe) ou **VERIFICAR** (pode
 já funcionar; confirmar no teste).
 
+## Projetos grandes (Alan, 16/12)
+
+Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (segurar 1,5 s → Desligar/Reiniciar/Cancelar): ✅ aprovado 16/12.
+
+
+| Projeto | Situação | Próximo passo | Documento |
+|---|---|---|---|
+| **Brisa Tela Remota** (navegação pesada cliente-servidor) | 0.5 (18/12): VPU, extensão, campo local, ⚙ (teclado só no ⌨), uBlock 32 listas. **Pausada** (Alan, 17/12: digitar pela rede é ruim; repensar o app) | repensar; serve de navegador do login do Brisa YT | `projetos/brisa-tela/docs/roteiro.md`, `docs/24` |
+| **Brisa YT** (YouTube pelo servidor) | 0.3 (18/12): busca, canais, favoritos, histórico, Configurações, Novidades/Meus canais da conta; YT1–YT5 ✅ | Alan: login pelo VNC do notebook (`scripts/vnc-servidor.sh`) e testes YT6–YT10; depois SponsorBlock (pular patrocínios) | `projetos/brisa-yt`, `docs/27` |
+| **Brisa VNC** (cliente de toque + servidor x11vnc) | 0.1 (18/12) na loja | teste do Alan (VN1–VN2) | `projetos/brisa-vnc` |
+| **Rotação da tela** (botão para mudar a orientação retrato/paisagem) | pedido do Alan (16/12), futuro | levantar: `xrandr -o` no X (fbdev/modesetting do sun4i), rotação do toque (matriz do libinput/evdev + calibração), lançador/menu/teclado em 480x800; botão na cortina ou em Configurações | — |
+| Economia: cortar o **painel LCD** no standby (hoje só o backlight) | ideia (16/12): um GPIO livre apaga/pisca o painel na varredura da câmera | medir a corrente da bateria (AXP) por pino, sem carregador; declarar o pino como alimentação do painel no DTS | `docs/03` 16/12 |
+| **Brisa Monitor** (recursos + alertas de inatividade + Wake-on-LAN do homelab) | **planejado** (arquitetura, métodos nativos por SO, WOL, alertas, portas, fases) | Alan: decisões do §9 e inventário das máquinas (fase 0) | `docs/26-monitor-de-recursos.md` |
+
 ## A. Funções que eram do `lancador` (no Weston ele não roda)
 
 | # | Item | Situação | Plano |
@@ -416,7 +430,7 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
 - [x] **Trocar o Wi-Fi por RTL8188EUS** (feito 08/12, build 2114, sinal −63 dBm) (Alan, 08/12): sistema preparado com os dois drivers (ver `docs/03`), **pela rede, sem
   cabo** (kernel igual); depois, a solda. Para Bluetooth no futuro: RTL8723BU.
 
-- [ ] **Brisa Wi-Fi (08/12, pedido do Alan):** comando `wifi` + painel rápido (toque liga/desliga, segurar abre ajustes)
+- [x] **Brisa Wi-Fi (08/12, pedido do Alan; concluído 15/12):** comando `wifi` + painel rápido (toque liga/desliga, segurar abre ajustes)
   + Configurações → Wi-Fi (potência, economia, detalhes, reiniciar). Potência agora automática (era 10 dBm fixos).
   Falta: teste do Alan no tablet (ver caderno W1–W5).
 
@@ -432,4 +446,40 @@ bateria zerada não há nenhum sinal de vida, ao contrário dos tablets originai
 - **(14/12) Controle virtual por uinput:** ligar `CONFIG_INPUT_UINPUT` no kernel (atualização pelo cabo) e oferecer saída como gamepad virtual. Depois de aprovar o Atari com overlay, migrar os outros emuladores (NES, GB, SNES, GBA, Mega Drive, PC Engine) para os overlays `dois`/`quatro`.
 - **(14/12, pedido do Alan) Repaginar o app de Backup no NAS:** ficou para trás. Escolher **o que** entra no backup (pastas/itens), **em qual NAS** conectar (servidor, protocolo como no Arquivos: SMB/SFTP/WebDAV), **usuário e senha** (sem gravar a senha no projeto; olho na senha), testar conexão, e visual no padrão atual (Loja 3.0/Configurações 2.0). Fazer depois dos testes dos jogos.
 - **(14/12, Alan) Extreme Tux Racer:** funciona, mas (1) desempenho baixo; (2) difícil acessar as configurações: fazer o toque funcionar dentro do jogo junto com o controle virtual (menus por toque).
-- **(14/12, Alan) Flare:** o controle virtual não abre (só toque) e os botões dos menus são pequenos demais para o touch impreciso; melhorar a navegação (escala da interface, controle virtual, ou toque com zonas maiores).
+- ✅ **(14/12, Alan; concluído 15/12) Flare:** o controle virtual não abre (só toque) e os botões dos menus são pequenos demais para o touch impreciso; melhorar a navegação (escala da interface, controle virtual, ou toque com zonas maiores).
+
+## RPG para toque (pesquisa de 15/12; decisão do Alan pendente)
+GBHack fica na loja (funciona, mas o Alan não soube jogar). Nenhum RPG livre pronto é ao mesmo tempo leve, feito para
+toque e com arte livre. Opções:
+1. **EasyRPG** (núcleo libretro, GPLv3, leve): controle direcional + OK; gargalo = jogos com licença clara (RTP livre CC-BY).
+2. **Shattered Pixel Dungeon** (GPLv3, feito para celular, toque direto): Java + libGDX + LWJGL3; sem JVM/LWJGL arm32
+   no Buildroot; 150–250 MB de RAM. Só com prova de conceito.
+3. **FreeDink** (GPLv3 + dados zlib, SDL2, leve): RPG de ação; teclado → controle virtual.
+4. **RPG nosso, "Brisa Masmorra"**: masmorra por turnos tipo Pixel Dungeon, toque na casa = anda (A*), toque no inimigo =
+   ataca; células de 48 px; barra lateral com Mochila/Esperar/Usar/Menu; C + cairo (`estacao.h`) ou SDL2; arte Kenney
+   "Tiny Dungeon" (CC0); mapas procedurais. < 20 MB de RAM.
+Descartados: POWDER (licença não livre), DCSS/Angband (texto miúdo), Valyria Tear (GL de PC), DevilutionX (dados não livres),
+Andor's Trail (Java/conteúdo não livre). FreedroidRPG: vale teste rápido (clique para andar, menus pequenos).
+
+## Bluetooth — cancelado por enquanto (Alan, 15/12)
+Estudo em `docs/18-estudo-bluetooth.md` (tablet sem chip BT; adaptador USB RTL8761B no OTG; módulos sem trocar o kernel;
+BlueZ + bluez-alsa). Nada implementado; retomar só se o Alan pedir.
+
+## Idiomas — inglês como 2º idioma (pedido do Alan, 15/12)
+- Plano e prova de conceito em `docs/19-idiomas.md`: catálogo próprio em texto (português como chave), `idioma.h` (C),
+  `idioma.sh` (shell, só builtins), chave `idioma=pt|en` no `estacao.conf`, troca ao vivo como o tema. **Sobre** convertido.
+- **Aguardando o Alan:** decisões D1–D6 (§12 do docs/19). Depois: fase 1 (Configurações + `aplicar-idioma`).
+
+## Fila de melhorias (15/12, noite — Alan: "enfileirar as melhorias mapeadas e trabalhar em paralelo")
+Cada frente com um ajudante, em arquivos separados; build, publicação e atualização do tablet só pela sessão principal.
+| # | Frente | Tipo | Situação |
+|---|---|---|---|
+| 1 | Idiomas fase 2 (demais apps, `.desktop` Name[en], receitas NOME_en, mensagens de scripts, Weston) + trocar "Estação" por "Brisa" nos textos | código | em andamento |
+| 2 | Brisa Masmorra v2 (evolução, mercador, baús…) + README bilíngue e repositório público | código | em andamento |
+| 3 | Extreme Tux Racer: desempenho + menus por toque | código | em andamento |
+| 4 | Controle virtual como gamepad pelo uinput (módulo já no tablet) | código | em andamento |
+| 5 | Kernel/DTB pela rede (sem cabo), com volta segura | estudo + plano (gravar NAND só com o Alan) | em andamento |
+| 6 | Tela de login (escolher leve/mobile e idioma) + vertente mobile (Weston) | estudo + protótipo | protótipo pronto (15/12): `docs/21-login-e-vertentes.md`, `package/login/` (fora do build); **decidido (15/12):** unificar já, Brisa Entrada escondida (0 s), Mobile depois; execução após o build dos idiomas f2 |
+| 7 | Navegação pesada/YouTube pelo homelab | estudo pronto (docs/22) + **Brisa Tela Remota** (docs/24) | **decidido (15/12):** servidor no homelab grava a tela do navegador e o app `tela` mostra ao vivo com som. Protótipo pronto (servidor em modo teste medido em loopback: 54 ms do comando à imagem; app compila, não testado no tablet); aguarda o Alan: onde instalar, `location /tela/` na 8088, token (docs/24 §10) |
+| 8 | Página do projeto: capturas reais e lista de SoCs | depois do 1 | na fila |
+| 9 | Despriorizados: VPU, Galeria pela GPU, bordas do touch, travamento ao soltar o cabo USB, velocidade da NAND, unificar vertentes | — | na fila |

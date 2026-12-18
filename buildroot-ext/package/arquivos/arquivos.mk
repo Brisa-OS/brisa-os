@@ -1,4 +1,4 @@
-ARQUIVOS_VERSION = 1.0
+ARQUIVOS_VERSION = 2.3
 ARQUIVOS_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/arquivos/src
 ARQUIVOS_SITE_METHOD = local
 ARQUIVOS_LICENSE = GPL-3.0+
@@ -9,5 +9,9 @@ define ARQUIVOS_BUILD_CMDS
 endef
 define ARQUIVOS_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/arquivos $(TARGET_DIR)/usr/bin/arquivos
+	# catálogos de tradução (15/12, docs/19-idiomas.md) → /usr/share/estacao/idiomas/<código>/arquivos.txt
+	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/arquivos/idiomas/*.txt; do \
+		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/arquivos.txt || exit 1; \
+	done
 endef
 $(eval $(generic-package))

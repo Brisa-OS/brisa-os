@@ -1,0 +1,6 @@
+# alternador — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+1 app aberto	1 open app
+%d apps abertos	%d open apps
+Tela inicial	Home screen
+Fechar todos	Close all
+Apps abertos	Open apps

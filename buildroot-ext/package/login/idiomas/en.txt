@@ -1,0 +1,15 @@
+# Brisa Entrada (login) — catálogo inglês. Os nomes dos idiomas e o rótulo IDIOMA · LANGUAGE não se traduzem.
+Leve	Light
+Mobile	Mobile
+A mais rápida e econômica	Fastest, uses the least power
+Xorg + Matchbox · recomendada	Xorg + Matchbox · recommended
+Gestos e animações (experimental)	Gestures and animations (experimental)
+Weston · usa mais memória	Weston · uses more memory
+Não instalada nesta imagem	Not installed in this image
+Weston · chega numa versão futura	Weston · coming in a future version
+indisponível	unavailable
+Como você quer usar o tablet?	How do you want to use the tablet?
+INTERFACE	INTERFACE
+Entrar	Start
+Escolha e toque em Entrar · a escolha fica guardada	Choose and tap Start · your choice is remembered
+Entra sozinho com a última escolha · toque para mudar	Starts with your last choice · tap to change

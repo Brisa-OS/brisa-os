@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+# RASCUNHO (15/12) — NÃO EXECUTAR SEM O ALAN. Roteiro dos testes T1–T3 de docs/20-kernel-pela-rede.md.
+# NADA aqui grava a área de boot da NAND (0–32 MiB). T1 não grava nada na NAND. T2/T3 regravam SÓ o volume UBI
+# "sistema" (seletor) e sistema-b — reversível com SO_SELETOR=1 scripts/13 — e só com a confirmação do Alan.
+# Pré-requisitos: build com linux-kexec.fragment + BR2_PACKAGE_KEXEC (kernel "#4"); chave de FEL no SD (o reset
+# do watchdog cai no FEL, não na NAND); cabo USB; tablet na rede.
+set -euo pipefail
+PROJ="$(cd "$(dirname "$0")/.." && pwd)"; cd "$PROJ"
+L="${L:-build/linux-leve}"
+LOG="logs/21-teste-kexec-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee "$LOG") 2>&1
+s() { scripts/ssh-tablet.sh "$@"; }
+
+case "${1:-}" in
+T1)  # kexec com o tablet na RAM (initramfs pelo FEL): kernel #4 → kernel #4. Zero escrita na NAND.
+     # Alan: entra em FEL (entra-fel.sh/chave no SD) e confirma o reboot.
+     timeout 500 env SEM_DIAG=1 scripts/04-fel-boot-linux.sh 5 || true
+     s 'zcat /proc/config.gz 2>/dev/null | grep -E "KEXEC=|CMDLINE" ; cat /proc/cmdline; which kexec'
+     # o initramfs do FEL tem que ir junto (--initrd); o cpio.uboot tem 64 bytes de cabeçalho
+     tail -c +65 "$L/rootfs.cpio.uboot" | s 'cat > /tmp/rootfs.cpio.gz'
+     scp -q "$L/zImage" "$L/sun5i-a13-ainol-novo7.dtb" root@"$(cat logs/ip-tablet.txt)":/tmp/
+     s 'kexec -l /tmp/zImage --dtb=/tmp/sun5i-a13-ainol-novo7.dtb --initrd=/tmp/rootfs.cpio.gz \
+          --command-line="$(cat /proc/cmdline) brisa.kx=teste" && echo carregado'
+     # medir: tempo até o SSH voltar; dmesg do kernel novo (memória 480 MiB? DRM? NAND/UBI? wdt?)
+     s 'sync; (sleep 1; exec 3>/dev/watchdog; kexec -e) >/dev/null 2>&1 &' || true
+     sleep 40
+     s 'cat /proc/cmdline; uptime; dmesg | grep -iE "Memory:|wdt|watchdog|sun4i-drm|ubi0|kexec" | head -20; free -m'
+     ;;
+T1b) # igual ao T1, mas o kernel novo trava de propósito ANTES do driver do watchdog (DTB sem /memory, ex.: o DTB
+     # atual sem o nó novo) → esperado: reset em ≤16 s → ROM → FEL (chave no SD). Prova que o watchdog atravessa o kexec.
+     echo "manual: kexec -l com o DTB antigo (sem /memory) + exec 3>/dev/watchdog + kexec -e; cronometrar o reset"
+     ;;
+T2)  # seletor novo com kexec, raiz na NAND pelo FEL (RAIZ=nand: kernel #4 + DTB pelo cabo; U-Boot da NAND não roda).
+     # CONFIRMAÇÃO DO ALAN: regrava o volume UBI "sistema" (seletor) e sistema-b.
+     echo "1) boot pela RAM (04); 2) SO_SELETOR=1 scripts/13 com o init novo + kexec + kexec-ok;"
+     echo "3) sistema-b = imagem com kernel #3 em /boot (o NAND-kernel antigo) e etc/estacao-kernel '#3 ...';"
+     echo "4) ativo=b, pendente=0; 5) RAIZ=nand scripts/04 → o seletor (no #4) faz kexec para o #3 → sistema-b."
+     echo "Conferir: /proc/cmdline com brisa.kx=b; pendente apagado pelo S99zconfirma; kexec.log; voltar para a."
+     ;;
+T3)  # volta automática: sistema-b com zImage QUEBRADO (ex.: truncado → kexec -l recusa; ou DTB sem /memory → trava
+     # depois do kexec). Esperado: 4 boots (cada um RAIZ=nand pelo FEL, porque a chave do SD manda o reset ao FEL),
+     # o 4º volta para sistema-a sozinho. Automatizável: laço de 4x "RAIZ=nand scripts/04 ... 5".
+     echo "manual: ver docs/20, seção Testes"
+     ;;
+*) sed -n '2,6p' "$0"; exit 1 ;;
+esac

@@ -377,6 +377,7 @@ static __attribute__((unused)) void est_desenha_icone(cairo_t *c, cairo_surface_
     cairo_save(c); cairo_translate(c, x, y); cairo_scale(c, esc, esc);
     cairo_set_source_surface(c, ico, 0, 0); cairo_paint(c); cairo_restore(c);
 }
+#ifdef _X11_XLIB_H_   /* 15/12: só para apps X (o login desenha no fb, sem Xlib) */
 /* colar: busca o texto da área de transferência (CLIPBOARD; o area-transf mantém igual à seleção) e
    acrescenta em dest (sem quebras de linha). Para campos de texto dos nossos apps: chamar quando
    chegar Shift+Insert (tecla "Colar" do teclado virtual) ou Ctrl+V. Devolve quantos bytes colou. */
@@ -402,6 +403,7 @@ static __attribute__((unused)) int est_cola(Display *dp, Window w, char *dest, s
     }
     return 0;
 }
+#endif
 /* roda um comando e devolve o código de saída. Funciona mesmo com SIGCHLD ignorado (com SIG_IGN o
    system() devolve -1 sempre: era o "não consegui copiar a imagem" das Configurações, 27/11) */
 #include <signal.h>
@@ -437,6 +439,17 @@ static __attribute__((unused)) int est_wifi(const char *chave, char *out, size_t
     fclose(f); return out[0] != 0;
 }
 /* 0 enquanto o vigia reinicia o módulo (não mandar varredura/comando para o Wi-Fi) */
+/* Bateria: % real a partir do % do AXP209 (15/12, calibração pela descarga completa de 12/12 em bateria.csv:
+ * ~1.600 mAh úteis a ~360 mA). O AXP cai devagar no começo e despenca no fim (36% → 4% em 45 min); a tabela
+ * converte para a carga que realmente sobra. Entre os pontos, interpolação linear. */
+static __attribute__((unused)) int est_bateria_real(int axp) {
+    static const int A[] = {0, 3, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 97, 100};
+    static const int R[] = {0, 0, 2,  5,  7, 10, 12, 14, 17, 22, 26, 31, 39, 45, 51, 60, 68, 82, 91, 96, 100, 100};
+    if (axp <= 0) return 0;
+    for (int i = 1; i < (int)(sizeof A / sizeof A[0]); i++)
+        if (axp <= A[i]) return R[i - 1] + (R[i] - R[i - 1]) * (axp - A[i - 1]) / (A[i] - A[i - 1]);
+    return 100;
+}
 static __attribute__((unused)) int est_wifi_livre(void) {
     char e[24]; est_wifi("estado", e, sizeof e); return strcmp(e, "reiniciando") && strcmp(e, "travado");
 }

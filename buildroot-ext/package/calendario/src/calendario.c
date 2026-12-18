@@ -1,5 +1,5 @@
 /*
- * calendario 1.0 (08/12): Calendário da Estação A13 (Xlib + cairo, toque, visual da Loja 3.0). App da loja.
+ * calendario 1.0 (08/12): Calendário da Brisa (Xlib + cairo, toque, visual da Loja 3.0). App da loja.
  * - Mês em grade (domingo a sábado), hoje em destaque, feriados nacionais (fixos e móveis, calculados offline).
  * - Trocar de mês: ‹ ›, arrastar o dedo para os lados ou "Hoje".
  * - Tocar num dia: painel à direita com o feriado e os compromissos; "+ Novo" abre o formulário (hora e texto,
@@ -8,6 +8,8 @@
  *   compromisso: AAAA-MM-DD<TAB>HH:MM (ou "--:--" = dia todo)<TAB>texto.
  * - "calendario" abre no dia de hoje; o lançador abre ao tocar no relógio (tela inicial e barra).
  * Pré-visualização sem X: CAL_PNG=saida.png [CAL_DATA=AAAA-MM-DD] [CAL_FORM=1].
+ * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md): meses e dias pelo catálogo comum, datas com
+ * posicionais; os feriados ficam com o nome brasileiro (decisão D5 do Alan).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -24,6 +26,7 @@
 #include <time.h>
 #include <unistd.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define TOPO 58
 #define PAINEL_W 262   /* painel do dia, à direita */
@@ -31,10 +34,11 @@
 static Display *d; static Window win; static int W = 800, H = 414, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
 
-static const char *MES[] = {"janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"};
-static const char *MES_C[] = {"Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"};
-static const char *DIA[] = {"domingo", "segunda-feira", "terça-feira", "quarta-feira", "quinta-feira", "sexta-feira", "sábado"};
+static const char *MES[] = {N_("janeiro"), N_("fevereiro"), N_("março"), N_("abril"), N_("maio"), N_("junho"), N_("julho"), N_("agosto"), N_("setembro"), N_("outubro"), N_("novembro"), N_("dezembro")};
+static const char *MES_C[] = {N_("Janeiro"), N_("Fevereiro"), N_("Março"), N_("Abril"), N_("Maio"), N_("Junho"), N_("Julho"), N_("Agosto"), N_("Setembro"), N_("Outubro"), N_("Novembro"), N_("Dezembro")};
+static const char *DIA[] = {N_("domingo"), N_("segunda-feira"), N_("terça-feira"), N_("quarta-feira"), N_("quinta-feira"), N_("sexta-feira"), N_("sábado")};
 static const char *DIA_C[] = {"D", "S", "T", "Q", "Q", "S", "S"};
+static const char *DIA_C_EN[] = {"S", "M", "T", "W", "T", "F", "S"};   /* iniciais repetidas: não dá para traduzir pela chave */
 
 static int hoje_a, hoje_m, hoje_d;         /* hoje */
 static int ver_a, ver_m;                   /* mês mostrado (m: 1..12) */
@@ -99,7 +103,7 @@ static int alarmes_do_dia(int a, int m, int d, AlDia *o, int max) {
         else { int passou = h * 60 + mi <= hj.tm_hour * 60 + hj.tm_min; ok = jsel == jhj + (passou ? 1 : 0); }   /* "uma vez" */
         if (jsel == jhj && dias && h * 60 + mi <= hj.tm_hour * 60 + hj.tm_min) ok = 0;   /* hoje, já tocou */
         if (!ok) continue;
-        o[n].h = h; o[n].m = mi; snprintf(o[n].rot, sizeof o[n].rot, "%s", rot[0] ? rot : "Alarme"); n++;
+        o[n].h = h; o[n].m = mi; snprintf(o[n].rot, sizeof o[n].rot, "%s", rot[0] ? rot : _("Alarme")); n++;
     }
     if (f) fclose(f);
     return n;
@@ -160,9 +164,9 @@ static void desenha_cabecalho(void) {
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
     est_cor(cr, "#d94f4f", 1); est_ret(cr, 14, 11, 36, 36, 10); cairo_fill(cr);
     glifo_calendario(32, 30, 22, "#ffffff");
-    char t[64]; snprintf(t, sizeof t, "%s de %d", MES_C[ver_m - 1], ver_a);
+    char t[64]; snprintf(t, sizeof t, _("%s de %d"), _(MES_C[ver_m - 1]), ver_a);
     est_cor(cr, T.barra_txt, 1); est_texto(cr, t, 62, 25, 17, 1, 0, W - 62 - 300);
-    snprintf(t, sizeof t, "hoje: %s, %d de %s", DIA[dia_semana(hoje_a, hoje_m, hoje_d)], hoje_d, MES[hoje_m - 1]);
+    snprintf(t, sizeof t, _("hoje: %1$s, %2$d de %3$s"), _(DIA[dia_semana(hoje_a, hoje_m, hoje_d)]), hoje_d, _(MES[hoje_m - 1]));
     est_cor(cr, "#b9d0e8", 1); est_texto(cr, t, 62, 45, 12, 0, 0, W - 62 - 300);
     /* ‹  Hoje  › */
     double x = W - 12 - 54;
@@ -170,7 +174,7 @@ static void desenha_cabecalho(void) {
     x -= 112;
     int e_hoje = ver_a == hoje_a && ver_m == hoje_m && sel_a == hoje_a && sel_m == hoje_m && sel_d == hoje_d;
     est_cor(cr, e_hoje ? "#ffffff" : T.destaque, e_hoje ? 0.12 : 1); est_ret(cr, x, 9, 100, 40, 20); cairo_fill(cr);
-    est_cor(cr, "#ffffff", 1); est_texto(cr, "Hoje", x + 50, 34, 14, 1, 1, 90); zona(x - 4, 0, 108, TOPO, 3);
+    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Hoje"), x + 50, 34, 14, 1, 1, 90); zona(x - 4, 0, 108, TOPO, 3);
     x -= 66;
     est_cor(cr, "#ffffff", 0.12); est_ret(cr, x, 9, 54, 40, 12); cairo_fill(cr); seta(x + 27, 29, 1, "#ffffff"); zona(x - 4, 0, 62, TOPO, 1);
 }
@@ -178,7 +182,7 @@ static void desenha_grade(void) {
     double x0 = grade_x0(), cw = cel_w(), ch = cel_h(), y0 = grade_y0();
     est_cartao(cr, x0 - 4, TOPO + 6, grade_w() + 8, H - TOPO - 14, 0);
     for (int i = 0; i < 7; i++) {
-        est_cor(cr, i == 0 ? "#d94f4f" : T.texto2, 1); est_texto(cr, DIA_C[i], x0 + i * cw + cw / 2, TOPO + 28, 11.5, 1, 1, 0);
+        est_cor(cr, i == 0 ? "#d94f4f" : T.texto2, 1); est_texto(cr, (strcmp(idioma_atual(), "en") ? DIA_C : DIA_C_EN)[i], x0 + i * cw + cw / 2, TOPO + 28, 11.5, 1, 1, 0);
     }
     int ini = dia_semana(ver_a, ver_m, 1), n = dias_mes(ver_a, ver_m);
     int pa = ver_m == 1 ? ver_a - 1 : ver_a, pm = ver_m == 1 ? 12 : ver_m - 1, np = dias_mes(pa, pm);
@@ -215,8 +219,8 @@ static void desenha_painel(void) {
     est_cor(cr, T.destaque, 1); est_texto(cr, t, px + 18, py + 46, 38, 1, 0, 0);
     double nw = 0; { cairo_text_extents_t te; cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD);
         cairo_set_font_size(cr, 38 * EST_FONTE); cairo_text_extents(cr, t, &te); nw = te.x_advance; }
-    est_cor(cr, T.texto, 1); est_texto(cr, DIA[ds], px + 28 + nw, py + 28, 13.5, 1, 0, pw - 40 - nw);
-    snprintf(t, sizeof t, "%s de %d", MES[sel_m - 1], sel_a);
+    est_cor(cr, T.texto, 1); est_texto(cr, _(DIA[ds]), px + 28 + nw, py + 28, 13.5, 1, 0, pw - 40 - nw);
+    snprintf(t, sizeof t, _("%s de %d"), _(MES[sel_m - 1]), sel_a);
     est_cor(cr, T.texto2, 1); est_texto(cr, t, px + 28 + nw, py + 46, 12, 0, 0, pw - 40 - nw);
     double y = py + 62;
     const char *f = feriado(sel_a, sel_m, sel_d);
@@ -232,15 +236,15 @@ static void desenha_painel(void) {
     AlDia ad[6]; int nad = alarmes_do_dia(sel_a, sel_m, sel_d, ad, 6);
     for (int i = 0; i < nev; i++) {
         if (ev[i].a != sel_a || ev[i].m != sel_m || ev[i].d != sel_d) continue;
-        if (y + 50 > botao_y) { est_cor(cr, T.texto2, 1); est_texto(cr, "(mais compromissos...)", px + 18, y + 14, 11, 0, 0, 0); break; }
+        if (y + 50 > botao_y) { est_cor(cr, T.texto2, 1); est_texto(cr, _("(mais compromissos...)"), px + 18, y + 14, 11, 0, 0, 0); break; }
         int s = i == ev_sel;
         est_cor(cr, s ? T.destaque : T.texto2, s ? (T.escuro ? 0.3 : 0.14) : 0.08); est_ret(cr, px + 12, y, pw - 24, 46, 10); cairo_fill(cr);
         est_cor(cr, T.ok, 1); est_ret(cr, px + 12, y + 8, 4, 30, 2); cairo_fill(cr);
-        est_cor(cr, T.texto2, 1); double hw = est_texto(cr, strcmp(ev[i].hora, "--:--") ? ev[i].hora : "dia todo", px + 26, y + 18, 11, 1, 0, 0);
+        est_cor(cr, T.texto2, 1); double hw = est_texto(cr, strcmp(ev[i].hora, "--:--") ? ev[i].hora : _("dia todo"), px + 26, y + 18, 11, 1, 0, 0);
         if (lembra && strcmp(ev[i].hora, "--:--")) est_glifo(cr, "sino", px + 34 + hw, y + 14, 11, "#e07a2e", 1);   /* o Relógio avisa */
         est_cor(cr, T.texto, 1); est_texto(cr, ev[i].txt, px + 26, y + 37, 13, 0, 0, s ? pw - 140 : pw - 50);
         zona(px + 12, y, pw - 24, 46, 3000 + i);
-        if (s) { double bx = px + pw - 104; est_pilula(cr, bx, y + 8, 84, 30, "Remover", T.perigo, 0, 12); zona(bx - 6, y, 96, 46, 4000 + i); }
+        if (s) { double bx = px + pw - 104; est_pilula(cr, bx, y + 8, 84, 30, _("Remover"), T.perigo, 0, 12); zona(bx - 6, y, 96, 46, 4000 + i); }
         y += 52; k++;
     }
     for (int i = 0; i < nad; i++) {   /* alarmes do dia (app Relógio): toque abre os Alarmes */
@@ -255,20 +259,20 @@ static void desenha_painel(void) {
     if (!k) {
         est_cor(cr, T.texto2, 0.15); cairo_arc(cr, px + pw / 2, y + 44, 26, 0, 2 * M_PI); cairo_fill(cr);
         glifo_calendario(px + pw / 2, y + 45, 26, T.texto2);
-        est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum compromisso.", px + pw / 2, y + 92, 12.5, 0, 1, pw - 30);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum compromisso."), px + pw / 2, y + 92, 12.5, 0, 1, pw - 30);
     }
-    est_pilula(cr, px + 12, botao_y, pw - 24, 44, "+ Novo compromisso", T.ok, 0, 14); zona(px + 12, botao_y - 4, pw - 24, 52, 10);
+    est_pilula(cr, px + 12, botao_y, pw - 24, 44, _("+ Novo compromisso"), T.ok, 0, 14); zona(px + 12, botao_y - 4, pw - 24, 52, 10);
 }
-static void hora_txt(char *o, size_t n) { if (form_min < 0) snprintf(o, n, "Dia todo"); else snprintf(o, n, "%02d:%02d", form_min / 60, form_min % 60); }
+static void hora_txt(char *o, size_t n) { if (form_min < 0) snprintf(o, n, _("Dia todo")); else snprintf(o, n, "%02d:%02d", form_min / 60, form_min % 60); }
 static void desenha_form(void) {
     est_cor(cr, "#000000", 0.5); cairo_paint(cr); zonas_limpa();
     /* no alto: o teclado virtual fica embaixo e encolhe a janela */
     double fx = 40, fw = W - 80, fy = 10, fh = 196;
     est_cartao(cr, fx, fy, fw, fh, 0);
-    char t[96]; snprintf(t, sizeof t, "Novo compromisso · %s, %d de %s", DIA[dia_semana(sel_a, sel_m, sel_d)], sel_d, MES[sel_m - 1]);
+    char t[96]; snprintf(t, sizeof t, _("Novo compromisso · %1$s, %2$d de %3$s"), _(DIA[dia_semana(sel_a, sel_m, sel_d)]), sel_d, _(MES[sel_m - 1]));
     est_cor(cr, T.texto, 1); est_texto(cr, t, fx + 20, fy + 30, 15, 1, 0, fw - 40);
     /* hora: − valor + */
-    est_cor(cr, T.texto2, 1); est_texto(cr, "Hora", fx + 20, fy + 66, 13, 1, 0, 0);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("Hora"), fx + 20, fy + 66, 13, 1, 0, 0);
     double sx = fx + 90, sw = 200, cy = fy + 61;
     est_cor(cr, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(cr, sx, cy - 19, sw, 38, 19); cairo_fill(cr);
     for (int k = 0; k < 2; k++) {
@@ -279,21 +283,22 @@ static void desenha_form(void) {
     }
     char h[16]; hora_txt(h, sizeof h); est_cor(cr, T.texto, 1); est_texto(cr, h, sx + sw / 2, cy + 5, 15, 1, 1, 0);
     zona(sx - 6, cy - 26, 50, 52, 20); zona(sx + sw - 44, cy - 26, 50, 52, 21);
-    est_pilula(cr, sx + sw + 14, cy - 17, 112, 34, "Dia todo", "#5b7894", form_min >= 0, 12.5); zona(sx + sw + 10, cy - 24, 120, 48, 22);
+    est_pilula(cr, sx + sw + 14, cy - 17, 112, 34, _("Dia todo"), "#5b7894", form_min >= 0, 12.5); zona(sx + sw + 10, cy - 24, 120, 48, 22);
     /* texto */
-    est_cor(cr, T.texto2, 1); est_texto(cr, "O quê", fx + 20, fy + 116, 13, 1, 0, 0);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("O quê"), fx + 20, fy + 116, 13, 1, 0, 0);
     est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, fx + 90, fy + 90, fw - 110, 42, 10); cairo_fill(cr);
     zona(fx + 90, fy + 90, fw - 110, 42, 23);
     char v[140]; snprintf(v, sizeof v, "%s▏", form_txt);
     est_cor(cr, form_txt[0] ? T.texto : T.texto2, 1);
-    est_texto(cr, form_txt[0] ? v : "▏ex.: dentista, reunião, aniversário", fx + 102, fy + 117, 14, 0, 0, fw - 134);
+    est_texto(cr, form_txt[0] ? v : _("▏ex.: dentista, reunião, aniversário"), fx + 102, fy + 117, 14, 0, 0, fw - 134);
     /* botões */
     double by = fy + fh - 54;
-    est_pilula(cr, fx + 20, by, 140, 40, "Cancelar", "#8a9bb0", 1, 13.5); zona(fx + 16, by - 4, 148, 48, 24);
-    est_pilula(cr, fx + 176, by, 130, 40, "Teclado", "#5b7894", 1, 13.5); zona(fx + 172, by - 4, 138, 48, 26);
-    est_pilula(cr, fx + fw - 160, by, 140, 40, "Salvar", form_txt[0] ? T.ok : "#8a9bb0", 0, 13.5); zona(fx + fw - 164, by - 4, 148, 48, 25);
+    est_pilula(cr, fx + 20, by, 140, 40, _("Cancelar"), "#8a9bb0", 1, 13.5); zona(fx + 16, by - 4, 148, 48, 24);
+    est_pilula(cr, fx + 176, by, 130, 40, _("Teclado"), "#5b7894", 1, 13.5); zona(fx + 172, by - 4, 138, 48, 26);
+    est_pilula(cr, fx + fw - 160, by, 140, 40, _("Salvar"), form_txt[0] ? T.ok : "#8a9bb0", 0, 13.5); zona(fx + fw - 164, by - 4, 148, 48, 25);
 }
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("Calendário"), "calendario");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     est_fundo(cr, W, H);
     desenha_grade(); desenha_painel(); desenha_cabecalho();
@@ -323,12 +328,12 @@ static void salva_form(void) {
     char *p = form_txt; while (*p == ' ') p++;
     if (!*p) return;
     for (char *q = p; *q; q++) if (*q == '\t' || *q == '\n') *q = ' ';
-    if (nev >= MAXEV) { snprintf(aviso, sizeof aviso, "Limite de %d compromissos.", MAXEV); fecha_form(); return; }
+    if (nev >= MAXEV) { snprintf(aviso, sizeof aviso, _("Limite de %d compromissos."), MAXEV); fecha_form(); return; }
     Ev e = {sel_a, sel_m, sel_d, "", ""}; hora_txt(e.hora, sizeof e.hora); if (form_min < 0) snprintf(e.hora, sizeof e.hora, "--:--");
     snprintf(e.txt, sizeof e.txt, "%s", p);
     ev[nev++] = e; qsort(ev, nev, sizeof(Ev), cmp_ev);
-    if (grava_eventos() == 0) snprintf(aviso, sizeof aviso, "Compromisso salvo.");
-    else snprintf(aviso, sizeof aviso, "Não consegui gravar o compromisso.");
+    if (grava_eventos() == 0) snprintf(aviso, sizeof aviso, _("Compromisso salvo."));
+    else snprintf(aviso, sizeof aviso, _("Não consegui gravar o compromisso."));
     fecha_form();
 }
 static int toque(int z) {   /* devolve 1 para sair */
@@ -359,7 +364,7 @@ static int toque(int z) {   /* devolve 1 para sair */
     else if (z >= 3000 && z < 3000 + MAXEV) ev_sel = ev_sel == z - 3000 ? -1 : z - 3000;
     else if (z >= 4000 && z < 4000 + MAXEV) {
         int i = z - 4000; memmove(ev + i, ev + i + 1, sizeof(Ev) * (nev - i - 1)); nev--; ev_sel = -1;
-        snprintf(aviso, sizeof aviso, grava_eventos() == 0 ? "Compromisso removido." : "Não consegui gravar.");
+        snprintf(aviso, sizeof aviso, grava_eventos() == 0 ? _("Compromisso removido.") : _("Não consegui gravar."));
     }
     return 0;
 }
@@ -371,7 +376,7 @@ int main(void) {
     le_hoje(); ver_a = sel_a = hoje_a; ver_m = sel_m = hoje_m; sel_d = hoje_d;
     if (getenv("CAL_PNG")) {   /* pré-visualização sem X */
         if (getenv("CAL_DATA")) { sscanf(getenv("CAL_DATA"), "%d-%d-%d", &sel_a, &sel_m, &sel_d); ver_a = sel_a; ver_m = sel_m; }
-        tema_carrega(); le_eventos(); if (getenv("CAL_EV")) ev_sel = atoi(getenv("CAL_EV"));
+        tema_carrega(); idioma_inicia("calendario"); le_eventos(); if (getenv("CAL_EV")) ev_sel = atoi(getenv("CAL_EV"));
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         if (getenv("CAL_FORM")) { form = 1; form_min = 14 * 60 + 30; snprintf(form_txt, sizeof form_txt, "Dentista"); }
         desenha(); cairo_surface_write_to_png(sup, getenv("CAL_PNG")); return 0;
@@ -379,9 +384,10 @@ int main(void) {
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
     tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "calendario")) return 0;   /* já aberto: traz para a frente */
+    idioma_inicia("calendario");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "Calendário", "calendario");
+    est_janela_app(d, win, _("Calendário"), "calendario");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

@@ -1,0 +1,25 @@
+# Brisa Loja (lojactl) — catálogo inglês. Os prefixos "OK: ", "ERRO: ", "baixando " e "[i/n] " ficam (o app Loja os reconhece).
+aposentado, removido: {1}	retired, removed: {1}
+biblioteca {1} removida	library {1} removed
+conferindo o catálogo...	checking the catalog...
+{1} de {2} atualizado(s); falhou: {3}	{1} of {2} updated; failed: {3}
+atualização automática desligada	automatic update turned off
+sem a área de dados (os apps são instalados nela)	no data area (apps are installed there)
+outra operação da loja está demorando demais	another store operation is taking too long
+catálogo atualizado ({1} apps) de {2}	catalog updated ({1} apps) from {2}
+nenhum espelho respondeu ({1})	no mirror answered ({1})
+'{1}' não está no catálogo	'{1}' is not in the catalog
+falha ao baixar {1}	failed to download {1}
+SHA256 não confere ({1})	SHA256 does not match ({1})
+pacote corrompido ({1})	corrupted package ({1})
+pacote vazio ({1})	empty package ({1})
+falha ao extrair	failed to extract
+uso: lojactl instalar ID	usage: lojactl instalar ID
+sem catálogo	no catalog
+app '{1}' não está no catálogo	app '{1}' is not in the catalog
+{1} instalado	{1} installed
+app '{1}' não está instalado	app '{1}' is not installed
+{1} removido	{1} removed
+sem conexão com a loja	no connection to the store
+todos os apps já estão em dia	all apps are already up to date
+{1} app(s) atualizado(s)	{1} app(s) updated

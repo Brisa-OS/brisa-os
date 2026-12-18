@@ -1,0 +1,11 @@
+config BR2_PACKAGE_CAMERA
+	bool "camera"
+	depends on BR2_PACKAGE_XORG7
+	depends on BR2_PACKAGE_HAS_LIBEGL
+	depends on BR2_PACKAGE_HAS_LIBGLES
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_JPEG
+	help
+	  Brisa Câmera: prévia da câmera (V4L2 + GLES2), fotos em JPEG, troca traseira/dianteira e
+	  opção de desativar cada câmera. Hardware e kernel: docs/25-camera.md.

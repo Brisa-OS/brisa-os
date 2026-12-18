@@ -1,0 +1,3 @@
+#!/bin/sh
+# GBHack (ROM livre de Game Boy Color) no núcleo gambatte, com os botões na tela do RetroArch; jogos salvos em Início/ROMs/salvos
+exec retroarch-sistema GameBoy gambatte gbhack /usr/share/games/gameboy/gbhack.gbc

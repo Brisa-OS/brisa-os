@@ -1,0 +1,50 @@
+# Brisa Sobre — catálogo inglês (texto em português<TAB>tradução). Gerado/conferido por scripts/idioma.py.
+Sobre o tablet	About this tablet
+Processador	Processor
+Memória	Memory
+Bateria	Battery
+Gráficos e tela	Graphics and display
+Sistema	System
+Modelo	Model
+Frequência	Frequency
+Uso	Usage
+Temperatura	Temperature
+Carga média	Load average
+%ld MB usados de %ld MB	%ld MB used of %ld MB
+Livre	Free
+desligado	off
+CMA (vídeo)	CMA (video)
+%ld MB livres de %ld MB	%ld MB free of %ld MB
+carregador	charger
+carregando	charging
+descarregando	discharging
+cheia	full
+Carga	Charge
+Tensão	Voltage
+Corrente	Current
+Saúde	Health
+boa	good
+não encontrada	not found
+Alimentação	Power source
+bateria	battery
+reiniciando o módulo...	restarting the module...
+Rede	Network
+desconectado	disconnected
+Sinal	Signal
+Potência	TX power
+10 dBm (economia)	10 dBm (power saving)
+lima, ativa	lima, active
+sem driver	no driver
+Freq. GPU	GPU freq.
+ausente	not present
+Tela	Display
+%d×%d, %d bits, toque GSL1680	%d×%d, %d-bit, GSL1680 touch
+Brilho	Brightness
+%ld de %ld	%ld of %ld
+Ligado há	Uptime
+Cartão SD	SD card
+%s GB livres de %s GB	%s GB free of %s GB
+não montado	not mounted
+%.0f MB em RAM (initramfs)	%.0f MB in RAM (initramfs)
+Versão	Version
+Swap (SD)	Swap (SD)

@@ -1,0 +1,14 @@
+#!/bin/sh
+# aplicar-idioma (15/12, docs/19-idiomas.md): avisa a sessão de que o idioma mudou (chave "idioma" do estacao.conf,
+# gravada pelas Configurações → Tela → "Idioma / Language"). Mesmo caminho do aplicar-tema:
+#   - lançador e barra: SIGHUP (relê tema, apps e o catálogo);
+#   - menu iniciar aberto: SIGHUP (relê os apps; o desenho seguinte confere o idioma);
+#   - as outras janelas: "redesenha" manda Expose para todas → os apps convertidos chamam idioma_confere() no
+#     desenho (um stat() do estacao.conf) e trocam os textos ao vivo; os ainda não convertidos ficam em português.
+# Programas de terceiros (NetSurf, mpv, htop...) seguem em inglês com LANG=C.UTF-8 (decisão D4), sem nada a fazer aqui.
+# Fase 4: user_language do RetroArch e gui_language do ScummVM.
+export DISPLAY=${DISPLAY:-:0}
+killall -HUP lancador 2>/dev/null
+killall -HUP menu-iniciar 2>/dev/null
+redesenha 2>/dev/null
+exit 0

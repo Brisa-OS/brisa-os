@@ -1,6 +1,8 @@
 PACOTE="rocksndiamonds"
 NOME="Rocks'n'Diamonds"
 DESCRICAO="Labirintos no estilo Boulder Dash, Sokoban e Emerald Mine: cave, pegue os diamantes e fuja das pedras. Centenas de fases livres. ○ pega sem andar, SELECT volta ao menu."
+NOME_en="Rocks'n'Diamonds"
+DESCRICAO_en="Boulder Dash, Sokoban and Emerald Mine style mazes: dig, grab the diamonds and run from the rocks. Hundreds of free levels. ○ grabs without moving, SELECT goes back to the menu."
 CATEGORIA="Jogos"
 EXEC="jogo-rocksndiamonds"
 ICONE="rocksndiamonds/icone.png"

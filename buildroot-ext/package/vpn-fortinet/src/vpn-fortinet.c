@@ -8,6 +8,7 @@
  * não encolhe a janela quando o teclado abre, e o teclado cobria o campo).
  * Código 2FA (opcional): vai como --otp. Vazio: o FortiGate pode usar a notificação do FortiToken
  * (aprovar no celular durante a conexão).
+ * 1.1 (15/12): textos traduzíveis (idioma.h; as mensagens do script "vpn" também: catálogo vpn-fortinet).
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -24,9 +25,15 @@
 #include <unistd.h>
 #include <time.h>
 #include "estacao.h"
+#include "idioma.h"
+/* mensagens "ERRO ..." do script vpn (fica em português): traduzidas aqui pela chave; só para o extrator */
+static __attribute__((unused)) const char *MSG_DO_SCRIPT[] = {N_("falta configurar o servidor"),
+    N_("o FortiGate pediu o código do FortiToken: preencha o campo Código"),
+    N_("o FortiGate não respondeu à autenticação: se usa FortiToken, aprove a notificação no celular (ou digite o código)"),
+    N_("não conectou (veja /tmp/vpn.log)")};
 
 #define NC 4
-static const char *ROT[NC] = {"Servidor", "Usuário", "Senha", "Código 2FA"};
+static const char *ROT[NC] = {N_("Servidor"), N_("Usuário"), N_("Senha"), N_("Código 2FA")};
 static char campo_v[NC][160];
 static int foco = -1;                                 /* campo em edição (-1 = nenhum) */
 static char estado[160] = "desligada", msg[200], cert[80];
@@ -64,7 +71,7 @@ static void sh_quote(char *o, size_t n, const char *s) {   /* '...' seguro para 
 }
 static void conectar(void) {
     if (filho) return;
-    if (!campo_v[0][0] || !campo_v[1][0] || !campo_v[2][0]) { snprintf(msg, sizeof msg, "Preencha servidor, usuário e senha (o código 2FA é opcional)."); return; }
+    if (!campo_v[0][0] || !campo_v[1][0] || !campo_v[2][0]) { snprintf(msg, sizeof msg, "%s", _("Preencha servidor, usuário e senha (o código 2FA é opcional).")); return; }
     char host[120], porta[16], qh[260], qp[40], qu[340], c[700];
     separa(campo_v[0], host, sizeof host, porta, sizeof porta);
     sh_quote(qh, sizeof qh, host); sh_quote(qp, sizeof qp, porta); sh_quote(qu, sizeof qu, campo_v[1]);
@@ -85,7 +92,7 @@ static void conectar(void) {
     close(pin[1]);
     fd_filho = pout[0]; fcntl(fd_filho, F_SETFL, O_NONBLOCK); nbuf = 0;
     snprintf(estado, sizeof estado, "conectando"); cert[0] = 0;
-    snprintf(msg, sizeof msg, campo_v[3][0] ? "Conectando com o código 2FA…" : "Se o FortiGate usa FortiToken, aprove a notificação no celular.");
+    snprintf(msg, sizeof msg, campo_v[3][0] ? _("Conectando com o código 2FA…") : _("Se o FortiGate usa FortiToken, aprove a notificação no celular."));
     foca(-1);
 }
 static void fim_filho(void) {
@@ -95,9 +102,9 @@ static void fim_filho(void) {
     const char *u = l ? l + 1 : buf_filho;
     memset(campo_v[3], 0, sizeof campo_v[3]);   /* código 2FA vale uma vez */
     if (!strncmp(u, "OK", 2)) { memset(campo_v[2], 0, sizeof campo_v[2]); sair_em = time(NULL) + 2;
-        snprintf(msg, sizeof msg, "Conectada. A VPN continua em segundo plano (cadeado na barra; toque nele para desligar)."); }
-    else if (!strncmp(u, "CERT ", 5)) { snprintf(cert, sizeof cert, "%.64s", u + 5); snprintf(msg, sizeof msg, "O servidor usa um certificado próprio."); }
-    else snprintf(msg, sizeof msg, "%s", !strncmp(u, "ERRO ", 5) ? u + 5 : (u[0] ? u : "Não conectou."));
+        snprintf(msg, sizeof msg, "%s", _("Conectada. A VPN continua em segundo plano (cadeado na barra; toque nele para desligar).")); }
+    else if (!strncmp(u, "CERT ", 5)) { snprintf(cert, sizeof cert, "%.64s", u + 5); snprintf(msg, sizeof msg, "%s", _("O servidor usa um certificado próprio.")); }
+    else snprintf(msg, sizeof msg, "%s", !strncmp(u, "ERRO ", 5) ? _(u + 5) : (u[0] ? _(u) : _("Não conectou.")));
     atualiza_estado();
 }
 /* ---- desenho ---- */
@@ -116,25 +123,26 @@ static void caixa(double x, double y, double w, double h, int i) {
     if (i == 2) { est_olho(cr, x + w - h, y + 4, h - 8); zona(x + w - h, y, h, h, 50); }   /* 👁 mostrar a senha */
 }
 static void desenha(void) {
+    if (idioma_confere() && d) est_janela_app(d, win, _("VPN Fortinet"), "vpn-fortinet");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     int lig = !strncmp(estado, "ligada", 6), conectando = filho || !strcmp(estado, "conectando");
     double m = 14;
     if (cert[0]) {   /* pergunta do certificado */
-        est_cor(cr, T.texto, 1); est_texto(cr, "Certificado próprio do servidor", m, 40, 18, 1, 0, W - 2 * m);
-        est_cor(cr, T.texto2, 1); est_texto(cr, "Confira a impressão digital (SHA256) com a do seu FortiGate:", m, 68, 13, 0, 0, W - 2 * m);
+        est_cor(cr, T.texto, 1); est_texto(cr, _("Certificado próprio do servidor"), m, 40, 18, 1, 0, W - 2 * m);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _("Confira a impressão digital (SHA256) com a do seu FortiGate:"), m, 68, 13, 0, 0, W - 2 * m);
         char a[40], b[40]; snprintf(a, sizeof a, "%.32s", cert); snprintf(b, sizeof b, "%.32s", cert + 32);
         est_cor(cr, T.texto, 1); est_texto(cr, a, m, 100, 16, 1, 0, W - 2 * m); est_texto(cr, b, m, 124, 16, 1, 0, W - 2 * m);
         double bw = (W - 3 * m) / 2, by = H - 76 < 150 ? 150 : H - 76;
-        est_botao(cr, m, by, bw, 60, "Confiar e conectar", T.ok, 17); zona(m, by, bw, 60, 20);
-        est_botao(cr, 2 * m + bw, by, bw, 60, "Cancelar", T.perigo, 17); zona(2 * m + bw, by, bw, 60, 21);
+        est_botao(cr, m, by, bw, 60, _("Confiar e conectar"), T.ok, 17); zona(m, by, bw, 60, 20);
+        est_botao(cr, 2 * m + bw, by, bw, 60, _("Cancelar"), T.perigo, 17); zona(2 * m + bw, by, bw, 60, 21);
         cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d); return;
     }
     if (foco >= 0) {   /* editando: só o campo ativo, no alto (o teclado virtual cobre a metade de baixo) */
-        est_cor(cr, T.texto2, 1); est_texto(cr, ROT[foco], m, 26, 14, 1, 0, W);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _(ROT[foco]), m, 26, 14, 1, 0, W);
         caixa(m, 36, W - 2 * m, 58, foco);
         double bw = (W - 3 * m) / 2;
-        est_botao(cr, m, 106, bw, 52, foco < NC - 1 ? "Próximo" : "Pronto", T.destaque, 16); zona(m, 106, bw, 52, 30);
-        est_botao(cr, 2 * m + bw, 106, bw, 52, "Conectar", T.ok, 16); zona(2 * m + bw, 106, bw, 52, 31);
+        est_botao(cr, m, 106, bw, 52, foco < NC - 1 ? _("Próximo") : _("Pronto"), T.destaque, 16); zona(m, 106, bw, 52, 30);
+        est_botao(cr, 2 * m + bw, 106, bw, 52, _("Conectar"), T.ok, 16); zona(2 * m + bw, 106, bw, 52, 31);
         est_mt_desenha(cr, W, H);
         cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d); return;
     }
@@ -142,18 +150,18 @@ static void desenha(void) {
     est_cartao(cr, m, m, W - 2 * m, 58, 0);
     const char *cor = lig ? T.ok : conectando ? "#d4a017" : T.texto2;
     est_cor(cr, cor, 1); cairo_arc(cr, m + 28, m + 29, 10, 0, 2 * M_PI); cairo_fill(cr);
-    char e[200]; if (lig) snprintf(e, sizeof e, "Conectada  ·  IP na VPN %s", estado + 7); else snprintf(e, sizeof e, "%s", conectando ? "Conectando…" : "Desligada");
+    char e[200]; if (lig) snprintf(e, sizeof e, _("Conectada  ·  IP na VPN %s"), estado + 7); else snprintf(e, sizeof e, "%s", conectando ? _("Conectando…") : _("Desligada"));
     est_cor(cr, T.texto, 1); est_texto(cr, e, m + 50, m + 36, 18, 1, 0, W - 2 * m - 70);
     /* campos */
     double y = m + 72, lw = 110;
     for (int i = 0; i < NC; i++) {
-        est_cor(cr, T.texto2, 1); est_texto(cr, ROT[i], m + 4, y + 31, 14, 1, 0, lw - 8);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _(ROT[i]), m + 4, y + 31, 14, 1, 0, lw - 8);
         caixa(m + lw, y, W - 2 * m - lw, 50, i); y += 58;
     }
     /* botão principal */
     double by = y + 4, bh = H - by - 34; if (bh > 64) bh = 64; if (bh < 48) bh = 48;
-    if (lig || conectando) { est_botao(cr, m, by, W - 2 * m, bh, conectando && !lig ? "Cancelar" : "Desconectar", T.perigo, 18); zona(m, by, W - 2 * m, bh, 40); }
-    else { est_botao(cr, m, by, W - 2 * m, bh, "Conectar", T.ok, 18); zona(m, by, W - 2 * m, bh, 41); }
+    if (lig || conectando) { est_botao(cr, m, by, W - 2 * m, bh, conectando && !lig ? _("Cancelar") : _("Desconectar"), T.perigo, 18); zona(m, by, W - 2 * m, bh, 40); }
+    else { est_botao(cr, m, by, W - 2 * m, bh, _("Conectar"), T.ok, 18); zona(m, by, W - 2 * m, bh, 41); }
     if (msg[0]) { est_cor(cr, T.texto2, 1); est_texto(cr, msg, m + 4, by + bh + 22, 13, 0, 0, W - 2 * m); }
     est_mt_desenha(cr, W, H);
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
@@ -168,16 +176,18 @@ static void toque(int z) {
     case 30: foca(foco < NC - 1 ? foco + 1 : -1); break;
     case 31: case 41: conectar(); break;
     case 40: if (filho) { kill(-filho, SIGTERM); kill(filho, SIGTERM); }
-             est_sistema("killall openfortivpn 2>/dev/null"); snprintf(msg, sizeof msg, "VPN desligada."); atualiza_estado(); break;
+             est_sistema("killall openfortivpn 2>/dev/null"); snprintf(msg, sizeof msg, "%s", _("VPN desligada.")); atualiza_estado(); break;
     default: if (foco >= 0) foca(-1);
     }
 }
 int main(void) {
     if (!(d = XOpenDisplay(NULL))) return 1;
+    tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "vpn-fortinet")) return 0;
+    idioma_inicia("vpn-fortinet");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
-    est_janela_app(d, win, "VPN Fortinet", "vpn-fortinet");
+    est_janela_app(d, win, _("VPN Fortinet"), "vpn-fortinet");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);

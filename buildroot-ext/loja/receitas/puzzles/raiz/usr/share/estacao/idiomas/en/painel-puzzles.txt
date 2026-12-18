@@ -1,0 +1,87 @@
+# receita/puzzles/painel-puzzles — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Quebra-cabeças	Puzzles
+Toque para jogar. Dentro do jogo: Game → New para outro tabuleiro; Type para o tamanho.	Tap to play. In the game: Game → New for another board; Type for the size.
+Clássicos	Classics
+Campo Minado	Mines
+Ache as minas pelos números (toque longo marca)	Find the mines from the numbers (long press flags)
+Sudoku	Sudoku
+Números de 1 a 9 sem repetir	Numbers 1 to 9 without repeating
+Quinze	Fifteen
+O clássico das peças deslizantes	The classic sliding tiles
+Mesma Cor	Same Game
+Elimine grupos de blocos da mesma cor	Clear groups of blocks of the same color
+Resta Um	Pegs
+Pule as peças até sobrar uma	Jump the pegs until one is left
+Inundação	Flood
+Pinte o tabuleiro todo com uma cor	Paint the whole board one color
+Senha	Guess
+Descubra a combinação de cores	Find the color combination
+Rede	Net
+Gire as peças para ligar a rede	Rotate the tiles to connect the network
+Desembaraçar	Untangle
+Mova os pontos até nenhuma linha se cruzar	Move the points until no lines cross
+Lógica	Logic
+Acenda	Light Up
+Lâmpadas que iluminam todas as casas	Bulbs that light every square
+Pontes	Bridges
+Ligue as ilhas com pontes	Connect the islands with bridges
+Barracas	Tents
+Uma barraca ao lado de cada árvore	One tent next to each tree
+Keen	Keen
+Quadrado latino com contas	Latin square with sums
+Torres	Towers
+Alturas vistas pelas bordas	Heights seen from the edges
+Desigual	Unequal
+Quadrado latino com sinais < e >	Latin square with < and > signs
+Ímãs	Magnets
+Polos que não podem se tocar	Poles that cannot touch
+Dominós	Dominosa
+Encontre onde cada dominó está	Find where each domino is
+Desenho	Pattern
+Pinte as casas pelos números (nonograma)	Paint the squares from the numbers (nonogram)
+Sozinhos	Singles
+Apague números repetidos	Black out repeated numbers
+Preto e Branco	Unruly
+Mesma quantidade de cada cor por linha	Same number of each color per row
+Alcance	Range
+Distâncias visíveis a partir dos números	Visible distances from the numbers
+Mosaico	Mosaic
+Pinte pela contagem de vizinhos	Paint by neighbor count
+Preencher	Filling
+Áreas do tamanho do número	Areas the size of the number
+Caminhos e formas	Paths and shapes
+Laço	Loopy
+Desenhe um laço único pelas linhas	Draw a single loop along the lines
+Pérolas	Pearl
+Laço que passa pelas pérolas	Loop that goes through the pearls
+Diagonais	Slant
+Labirinto de barras sem laços	Maze of slashes with no loops
+Trilhos	Tracks
+Monte a ferrovia pelas contagens	Build the railway from the counts
+Placas	Signpost
+Ligue as casas seguindo as setas	Link the squares following the arrows
+Galáxias	Galaxies
+Regiões simétricas em volta dos pontos	Symmetric regions around the dots
+Retângulos	Rectangles
+Divida a grade em retângulos	Split the grid into rectangles
+Paliçada	Palisade
+Divida em regiões iguais	Split into equal regions
+Mapa	Map
+Pinte o mapa com 4 cores	Color the map with 4 colors
+Mortos-vivos	Undead
+Fantasmas, vampiros e zumbis nos espelhos	Ghosts, vampires and zombies in the mirrors
+Deslizar e girar	Slide and rotate
+Dezesseis	Sixteen
+Deslize linhas e colunas	Slide rows and columns
+Rede Deslizante	Netslide
+Rede montada deslizando linhas	Network built by sliding rows
+Girar	Twiddle
+Gire blocos até ordenar	Rotate blocks until sorted
+Cubo	Cube
+Role o cubo para pegar os quadrados	Roll the cube to pick up the squares
+Virar	Flip
+Vire as casas até tudo ficar claro	Flip squares until all are light
+Inércia	Inertia
+Pegue as gemas sem cair nas minas	Collect the gems without hitting the mines
+Caixa Preta	Black Box
+Ache as bolas pelos raios	Find the balls with the rays

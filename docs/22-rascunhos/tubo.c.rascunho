@@ -1,0 +1,71 @@
+/* RASCUNHO (docs/22) — esqueleto do app "tubo" (não compilado). C + cairo + estacao.h + mpv por --wid + IPC.
+ * Telas: BUSCA (campo + Inscrições + Guardados) → LISTA (cartões 800x96 com miniatura 160x90) → TOCANDO.
+ * Rede só por curl via est_le_cmd (com prazo); nunca na thread de desenho bloqueando o X por mais que o prazo. */
+#include "estacao.h"
+#include <sys/socket.h>
+#include <sys/un.h>
+
+typedef struct { char id[12], titulo[200], canal[80]; int dur; cairo_surface_t *mini; } Item;
+static Item it[40]; static int nit;
+static char base[256], usu[64], senha[64], perfil[16] = "270";
+static pid_t mpv_pid; static Window jvideo;
+enum { BUSCA, LISTA, TOCANDO } tela;
+
+static void le_conf(void) { /* /mnt/sd/tubo.conf: ENDERECO, USUARIO, SENHA, PERFIL (padrão = endereço da loja + tubo/) */ }
+
+static int api(const char *rota, char *out, size_t n, int prazo) {
+    char cmd[768];  /* -K - com usuário:senha pelo stdin, para a senha não aparecer no ps */
+    snprintf(cmd, sizeof cmd, "printf 'user = \"%s:%s\"\\n' | curl -sf -m %d -K - '%s%s'",
+             usu, senha, prazo, base, rota);
+    return est_le_cmd(cmd, out, n, prazo + 2);
+}
+
+static void busca(const char *q) {
+    static char buf[16384]; char rota[300], qe[200];
+    /* TODO: escapar q para URL (%XX) em qe */ snprintf(qe, sizeof qe, "%s", q);
+    snprintf(rota, sizeof rota, "busca?n=20&q=%s", qe);
+    if (!est_wifi_livre() || api(rota, buf, sizeof buf, 20) < 0) { /* faixa de aviso: "sem rede" */ return; }
+    nit = 0;  /* TSV: id \t título \t canal \t duração */
+    for (char *l = strtok(buf, "\n"); l && nit < 40; l = strtok(NULL, "\n"))
+        if (sscanf(l, "%11[^\t]\t%199[^\t]\t%79[^\t]\t%d", it[nit].id, it[nit].titulo, it[nit].canal, &it[nit].dur) == 4) nit++;
+    tela = LISTA;  /* miniaturas: baixar aos poucos para /tmp/tubo/<id>.png (cairo_image_surface_create_from_png) */
+}
+
+static void toca(Display *dp, Window w, const char *id) {
+    char r[128], url[512], wid[32], aut[160];
+    snprintf(r, sizeof r, "prepara/%s?perfil=%s", id, perfil); api(r, r, sizeof r, 10);
+    /* esperar "convertendo"/"pronto" mostrando o progresso (estado/<id>), depois: */
+    snprintf(url, sizeof url, "%scache/%s-%s/index.m3u8", base, id, perfil);
+    snprintf(wid, sizeof wid, "--wid=%lu", (unsigned long)jvideo);
+    snprintf(aut, sizeof aut, "--http-header-fields=Authorization: Basic %s", "<base64 usu:senha>");
+    if ((mpv_pid = fork()) == 0) {
+        setsid();
+        execlp("mpv", "mpv", wid, aut, "--input-ipc-server=/tmp/tubo.sock", "--hwdec=no", "--vo=x11",
+               "--sws-scaler=fast-bilinear", "--cache=yes", "--demuxer-max-bytes=8M", "--no-osc",
+               "--really-quiet", url, (char *)NULL);   /* testar --vo=gpu --gpu-context=x11egl (§2.1) */
+        _exit(127);
+    }
+    tela = TOCANDO;
+}
+
+static void mpv_cmd(const char *json) {   /* ex.: {"command":["seek",10]}  {"command":["cycle","pause"]} */
+    struct sockaddr_un a = { .sun_family = AF_UNIX, .sun_path = "/tmp/tubo.sock" };
+    int s = socket(AF_UNIX, SOCK_STREAM, 0); if (s < 0) return;
+    if (connect(s, (struct sockaddr *)&a, sizeof a) == 0) { write(s, json, strlen(json)); write(s, "\n", 1); }
+    close(s);
+}
+
+/* Barra de controle (TOCANDO), alvos >= 56 px: ⏪10  ⏯  ⏩10  [progresso tocável]  ♪ só áudio  ⤓ guardar  ✕
+ * Some após 4 s; um toque no vídeo traz de volta. Progresso: {"command":["get_property","percent-pos"]} a cada 1 s
+ * (lendo a resposta do socket) — usar a espera "dorme"/poll, sem fork por segundo (CPU em repouso). */
+
+int main(int argc, char **argv) {
+    Display *dp = XOpenDisplay(NULL); if (!dp) return 1;
+    tema_carrega();                                   /* antes de desenhar qualquer coisa (armadilha 08/12) */
+    if (est_unico(dp, "tubo", argc > 1)) return 0;    /* 2º toque traz a janela; link novo troca o vídeo */
+    le_conf();
+    /* criar janela 800x480 (est_janela_app), jvideo = XCreateSimpleWindow filha 800x450 no topo;
+     * laço de eventos: toque → zonas; teclado só no campo de busca (est_foca + teclado mostrar),
+     * campo sempre visível acima do teclado; colar com est_cola; ao sair: kill(mpv_pid), unlink sock. */
+    (void)argv; return 0;
+}

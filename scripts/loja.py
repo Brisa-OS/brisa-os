@@ -35,6 +35,8 @@ def receitas(d):
 # pacotes cujas "dependências" no Buildroot são só de ORDEM de compilação: o busybox.mk lista nmap,
 # lsof, whois, tcpdump etc. para compilar depois deles. Para estes, vale a lista da configuração base.
 SO_ORDEM = {'busybox'}
+# idiomas além do português nas receitas (NOME_en, DESCRICAO_en; 15/12, docs/19-idiomas.md)
+IDIOMAS = ('en',)
 
 def fecho(info, raizes, base=None):
     """todas as dependências (recursivas) de raizes. Com base: os pacotes de SO_ORDEM usam as
@@ -308,6 +310,11 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         for x in prob:
             print('loja: ERRO no atalho: ' + x, file=sys.stderr)
         sys.exit(1)
+    for lg in IDIOMAS:   # só AVISO: sem tradução o app aparece em português
+        sem = sorted(i for i, v in recs.items() if not v.get('NOME_' + lg) or not v.get('DESCRICAO_' + lg))
+        if sem:
+            print('loja: AVISO: %d receita(s) sem NOME_%s/DESCRICAO_%s (aparecem em português): %s'
+                  % (len(sem), lg, lg, ' '.join(sem)), file=sys.stderr)
     pac = {i: sorted((set(pacotes_de(v)) | (fecho(novo, pacotes_de(v)) & fora)) & alvo(novo)) for i, v in recs.items()}
     uso = defaultdict(set)
     for i, ps in pac.items():
@@ -424,7 +431,15 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             j = janela_de(v)   # instância única (28/11): o atalho passa pelo "unico"
             exe = ("unico '%s' %s" % (j, v['EXEC'])) if j else v['EXEC']
             desk = ('[Desktop Entry]\nType=Application\nName=%s\nComment=%s\nExec=%s\nX-Categoria=%s\n'
-                    % (v['NOME'], v['DESCRICAO'], exe, v['CATEGORIA'])).encode()
+                    % (v['NOME'], v['DESCRICAO'], exe, v['CATEGORIA']))
+            # outros idiomas (15/12, docs/19-idiomas.md): NOME_en/DESCRICAO_en → Name[en]/Comment[en] (o lançador e o
+            # menu preferem Name[<idioma>]); a X-Categoria continua em português (é a chave; o menu traduz)
+            for lg in IDIOMAS:
+                if v.get('NOME_' + lg):
+                    desk += 'Name[%s]=%s\n' % (lg, v['NOME_' + lg])
+                if v.get('DESCRICAO_' + lg):
+                    desk += 'Comment[%s]=%s\n' % (lg, v['DESCRICAO_' + lg])
+            desk = desk.encode()
             extras.append(('usr/share/applications/loja-%s.desktop' % i, desk, 0o644))
         if ico72:
             extras.append(('usr/share/estacao/icones/loja-%s.png' % i, ico72, 0o644))
@@ -432,6 +447,11 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             extras.append(('usr/share/estacao/icones/32/loja-%s.png' % i, ico32, 0o644))
         publica(i, ver, v['NOME'], v['CATEGORIA'], v['DESCRICAO'], arqs(proprios), os.path.join(d, i, 'raiz'),
                 extras, proprios, depende, ico72)
+        for lg in IDIOMAS:   # nome/descrição traduzidos: só no loja.json e na loja-<lg>.lista (a loja.lista não muda)
+            if v.get('NOME_' + lg):
+                catalogo[-1]['nome_' + lg] = v['NOME_' + lg]
+            if v.get('DESCRICAO_' + lg):
+                catalogo[-1]['descricao_' + lg] = v['DESCRICAO_' + lg]
     for velho in os.listdir(os.path.join(loja, 'pacotes')):   # versões antigas e bibliotecas que saíram
         if velho.endswith('.tar.gz') and velho not in atuais:
             os.remove(os.path.join(loja, 'pacotes', velho))
@@ -448,7 +468,15 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             f.write('\t'.join(str(a[k]).replace('\t', ' ') for k in
                     ('id', 'versao', 'nome', 'categoria', 'bytes', 'kb_instalado', 'sha256', 'arquivo', 'descricao',
                      'adicionado', 'depende', 'assinatura')) + '\n')
-    json.dump(dict(nome='Loja Estacao A13', versao=3, gerado=time.strftime('%Y-%m-%dT%H:%M:%S%z'), apps=catalogo),
+    # loja-<lg>.lista (15/12): id<TAB>nome<TAB>descrição no idioma lg, lida pelo app Loja (3.1+) quando idioma=lg.
+    # Arquivo à parte para não mudar as colunas da loja.lista (imagens antigas leem colunas fixas, ex.: $12 no lojactl).
+    for lg in IDIOMAS:
+        with open(os.path.join(loja, 'loja-%s.lista' % lg), 'w', encoding='utf-8') as f:
+            for a in catalogo:
+                if a.get('nome_' + lg) or a.get('descricao_' + lg):
+                    f.write('%s\t%s\t%s\n' % (a['id'], a.get('nome_' + lg, '').replace('\t', ' '),
+                                               a.get('descricao_' + lg, '').replace('\t', ' ')))
+    json.dump(dict(nome='Loja Brisa', versao=3, gerado=time.strftime('%Y-%m-%dT%H:%M:%S%z'), apps=catalogo),
               open(os.path.join(loja, 'loja.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('loja: catálogo com %d apps em %s' % (len(catalogo), loja))
 

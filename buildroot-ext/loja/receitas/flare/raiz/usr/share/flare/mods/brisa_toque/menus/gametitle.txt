@@ -1,0 +1,6 @@
+APPEND
+# Brisa OS (toque): botoes da tela inicial com passo de 44 px (area de toque de 44 px sem invadir o vizinho)
+play_pos=0,-132,bottom
+config_pos=0,-88,bottom
+credits_pos=0,-44,bottom
+exit_pos=0,0,bottom

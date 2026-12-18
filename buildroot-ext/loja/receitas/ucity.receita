@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-gambatte gb-ucity painel"
 NOME="µCity"
 DESCRICAO="Construa e administre uma cidade (Game Boy Color, livre): zonas, ruas, energia, impostos e desastres. SELECT abre o menu do emulador."
+NOME_en="µCity"
+DESCRICAO_en="Build and run a city (Game Boy Color, free): zones, roads, power, taxes and disasters. SELECT opens the emulator menu."
 CATEGORIA="Jogos"
 EXEC="jogo-ucity"
 ICONE="ucity/icone.png"

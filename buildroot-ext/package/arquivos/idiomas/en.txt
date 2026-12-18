@@ -1,0 +1,106 @@
+# arquivos — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Servidor ou caminho	Server or path
+Usuário	User
+Senha	Password
+Pastas ou caminhos	Folders or paths
+Domínio	Domain
+Chave	Key
+Servidor[:porta]	Server[:port]
+Senha ou frase	Password or passphrase
+ex.: 192.168.0.10 ou \\\\servidor\\Dados\\Fotos	e.g. 192.168.0.10 or \\\\server\\Data\\Photos
+usuário no NAS	user on the NAS
+senha do usuário no NAS	user's password on the NAS
+ex.: Dados  Musica  Dados/Fotos (separe com espaço)	e.g. Data  Music  Data/Photos (separate with spaces)
+opcional: só em rede com domínio (AD)	optional: only on a domain network (AD)
+ex.: 192.168.0.10 ou nas.local:2222	e.g. 192.168.0.10 or nas.local:2222
+usuário SSH	SSH user
+vazio se a chave não tiver senha	empty if the key has no passphrase
+ex.: /srv/fotos  Documentos (vazio = pasta do usuário)	e.g. /srv/photos  Documents (empty = user's folder)
+ex.: /mnt/sd/chaves/id_ed25519	e.g. /mnt/sd/chaves/id_ed25519
+Não consegui abrir %s	Could not open %s
+Início	Home
+Dados	Data
+Cartão	SD card
+Pendrive	USB drive
+NAS	NAS
+Remoto	Remote
+Abrir com…	Open with…
+Recortar	Cut
+Renomear	Rename
+Excluir	Delete
+Arquivos	Files
+pasta · %s	folder · %s
+Pasta vazia	Empty folder
+item	item
+itens	items
++ Nova pasta	+ New folder
+Mover aqui	Move here
+Colar aqui	Paste here
+Lugares…	Places…
+Abrir "%s" com:	Open "%s" with:
+Nenhum app instalado. Veja a Loja.	No apps installed. See the Store.
+%s Sempre usar para .%s	%s Always use for .%s
+Excluir "%s"?	Delete "%s"?
+A pasta e tudo dentro dela serão apagados.	The folder and everything in it will be deleted.
+Não dá para desfazer.	This cannot be undone.
+Lugares que aparecem	Places shown
+Pronto	Done
+NAS / servidor de arquivos	NAS / file server
+conectado	connected
+desconectado	disconnected
+Conectar	Connect
+Desconectar	Disconnect
+SFTP precisa do app Ponte (Loja → Internet). A chave privada pode ser copiada para /mnt/sd/chaves pelo Arquivos.	SFTP needs the Bridge app (Store → Internet). The private key can be copied to /mnt/sd/chaves with Files.
+Chave: arquivo id_ed25519/id_rsa (copie para /mnt/sd/chaves). A senha fica só no tablet (/mnt/sd/nas.conf).	Key: id_ed25519/id_rsa file (copy it to /mnt/sd/chaves). The password stays only on the tablet (/mnt/sd/nas.conf).
+Caminhos: "Dados/Fotos" abre direto a subpasta. A senha fica no tablet (/mnt/sd/nas.conf) e conecta ao ligar.	Paths: "Data/Photos" opens the subfolder directly. The password stays on the tablet (/mnt/sd/nas.conf) and it connects at startup.
+Novo nome:	New name:
+Nome da nova pasta:	New folder name:
+Teclado	Keyboard
+falhou	failed
+Aberto: %s	Opened: %s
+Aberto (.%s agora abre sempre com %s)	Opened (.%s now always opens with %s)
+Aberto com %s	Opened with %s
+Nome inválido	Invalid name
+Erro ao renomear: %s	Error renaming: %s
+Erro ao criar: %s	Error creating: %s
+Copiado: %s	Copied: %s
+Recortado: %s	Cut: %s
+conectando...	connecting...
+Excluído	Deleted
+Já está nesta pasta	It is already in this folder
+Movendo	Moving
+Copiando	Copying
+Nome	Name
+Data	Date
+Tamanho	Size
+Tipo	Type
+Data de modificação	Date modified
+Tipo (extensão)	Type (extension)
+toque de novo para entrar	tap again to enter
+toque de novo para abrir	tap again to open
+Opções do Arquivos	Files options
+Dois toques para abrir	Two taps to open
+Pastas primeiro	Folders first
+Mostrar ocultos	Show hidden files
+Confirmar antes de excluir	Confirm before deleting
+Tamanho e data na lista	Size and date in the list
+o 1º toque marca, o 2º abre	1st tap selects, 2nd opens
+pastas antes dos arquivos	folders before files
+arquivos que começam com ponto	files starting with a dot
+pergunta antes de apagar	asks before deleting
+linha de detalhes em cada item	details line on each item
+Pasta ao abrir	Start folder
+Tamanho dos itens	Item size
+Ordem da lista	List order
+onde o Arquivos começa	where Files starts
+altura das linhas	row height
+também no botão da barra	also on the top bar button
+Normal	Normal
+Última	Last
+Grande	Large
+Segurar o dedo num item ou tocar em ⋮	Hold your finger on an item or tap ⋮
+mostra as ações do item.	to see the item's actions.
+Arrastar a lista nunca marca nem abre.	Dragging the list never selects or opens.
+Ordenar por	Sort by
+Crescente	Ascending
+Decrescente	Descending

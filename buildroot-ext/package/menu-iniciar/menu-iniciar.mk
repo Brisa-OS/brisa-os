@@ -1,4 +1,4 @@
-MENU_INICIAR_VERSION = 1.0
+MENU_INICIAR_VERSION = 2.1
 MENU_INICIAR_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/menu-iniciar/src
 MENU_INICIAR_SITE_METHOD = local
 MENU_INICIAR_LICENSE = GPL-3.0+
@@ -9,5 +9,9 @@ define MENU_INICIAR_BUILD_CMDS
 endef
 define MENU_INICIAR_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/menu-iniciar $(TARGET_DIR)/usr/bin/menu-iniciar
+	# catálogos de tradução (15/12, docs/19-idiomas.md) → /usr/share/estacao/idiomas/<código>/menu-iniciar.txt
+	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/menu-iniciar/idiomas/*.txt; do \
+		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/menu-iniciar.txt || exit 1; \
+	done
 endef
 $(eval $(generic-package))

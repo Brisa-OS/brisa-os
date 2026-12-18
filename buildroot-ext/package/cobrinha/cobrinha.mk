@@ -1,4 +1,4 @@
-COBRINHA_VERSION = 1.0
+COBRINHA_VERSION = 1.1
 COBRINHA_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/cobrinha/src
 COBRINHA_SITE_METHOD = local
 COBRINHA_LICENSE = GPL-3.0+
@@ -9,5 +9,9 @@ define COBRINHA_BUILD_CMDS
 endef
 define COBRINHA_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/cobrinha $(TARGET_DIR)/usr/bin/cobrinha
+	# catálogos de tradução (15/12, docs/19-idiomas.md) → /usr/share/estacao/idiomas/<código>/cobrinha.txt
+	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/cobrinha/idiomas/*.txt; do \
+		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/cobrinha.txt || exit 1; \
+	done
 endef
 $(eval $(generic-package))

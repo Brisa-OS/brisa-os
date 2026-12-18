@@ -3,6 +3,7 @@
  * Tocar no cartão = traz o app para a frente; ✕ = fecha o app; "Fechar todos"; "Tela inicial".
  * Usa EWMH do Matchbox: _NET_CLIENT_LIST, _NET_ACTIVE_WINDOW, _NET_CLOSE_WINDOW, _NET_SHOWING_DESKTOP.
  * Rodando de novo (Home outra vez) fecha o alternador.
+ * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -17,6 +18,7 @@
 #include <signal.h>
 #include <sys/file.h>
 #include "estacao.h"
+#include "idioma.h"
 
 #define TOPO 52
 #define RODAPE 70
@@ -155,12 +157,12 @@ static void desenha(void) {
         cairo_move_to(cr, cx - 7, cy - 7); cairo_line_to(cr, cx + 7, cy + 7); cairo_move_to(cr, cx + 7, cy - 7); cairo_line_to(cr, cx - 7, cy + 7); cairo_stroke(cr);
         zona(x + w - 54, y, 54, 54, 200 + i);
     }
-    char t[64]; snprintf(t, sizeof t, nj == 1 ? "1 app aberto" : "%d apps abertos", nj);
+    char t[64]; snprintf(t, sizeof t, nj == 1 ? _("1 app aberto") : _("%d apps abertos"), nj);
     est_cabecalho(cr, W, t, TOPO); zona(W - 72, 0, 72, TOPO, 1);
     /* rodapé */
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, H - RODAPE, W, RODAPE); cairo_fill(cr);
-    est_botao(cr, 14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, "Tela inicial", T.destaque, 16); zona(14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 2);
-    if (nj) { est_botao(cr, W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, "Fechar todos", T.perigo, 16); zona(W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 3); }
+    est_botao(cr, 14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, _("Tela inicial"), T.destaque, 16); zona(14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 2);
+    if (nj) { est_botao(cr, W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, _("Fechar todos"), T.perigo, 16); zona(W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 3); }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
 int main(void) {
@@ -172,7 +174,7 @@ int main(void) {
         return 0; }
     if (!(d = XOpenDisplay(NULL))) return 1;
     scr = DefaultScreen(d); raiz = RootWindow(d, scr); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
-    tema_carrega();
+    tema_carrega(); idioma_inicia("alternador");
     A_LISTA = XInternAtom(d, "_NET_CLIENT_LIST", False); A_ATIVA = XInternAtom(d, "_NET_ACTIVE_WINDOW", False);
     A_FECHA = XInternAtom(d, "_NET_CLOSE_WINDOW", False); A_DESK = XInternAtom(d, "_NET_SHOWING_DESKTOP", False);
     A_TIPO = XInternAtom(d, "_NET_WM_WINDOW_TYPE", False); A_DOCK = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DOCK", False);
@@ -182,7 +184,7 @@ int main(void) {
        inclusive de jogos e vídeos em tela cheia; pega o toque com grab */
     XSetWindowAttributes at; at.override_redirect = True; at.background_pixel = BlackPixel(d, scr);
     win = XCreateWindow(d, raiz, 0, 0, W, H, 0, CopyFromParent, InputOutput, CopyFromParent, CWOverrideRedirect | CWBackPixel, &at);
-    XStoreName(d, win, "Apps abertos");
+    XStoreName(d, win, _("Apps abertos"));
     XClassHint ch = {"alternador", "Alternador"}; XSetClassHint(d, win, &ch);
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask | KeyPressMask);
     le_janelas();

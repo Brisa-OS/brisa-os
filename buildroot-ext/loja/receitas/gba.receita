@@ -1,6 +1,8 @@
 PACOTE="retroarch libretro-gpsp painel"
 NOME="Game Boy Advance"
 DESCRICAO="Emulador de Game Boy Advance (gpSP, com recompilador ARM). Opcional: gba_bios.bin em Início/ROMs/bios. Coloque as ROMs em Início/ROMs/GBA. Controle virtual na tela; SELECT abre o menu (salvar, carregar, trocar de jogo)."
+NOME_en="Game Boy Advance"
+DESCRICAO_en="Game Boy Advance emulator (gpSP, with ARM recompiler). Optional: gba_bios.bin in Home/ROMs/bios. Put the ROMs in Home/ROMs/GBA. On-screen virtual gamepad; SELECT opens the menu (save, load, change game)."
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema GBA gpsp gba"
 ICONE="gba/icone.png"

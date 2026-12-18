@@ -1,5 +1,6 @@
 [Desktop Entry]
 Type=Application
 Name=Arquivos
+Name[en]=Files
 X-Categoria=Utilitários
 Exec=arquivos /root

@@ -1,0 +1,196 @@
+From b843cbf8b00af595dd4d770a61e2955eccbcb213 Mon Sep 17 00:00:00 2001
+From: Brisa OS <brisa-os@users.noreply.github.com>
+Date: Tue, 15 Dec 2026 17:45:10 -0300
+Subject: [PATCH] Touch screen: 44 px touch area for small widgets and release
+ slop
+
+With touch controls enabled (touch_controls=1), buttons, check boxes,
+tabs and the slider knob accept a press inside an area of at least
+44x44 real pixels centred on the drawn widget, and accept the release
+up to 24 extra pixels away (imprecise touch panels drift between press
+and release). Nothing changes on screen or with touch_controls=0.
+
+The power upgrade "+" button keeps its drawn size on press: it is glued
+to the power icon and would steal taps from it.
+
+Brisa OS (Ainol Novo 7, A13, 800x480): the menus are drawn 1:1 and the
+buttons are 24-28 px tall, too small for the resistive-like touch panel.
+---
+ src/MenuPowers.cpp       |  2 ++
+ src/Widget.cpp           | 29 ++++++++++++++++++++++++++++-
+ src/Widget.h             | 14 ++++++++++++++
+ src/WidgetButton.cpp     |  4 ++--
+ src/WidgetCheckBox.cpp   |  4 ++--
+ src/WidgetSlider.cpp     |  2 +-
+ src/WidgetTabControl.cpp |  4 ++--
+ 7 files changed, 51 insertions(+), 8 deletions(-)
+
+diff --git a/src/MenuPowers.cpp b/src/MenuPowers.cpp
+index 595af55..35e459d 100644
+--- a/src/MenuPowers.cpp
++++ b/src/MenuPowers.cpp
+@@ -473,6 +473,8 @@ void MenuPowers::loadPower(FileParser &infile) {
+ 			power_cell.back().cells[0].upgrade_level = 1;
+ 			if (!power_cell.back().upgrade_button)
+ 				power_cell.back().upgrade_button = new WidgetButton("images/menus/buttons/button_plus.png");
++			// the "+" is glued to the power icon: a larger touch area would steal taps from the icon
++			power_cell.back().upgrade_button->touch_expand = false;
+ 		}
+ 	}
+ 
+diff --git a/src/Widget.cpp b/src/Widget.cpp
+index b127a7e..fb7c459 100644
+--- a/src/Widget.cpp
++++ b/src/Widget.cpp
+@@ -27,12 +27,39 @@ Widget::Widget()
+ 	, enable_tablist_nav(true)
+ 	, tablist_nav_align(TabList::NAV_ALIGN_CENTER)
+ 	, scroll_type(SCROLL_TWO_DIRECTIONS)
+-	, alignment(Utils::ALIGN_TOPLEFT) {
++	, alignment(Utils::ALIGN_TOPLEFT)
++	, touch_expand(true) {
+ }
+ 
+ Widget::~Widget() {
+ }
+ 
++Rect Widget::touchArea(const Rect& r, bool release) const {
++	if (!settings || !settings->touchscreen)
++		return r;
++
++	float scale = settings->view_scaling > 0 ? settings->view_scaling : 1.0f;
++	int min_size = static_cast<int>(static_cast<float>(TOUCH_TARGET_MIN) * scale + 0.5f);
++
++	Rect t = r;
++	if (touch_expand && t.w < min_size) {
++		t.x -= (min_size - t.w) / 2;
++		t.w = min_size;
++	}
++	if (touch_expand && t.h < min_size) {
++		t.y -= (min_size - t.h) / 2;
++		t.h = min_size;
++	}
++	if (release) {
++		int slop = static_cast<int>(static_cast<float>(TOUCH_RELEASE_SLOP) * scale + 0.5f);
++		t.x -= slop;
++		t.y -= slop;
++		t.w += slop * 2;
++		t.h += slop * 2;
++	}
++	return t;
++}
++
+ void Widget::activate() {
+ }
+ 
+diff --git a/src/Widget.h b/src/Widget.h
+index b74404f..1079f2e 100644
+--- a/src/Widget.h
++++ b/src/Widget.h
+@@ -46,6 +46,17 @@ public:
+ 	virtual bool getPrev(); // if the widget has items internally that can be iterated
+ 	virtual void setBasePos(int x, int y, int a);
+ 	virtual void setPos(int offset_x, int offset_y);
++
++	// Touch screen: minimum size of the area that accepts a press, and the
++	// extra margin accepted when the finger is lifted (imprecise touch panels
++	// drift between press and release). Values are in real screen pixels.
++	static const int TOUCH_TARGET_MIN = 44;
++	static const int TOUCH_RELEASE_SLOP = 24;
++
++	// Returns the area that accepts a touch for the rectangle 'r'. Without
++	// touch controls enabled, 'r' is returned unchanged.
++	Rect touchArea(const Rect& r, bool release) const;
++
+ 	bool in_focus;
+ 	bool enable_tablist_nav; // when disabled, this widget will be skipped during tablist navigation
+ 	uint8_t tablist_nav_align; // used to determine the "center" point used when calculating relative distance between tablist widgets
+@@ -55,6 +66,9 @@ public:
+ 	Point local_offset; // Offset in local frame is this is a daughter widget
+ 	Point pos_base; // the initial x/y position of this widget, often from a config file
+ 	int alignment;
++	// false: keep the drawn size on press (small buttons glued to other
++	// clickable things, e.g. the power upgrade "+" next to its icon)
++	bool touch_expand;
+ };
+ 
+ class TabList {
+diff --git a/src/WidgetButton.cpp b/src/WidgetButton.cpp
+index dc435ef..3a9334b 100644
+--- a/src/WidgetButton.cpp
++++ b/src/WidgetButton.cpp
+@@ -133,7 +133,7 @@ bool WidgetButton::checkClickAt(int x, int y) {
+ 	if (!inpt->usingMouse() && inpt->lock[Input::ACCEPT]) return false;
+ 
+ 	// main click released, so the button state goes back to unpressed
+-	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinRect(pos, mouse) || activated)) {
++	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinRect(touchArea(pos, true), mouse) || activated)) {
+ 		activated = false;
+ 		pressed = false;
+ 		return true;
+@@ -143,7 +143,7 @@ bool WidgetButton::checkClickAt(int x, int y) {
+ 
+ 	// detect new click
+ 	if (inpt->pressing[Input::MAIN1]) {
+-		if (Utils::isWithinRect(pos, mouse)) {
++		if (Utils::isWithinRect(touchArea(pos, false), mouse)) {
+ 
+ 			inpt->lock[Input::MAIN1] = true;
+ 			pressed = true;
+diff --git a/src/WidgetCheckBox.cpp b/src/WidgetCheckBox.cpp
+index 26d3db5..2bcdb05 100644
+--- a/src/WidgetCheckBox.cpp
++++ b/src/WidgetCheckBox.cpp
+@@ -91,7 +91,7 @@ bool WidgetCheckBox::checkClickAt(int x, int y) {
+ 	if (inpt->lock[Input::MAIN1]) return false;
+ 	if (!inpt->usingMouse() && inpt->lock[Input::ACCEPT]) return false;
+ 
+-	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinRect(pos, mouse) || activated)) { // this is a button release
++	if (pressed && !inpt->lock[Input::MAIN1] && (!inpt->lock[Input::ACCEPT] || inpt->usingMouse()) && (Utils::isWithinRect(touchArea(pos, true), mouse) || activated)) { // this is a button release
+ 		activated = false;
+ 		pressed = false;
+ 		setChecked(!checked);
+@@ -101,7 +101,7 @@ bool WidgetCheckBox::checkClickAt(int x, int y) {
+ 	pressed = false;
+ 
+ 	if (inpt->pressing[Input::MAIN1]) {
+-		if (Utils::isWithinRect(pos, mouse)) {
++		if (Utils::isWithinRect(touchArea(pos, false), mouse)) {
+ 			pressed = true;
+ 			inpt->lock[Input::MAIN1] = true;
+ 		}
+diff --git a/src/WidgetSlider.cpp b/src/WidgetSlider.cpp
+index 5780168..987585b 100644
+--- a/src/WidgetSlider.cpp
++++ b/src/WidgetSlider.cpp
+@@ -84,7 +84,7 @@ bool WidgetSlider::checkClickAt(int x, int y) {
+ 	Point mouse(x, y);
+ 	//	We are just grabbing the knob
+ 	if (!pressed && inpt->pressing[Input::MAIN1] && !inpt->lock[Input::MAIN1]) {
+-		if (Utils::isWithinRect(pos_knob, mouse)) {
++		if (Utils::isWithinRect(touchArea(pos_knob, false), mouse)) {
+ 			pressed = true;
+ 			inpt->lock[Input::MAIN1] = true;
+ 			return true;
+diff --git a/src/WidgetTabControl.cpp b/src/WidgetTabControl.cpp
+index ce0089d..a9fb486 100644
+--- a/src/WidgetTabControl.cpp
++++ b/src/WidgetTabControl.cpp
+@@ -242,7 +242,7 @@ void WidgetTabControl::logic(int x, int y) {
+ 	}
+ 	else {
+ 		// If the click was in the tabs area;
+-		if (Utils::isWithinRect(tabs_area, mouse) && (!lock_main1 || dragging)) {
++		if (Utils::isWithinRect(touchArea(tabs_area, false), mouse) && (!lock_main1 || dragging)) {
+ 			lock_main1 = false;
+ 			dragging = false;
+ 
+@@ -252,7 +252,7 @@ void WidgetTabControl::logic(int x, int y) {
+ 
+ 				// Mark the clicked tab as active_tab.
+ 				for (unsigned i=0; i<tabs.size(); i++) {
+-					if(Utils::isWithinRect(tabs[i], mouse) && enabled[i]) {
++					if(Utils::isWithinRect(touchArea(tabs[i], false), mouse) && enabled[i]) {
+ 						active_tab = i;
+ 						setActiveTab(i);
+ 						break;
