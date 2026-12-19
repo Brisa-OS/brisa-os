@@ -1,0 +1,21 @@
+#!/bin/sh
+# toque-correcao — correção não linear das bordas do toque (19/12/2026, A13; patch linux/0004 do driver silead).
+#   toque-correcao aplicar    grava /mnt/sd/toque-correcao.conf no parâmetro do driver (boot e app Teste de toque)
+#   toque-correcao desligar   zera o parâmetro e renomeia o arquivo para .desligado (não volta no boot)
+#   toque-correcao estado     mostra o parâmetro atual
+# O arquivo é gerado pelo app Teste de toque (grade nx,ny,dx,dy,... em unidades do evdev).
+P=/sys/module/silead/parameters/correcao; C=/mnt/sd/toque-correcao.conf
+case "$1" in
+  aplicar)
+    [ -w "$P" ] || { echo "driver sem o parâmetro de correção" >&2; exit 2; }
+    [ -f "$C" ] || exit 0
+    read v < "$C"
+    case "$v" in *[!0-9,-]*|"") echo "arquivo inválido: $C" >&2; exit 3 ;; esac
+    echo "$v" > "$P" ;;
+  desligar)
+    [ -w "$P" ] && echo 0 > "$P"
+    [ -f "$C" ] && mv "$C" "$C.desligado"
+    exit 0 ;;
+  estado) cat "$P" 2>/dev/null || echo "sem o parâmetro (kernel sem o patch)" ;;
+  *) echo "uso: toque-correcao aplicar|desligar|estado" >&2; exit 1 ;;
+esac

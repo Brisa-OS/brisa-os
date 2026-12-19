@@ -258,8 +258,11 @@ static void chave_lig(double ry, int ligado, int id) {
 }
 /* botão em pílula alinhado à direita da linha; dx = recuo extra (dois botões na mesma linha) */
 static void botao_dir_w(double ry, const char *rot, const char *cor, int contorno, int id, double w, double dx) {
+    /* retrato (W < 600, 19/12): pílulas 20% mais estreitas (altura e zona de toque iguais), senão duas pílulas
+       (Idioma, Orientação, Papel de parede) cobriam o rótulo da linha */
+    double f = W < 600 ? 0.8 : 1; w *= f; dx *= f;
     double x = XDIR() - w - dx, y = ry + (GLH - 38) / 2;
-    est_pilula(cr, x, y, w, 38, rot, cor, contorno, 13.5); zona(x - 4, y - 6, w + 8, 50, id);
+    est_pilula(cr, x, y, w, 38, rot, cor, contorno, W < 600 ? 12.5 : 13.5); zona(x - 4, y - 6, w + 8, 50, id);
 }
 static void botao_dir(double ry, const char *rot, const char *cor, int id) { botao_dir_w(ry, rot, cor, 0, id, 150, 0); }
 /* fileira de botões largos (fora dos cartões) */

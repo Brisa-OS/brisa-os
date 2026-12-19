@@ -51,7 +51,15 @@ tablet monitora direto). Autonomia total para desenvolver.
 | 4 | **A4** Brisa Monitor no tablet (ping/portas/HTTP/SSH, WOL, alertas) | frente paralela | ✅ 0.1 aprovado 19/12 |
 | 4 | **A6** Info do sistema (Diagnóstico) | mesma frente do A4 | ✅ concluído (Sobre 2.0) |
 | 4 | **A10** painel LCD no standby: achar o GPIO, plano de medição | mesma frente do A4 | estudo |
-| — | Depois: A7, A8, A9, A11, A12, A13 e o aperfeiçoamento B1–B6; A1 por último | — | — |
+| 1 | **A5** — T1 ✅ 19/12: kernel #2 entrou pela rede, sem cabo | — | concluído |
+| 5 | **A7** Controle virtual 3.1 (joystick flutuante, canhoto, vazado, turbo, atalhos) | frente paralela | no tablet; testes CV1–CV8 |
+| 6 | **A8** jogos de DOS como apps (Keen 1, Duke 1, Cosmo) + **A11** idiomas fases 4–5 | frente paralela | no tablet; testes DJ1–DJ5, ID1–ID3 |
+| 7 | **A13** bordas do touch (app Teste de toque + correção não linear) | frente paralela | em desenvolvimento (19/12) |
+| 8 | **Interface em retrato** (ajustes pedidos depois do GT) | frente paralela | em desenvolvimento (19/12) |
+| 9 | **A12** Tela Remota repensada (estudo + chave celular/computador) | frente paralela | em desenvolvimento (19/12) |
+| — | Depois: A9 (adaptador BT), A10 (medições do Alan), ajustes do teclado (lista do Alan), B1–B6; A1 por último | — | — |
+
+**Testes (Alan, 19/12):** no fim da rodada, um caderno único (`docs/13`) e testes melhoria por melhoria; depois, ajustes pontuais por app.
 
 Regras das frentes: build só com `flock ~/build/ainol-a13/build.lock scripts/03-build-linux.sh` (um por vez); só a
 sessão principal atualiza o tablet (`scripts/18`); NAND pelo cabo só com o Alan.

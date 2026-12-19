@@ -1708,3 +1708,41 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   "Colar" e trocar exige um layout `en` duplicado nos patches gerados (`gera-svkbd-*`): pendente, baixa prioridade.
 - **19/12 — Alan aprovou** TC1–TC9 (teclados, com ajustes depois), GT1–GT6 (rotação; interface em retrato a melhorar), MO1–MO7 (Monitor) e SB1–SB2 (Sobre 2.0, concluído).
 - **19/12 08:58 — T1 do kernel pela rede ✅:** build `20261219-0844` com kernel #2 (`CONFIG_LOG_BUF_SHIFT=18`, log do kernel em 256 KB) publicado (16) e instalado pelo 18, **sem cabo**: o seletor fez kexec do K0 para o #2 (`/mnt/seletor/kexec.log`: "12.97 kexec a #2 SMP Sat Dec 19 08:41:55"); `/proc/sys/kernel/version` = #2; Wi-Fi, /dev/video0 (VPU) e /dev/dri ok. Game Boy e NES falharam na 1ª atualização pela loja (download), ok na 2ª. **Daí em diante kernel novo = 03 → 16 → 18.**
+- **19/12 — A12 Tela Remota repensada (estudo):** `docs/24` §"Repensar (19/12)": problema é a interação fina atravessar a rede (digitar ~160–300 ms/letra, letras perdidas, campo local sem ver a página). Proposta: R1 campo IME sobreposto com envio por palavra → R4 "modo página" (imagem + mapa de links/campos, rolagem local) → R2 leitura / R3 NetSurf. Feito: chave **Sites na versão de computador** (app 6ª opção, comando `A`, servidor reabre o Firefox na mesma página); compilado, não publicado (TR26).
+- **19/12 — A13: correção não linear das bordas do toque (frente paralela).**
+  - **Escolha: tabela no driver (patch `buildroot-ext/patches/linux/0004-input-silead-correcao-das-bordas.patch`)**, não filtro uinput.
+    Motivos: zero processo/fork e zero latência a mais (a correção é ~20 operações inteiras no IRQ thread, por toque); vale para
+    X, Weston e qualquer leitor do evdev; um filtro uinput exigiria um serviço lendo e reescrevendo cada evento (CPU em repouso,
+    ponto de falha, "grab" do dispositivo) e duplicaria o dispositivo para o libinput. A matriz afim do libinput (calibra-toque)
+    continua por cima, para escala/deslocamento globais.
+  - **Como funciona:** parâmetro `silead.correcao=nx,ny,dx00,dy00,...` (grade até 9×9; usamos 7×5), gravável em
+    `/sys/module/silead/parameters/correcao`; interpolação bilinear dos 4 nós em volta do toque, em unidades do evdev
+    (depois do giro/inversão do DT = o que o libinput recebe). Vazio/inválido = comportamento original. Testado: módulo compila
+    sem avisos (módulo externo contra a árvore do build); a matemática conferida no notebook (nó com dy=−20 → meio do nó −20,
+    meio caminho −10, cantos sem efeito).
+  - **App "Teste de toque" 1.0** (`package/teste-toque`, loja, Diagnóstico): 35 alvos (grade 7×5 com cantos e bordas, alvos
+    nos nós da tabela, a 18 px da borda); lê aperto e soltura **direto do evdev** (sem o X no meio); errou > 70 px = repete;
+    segurar 3 s = cancela. Resultado: erro médio/máximo no aperto e deriva até soltar, setas 3×, `/mnt/sd/toque-mapa.csv`.
+    "Aplicar" = tabela atual + erro medido (refina a cada rodada) → `/mnt/sd/toque-correcao.conf` → `toque-correcao aplicar`.
+    Modo **Desenhar** com até 10 dedos (cores por dedo). Só em paisagem. Catálogo `en` completo.
+  - **Boot:** `S30modules` chama `toque-correcao aplicar` depois do `modprobe silead` (só se o arquivo existir).
+    `toque-correcao desligar` zera e renomeia o arquivo.
+  - **Limite:** a tabela corrige o erro **sistemático** (posição); a **deriva** entre apertar e soltar (faixa de baixo) é temporal
+    e não muda com tabela — o app mede as duas; o teclado já usa a posição do aperto.
+  - Kernel: depende do kernel #3 (patch 0004) — vai pela rede (03 → 16 → 18).
+- **19/12 — interface em retrato (pedido do Alan após GT1–GT6: "a interface fica ruim quando vira").** Revisão por prévias PNG em
+  480×800 (e 800×480 para conferir que a paisagem não mudou):
+  - **Configurações:** pílulas de duas opções (Idioma, Orientação, Papel de parede) cobriam o rótulo → `botao_dir_w` 20% mais estreito
+    quando W < 600 (altura 38 e zona 50 iguais). Todas as 9 seções conferidas.
+  - **Arquivos:** coluna dos lugares só com ícones (66 px) em retrato; "+ Nova pasta" vira "+", ordem 104 → 76 px, "Colar aqui" → "Colar"
+    (e sem o "+" quando há algo para colar); título e caminho recortados na área livre (o caminho longo passava por baixo dos botões —
+    também em paisagem). Prévia com `ARQ_W`/`ARQ_H`.
+  - **Loja:** coluna de categorias só com ícones em retrato; atualizações pendentes = ponto verde. Prévia com `LOJA_W`/`LOJA_H`.
+  - **Cortina (painel rápido):** 4 colunas × 3 fileiras em retrato (5 colunas davam blocos de 82 px com nomes cortados); paisagem continua
+    5×2 e 318 px. Prévia nova `LANCADOR_PAINEL=arquivo.png`.
+  - **Menu do Power:** em retrato o painel ocupava os 480 px inteiros → passo (W−60)/3.
+  - **Brisa Teclados:** layout próprio em retrato (largura < 600): completo = números + QWERTY com 10 por fileira (48 px por tecla, antes
+    ~33 px com 21 úteis) e camada "?123" com símbolos, Esc, Tab, setas e Del; alturas 250/240/200 px. Numérico: setas 0,4 → 0,6.
+  - Lançador (tela inicial, dock, barra) e menu iniciar: já estavam aceitáveis (A3), sem mudança.
+  - svkbd padrão: não capturado no tablet (o Alan estava usando); conferir no RT6.
+- **19/12 09:42 — fim da rodada: tablet no build `20261219-0928`** (retrato, Teste de toque + correção das bordas no módulo `silead.ko` — kernel continua #2, o módulo bastou; `/sys/module/silead/parameters/correcao` presente e vazio; Tela 0.5-3 com chave celular/computador, servidor já publicado; Brisa Teclados 0.1-3 com layout de retrato). Caderno único da rodada no `docs/13`. GitHub da loja falhou de novo (openttd preso no CIFS).

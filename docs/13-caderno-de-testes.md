@@ -266,6 +266,26 @@ Servidores (SERVIDOR-CASA): **Brisa YT independente** (porta 8097, contêiner/re
 | MO7 | **Acordar** numa máquina com MAC e WOL ligado: "acordando…" (amarelo) e volta ao verde quando liga (depende do FortiGate/WOL, `docs/26` §4) | ✅ (Alan, 19/12) |
 | SB1 | Sobre o tablet: abas no alto; Resumo igual ao de antes; tocar num cartão abre a aba dele | ✅ (Alan, 19/12) |
 | SB2 | Abas CPU, GPU, Memória, Tela, Energia, Armazenamento, Rede, Sistema mostram dados e atualizam a cada segundo, sem travar | ✅ (Alan, 19/12) |
+## 🗂️ Caderno único da rodada 19/12 (testar melhoria por melhoria; ajustes pontuais depois)
+
+Ordem sugerida (o detalhe de cada teste está nas seções abaixo). Antes: o tablet já está no build final da rodada
+(kernel #3 pela rede). Instalar pela Loja: **Teste de toque**, **Brisa Teclados** (atualizar), **Commander Keen 1 /
+Duke Nukem 1 / Cosmo**.
+
+| # | Melhoria | Testes | Situação |
+|---|---|---|---|
+| 1 | Brisa Teclados 0.1 | TC1–TC9 | ✅ aprovado (ajustes depois) |
+| 2 | Girar a tela | GT1–GT6 | ✅ aprovado |
+| 3 | Brisa Monitor 0.1 | MO1–MO7 | ✅ aprovado |
+| 4 | Sobre 2.0 | SB1–SB2 | ✅ concluído |
+| 5 | **Interface em retrato** (Configurações, Arquivos, Loja, cortina, menu do Power, teclados em retrato) | RT1–RT7 | a testar |
+| 6 | **Teste de toque + correção das bordas** (driver, kernel #3) | TT1–TT8 | a testar |
+| 7 | **Controle virtual 3.1** (joystick flutuante, canhoto, vazado, turbo, atalhos) | CV1–CV8 | a testar |
+| 8 | **Jogos de DOS como apps** (Keen 1, Duke 1, Cosmo) | DJ1–DJ5 | a testar |
+| 9 | **Idiomas fases 4–5** (RetroArch, ScummVM, "Paste") | ID1–ID3 | a testar |
+| 10 | **Tela Remota: sites celular/computador** (⚙ da Tela) | TR26 | a testar |
+| 11 | Kernel pela rede (T1) | — | ✅ feito por mim (kernel #2 e #3 sem cabo) |
+
 ## Rodada 19/12 — Brisa Teclados (A2) e Girar a tela (A3)
 
 Antes: Loja → instalar **Brisa Teclados**. Trocar o modelo em Configurações → Toque e teclado → **Modelo do teclado**
@@ -315,3 +335,36 @@ Configurações → Jogos → **Configurar** (ou o app "Controle virtual"). Test
 | ID1 | Configurações → Idioma = **English** → abrir um emulador (ex.: NES → menu): RetroArch em inglês; voltar para Português: menu em português | |
 | ID2 | Idioma English → **ScummVM**: menus em inglês; Português: em português | |
 | ID3 | Idioma English → **Brisa Teclados**: a tecla "Colar" vira **"Paste"** (muda ao vivo ao redesenhar) | |
+
+| # | Teste (Tela Remota 0.5-3, 19/12) | Resultado |
+|---|---|---|
+| TR26 | ⚙ → **Sites na versão de computador** ligada: o navegador reabre na mesma página em ~3 s, no layout de computador; desligar volta à versão de celular | |
+
+## Rodada 19/12 — Teste de toque e correção das bordas (A13)
+
+Antes: tablet no build com o kernel #3 (patch 0004); Loja → Diagnóstico → instalar **Teste de toque**. Em paisagem.
+
+| # | Teste | Resultado |
+|---|---|---|
+| TT1 | Abrir o Teste de toque: tela cheia; o subtítulo diz "Correção das bordas: desligada" (não "indisponível") | |
+| TT2 | **Medir e calibrar**: tocar os 35 alvos (cantos e bordas incluídos); tocar longe de um alvo pede para repetir; segurar 3 s cancela | |
+| TT3 | Resultado: erro médio/máximo e deriva aparecem; setas nos alvos; `/mnt/sd/toque-mapa.csv` gravado | |
+| TT4 | **Aplicar** → subtítulo "ligada (grade 7×5)"; **Medir de novo**: o erro médio/máximo cai (principalmente na faixa de baixo e nos cantos) | |
+| TT5 | No uso normal (teclado, menu, botões perto das bordas) o toque está igual ou melhor; nada "pula" | |
+| TT6 | **Desenhar**: linhas seguem o dedo, inclusive nas bordas; 2–5 dedos ao mesmo tempo, cada um com uma cor | |
+| TT7 | Reiniciar: a correção continua ligada (o boot aplica) | |
+| TT8 | **Desligar a correção** → "desligada"; reiniciar: continua desligada | |
+
+## Rodada 19/12 — interface em retrato (RT)
+
+Configurações → Tela → Orientação → **Retrato** antes; voltar para **Paisagem** no fim e conferir que tudo ficou como antes.
+
+| # | Teste | Resultado |
+|---|---|---|
+| RT1 | **Configurações** em retrato: nenhuma pílula cobre o rótulo (Idioma, Orientação, Papel de parede); todas as seções usáveis | |
+| RT2 | **Arquivos** em retrato: lateral só com ícones; cabeçalho com voltar, título, "+", ordem e ⚙ sem sobrepor; copiar algo → "Colar" aparece | |
+| RT3 | **Loja** em retrato: lateral só com ícones (ponto verde se houver atualização); cartões com Instalar inteiros | |
+| RT4 | **Cortina** (puxar a barra) em retrato: 4 colunas, nomes inteiros, brilho/volume funcionando | |
+| RT5 | **Menu do Power** (segurar 1,5 s) em retrato: painel com margem nas bordas, três botões acertáveis | |
+| RT6 | **Teclados** em retrato: Brisa completo (números + QWERTY, "?123" com Esc/Tab/setas), numérico, só letras e o **Padrão (svkbd)** | |
+| RT7 | Voltar para **Paisagem**: Configurações, Arquivos, Loja, cortina e teclados iguais a antes | |

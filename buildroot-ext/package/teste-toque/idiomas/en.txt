@@ -1,0 +1,31 @@
+# teste-toque — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Não consegui gravar no cartão (/mnt/sd).	Could not write to the card (/mnt/sd).
+Correção aplicada e salva. Meça de novo para conferir.	Correction applied and saved. Measure again to check.
+Salva no cartão, mas o driver não aceitou (kernel sem o patch?).	Saved to the card, but the driver refused it (kernel without the patch?).
+Medição cancelada.	Measurement cancelled.
+Correção das bordas: indisponível (kernel sem o patch)	Edge correction: unavailable (kernel without the patch)
+Correção das bordas: ligada (grade %d×%d)	Edge correction: on (%d×%d grid)
+Correção das bordas: desligada	Edge correction: off
+Teste de toque	Touch test
+Medir e calibrar as bordas	Measure and calibrate the edges
+Desenhar (vários dedos)	Draw (several fingers)
+Desligar a correção	Turn the correction off
+Sair	Exit
+Toque no centro do alvo  (%d de %d)	Tap the center of the target  (%d of %d)
+Longe do alvo: toque de novo	Too far from the target: tap again
+Para cancelar: segure o dedo 3 s	To cancel: hold your finger for 3 s
+Erro no aperto: médio %s px, máximo %s px	Error on press: average %s px, maximum %s px
+Deriva até soltar: média %s px, máxima %s px (a correção não muda a deriva)	Drift until release: average %s px, maximum %s px (the correction does not change drift)
+Resultado	Result
+Setas 3× maiores: vermelho = erro no aperto, azul = deriva. Mapa em /mnt/sd/toque-mapa.csv	Arrows 3× larger: red = error on press, blue = drift. Map in /mnt/sd/toque-mapa.csv
+Descartar	Discard
+Medir de novo	Measure again
+Aplicar	Apply
+Limpar	Clear
+Correção desligada (também no próximo boot).	Correction turned off (also on the next boot).
+Medição descartada (o mapa ficou no cartão).	Measurement discarded (the map stayed on the card).
+Gire a tela para paisagem: a medição vale no espaço do sensor.	Rotate the screen to landscape: the measurement is in the sensor space.
+Não achei o toque (silead_ts) em /dev/input.	Touch device (silead_ts) not found in /dev/input.
+%d dedo	%d finger
+%d dedos	%d fingers
+Voltar	Back

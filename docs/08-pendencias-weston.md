@@ -525,3 +525,10 @@ acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de ke
 - **Brisa Teclados 0.1** aprovado (TC1–TC9); "precisamos fazer alguns ajustes" — levantar com o Alan quais.
 - **Girar a tela** aprovado (GT1–GT6), mas "a interface fica ruim quando vira": revisar lançador, menu, Configurações e apps em 480×800.
 - Brisa Monitor 0.1 aprovado (MO1–MO7); Sobre 2.0 **concluído** (SB1–SB2).
+
+## A13 — bordas do touch (19/12)
+- [x] Patch do driver silead com tabela de correção (`patches/linux/0004`), app **Teste de toque** (loja), `toque-correcao` no boot.
+- [ ] Alan: instalar o app, **Medir e calibrar** (35 toques), Aplicar, medir de novo para conferir; mandar o `/mnt/sd/toque-mapa.csv` se quiser análise.
+- [ ] Se a deriva da faixa de baixo continuar ruim: estudar filtro no próprio driver (média das últimas leituras no começo do toque), à parte da tabela.
+- **Interface em retrato (19/12):** ajustes feitos em Configurações, Arquivos, Loja, cortina, menu do Power e Brisa Teclados (ver `docs/03`,
+  testes RT1–RT7). Falta conferir no tablet o svkbd padrão em retrato e apps de terceiros (NetSurf, terminal).

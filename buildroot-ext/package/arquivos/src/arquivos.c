@@ -38,7 +38,7 @@
 #include "estacao.h"
 #include "idioma.h"
 
-#define ESQ 200      /* coluna dos lugares */
+#define ESQ (W < 600 ? 66 : 200)   /* coluna dos lugares; retrato (480 px, 19/12): só ícones */
 #define CAB 62       /* cabeçalho: voltar, pasta, caminho, botões */
 #define LINHA (op.grande ? 76 : 62)
 #define MAXE 2048
@@ -361,14 +361,16 @@ static void pinta(int so_lista) {
       est_cor(cr, T.texto2, T.escuro ? 0.22 : 0.14); cairo_arc(cr, bx + 21, 31, 21, 0, 2 * M_PI); cairo_fill(cr);
       est_glifo(cr, "engrenagem", bx + 21, 31, 22, T.texto, 1); zona(bx - 4, 6, 50, 52, 24);
       char ord[48]; snprintf(ord, sizeof ord, "%s %s", _(ORD_CURTO[op.ordem]), op.desc ? "▼" : "▲");
-      bx -= 8 + 104; est_pilula(cr, bx, 13, 104, 38, ord, T.destaque, 1, 13); zona(bx - 4, 6, 112, 52, 25);
-      if (area[0]) { bx -= 8 + 52; est_pilula(cr, bx, 13, 52, 38, "+", T.ok, 0, 18); zona(bx - 4, 6, 60, 52, 20); }   /* com "Colar" o título precisa do espaço */
+      { double ow = W < 600 ? 76 : 104; bx -= 8 + ow; est_pilula(cr, bx, 13, ow, 38, ord, T.destaque, 1, 13); zona(bx - 4, 6, ow + 8, 52, 25); }
+      if (area[0] && W < 600) ;   /* retrato com algo para colar: só "Colar" (o título precisa do espaço) */
+      else if (area[0] || W < 600) { bx -= 8 + 52; est_pilula(cr, bx, 13, 52, 38, "+", T.ok, 0, 18); zona(bx - 4, 6, 60, 52, 20); }   /* com "Colar" (ou em retrato) o título precisa do espaço */
       else { bx -= 8 + 132; est_pilula(cr, bx, 13, 132, 38, _("+ Nova pasta"), T.ok, 0, 13); zona(bx - 4, 6, 140, 52, 20); }
-      if (area[0]) { bx -= 8 + 128; est_pilula(cr, bx, 13, 128, 38, area_recortar ? _("Mover aqui") : _("Colar aqui"), T.destaque, 1, 13); zona(bx - 4, 6, 136, 52, 21); }
+      if (area[0]) { double cw = W < 600 ? 84 : 128; bx -= 8 + cw; est_pilula(cr, bx, 13, cw, 38, W < 600 ? (area_recortar ? _("Mover") : _("Colar")) : area_recortar ? _("Mover aqui") : _("Colar aqui"), T.destaque, 1, 13); zona(bx - 4, 6, cw + 8, 52, 21); }
       double tw = bx - 10 - (X + 54);
+      cairo_save(cr); cairo_rectangle(cr, X + 54, 0, tw > 0 ? tw : 0, CAB - 2); cairo_clip(cr);   /* 19/12: caminho longo passava por baixo dos botões */
       est_cor(cr, T.texto, 1); est_texto(cr, nome, X + 54, 28, 17, 1, 0, tw);
       char sub[PATH_MAX + 40]; snprintf(sub, sizeof sub, "%s · %d %s", dir_atual, ne, ne == 1 ? _("item") : _("itens"));
-      est_cor(cr, T.texto2, 1); est_texto(cr, sub, X + 54, 47, 11.5, 0, 0, tw); }
+      est_cor(cr, T.texto2, 1); est_texto(cr, sub, X + 54, 47, 11.5, 0, 0, tw); cairo_restore(cr); }
     /* coluna dos lugares */
     est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ, H); cairo_fill(cr);
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, 0, 3, H); cairo_fill(cr);
@@ -376,11 +378,11 @@ static void pinta(int so_lista) {
     for (int k = 0; k < nlug; k++) {
         double cy = 8 + k * 44; int at = !strcmp(dir_atual, LUGARES[k][1]) || (strcmp(LUGARES[k][1], "/") && !strncmp(dir_atual, LUGARES[k][1], strlen(LUGARES[k][1])) && dir_atual[strlen(LUGARES[k][1])] == '/');
         int li = lug_idx(LUGARES[k][0]);
-        est_item_lateral(cr, 8, cy, ESQ - 16, 38, at, LUG_ICO[li], LUG_COR[li], _(LUGARES[k][0]), -1, 0);
+        est_item_lateral(cr, 8, cy, ESQ - 16, 38, at, LUG_ICO[li], LUG_COR[li], ESQ < 100 ? "" : _(LUGARES[k][0]), -1, 0);
         zona(0, cy, ESQ, 42, 11 + k);
     }
     { double by = H - 52;   /* 2.3: "Ocultos" foi para as Opções (⚙) */
-      est_item_lateral(cr, 8, by, ESQ - 16, 38, 0, "engrenagem", "#5b7894", _("Lugares…"), -1, 0); zona(0, by, ESQ, 42, 23); }
+      est_item_lateral(cr, 8, by, ESQ - 16, 38, 0, "engrenagem", "#5b7894", ESQ < 100 ? "" : _("Lugares…"), -1, 0); zona(0, by, ESQ, 42, 23); }
     /* aviso em pílula */
     if (msg[0]) {
         cairo_select_font_face(cr, "DejaVu Sans", 0, 0); cairo_set_font_size(cr, 12.5 * EST_FONTE);
@@ -724,7 +726,7 @@ int main(int argc, char **argv) {
     else if (op.inicio_ultima && op_ultima[0]) { struct stat st; if (stat(op_ultima, &st) == 0 && S_ISDIR(st.st_mode)) snprintf(dir_atual, sizeof dir_atual, "%s", op_ultima); }
     if (getenv("ARQ_PNG")) {   /* pré-visualização sem X */
         if (getenv("ARQ_DIR")) snprintf(dir_atual, sizeof dir_atual, "%s", getenv("ARQ_DIR"));
-        H = 414; tema_carrega(); idioma_inicia("arquivos"); le_dir(); limites(); if (getenv("ARQ_MSG")) snprintf(msg, sizeof msg, "%s", getenv("ARQ_MSG"));
+        W = getenv("ARQ_W") ? atoi(getenv("ARQ_W")) : W; H = getenv("ARQ_H") ? atoi(getenv("ARQ_H")) : 414; tema_carrega(); idioma_inicia("arquivos"); le_dir(); limites(); if (getenv("ARQ_MSG")) snprintf(msg, sizeof msg, "%s", getenv("ARQ_MSG"));
         if (getenv("ARQ_AREA")) snprintf(area, sizeof area, "/root/x");
         if (getenv("ARQ_MENU")) { sel = 0; modo = MENU; }
         if (getenv("ARQ_NAS")) { nas_v[0][0] = 0; nas_v[3][0] = 0; nas_sftp = atoi(getenv("ARQ_NAS")) == 2; modo = NASCONF; }

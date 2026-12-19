@@ -308,3 +308,64 @@ Pelo fluxo do projeto, o app só roda no tablet como **pacote da loja** (nunca b
 
 Para repetir a medição: `servidor/tela-remota/prototipo-mede.sh 20 ABC` (precisa de `python3-gi` e do GStreamer com
 `openh264` ou `x264`, `opus`, `mpegtsmux`; sem sudo).
+
+## Repensar (19/12) — estudo e proposta (frente A12)
+
+> Pedido do Alan (17/12): "digitar pela rede é ruim; repensar o app". A Tela Remota ficou pausada na 0.5-2 (18/12,
+> TR18–TR25 aprovados). Este estudo não muda nada em produção; a única mudança de código é a chave
+> celular/computador (abaixo), que entra no próximo build/deploy da sessão principal.
+
+### 1. O que medimos e o que dói
+
+| Medida / relato | Valor | Fonte |
+|---|---|---|
+| toque → tela (Wi-Fi) | **161 ms** (alfa 0.1); 24 qps e 1,2 Mbit/s no perfil vídeo com VPU | diário 16–17/12 |
+| app no tablet | 19% de CPU (software), **43%** (VPU + desladrilhar, 24 qps) | diário 17/12 |
+| servidor | 17% de um núcleo + Firefox (~734 MB; contêiner com 3 GB) | roteiro |
+| Wi-Fi no lugar de uso | −69…−73 dBm, ping 2–115 ms (picos) | diário 17/12 |
+| **digitação tecla a tecla** | cada letra = POST + xdotool + quadro de volta: ~160–300 ms por letra, **letras perdidas** (xdotool remapeia o teclado do X) | diário 17/12 14h |
+| campo local (0.4-7) | resolveu a perda (texto inteiro pela extensão, `insertText`), mas o usuário **não vê a página enquanto digita** e o campo **substitui** o texto do site | diário 17/12 |
+| teclado e tamanho da tela | abrir o teclado encolhia a área → o servidor recriava a tela (1–2 s parado); 0.4-8 só encolhe o quadro | diário 17/12 19h |
+
+Conclusão: o problema não é a banda nem o vídeo (o VPU resolveu), é que **toda interação fina (digitar, selecionar,
+rolar com precisão) atravessa a rede duas vezes** e depende de pixels. O app é bom para **ver** (vídeo, páginas
+pesadas) e ruim para **escrever**.
+
+### 2. Alternativas
+
+| # | Alternativa | Como | Leveza no tablet | Custo de fazer | Resolve a digitação? |
+|---|---|---|---|---|---|
+| **R1** | **Campo local "IME"** (evolução do 0.4-7) | o campo local fica **sobreposto ao campo da página** (posição vinda da extensão), mostra o texto que já existe (a extensão manda `value`), e envia **a cada palavra/pausa de 300 ms** (`insertText` incremental), não só no fim | igual a hoje | baixo (extensão + tela.c) | **sim**: eco local imediato, a página recebe em lote |
+| **R2** | **Modo leitura** | o servidor extrai o artigo (Readability do Firefox/`readability-lxml`) e manda **texto + imagens reduzidas** (HTML simples); o tablet mostra num visualizador nativo (cairo, rolagem local a 60 qps, zero rede para rolar) | muito leve (texto) | médio | não se aplica (leitura) |
+| **R3** | **Navegador local + servidor só para o pesado** | NetSurf (já na imagem) para sites simples e formulários; botão "abrir na Tela Remota" para os pesados (JS, vídeo); o servidor também pode servir de **proxy que limpa** a página (uBlock + modo celular) para o NetSurf | NetSurf já existe | baixo/médio | **sim** para sites simples (tudo local) |
+| **R4** | **Renderização no servidor tipo Opera Mini/Browsh** | o servidor tira **uma imagem da página inteira** (PNG/WebP em paleta) + **mapa de links e campos** (retângulos); o tablet rola localmente a imagem, toque num link = navega, toque num campo = campo nativo; vídeo continua pelo fluxo atual | leve (imagem estática; sem decodificar vídeo para ler) | médio/alto | **sim** (campos nativos) e a rolagem fica local |
+| **R5** | **Otimizar o BTL1** | quadros só quando a tela muda (já quase), região alterada, perfil de leitura a 5 qps, teclado sem recriar a tela | igual | baixo | **não** (a latência por letra continua) |
+
+### 3. Recomendação (fases)
+
+1. **Fase 1 — R1 (campo IME) + chave celular/computador** (0.6): menor custo e ataca exatamente a reclamação. O texto
+   aparece na hora no tablet, sobre o campo da página; o servidor recebe por palavra. Senha continua em bolinhas e
+   nunca em log.
+2. **Fase 2 — R4 "modo página"** (0.7): para ler e preencher sem vídeo, a página vira imagem + mapa de links/campos,
+   com rolagem **local** (acaba o "rolar pela rede"). O modo vídeo atual entra só quando a extensão detecta `<video>`
+   tocando (a 0.4 já detecta) ou pelo botão ▶.
+3. **Fase 3 — R2 modo leitura** (botão 📖 na barra) e **R3** integração com o NetSurf (abrir aqui ↔ abrir no tablet).
+4. **R5** entra aos poucos junto das fases (sem projeto próprio).
+
+Com as fases 1–2 a Tela Remota deixa de ser "um espelho" e vira um **navegador remoto com interação local**: só
+vídeo e páginas pesadas atravessam a rede como pixels.
+
+### 4. Decisões para o Alan
+1. Aprovar a ordem **R1 → R4 → R2/R3** (ou escolher outra).
+2. R4: aceitar que o "modo página" seja o **padrão** ao abrir (o vídeo ao vivo só quando há vídeo)?
+3. R3: o NetSurf continua como navegador leve do sistema e a Tela Remota vira o "navegador pesado" (dois apps), ou
+   um app só com os dois modos?
+
+### 5. Feito nesta frente (19/12): chave "Sites na versão de computador"
+- **App** (`projetos/brisa-tela/cliente/tela.c`, receita `tela` REV 3): 6ª opção no ⚙ (`tela_computador`, padrão
+  desligado = celular, zona 965). Ao abrir e a cada troca o app manda o comando **`A celular|computador`**.
+- **Servidor** (`tela-servidor.py`): `define_ua()` grava `/tmp/tela-ua`, guarda a página atual em `/tmp/tela-reabre`
+  e fecha o Firefox com SIGTERM **só se o modo mudou**; o laço do `sessao.sh` reabre em ~2 s com o `user.js` novo,
+  na mesma página. O `TELA_UA` do ambiente continua valendo enquanto o app não mandar nada.
+- Compilado cruzado sem erro; **não publicado**: falta o build (03) e o deploy do servidor (scp dos 2 arquivos para
+  `/opt/brisa-tela` + `docker compose up -d --build`), feitos pela sessão principal. Teste: TR26 no `docs/13`.

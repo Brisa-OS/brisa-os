@@ -41,7 +41,7 @@
 #define LOG "/tmp/loja-acao.log"
 #define MAX 128
 #define TOPO 58      /* cabeçalho: título + status + botões */
-#define ESQ 192      /* coluna de categorias */
+#define ESQ (W < 600 ? 66 : 192)   /* coluna de categorias; retrato (480 px, 19/12): só ícones */
 #define CAT_H 46
 #define LINHA 92     /* altura de cada app (cartão + respiro) */
 #define BW 128       /* botão de ação */
@@ -338,6 +338,10 @@ static void desenha(void) {
         int sel = i == cat_sel;
         if (sel) { hex(T.destaque, 1); ret_arred(8, y, ESQ - 16, CAT_H - 6, 12); cairo_fill(cr); }
         ic_categoria(i, 30, y + (CAT_H - 6) / 2.0, sel);
+        if (ESQ < 100) {   /* retrato: só o ícone; atualizações pendentes viram um ponto verde */
+            if (i == C_ATUAL && ncat[i] > 0) { hex(T.ok, 1); cairo_arc(cr, 44, y + 10, 6, 0, 2 * M_PI); cairo_fill(cr); }
+            continue;
+        }
         hex(sel ? "#ffffff" : T.texto, 1); texto(_(cats[i]), 50, y + 26, 13.5, sel, ESQ - 50 - 40, 0);
         if (ncat[i] || i == C_ATUAL) {
             char c[8]; snprintf(c, sizeof c, "%d", ncat[i]);
@@ -482,7 +486,8 @@ int main(int argc, char **argv) {
     }
     /* pré-visualização sem X (notebook): LOJA_PNG=saida.png [LOJA_CAT=n] [LOJA_SIMULA="i/t Nome"] */
     if (getenv("LOJA_PNG")) {
-        W = 800; H = 451; sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        W = getenv("LOJA_W") ? atoi(getenv("LOJA_W")) : 800; H = getenv("LOJA_H") ? atoi(getenv("LOJA_H")) : 451;   /* retrato: 480x771 */
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         tema_carrega(); idioma_inicia("loja"); carrega();
         cat_sel = getenv("LOJA_CAT") ? atoi(getenv("LOJA_CAT")) : n_pend() ? C_ATUAL : C_TODOS; filtra();
         const char *sim = getenv("LOJA_SIMULA");

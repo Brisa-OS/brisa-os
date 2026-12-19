@@ -58,7 +58,8 @@ static void desenha(void) {
     else { cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr); }
     cairo_set_source_rgba(cr, 0, 0, 0, 0.62); cairo_paint(cr);     /* escurece o que está atrás */
     zona(0, 0, W, H, Z_FORA);                                        /* fora do painel = cancelar */
-    double r = 44, passo = 150, pw = passo * 3 + 30, ph = 196, px = (W - pw) / 2, py = (H - ph) / 2;
+    double r = 44, passo = W < 560 ? (W - 60) / 3.0 : 150, pw = passo * 3 + 30,   /* retrato (19/12): 140 px por botão, margem nas bordas */
+           ph = 196, px = (W - pw) / 2, py = (H - ph) / 2;
     /* sombra + painel */
     arredondado(px + 4, py + 8, pw, ph, 28); cairo_set_source_rgba(cr, 0, 0, 0, 0.35); cairo_fill(cr);
     arredondado(px, py, pw, ph, 28); est_cor(cr, T.cartao, 0.97); cairo_fill(cr);

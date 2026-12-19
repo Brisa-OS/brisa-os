@@ -286,9 +286,12 @@ static void dbg(const char *fmt, ...) {
 }
 static Window painelw; static int painel; static cairo_surface_t *supp; static cairo_t *crp;
 static int PW = 800;
-#define PH 318
 #define NT 10
 #define TH 70
+/* retrato (480 px, 19/12): 4 colunas e 3 fileiras (com 5 colunas os blocos ficavam com 82 px e os nomes cortados) */
+#define NCOL (PW < 600 ? 4 : 5)
+#define NLIN ((NT + NCOL - 1) / NCOL)
+#define PH (12 + NLIN * (TH + 10) + 4 + 142)   /* paisagem: 318, como antes */
 enum { T_WIFI, T_VPN, T_ACORDADO, T_ECONOMIA, T_ESCURO, T_TECLADO, T_CAPTURA, T_APPS, T_ARMAZ, T_AJUSTES };
 static const char *TNOME[NT] = {"Wi-Fi", "VPN", N_("Não hibernar"), N_("Economia"), N_("Modo escuro"), N_("Teclado"), N_("Capturar tela"), N_("Apps abertos"), N_("Armazenamento"), N_("Ajustes")};
 static int vpn_ligada(void) { return access("/sys/class/net/ppp0", F_OK) == 0; }
@@ -344,9 +347,9 @@ static void ico(int t, double x, double y, double s) {
     }
     cairo_restore(c);
 }
-static double tile_x(int t) { double tw = (PW - 6 * 12) / 5.0; return 12 + (t % 5) * (tw + 12); }
-static double tile_y(int t) { return 12 + (t / 5) * (TH + 10); }
-#define SLIDER_Y0 (12 + 2 * (TH + 10) + 4)
+static double tile_x(int t) { double tw = (PW - (NCOL + 1) * 12) / (double)NCOL; return 12 + (t % NCOL) * (tw + 12); }
+static double tile_y(int t) { return 12 + (t / NCOL) * (TH + 10); }
+#define SLIDER_Y0 (12 + NLIN * (TH + 10) + 4)
 #define SLIDER_X0 64
 static int SLIDER_X1(void) { return PW - 84; }
 static int arraste_slider = -1;   /* 0 = brilho, 1 = volume, enquanto o dedo arrasta */
@@ -354,7 +357,7 @@ static void desenha_painel(void) {
     cairo_t *salvo = cr; cr = crp; char s[64];
     cairo_push_group(cr);   /* buffer duplo: sem piscar */
     est_cor(cr, T.lateral, 1); cairo_paint(cr);
-    double tw = (PW - 6 * 12) / 5.0;
+    double tw = (PW - (NCOL + 1) * 12) / (double)NCOL;
     for (int t = 0; t < NT; t++) {
         double x = tile_x(t), y = tile_y(t); int on = tile_ligado(t);
         if (t == T_VPN && !tem_cmd("vpn-fortinet") && !tem_cmd("vpn")) on = -2;   /* VPN não instalada */
@@ -383,7 +386,7 @@ static void desenha_painel(void) {
     hex("#ffffff", 0.5); ret_arred(PW / 2.0 - 30, PH - 14, 60, 6, 3); cairo_fill(cr);
     cairo_pop_group_to_source(cr); cairo_paint(cr);
     if (painel) XRaiseWindow(d, painelw);   /* sempre por cima (ver abre_painel) */
-    cairo_surface_flush(supp); XFlush(d); cr = salvo;
+    cairo_surface_flush(supp); if (d) XFlush(d); cr = salvo;
 }
 static void move_painel(int y) { XMoveWindow(d, painelw, 0, y); XFlush(d); }
 static void abre_painel(void) {
@@ -444,7 +447,7 @@ static void acao_tile_longo(int t) {
     else acao_tile(t);
 }
 static int tile_em(int x, int y) {
-    double tw = (PW - 6 * 12) / 5.0;
+    double tw = (PW - (NCOL + 1) * 12) / (double)NCOL;
     for (int t = 0; t < NT; t++) if (x >= tile_x(t) - 5 && x < tile_x(t) + tw + 5 && y >= tile_y(t) - 4 && y < tile_y(t) + TH + 4) return t;
     return -1;
 }
@@ -693,7 +696,12 @@ int main(void) {
         recarregar = 0; carrega_fundo(); desenha_tudo(getenv("LANCADOR_APERTA") ? atoi(getenv("LANCADOR_APERTA")) : -1);
         supb = cairo_surface_create_for_rectangle(tudo, 0, 0, W, BARRA); crb = cairo_create(supb);
         cpu_atual = 3; tecl_atual = 0; desenha_barra();
-        cairo_surface_write_to_png(tudo, getenv("LANCADOR_PNG")); return 0;
+        cairo_surface_write_to_png(tudo, getenv("LANCADOR_PNG"));
+        if (getenv("LANCADOR_PAINEL")) {   /* prévia da cortina (19/12) */
+            supp = cairo_image_surface_create(CAIRO_FORMAT_RGB24, PW, PH); crp = cairo_create(supp);
+            est.brilho = 60; est.volume = 40; desenha_painel(); cairo_surface_write_to_png(supp, getenv("LANCADOR_PAINEL"));
+        }
+        return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
     /* tema carregado já na abertura (08/12): antes só no 1º desenho (Expose); no boot o Expose demorava > 5 s, a barra

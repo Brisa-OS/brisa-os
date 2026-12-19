@@ -100,11 +100,37 @@ static const Tecla ACEN4[][15] = {   /* "áé" do modelo letras */
     {S("abc",E_ABC,1.6), S("?123",E_CAMADA,1.4), K(" "," ",XK_space,XK_space,3.6), K(",",",",XK_comma,XK_comma,1), K(".",".",XK_period,XK_period,1),
      K("↵","↵",XK_Return,XK_Return,1.4), S("✕",E_FECHA,1), FIM},
     {FIM}};
+/* retrato (tela < 600 px de largura, 19/12): o completo de 14 teclas por fileira dava ~21 px úteis por tecla em 480 px.
+   Em retrato: números + QWERTY com 10 por fileira (48 px), e Esc/Tab/setas/Del na camada "?123" */
+static const Tecla COMPLETO_R[][15] = {
+    {K("1","!",XK_1,XK_exclam,1), K("2","@",XK_2,XK_at,1), K("3","#",XK_3,XK_numbersign,1), K("4","$",XK_4,XK_dollar,1),
+     K("5","%",XK_5,XK_percent,1), K("6","&",XK_6,XK_ampersand,1), K("7","*",XK_7,XK_asterisk,1), K("8","(",XK_8,XK_parenleft,1),
+     K("9",")",XK_9,XK_parenright,1), K("0","-",XK_0,XK_minus,1), FIM},
+    {K("q","Q",XK_q,XK_Q,1), K("w","W",XK_w,XK_W,1), K("e","E",XK_e,XK_E,1), K("r","R",XK_r,XK_R,1), K("t","T",XK_t,XK_T,1),
+     K("y","Y",XK_y,XK_Y,1), K("u","U",XK_u,XK_U,1), K("i","I",XK_i,XK_I,1), K("o","O",XK_o,XK_O,1), K("p","P",XK_p,XK_P,1), FIM},
+    {K("a","A",XK_a,XK_A,1), K("s","S",XK_s,XK_S,1), K("d","D",XK_d,XK_D,1), K("f","F",XK_f,XK_F,1), K("g","G",XK_g,XK_G,1),
+     K("h","H",XK_h,XK_H,1), K("j","J",XK_j,XK_J,1), K("k","K",XK_k,XK_K,1), K("l","L",XK_l,XK_L,1), K("ç","Ç",XK_ccedilla,XK_Ccedilla,1), FIM},
+    {S("⇧",E_SHIFT,1.5), K("z","Z",XK_z,XK_Z,1), K("x","X",XK_x,XK_X,1), K("c","C",XK_c,XK_C,1), K("v","V",XK_v,XK_V,1),
+     K("b","B",XK_b,XK_B,1), K("n","N",XK_n,XK_N,1), K("m","M",XK_m,XK_M,1), K("⌫","⌫",XK_BackSpace,XK_BackSpace,1.5), FIM},
+    {S("?123",E_CAMADA,1.5), S("Ctrl",E_CTRL,1.1), K(" "," ",XK_space,XK_space,3), K(",",";",XK_comma,XK_semicolon,0.9),
+     K(".",":",XK_period,XK_colon,0.9), K("↵","↵",XK_Return,XK_Return,1.4), S("✕",E_FECHA,1), FIM},
+    {FIM}};
+static const Tecla SIMB_R[][15] = {   /* "?123" do completo em retrato: símbolos + Esc/Tab/setas/Del */
+    {K("@","@",XK_at,XK_at,1), K("#","#",XK_numbersign,XK_numbersign,1), K("$","$",XK_dollar,XK_dollar,1), K("%","%",XK_percent,XK_percent,1),
+     K("&","&",XK_ampersand,XK_ampersand,1), K("-","-",XK_minus,XK_minus,1), K("+","+",XK_plus,XK_plus,1), K("(","(",XK_parenleft,XK_parenleft,1),
+     K(")",")",XK_parenright,XK_parenright,1), K("/","/",XK_slash,XK_slash,1), FIM},
+    {K("!","!",XK_exclam,XK_exclam,1), K("?","?",XK_question,XK_question,1), K(":",":",XK_colon,XK_colon,1), K(";",";",XK_semicolon,XK_semicolon,1),
+     K("\"","\"",XK_quotedbl,XK_quotedbl,1), K("'","'",XK_apostrophe,XK_apostrophe,1), K("*","*",XK_asterisk,XK_asterisk,1),
+     K("_","_",XK_underscore,XK_underscore,1), K("=","=",XK_equal,XK_equal,1), K("\\","\\",XK_backslash,XK_backslash,1), FIM},
+    {K("Esc","Esc",XK_Escape,XK_Escape,1.2), K("Tab","Tab",XK_Tab,XK_Tab,1.2), K("←","←",XK_Left,XK_Left,1), K("↑","↑",XK_Up,XK_Up,1),
+     K("↓","↓",XK_Down,XK_Down,1), K("→","→",XK_Right,XK_Right,1), K("Del","Del",XK_Delete,XK_Delete,1.1), K("⌫","⌫",XK_BackSpace,XK_BackSpace,1.3), FIM},
+    {S("áé",E_ACENTOS,1.2), S("abc",E_ABC,1.3), S("Colar",E_COLA,1.3), K(" "," ",XK_space,XK_space,2.6), K("↵","↵",XK_Return,XK_Return,1.3), S("✕",E_FECHA,1), FIM},
+    {FIM}};
 static const Tecla NUMERICO[][15] = {
     {K("7","7",XK_7,XK_7,1), K("8","8",XK_8,XK_8,1), K("9","9",XK_9,XK_9,1), K("/","/",XK_slash,XK_slash,0.8), K("⌫","⌫",XK_BackSpace,XK_BackSpace,1.2), FIM},
     {K("4","4",XK_4,XK_4,1), K("5","5",XK_5,XK_5,1), K("6","6",XK_6,XK_6,1), K("*","*",XK_asterisk,XK_asterisk,0.8), K("-","-",XK_minus,XK_minus,1.2), FIM},
     {K("1","1",XK_1,XK_1,1), K("2","2",XK_2,XK_2,1), K("3","3",XK_3,XK_3,1), K("+","+",XK_plus,XK_plus,0.8), K("↵","↵",XK_Return,XK_Return,1.2), FIM},
-    {K(",",",",XK_comma,XK_comma,1), K("0","0",XK_0,XK_0,1), K(".",".",XK_period,XK_period,1), K("←","←",XK_Left,XK_Left,0.4), K("→","→",XK_Right,XK_Right,0.4), S("✕",E_FECHA,1.2), FIM},
+    {K(",",",",XK_comma,XK_comma,0.8), K("0","0",XK_0,XK_0,1), K(".",".",XK_period,XK_period,0.8), K("←","←",XK_Left,XK_Left,0.6), K("→","→",XK_Right,XK_Right,0.6), S("✕",E_FECHA,1.2), FIM},   /* 19/12: setas de 0,4 davam 38 px em retrato */
     {FIM}};
 static const Tecla LETRAS[][15] = {
     {K("q","Q",XK_q,XK_Q,1), K("w","W",XK_w,XK_W,1), K("e","E",XK_e,XK_E,1), K("r","R",XK_r,XK_R,1), K("t","T",XK_t,XK_T,1),
@@ -117,12 +143,17 @@ static const Tecla LETRAS[][15] = {
      K("↵","↵",XK_Return,XK_Return,1.6), S("✕",E_FECHA,1), FIM},
     {FIM}};
 
+static int retrato;   /* tela com menos de 600 px de largura */
 static const Tecla (*layout_atual(void))[15] {
     if (modelo == 1) return NUMERICO;
     if (modelo == 2) return camada == 2 ? ACEN4 : camada == 1 ? SIMB4 : LETRAS;
+    if (retrato) return camada == 2 ? ACEN4 : camada == 1 ? SIMB_R : COMPLETO_R;
     return camada ? ACENTOS : COMPLETO;
 }
-static int altura_modelo(void) { return modelo == 0 ? 230 : modelo == 1 ? 200 : 168; }
+static int altura_modelo(void) {   /* retrato: mais altura (sobra tela) para teclas mais altas */
+    if (retrato) return modelo == 0 ? 250 : modelo == 1 ? 240 : 200;
+    return modelo == 0 ? 230 : modelo == 1 ? 200 : 168;
+}
 
 /* ---------------- envio de teclas (XTest; símbolo sem tecla no mapa: usa uma tecla livre) ---------------- */
 static KeyCode livre;
@@ -176,7 +207,7 @@ static void monta(void) {
     }
 }
 static int especial_ativo(const Tecla *t) {
-    return (t->esp == E_SHIFT && (shift || caps)) || (t->esp == E_CTRL && ctrl) || (t->esp == E_CAMADA && camada == 1 && modelo == 0);
+    return (t->esp == E_SHIFT && (shift || caps)) || (t->esp == E_CTRL && ctrl) || (t->esp == E_CAMADA && camada == 1 && modelo == 0 && !retrato);
 }
 static void desenha(void) {
     tema_carrega(); idioma_confere();
@@ -230,7 +261,7 @@ static void solta(int i) {
     switch (t->esp) {
     case E_SHIFT: { static struct timeval ult; if (shift && ms_desde(&ult) < 400) { caps = 1; shift = 0; } else if (caps) { caps = 0; shift = 0; } else shift = !shift; gettimeofday(&ult, NULL); break; }
     case E_CTRL: ctrl = !ctrl; break;
-    case E_CAMADA: camada = modelo == 2 ? 1 : !camada; monta(); break;
+    case E_CAMADA: camada = (modelo == 2 || retrato) ? 1 : !camada; monta(); break;
     case E_ACENTOS: camada = 2; monta(); break;
     case E_ABC: camada = 0; monta(); break;
     case E_COLA: cola(); break;
@@ -257,7 +288,7 @@ int main(int argc, char **argv) {
     const char *m = argc > 1 ? argv[1] : conf_le("teclado_modelo", "completo");
     modelo = !strcmp(m, "numerico") ? 1 : !strcmp(m, "letras") ? 2 : 0;
     if (getenv("TECLADO_PNG")) {   /* prévia sem X para conferir o layout: TECLADO_PNG=arquivo.png */
-        tema_carrega(); idioma_inicia("brisa-teclado"); SW = W = 800; SH = 480; H = altura_modelo();
+        tema_carrega(); idioma_inicia("brisa-teclado"); SW = W = getenv("TECLADO_W") ? atoi(getenv("TECLADO_W")) : 800; SH = getenv("TECLADO_H") ? atoi(getenv("TECLADO_H")) : 480; retrato = SW < 600; H = altura_modelo();
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); camada = getenv("TECLADO_CAMADA") ? atoi(getenv("TECLADO_CAMADA")) : 0;
         monta(); desenha(); cairo_surface_write_to_png(sup, getenv("TECLADO_PNG")); return 0;
     }
@@ -265,7 +296,7 @@ int main(int argc, char **argv) {
     int ev, er, maj, mi; if (!XTestQueryExtension(d, &ev, &er, &maj, &mi)) { fprintf(stderr, "sem XTest\n"); return 1; }
     tema_carrega(); idioma_inicia("brisa-teclado");
     scr = DefaultScreen(d); raiz = RootWindow(d, scr); SW = DisplayWidth(d, scr); SH = DisplayHeight(d, scr);
-    W = SW; H = altura_modelo();
+    retrato = SW < 600; W = SW; H = altura_modelo();
     win = XCreateSimpleWindow(d, raiz, 0, SH - H, W, H, 0, 0, BlackPixel(d, scr));
     define_dock();
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask);

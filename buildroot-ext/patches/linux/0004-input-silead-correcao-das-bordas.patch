@@ -1,0 +1,71 @@
+From: Brisa OS <brisa@localhost>
+Subject: [PATCH] input: silead: correção não linear das bordas por tabela (19/12/2026)
+
+O GSL1680 do Ainol Novo 7 erra perto das bordas de forma não linear (a matriz afim do libinput
+não resolve). Parâmetro "correcao" (grade nx x ny de dx,dy, interpolação bilinear), gravável em
+/sys/module/silead/parameters/correcao; vazio = comportamento original. Medido e gerado pelo app
+"Teste de toque" (/mnt/sd/toque-correcao.conf, aplicado no boot pelo toque-correcao).
+
+---
+--- a/drivers/input/touchscreen/silead.c
++++ b/drivers/input/touchscreen/silead.c
+@@ -58,6 +58,51 @@
+ 
+ #define SILEAD_MAX_FINGERS	10
+ 
++/*
++ * Brisa (19/12/2026): correção não linear das bordas por tabela.
++ * Grade nx x ny (2..9) de deslocamentos (dx, dy) em unidades do evdev, espalhada por toda a faixa
++ * (nó i,j em x = i*max/(nx-1), y = j*max/(ny-1)); cada toque recebe a interpolação bilinear dos 4 nós
++ * em volta. Vale depois do giro/inversão do DT, no mesmo espaço que o libinput recebe.
++ * Formato: correcao=nx,ny,dx00,dy00,dx10,dy10,...,dx(nx-1)(ny-1),dy(nx-1)(ny-1) (linha a linha).
++ * Vazio ou inválido = sem correção (comportamento original). Gravável em
++ * /sys/module/silead/parameters/correcao (vale no toque seguinte).
++ */
++#define SILEAD_CORR_MAX	(2 + 2 * 9 * 9)
++static int silead_corr[SILEAD_CORR_MAX];
++static unsigned int silead_corr_n;
++module_param_array_named(correcao, silead_corr, int, &silead_corr_n, 0644);
++MODULE_PARM_DESC(correcao, "nx,ny,dx,dy,... grade de correção do toque (unidades do evdev)");
++
++static void silead_ts_corrige(struct input_dev *input, struct input_mt_pos *p)
++{
++	int nx = silead_corr[0], ny = silead_corr[1];
++	int mx = input_abs_get_max(input, ABS_MT_POSITION_X);
++	int my = input_abs_get_max(input, ABS_MT_POSITION_Y);
++	int gx, gy, ix, iy, fx, fy, k, c[4][2], i, v[2];
++
++	if (silead_corr_n < 10 || nx < 2 || ny < 2 || nx > 9 || ny > 9 ||
++	    silead_corr_n < 2 + 2 * nx * ny || mx <= 0 || my <= 0)
++		return;
++	gx = clamp(p->x, 0, mx) * (nx - 1) * 1024 / mx;
++	gy = clamp(p->y, 0, my) * (ny - 1) * 1024 / my;
++	ix = min(gx >> 10, nx - 2);
++	iy = min(gy >> 10, ny - 2);
++	fx = gx - ix * 1024;
++	fy = gy - iy * 1024;
++	for (k = 0; k < 4; k++) {
++		i = 2 + 2 * ((iy + (k >> 1)) * nx + ix + (k & 1));
++		c[k][0] = silead_corr[i];
++		c[k][1] = silead_corr[i + 1];
++	}
++	for (k = 0; k < 2; k++)
++		v[k] = (int)(((s64)c[0][k] * (1024 - fx) * (1024 - fy) +
++			      (s64)c[1][k] * fx * (1024 - fy) +
++			      (s64)c[2][k] * (1024 - fx) * fy +
++			      (s64)c[3][k] * fx * fy) >> 20);
++	p->x = clamp(p->x + v[0], 0, mx);
++	p->y = clamp(p->y + v[1], 0, my);
++}
++
+ enum silead_ts_power {
+ 	SILEAD_POWER_ON  = 1,
+ 	SILEAD_POWER_OFF = 0
+@@ -291,6 +336,7 @@
+ 		touchscreen_set_mt_pos(&data->pos[touch_nr], &data->prop,
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_X_OFF]) & 0xfff,
+ 			get_unaligned_le16(&bufp[SILEAD_POINT_Y_OFF]) & 0xfff);
++		silead_ts_corrige(input, &data->pos[touch_nr]);
+ 		touch_nr++;
+ 	}
+ 
