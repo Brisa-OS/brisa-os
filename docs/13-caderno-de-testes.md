@@ -226,9 +226,10 @@ Servidores (SERVIDOR-CASA): **Brisa YT independente** (porta 8097, contêiner/re
 | YT10 | Conta: abas **Novidades** e **Meus canais** com a sua conta; o app abre em Novidades | ✅ (18/12) |
 | YT11 | Login novo pelo notebook: `scripts/yt-login.sh` abre o Firefox do login na janela VNC; ao fechar, em até 1 min a conta vale no app || ✅ (Alan, 18/12) |
 | YT12 | Servidor próprio: o app funciona com a Tela Remota desligada (porta 8097) || ✅ (Alan, 18/12) |
-| YT13 | ⚙ **Velocidade** padrão (0,75×–2×): o vídeo abre na velocidade escolhida, voz normal (sem afinar); a barra de tempo segue o vídeo original | |
-| YT14 | ⚙ **Legenda** padrão (Português/Inglês/Traduzida): o texto aparece na imagem (ex.: uma palestra TED); vídeo sem legenda toca normal | |
-| YT15 | No vídeo: botão **"1×"** troca a velocidade e **"CC"** troca a legenda na hora, continuando do mesmo ponto | |
+| YT13 | ⚙ **Velocidade** padrão (0,75×–2×): o vídeo abre na velocidade escolhida, voz normal (sem afinar); a barra de tempo segue o vídeo original | ✅ (Alan, 18/12) |
+| YT14 | ⚙ **Legenda** padrão (Português/Inglês/Traduzida): o texto aparece na imagem (ex.: uma palestra TED); vídeo sem legenda toca normal | ✅ (Alan, 18/12) |
+| YT15 | No vídeo: botão **"1×"** troca a velocidade e **"CC"** troca a legenda na hora, continuando do mesmo ponto | ✅ (Alan, 18/12) |
+| YT17 | Vídeo **ao vivo**: no lugar de 1×/CC aparece o selo vermelho **AO VIVO**; a barra não pula | |
 | YT16 | ⚙ **Conta**: a janela explica o `scripts/yt-login.sh` (entrar/sair pelo computador) | |
 
 ### Tela Remota

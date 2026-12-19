@@ -52,7 +52,7 @@ static char rede_url[600]; static int rede_fd = -1; static gint64 base_ns;   /* 
 static const char *arquivo; static int rede_inicio;
 /* 3.2 (18/12): velocidade e legenda do Brisa YT, feitas no servidor (parâmetros v= e leg= da URL). A posição mostrada
    é a do vídeo original: tempo da fonte = início + tempo tocado × velocidade. */
-static double rede_vel = 1.0;
+static double rede_vel = 1.0; static int rede_vivo;   /* X-AoVivo: transmissão ao vivo (sem velocidade, legenda nem pulo) */
 static const char *VEL_URL[5] = {"0.75", "1", "1.25", "1.5", "2"}, *VEL_TXT[5] = {"0,75×", "1×", "1,25×", "1,5×", "2×"};
 static const char *LEG_URL[4] = {"", "pt", "en", "pt-auto"}, *LEG_TXT[4] = {"CC", "CC pt", "CC en", "CC tr"};
 static void url_param(const char *chave, char *val, size_t n) {   /* lê ?chave=valor da URL */
@@ -604,6 +604,7 @@ static int abre_rede(int t) {
         snprintf(msg, sizeof msg, "Servidor: %s", corpo[0] ? corpo : cab); close(fd); return -1;
     }
     char *dur = strcasestr(cab, "X-Duracao:"); if (dur) { long s = atol(dur + 10); if (s > 0) dur_ns = (gint64)s * GST_SECOND; }
+    char *av = strcasestr(cab, "X-AoVivo:"); rede_vivo = av && atoi(av + 9) == 1;
     char *vl = strcasestr(cab, "X-Velocidade:"); rede_vel = vl ? atof(vl + 13) : 1.0; if (rede_vel < 0.25 || rede_vel > 4) rede_vel = 1.0;
     to.tv_sec = 0; setsockopt(fd, SOL_SOCKET, SO_RCVTIMEO, &to, sizeof to);   /* o fdsrc espera o quanto precisar */
     return fd;
@@ -661,7 +662,7 @@ static void desenha(void) {
     double bx = 150, bw = W - 340 - (rede_url[0] ? 156 : 0), by = y0 + 34;
     est_cor(cr, "#ffffff", 0.25); est_ret(cr, bx, by, bw, 10, 5); cairo_fill(cr);
     if (dur_ns > 0) { est_cor(cr, T.destaque, 1); est_ret(cr, bx, by, bw * pos_ns / dur_ns, 10, 5); cairo_fill(cr); }
-    zona(bx, by - 16, bw, 42, 2);
+    if (!rede_vivo) zona(bx, by - 16, bw, 42, 2);   /* ao vivo não há para onde pular */
     char t1[16], t2[16]; tempo(pos_ns, t1, sizeof t1); tempo(dur_ns, t2, sizeof t2);
     est_cor(cr, T.barra_txt, 1); est_texto(cr, t1, bx - 10, by + 10, 12, 0, 2, 0); est_texto(cr, t2, bx + bw + 10, by + 10, 12, 0, 0, 0);
     char inf[320]; snprintf(inf, sizeof inf, "%s%s", msg[0] ? msg : nome, hw < 0 ? "" : hw ? "  ·  hardware (VPU + GPU)" : "  ·  software (CPU) + GPU");
@@ -669,8 +670,14 @@ static void desenha(void) {
     if (rede_url[0]) {   /* 3.2: velocidade e legenda (o servidor refaz o vídeo a partir da posição atual) */
         char v[16], l[16]; url_param("v", v, sizeof v); url_param("leg", l, sizeof l);
         int iv = idx_de(VEL_URL, 5, v[0] ? v : "1", 1), il = idx_de(LEG_URL, 4, l, 0);
-        est_botao(cr, W - 326, y0 + 12, 72, 54, VEL_TXT[iv], iv == 1 ? "#5b7894" : T.destaque, 14); zona(W - 326, y0 + 12, 72, 54, 5);
-        est_botao(cr, W - 250, y0 + 12, 74, 54, LEG_TXT[il], il ? T.destaque : "#5b7894", 13); zona(W - 250, y0 + 12, 74, 54, 6);
+        if (rede_vivo) {   /* ao vivo: no lugar dos botões, o selo AO VIVO (sem toque) */
+            est_cor(cr, "#d93025", 1); est_ret(cr, W - 326, y0 + 24, 150, 30, 15); cairo_fill(cr);
+            est_cor(cr, "#ffffff", 1); cairo_arc(cr, W - 306, y0 + 39, 5, 0, 2 * M_PI); cairo_fill(cr);
+            est_texto(cr, "AO VIVO", W - 244, y0 + 45, 14, 1, 1, 0);
+        } else {
+            est_botao(cr, W - 326, y0 + 12, 72, 54, VEL_TXT[iv], iv == 1 ? "#5b7894" : T.destaque, 14); zona(W - 326, y0 + 12, 72, 54, 5);
+            est_botao(cr, W - 250, y0 + 12, 74, 54, LEG_TXT[il], il ? T.destaque : "#5b7894", 13); zona(W - 250, y0 + 12, 74, 54, 6);
+        }
     }
     est_botao(cr, W - 172, y0 + 12, 90, 54, tela_cheia ? "Janela" : "Tela cheia", "#5b7894", 13); zona(W - 172, y0 + 12, 90, 54, 3);
     est_botao(cr, W - 74, y0 + 12, 64, 54, "✕", T.perigo, 20); zona(W - 74, y0 + 12, 64, 54, 4);
