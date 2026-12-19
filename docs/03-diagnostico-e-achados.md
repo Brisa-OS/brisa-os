@@ -1707,3 +1707,4 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   prévia em inglês conferida; receita REV 2). **svkbd** (teclado padrão) ficou como está: o único rótulo em português é
   "Colar" e trocar exige um layout `en` duplicado nos patches gerados (`gera-svkbd-*`): pendente, baixa prioridade.
 - **19/12 — Alan aprovou** TC1–TC9 (teclados, com ajustes depois), GT1–GT6 (rotação; interface em retrato a melhorar), MO1–MO7 (Monitor) e SB1–SB2 (Sobre 2.0, concluído).
+- **19/12 08:58 — T1 do kernel pela rede ✅:** build `20261219-0844` com kernel #2 (`CONFIG_LOG_BUF_SHIFT=18`, log do kernel em 256 KB) publicado (16) e instalado pelo 18, **sem cabo**: o seletor fez kexec do K0 para o #2 (`/mnt/seletor/kexec.log`: "12.97 kexec a #2 SMP Sat Dec 19 08:41:55"); `/proc/sys/kernel/version` = #2; Wi-Fi, /dev/video0 (VPU) e /dev/dri ok. Game Boy e NES falharam na 1ª atualização pela loja (download), ok na 2ª. **Daí em diante kernel novo = 03 → 16 → 18.**
