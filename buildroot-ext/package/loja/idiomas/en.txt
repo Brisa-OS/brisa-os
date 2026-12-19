@@ -39,3 +39,24 @@ seguindo a fila	continuing the queue
 último da fila	last in the queue
 Removido da fila: %s	Removed from the queue: %s
 Nenhum navegador instalado: escolha um e toque em Instalar.	No browser installed: choose one and tap Install.
+versão %s	version %s
+atualização disponível	update available
+Abrir	Open
+Sobre este app	About this app
+Informações	Information
+Desenvolvedor	Developer
+Licença	License
+Site	Website
+Versão	Version
+Versão instalada	Installed version
+Compilado em	Built on
+Publicado na loja	Published to the store
+Na loja desde	In the store since
+Download	Download
+Espaço ocupado	Space used
+Bibliotecas	Libraries
+nenhuma	none
+Identificador	Identifier
+Voltar	Back
+%s + %s em bibliotecas	%s + %s in libraries
+Atualizar (%d)	Update (%d)

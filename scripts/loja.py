@@ -11,6 +11,7 @@ Ideia: os apps das receitas são compilados no MESMO build da imagem (mesmo tool
 bibliotecas), mas tudo o que só eles usam é tirado da imagem pelo post-fakeroot.sh
 (lista em OUT/loja-excluir.txt) e empacotado aqui a partir do OUT/target.
 """
+import re
 import hashlib, json, os, shlex, sys, tarfile, time
 
 def receitas(d):
@@ -401,7 +402,18 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             anteriores[e_.get('arquivo')] = e_
     except (OSError, ValueError):
         pass
-    def publica(i, ver, nome, categoria, descricao, lista, raiz_extra, extras, pacotes, depende, ico72=None):
+    br_dirs = [os.path.join(os.path.dirname(os.path.abspath(d)), '..'), os.path.join(os.path.dirname(os.path.abspath(d))),
+               os.path.expanduser('~/build/ainol-a13/buildroot')]
+    br_dirs = [x for x in (os.path.normpath(y) for y in br_dirs) if os.path.isdir(os.path.join(x, 'package'))]
+    def extras_info(pk0, rec=None):
+        lic, site, dev, comp = origem_pk(out, novo, pk0, br_dirs)
+        if rec and dev.startswith('projeto ') and not rec.get('DESENVOLVEDOR'):
+            dev = 'Projeto %s (código aberto), empacotado pelo Brisa OS' % rec.get('NOME', pk0)
+        if rec:
+            dev = rec.get('DESENVOLVEDOR') or dev
+            site = rec.get('SITE') or site
+        return dict(licenca=lic, site=site, desenvolvedor=dev, compilado=comp)
+    def publica(i, ver, nome, categoria, descricao, lista, raiz_extra, extras, pacotes, depende, ico72=None, info=None):
         entradas, kb, ass = monta(i, lista, raiz_extra, extras)
         nome_arq = '%s-%s.tar.gz' % (i, ver)
         caminho = os.path.join(loja, 'pacotes', nome_arq)
@@ -412,7 +424,8 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             atuais.add(nome_arq)
             catalogo.append(dict(id=i, versao=ver, nome=nome, categoria=categoria, bytes=ant['bytes'],
                                  kb_instalado=kb // 1024, sha256=ant['sha256'], arquivo=nome_arq, descricao=descricao,
-                                 pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass))
+                                 pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass,
+                                 empacotado=ant.get('empacotado') or int(os.path.getmtime(caminho)), **(info or {})))
             return
         grava(caminho, entradas)
         if ico72:
@@ -422,7 +435,8 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         tam = os.path.getsize(caminho)
         catalogo.append(dict(id=i, versao=ver, nome=nome, categoria=categoria, bytes=tam,
                              kb_instalado=kb // 1024, sha256=sha, arquivo=nome_arq, descricao=descricao,
-                             pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass))
+                             pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass,
+                             empacotado=int(time.time()), **(info or {})))
         print('loja: %-12s %-14s %4d arquivos, %6.1f MB instalado, %5.1f MB baixado (%s)%s'
               % (i, ver, len(lista), kb / 1048576, tam / 1048576, ' '.join(pacotes),
                  ' + ' + ' '.join(depende) if depende else ''))
@@ -433,7 +447,7 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         if len(vb) > 16:      # versão = hash do git (ex.: sdl_mixer): encurta
             vb = vb[:8]
         publica(b, vb, 'Bibliotecas: ' + ', '.join(pks), 'Bibliotecas',
-                'Usadas por: ' + ', '.join(sorted(uso[pks[0]])), arqs(pks), None, [], pks, [])
+                'Usadas por: ' + ', '.join(sorted(uso[pks[0]])), arqs(pks), None, [], pks, [], info=extras_info(pk0))
     for i, v in recs.items():
         pks = pacotes_de(v); pk = pks[0]
         proprios = [x for x in pac[i] if x not in comp]
@@ -443,6 +457,9 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
             vp = vp[:8]       # não via a revisão nova (12/12); encurta como nas bibliotecas
         ver = '%s-%s' % (vp, v['REV'])
         ico72, ico32 = icone(v, target, 72), icone(v, target, 32)
+        # regra do Alan (19/12, docs/10): todo app tem ícone de verdade; sem ícone só com justificativa (SEM_ICONE="motivo")
+        if not ico72 and not v.get('SEM_ICONE'):
+            print('AVISO: %s sem ícone (ICONE ausente ou ilegível; regra em docs/10-guia-de-apps.md)' % i, file=sys.stderr)
         extras = []
         if v.get('SEM_DESKTOP') != '1':   # SEM_DESKTOP=1: os .desktop vêm prontos em <id>/raiz
             j = janela_de(v)   # instância única (28/11): o atalho passa pelo "unico"
@@ -463,7 +480,7 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         if ico32:
             extras.append(('usr/share/estacao/icones/32/loja-%s.png' % i, ico32, 0o644))
         publica(i, ver, v['NOME'], v['CATEGORIA'], v['DESCRICAO'], arqs(proprios), os.path.join(d, i, 'raiz'),
-                extras, proprios, depende, ico72)
+                extras, proprios, depende, ico72, info=extras_info(pk, v))
         for lg in IDIOMAS:   # nome/descrição traduzidos: só no loja.json e na loja-<lg>.lista (a loja.lista não muda)
             if v.get('NOME_' + lg):
                 catalogo[-1]['nome_' + lg] = v['NOME_' + lg]
@@ -471,7 +488,10 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
                 catalogo[-1]['descricao_' + lg] = v['DESCRICAO_' + lg]
     for velho in os.listdir(os.path.join(loja, 'pacotes')):   # versões antigas e bibliotecas que saíram
         if velho.endswith('.tar.gz') and velho not in atuais:
-            os.remove(os.path.join(loja, 'pacotes', velho))
+            try:   # 19/12: o CIFS do NAS às vezes prende um arquivo (EBUSY/EIO no openttd); pacote velho que fica não faz mal
+                os.remove(os.path.join(loja, 'pacotes', velho))
+            except OSError as e:
+                print(f'AVISO: não consegui apagar o pacote velho {velho} ({e.strerror}); fica para a próxima', file=sys.stderr)
     # data em que cada app entrou no catálogo (aba "Novos" da loja): fica registrada em adicionados.json
     reg_arq = os.path.join(loja, 'adicionados.json')
     reg = json.load(open(reg_arq)) if os.path.exists(reg_arq) else {}
@@ -482,9 +502,11 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
     catalogo.sort(key=lambda a: (a['categoria'], a['nome']))
     with open(os.path.join(loja, 'loja.lista'), 'w', encoding='utf-8') as f:
         for a in catalogo:
-            f.write('\t'.join(str(a[k]).replace('\t', ' ') for k in
+            f.write('\t'.join(str(a.get(k, '-')).replace('\t', ' ') for k in
                     ('id', 'versao', 'nome', 'categoria', 'bytes', 'kb_instalado', 'sha256', 'arquivo', 'descricao',
-                     'adicionado', 'depende', 'assinatura')) + '\n')
+                     'adicionado', 'depende', 'assinatura',
+                     # 19/12 (Loja 3.1, tela de detalhes): colunas novas só no FIM (lojactl antigo lê até a 12)
+                     'licenca', 'site', 'desenvolvedor', 'compilado', 'empacotado')) + '\n')
     # loja-<lg>.lista (15/12): id<TAB>nome<TAB>descrição no idioma lg, lida pelo app Loja (3.1+) quando idioma=lg.
     # Arquivo à parte para não mudar as colunas da loja.lista (imagens antigas leem colunas fixas, ex.: $12 no lojactl).
     for lg in IDIOMAS:
@@ -496,6 +518,42 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
     json.dump(dict(nome='Loja Brisa', versao=3, gerado=time.strftime('%Y-%m-%dT%H:%M:%S%z'), apps=catalogo),
               open(os.path.join(loja, 'loja.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=2)
     print('loja: catálogo com %d apps em %s' % (len(catalogo), loja))
+
+def origem_pk(out, info, pk, br_dirs):
+    """19/12 (Loja 3.1, tela de detalhes): licença, site do projeto, desenvolvedor e data de compilação de um pacote.
+    Nossos pacotes (SITE_METHOD local, dentro do buildroot-ext/projetos) = "Brisa OS"; os de terceiros = site do projeto
+    (última URL do help do Config.in do Buildroot; senão o servidor do download)."""
+    e = info.get(pk, {}) or {}
+    lic = (e.get('licenses') or '-').replace('\t', ' ')
+    uris = [u for dl in e.get('downloads', []) for u in dl.get('uris', [])]
+    local = any(u.startswith('local+') for u in uris) or not uris
+    site = ''
+    for bd in br_dirs:
+        ci = os.path.join(bd, 'package', pk, 'Config.in')
+        if os.path.exists(ci):
+            for l in open(ci, encoding='utf-8', errors='replace'):
+                l = l.strip()
+                if l.startswith('http://') or l.startswith('https://'):
+                    site = l.split()[0]
+            break
+    if not site and not local:
+        u = next((u for u in uris if 'sources.buildroot.net' not in u), '')
+        u = u.split('+', 1)[-1]
+        m = re.match(r'(https?://[^/]+)', u)
+        site = m.group(1) if m else ''
+        # servidor de download → site do projeto (downloads.scummvm.org → www.scummvm.org; sourceforge → página do projeto)
+        if 'sourceforge.net' in site:
+            site = 'https://sourceforge.net/projects/%s' % pk
+        else:
+            site = re.sub(r'^(https?://)(downloads?|cdn|dl|files|ftp|mirrors?)\.', r'https://www.', site)
+    dev = 'Brisa OS' if local else ('projeto %s' % pk)
+    comp = 0
+    sd = e.get('stamp_dir') or e.get('build_dir') or ''
+    for st in ('.stamp_target_installed', '.stamp_built'):
+        f = os.path.join(out, sd, st)
+        if sd and os.path.exists(f):
+            comp = int(os.path.getmtime(f)); break
+    return lic, site or '-', dev, comp
 
 def cmd_orfaos(lista, info_json):
     """pacotes com arquivos no target que não estão mais na configuração (o Buildroot não apaga)"""

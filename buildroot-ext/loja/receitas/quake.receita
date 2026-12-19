@@ -6,5 +6,5 @@ DESCRICAO_en="The classic 3D shooter (1996), shareware episode. TyrQuake engine;
 CATEGORIA="Jogos"
 EXEC="jogo-quake"
 ICONE="quake/icone.png"
-REV="3"
+REV="4"
 JANELA="retroarch"

@@ -6,5 +6,5 @@ DESCRICAO_en="Apogee platformer (1992), shareware episode. DOSBox with the on-sc
 CATEGORIA="Jogos"
 EXEC="dos-jogo cosmo1"
 ICONE="dos-cosmo1/icone.png"
-REV="1"
+REV="2"
 JANELA="dosbox"

@@ -4,6 +4,7 @@ Economia	Power saving
 Modo escuro	Dark mode
 Teclado	Keyboard
 Capturar tela	Screenshot
+Retrato	Portrait
 Apps abertos	Open apps
 Armazenamento	Storage
 Ajustes	Settings

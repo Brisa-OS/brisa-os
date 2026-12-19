@@ -6,4 +6,4 @@ DESCRICAO_en="Several terminal sessions in one window; the session keeps running
 CATEGORIA="Desenvolvimento"
 EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T tmux -e tmux new -A -s principal"
 ICONE="tmux/icone.png"
-REV="1"
+REV="2"

@@ -7,5 +7,5 @@ DESCRICAO_en="Comic vampire adventure (1996), with soundtrack. Free (in English)
 CATEGORIA="Jogos"
 EXEC="scummvm -f -p /usr/share/scummvm-jogos/scummvm-drascula drascula"
 ICONE="drascula/icone.png"
-REV="4"
+REV="5"
 JANELA="scummvm"

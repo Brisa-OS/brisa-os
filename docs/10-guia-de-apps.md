@@ -76,7 +76,7 @@ NOME="Nome no menu"
 DESCRICAO="Uma frase clara do que faz."
 CATEGORIA="Internet|Multimídia|Escritório|Utilitários|Jogos|Diagnóstico|Segurança"
 EXEC="comando"                              # sem "unico": o loja.py acrescenta
-ICONE="<id>/icone.png"                      # PNG 128x128 próprio (quadrado arredondado colorido + símbolo branco)
+ICONE="<id>/icone.png"                      # PNG 128x128: oficial do projeto ou desenho (scripts/icones-loja.py); nunca só texto
 REV="1"                                     # suba a cada mudança da receita/raiz
 # opcionais: JANELA="classe ou título"  UNICO="0"  SEM_DESKTOP="1"
 ```
@@ -86,6 +86,16 @@ REV="1"                                     # suba a cada mudança da receita/ra
 - **Atualização:** a assinatura do conteúdo muda sozinha; os tablets atualizam automaticamente. Subir o `REV` deixa a versão visível.
 - **Nada da loja na imagem:** o build tira da imagem tudo o que só a loja usa. Confira o aviso "já faz parte da imagem" no log.
 - **Ícone e categoria obrigatórios:** app sem categoria fica perdido.
+- **REGRA DOS ÍCONES (Alan, 19/12):** "Todos os programas da loja devem ter ícones; só não vai ter ícone o programa em que
+  realmente não for possível conseguir um ícone ou não existir nenhuma alternativa viável. Isso vale para todos os
+  programas instalados também." Na prática:
+  1. **ícone oficial** do projeto, tirado do código-fonte que o Buildroot baixou (licença livre do próprio projeto);
+  2. senão, **desenho próprio** (pictograma em cairo no `scripts/icones-loja.py`), coerente com o estilo da Estação;
+  3. **nunca** só uma letra ou palavra numa caixa colorida (o `gera-icone.py` de texto ficou só para rascunho);
+  4. o PNG fica **dentro da pasta da receita** (`<id>/icone.png`, 128 px): nada de caminho do tema do notebook
+     (`/usr/share/icons/Pop/...`), que some se o notebook mudar;
+  5. exceção só com justificativa na receita: `SEM_ICONE="motivo"` (o `loja.py` avisa no build quem está sem ícone);
+  6. mudou o ícone → subir o `REV`, para os tablets receberem.
 
 ## 5. Processo
 
@@ -123,7 +133,7 @@ REV="1"                                     # suba a cada mudança da receita/ra
 - [ ] Sem laço ocupado; CPU parada em repouso (conferir com `top` por SSH).
 - [ ] Processos filhos com `est_executa`/`est_sistema` (sem zumbis).
 - [ ] Textos em PT-BR; mensagens de erro claras.
-- [ ] Receita com NOME, DESCRICAO, CATEGORIA, ícone 128 px próprio e REV; versão modo texto, se fizer sentido.
+- [ ] Receita com NOME, DESCRICAO, CATEGORIA, **ícone de verdade** (oficial ou desenho, nunca só texto; regra dos ícones, §4), 128 px na pasta da receita, e REV; versão modo texto, se fizer sentido.
 - [ ] Compila com o toolchain do Buildroot; build passou; o app aparece na loja/menu.
 - [ ] Testado no tablet por toque, pelo Alan; resultado registrado em `docs/03` e `docs/08`.
 

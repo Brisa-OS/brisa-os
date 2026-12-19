@@ -6,5 +6,5 @@ DESCRICAO_en="Free and complete DOOM: 4 episodes, 36 levels (compatible with the
 CATEGORIA="Jogos"
 EXEC="jogar freedoom1 /usr/games/prboom -iwad /usr/share/games/doom/freedoom1.wad -width 800 -height 480 -fullscreen"
 ICONE="freedoom1/icone.png"
-REV="2"
+REV="3"
 JANELA="prboom"

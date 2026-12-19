@@ -281,10 +281,18 @@ Duke Nukem 1 / Cosmo**.
 | 5 | **Interface em retrato** (Configurações, Arquivos, Loja, cortina, menu do Power, teclados em retrato) | RT1–RT7 | a testar |
 | 6 | **Teste de toque + correção das bordas** (driver, kernel #3) | TT1–TT8 | a testar |
 | 7 | **Controle virtual 3.1** (joystick flutuante, canhoto, vazado, turbo, atalhos) | CV1–CV8 | a testar |
-| 8 | **Jogos de DOS como apps** (Keen 1, Duke 1, Cosmo) | DJ1–DJ5 | a testar |
+| 8 | **Jogos de DOS como apps** (Keen 1, Duke 1, Cosmo) | DJ1–DJ5 | ✅ concluído (Alan, 19/12) |
 | 9 | **Idiomas fases 4–5** (RetroArch, ScummVM, "Paste") | ID1–ID3 | a testar |
 | 10 | **Tela Remota: sites celular/computador** (⚙ da Tela) | TR26 | a testar |
 | 11 | Kernel pela rede (T1) | — | ✅ feito por mim (kernel #2 e #3 sem cabo) |
+| 12 | **Retrato rodada 2** (menu em 3 colunas, lateral das Configurações, texto que quebra sem invadir botão, Atualizações nova, papel de parede) | RT8–RT13 | a testar (build 20261219-1039) |
+| 13 | **Loja 3.2** (ícones nas categorias, tela de detalhes do app) | LJ1–LJ7 | ✅ concluída (Alan, 19/12) |
+| 14 | **Botão Retrato na cortina** | OR1–OR2 | a testar |
+| 15 | **Ícones em todos os apps** (44 novos) | IC1–IC4 | a testar |
+| 16 | **Teste de toque e calibração em retrato** | TT9–TT11, CT1–CT3 | a testar |
+| 17 | **Trava no ponto do aperto** (por região, no driver) | TT12–TT16 | a testar |
+
+**Ordem da retomada (19/12 tarde):** RT9–RT13 → OR1–OR2 → IC1–IC4 → CT1–CT3 → TT1–TT16 → CV1–CV8 → ID2–ID3 → TR26.
 
 ## Rodada 19/12 — Brisa Teclados (A2) e Girar a tela (A3)
 
@@ -327,12 +335,12 @@ Configurações → Jogos → **Configurar** (ou o app "Controle virtual"). Test
 
 | # | Teste | Resultado |
 |---|---|---|
-| DJ1 | Loja → Jogos → **Commander Keen 1**: instala, abre direto no jogo (1ª vez extrai em Início/DOS/KEEN1); ✕ pula, ○ pogo | |
-| DJ2 | Loja → **Duke Nukem 1**: abre; ✕ pula, ○ atira, □ usa/abre | |
-| DJ3 | Loja → **Cosmo's Cosmic Adventure**: abre; ✕ pula, ○ bomba | |
-| DJ4 | Salvar um jogo, sair e abrir de novo: o save continua (pasta gravável em Início/DOS) | |
-| DJ5 | App **DOSBox** → lista: os 3 jogos aparecem também ali (com KEEN4/PRINCE/LEMMINGS) e abrem | |
-| ID1 | Configurações → Idioma = **English** → abrir um emulador (ex.: NES → menu): RetroArch em inglês; voltar para Português: menu em português | |
+| DJ1 | Loja → Jogos → **Commander Keen 1**: instala, abre direto no jogo (1ª vez extrai em Início/DOS/KEEN1); ✕ pula, ○ pogo | ✅ (Alan, 19/12) |
+| DJ2 | Loja → **Duke Nukem 1**: abre; ✕ pula, ○ atira, □ usa/abre | ✅ (Alan, 19/12) |
+| DJ3 | Loja → **Cosmo's Cosmic Adventure**: abre; ✕ pula, ○ bomba | ✅ (Alan, 19/12) |
+| DJ4 | Salvar um jogo, sair e abrir de novo: o save continua (pasta gravável em Início/DOS) | ✅ (Alan, 19/12) |
+| DJ5 | App **DOSBox** → lista: os 3 jogos aparecem também ali (com KEEN4/PRINCE/LEMMINGS) e abrem | ✅ (Alan, 19/12) |
+| ID1 | Configurações → Idioma = **English** → abrir um emulador (ex.: NES → menu): RetroArch em inglês; voltar para Português: menu em português | ✅ (Alan, 19/12) |
 | ID2 | Idioma English → **ScummVM**: menus em inglês; Português: em português | |
 | ID3 | Idioma English → **Brisa Teclados**: a tecla "Colar" vira **"Paste"** (muda ao vivo ao redesenhar) | |
 
@@ -368,3 +376,52 @@ Configurações → Tela → Orientação → **Retrato** antes; voltar para **P
 | RT5 | **Menu do Power** (segurar 1,5 s) em retrato: painel com margem nas bordas, três botões acertáveis | |
 | RT6 | **Teclados** em retrato: Brisa completo (números + QWERTY, "?123" com Esc/Tab/setas), numérico, só letras e o **Padrão (svkbd)** | |
 | RT7 | Voltar para **Paisagem**: Configurações, Arquivos, Loja, cortina e teclados iguais a antes | |
+| RT8 | **Menu iniciar** em retrato: lateral só com ícones (contagem pequena ao lado), apps em **3 colunas**, ícones nítidos; paisagem igual a antes | ✅ (Alan, 19/12) |
+| RT9 | **Configurações** em retrato: ícones da lateral mais espaçados, fáceis de acertar (inclusive o 1º e o último) | |
+| RT10 | Configurações → **Sistema**: "Endereço da loja" quebra em linhas **sem passar por baixo do Alterar**; "Atualizar apps automaticamente" em tamanho normal | |
+| RT11 | Configurações → **Atualizações**: cartão "Sistema instalado" com Versão, Vertente, Build, Instalado em, Kernel, Lado em uso — nada cortado nem sobreposto | |
+| RT12 | Atualizações: "Procurar atualização" → o resultado aparece no cartão "Disponível" com quebra de linha; botões um por linha em retrato, 2×2 em paisagem | |
+| RT13 | Tela inicial em retrato: papel de parede sem distorção; girar com o lançador aberto refaz o recorte | |
+
+## Rodada 19/12 — Loja 3.2: ícones nas categorias e tela de detalhes (LJ)
+
+| # | Teste | Resultado |
+|---|---|---|
+| LJ1 | Lateral da Loja (paisagem e retrato): cada categoria com **ícone** (globo, controle, joystick, play, documento, pulso, escudo, chave, código), mesmas cores do menu iniciar | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ2 | Tocar no **cartão** de um app (fora do botão) abre a **tela de detalhes**; tocar no botão Instalar/Remover continua fazendo a ação direto | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ3 | Detalhes: ícone, nome, versão, categoria, estado; "Sobre este app" com a descrição inteira (quebra de linha, nada cortado) | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ4 | Detalhes → Informações: desenvolvedor (Brisa OS nos nossos; "Projeto X..." nos de terceiros), licença, site, compilado em, publicado, download/espaço com bibliotecas | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ5 | Detalhes: Instalar (app não instalado), depois **Abrir** e **Remover**; o estado muda na hora (Instalando..., instalado) | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ6 | Detalhes: rolar com o dedo até o fim; **Voltar** (alto à esquerda) volta para a lista na mesma categoria | ✅ (Alan, 19/12: "ficou ótima") |
+| LJ7 | Retrato: cabeçalho mostra "Loja de aplicat..." e "Atualizar (N)" sem sobrepor; detalhes em retrato com valores na linha de baixo | ✅ (Alan, 19/12: "ficou ótima") |
+## Rodada 19/12 (tarde) — Orientação na cortina
+
+| # | Teste | Resultado |
+|---|---|---|
+| OR1 | Cortina (puxar a barra) tem o bloco **Retrato** (ícone de aparelho com seta): tocar gira para retrato; o bloco fica aceso em retrato; tocar de novo volta para paisagem | |
+| OR2 | Cortina em paisagem com 6 colunas (2 fileiras, nomes inteiros); em retrato 4 colunas (3 fileiras) | |
+
+## Rodada 19/12 — ícones de todos os apps (IC)
+
+| # | Teste | Resultado |
+|---|---|---|
+| IC1 | **Loja**, cada categoria: nenhum app com ícone só de texto/letra (ex.: Jogos: Game Boy, NES, SNES, Mega Drive, PC Engine com desenho do console; DOOM, Freedoom 1/2, Heretic, Quake, Wolf3D) | |
+| IC2 | **Menu iniciar → Todos**: os apps instalados mostram o mesmo ícone novo (depois do `atualizar-todos`) | |
+| IC3 | Ícones oficiais nítidos em 72 px: ScummVM, Vim, OpenTTD, Stella, X-Moto, DOSBox, Tux Racer, Flare | |
+| IC4 | Tela de detalhes da Loja (ícone grande) sem borrão nos desenhos próprios | |
+
+## Rodada 19/12 — toque com orientação (Teste de toque 1.1 e calibrador)
+
+| # | Teste | Resultado |
+|---|---|---|
+| TT9 | **Retrato** → Teste de toque abre sem pedir para girar; "Medir": alvos espalhados na tela em pé (5 colunas × 7 linhas), cada toque cai no alvo certo | |
+| TT10 | Retrato: Resultado com botões um por linha (Aplicar no alto); **Aplicar**; voltar para **Paisagem** e medir de novo: o erro **não piorou** (a tabela é do sensor, vale nas duas) | |
+| TT11 | Retrato: **Desenhar** com 1 e 2 dedos: o traço sai embaixo do dedo; Limpar/Voltar acertáveis | |
+| TT12 | **Trava do aperto**: menu do Teste de toque mostra "Trava do aperto: ligada" (padrão sem configurar). Tocar botões perto da **borda de baixo** (barra, teclado, Configurações): o clique sai no botão mesmo deslizando um pouco o dedo | |
+| TT13 | Com a trava: **rolar** listas (menu, Loja, Arquivos) começando na faixa de baixo: rola depois de um pequeno deslocamento (~1 cm), sem travar | |
+| TT14 | Medir → Resultado mostra "Trava sugerida: fileira de cima …, de baixo …" → **Aplicar trava** → aviso com os valores; menu continua "ligada" | |
+| TT15 | Tela **Trava do aperto** (paisagem e retrato): mapa com pontos maiores onde a trava é maior (em retrato a borda de baixo do sensor fica na lateral); − + muda o valor da fileira; **Salvar**; **Padrão**; **Desligar** (e reiniciar: continua desligada) | |
+| TT16 | Multitoque com a trava: pinça/2 dedos no Desenhar e no controle virtual continua funcionando (cada dedo trava sozinho) | |
+| CT1 | **Retrato** → Configurações → Toque e teclado → **Calibrar**: os 9 alvos aparecem nos cantos/meios da tela em pé; erro máximo informado no fim | |
+| CT2 | Depois do CT1, em retrato: tocar nos 4 cantos e no centro do menu/apps: o toque cai onde o dedo está | |
+| CT3 | Depois do CT1, voltar para **Paisagem**: o toque continua certo (a calibração é do sensor); reiniciar o tablet: continua certo | |

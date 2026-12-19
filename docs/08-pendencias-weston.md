@@ -532,3 +532,4 @@ acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de ke
 - [ ] Se a deriva da faixa de baixo continuar ruim: estudar filtro no próprio driver (média das últimas leituras no começo do toque), à parte da tabela.
 - **Interface em retrato (19/12):** ajustes feitos em Configurações, Arquivos, Loja, cortina, menu do Power e Brisa Teclados (ver `docs/03`,
   testes RT1–RT7). Falta conferir no tablet o svkbd padrão em retrato e apps de terceiros (NetSurf, terminal).
+- Retrato, rodada 2 (19/12): menu iniciar só com ícones + 3 colunas, Configurações (texto da linha não invade o controle, quebra em até 3 linhas), Atualizações reestruturada — **feito**, testes RT8–RT13. Nitidez: provável ângulo de visão do painel TN (sem causa em software). Tela inicial em retrato: avaliar com o Alan (relógio centralizado? dock com 4 colunas?) se a sensação de "espichado" continuar.

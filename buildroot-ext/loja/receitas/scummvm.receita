@@ -7,5 +7,5 @@ DESCRICAO_en="Classic point-and-click adventures (LucasArts and others). Games f
 CATEGORIA="Emuladores"
 EXEC="scummvm-estacao -f"
 ICONE="scummvm/icone.png"
-REV="5"
+REV="6"
 JANELA="scummvm"

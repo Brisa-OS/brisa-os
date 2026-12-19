@@ -6,5 +6,5 @@ DESCRICAO_en="The classic first-person shooter (1993), shareware episode. PrBoom
 CATEGORIA="Jogos"
 EXEC="jogar doom /usr/games/prboom -width 800 -height 480 -fullscreen"
 ICONE="doom/icone.png"
-REV="2"
+REV="3"
 JANELA="prboom"

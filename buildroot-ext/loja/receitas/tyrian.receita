@@ -6,5 +6,5 @@ DESCRICAO_en="Vertical space shooter (1995), free OpenTyrian version with the fu
 CATEGORIA="Jogos"
 EXEC="jogo-tyrian"
 ICONE="tyrian/icone.png"
-REV="2"
+REV="3"
 JANELA="opentyrian"

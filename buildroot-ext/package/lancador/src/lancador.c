@@ -286,14 +286,14 @@ static void dbg(const char *fmt, ...) {
 }
 static Window painelw; static int painel; static cairo_surface_t *supp; static cairo_t *crp;
 static int PW = 800;
-#define NT 10
+#define NT 11
 #define TH 70
 /* retrato (480 px, 19/12): 4 colunas e 3 fileiras (com 5 colunas os blocos ficavam com 82 px e os nomes cortados) */
-#define NCOL (PW < 600 ? 4 : 5)
+#define NCOL (PW < 600 ? 4 : 6)   /* 19/12: 11 blocos (Orientação): 6 colunas em paisagem mantêm 2 fileiras */
 #define NLIN ((NT + NCOL - 1) / NCOL)
 #define PH (12 + NLIN * (TH + 10) + 4 + 142)   /* paisagem: 318, como antes */
-enum { T_WIFI, T_VPN, T_ACORDADO, T_ECONOMIA, T_ESCURO, T_TECLADO, T_CAPTURA, T_APPS, T_ARMAZ, T_AJUSTES };
-static const char *TNOME[NT] = {"Wi-Fi", "VPN", N_("Não hibernar"), N_("Economia"), N_("Modo escuro"), N_("Teclado"), N_("Capturar tela"), N_("Apps abertos"), N_("Armazenamento"), N_("Ajustes")};
+enum { T_WIFI, T_VPN, T_ACORDADO, T_ECONOMIA, T_ESCURO, T_TECLADO, T_GIRA, T_CAPTURA, T_APPS, T_ARMAZ, T_AJUSTES };
+static const char *TNOME[NT] = {"Wi-Fi", "VPN", N_("Não hibernar"), N_("Economia"), N_("Modo escuro"), N_("Teclado"), N_("Retrato"), N_("Capturar tela"), N_("Apps abertos"), N_("Armazenamento"), N_("Ajustes")};
 static int vpn_ligada(void) { return access("/sys/class/net/ppp0", F_OK) == 0; }
 /* estados lidos de fora (processos: iw, amixer, pidof) só ao abrir e a cada 5 s; o desenho só usa o cache
    (29/11: cada redesenho criava 4 processos, ~0,5 s no A8, e a cortina ficava instável) */
@@ -314,6 +314,7 @@ static int tile_ligado(int t) {
     case T_ECONOMIA: return conf_le_int("economia", 0);
     case T_ESCURO: return T.escuro;
     case T_TECLADO: return est.teclado;
+    case T_GIRA: return PW < 600;   /* aceso = em retrato */
     }
     return -1;   /* atalho simples (sem estado) */
 }
@@ -333,6 +334,10 @@ static void ico(int t, double x, double y, double s) {
         cairo_move_to(c, -8, 9); cairo_curve_to(c, -10, -6, 2, -10, 10, -10); cairo_curve_to(c, 10, 2, 2, 10, -8, 9); cairo_stroke(c); cairo_move_to(c, -8, 9); cairo_line_to(c, 3, -2); cairo_stroke(c); break;
     case T_ESCURO: cairo_arc(c, 0, 0, 9, 0, 2 * M_PI); cairo_fill(c); cairo_set_operator(c, CAIRO_OPERATOR_CLEAR); cairo_arc(c, 5, -4, 8, 0, 2 * M_PI); cairo_fill(c); cairo_set_operator(c, CAIRO_OPERATOR_OVER); break;
     case T_TECLADO: ret_arred(-11, -7, 22, 14, 2.5); cairo_stroke(c); for (int i = 0; i < 4; i++) { cairo_rectangle(c, -7.5 + i * 4.5, -3.5, 2.5, 2.5); cairo_fill(c); } cairo_rectangle(c, -5, 2, 10, 2); cairo_fill(c); break;
+    case T_GIRA:   /* aparelho + seta circular (orientação) */
+        ret_arred(-5, -9, 10, 18, 2); cairo_stroke(c);
+        cairo_new_sub_path(c); cairo_arc(c, 0, 0, 11, -M_PI * 0.15, M_PI * 0.55); cairo_stroke(c);
+        cairo_move_to(c, -3.4, 10.5); cairo_line_to(c, -5.5, 7); cairo_move_to(c, -3.4, 10.5); cairo_line_to(c, 0.5, 12); cairo_stroke(c); break;
     case T_CAPTURA: ret_arred(-11, -6, 22, 15, 3); cairo_stroke(c); cairo_rectangle(c, -4, -10, 8, 4); cairo_fill(c); cairo_arc(c, 0, 1.5, 4.5, 0, 2 * M_PI); cairo_stroke(c); break;
     case T_APPS: for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) { ret_arred(-10 + j * 11, -10 + i * 11, 9, 9, 2); cairo_stroke(c); } break;
     case T_ARMAZ: for (int i = 0; i < 3; i++) { ret_arred(-10, -10 + i * 7.5, 20, 5.5, 1.5); cairo_stroke(c); } break;
@@ -436,6 +441,8 @@ static void acao_tile(int t) {
     case T_ECONOMIA: conf_grava("economia", conf_le_int("economia", 0) ? "0" : "1"); executa("energia acesa"); desenha_painel(); break;
     case T_ESCURO: conf_grava("tema", T.escuro ? "claro" : "escuro"); executa("aplicar-tema"); usleep(300000); tema_carrega(); desenha_painel(); break;
     case T_TECLADO: executa("teclado"); usleep(400000); est.teclado = tecl_atual = pidof_teclado(); desenha_painel(); desenha_barra(); break;
+    case T_GIRA:   /* paisagem <-> retrato (o gira-tela reinicia o lançador) */
+        fecha_painel(); executa("[ \"$(gira-tela atual)\" = normal ] && gira-tela direita || gira-tela normal"); break;
     case T_CAPTURA: fecha_painel(); executa("captura 2"); break;
     case T_APPS: fecha_painel(); executa("alternador"); break;
     case T_ARMAZ: if (tem_cmd("armazenamento")) { fecha_painel(); executa("armazenamento"); } break;
@@ -846,6 +853,7 @@ int main(void) {
         }
         else if (e.type == ConfigureNotify && e.xany.window == win && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); layout();
+            carrega_fundo();   /* 19/12: o papel de parede é recortado (cover) para o tamanho novo; antes ficava o de 800x480 */
         } else if (e.type == ButtonPress) {
             sel = -1;
             if (chip_x0 >= 0 && e.xbutton.x >= chip_x0 && e.xbutton.x <= chip_x1 && e.xbutton.y >= chip_y0 && e.xbutton.y <= chip_y1) sel = 1000;

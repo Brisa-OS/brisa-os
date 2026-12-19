@@ -8,5 +8,5 @@ DESCRICAO_en="Atari 2600 emulator (Stella 2014, light). Put the ROMs in Home/ROM
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema Atari stella2014 atari"
 ICONE="stella/icone.png"
-REV="6"
+REV="7"
 JANELA="painel-roms-atari"

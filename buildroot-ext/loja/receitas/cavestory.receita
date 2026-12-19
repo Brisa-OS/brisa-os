@@ -6,5 +6,5 @@ DESCRICAO_en="Pixel art platform and shooting adventure (2004), freeware, in Eng
 CATEGORIA="Jogos"
 EXEC="jogo-cavestory"
 ICONE="cavestory/icone.png"
-REV="4"
+REV="5"
 JANELA="retroarch"

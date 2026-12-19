@@ -6,5 +6,5 @@ DESCRICAO_en="Libbet and the Magic Floor: Game Boy puzzle (free) where you paint
 CATEGORIA="Jogos"
 EXEC="jogo-libbet"
 ICONE="libbet/icone.png"
-REV="2"
+REV="3"
 JANELA="retroarch"

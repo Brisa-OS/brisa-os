@@ -6,5 +6,5 @@ DESCRICAO_en="Ice puzzle: push the blocks and free your frozen dinosaur friends.
 CATEGORIA="Jogos"
 EXEC="jogo-dinothawr"
 ICONE="dinothawr/icone.png"
-REV="4"
+REV="5"
 JANELA="retroarch"

@@ -91,3 +91,30 @@ download (Freedoom, jogos do ScummVM, RetroArch).
     - o driver `gl` não aparece no `strings` (nome curto); conferir pelo `gl2.o`.
 - **toque-longo:** jogos e emuladores usam o clique direito (no ScummVM, segurar = examinar).
 - **Menu iniciar:** categorias Emuladores, Desenvolvimento e Segurança.
+
+## Ícones dos apps — auditoria de 19/12 (regra dos ícones, `docs/10` §4)
+
+Auditoria: 87 receitas da loja + 9 atalhos da imagem do sistema. Ferramenta: `scripts/icones-loja.py` (gera e faz a folha
+de contato com `--folha arquivo.png`).
+
+| Situação antes | Apps | O que foi feito |
+|---|---|---|
+| **Só texto numa caixa** (gerados pelo `gera-icone.py`) | 44 | trocados (abaixo) e REV +1 |
+| Ícone do **tema Pop do notebook** (caminho `/usr/share/icons/Pop/...`) | 15: area-remota, controle, dillo, editor, irssi, links-grafico, lynx, musica-texto, mutt, nano, ncdu, teste-gpu, tocador, video, videos-hw | mesma imagem copiada para `<id>/icone.png` (128 px); o build não depende mais do notebook. Pop icon theme: CC-BY-SA 4.0 (System76) |
+| Ícone do próprio pacote no alvo (`alvo:`) | lbreakout2, ltris, sylpheed | mantidos (oficiais do projeto) |
+| Ícone próprio já bom | ~25 (armazenamento, backup, calendario, camera, htop, imagens, masmorra, relogio, sobre, vnc, vpn, yt, ...) | mantidos |
+| Imagem do sistema (alternador, arquivos, calibra-toque, configuracoes, loja, wifi, xterm, apps, navegador) | 9 | todos com ícone em `/usr/share/estacao/icones` (72 px) — ok |
+| Sem ícone nenhum | 0 | — |
+
+**Ícones oficiais** (tirados do código-fonte do Buildroot): doom (Chocolate Doom), dosbox, xmoto, vim (vimlogo.svg),
+openttd, scummvm (svg), etr (Extreme Tux Racer, svg), flare, rocksndiamonds, stella, tyrian (OpenTyrian), dinothawr.
+Todos de projetos livres (GPL/licença Vim/CC-BY-SA), distribuídos junto do próprio programa.
+
+**Desenhos próprios** (pictogramas em cairo, nada de texto como ícone): gameboy, gba, gbhack, nes, snes, megadrive,
+pcengine, freedoom1/2 (crânio com selo 1/2), heretic, quake, wolf3d, cavestory, dos-keen1, dos-duke1, dos-cosmo1, bass,
+drascula, fotaq, lure, libbet, labirinth, ucity, mrboom, nsnake, puzzles, jogo2048, git (logo oficial do Git, CC-BY 3.0,
+redesenhado), tmux, brisa-monitor, tela, ponte. Sem fonte oficial no código baixado (jogos de Game Boy, shareware de DOS,
+aventuras do ScummVM) ou projeto sem ícone (tmux, nsnake, quake shareware).
+
+Repetidos de propósito (versão gráfica e de texto do mesmo app): editor/nano, video/videos-hw, lynx/musica-texto,
+vpn/vpn-texto. Retirados da loja (ícone sobrando em `loja/icones/`): brogue, monitor (antigo), python, ranger.

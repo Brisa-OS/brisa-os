@@ -24,8 +24,33 @@ Aplicar	Apply
 Limpar	Clear
 Correção desligada (também no próximo boot).	Correction turned off (also on the next boot).
 Medição descartada (o mapa ficou no cartão).	Measurement discarded (the map stayed on the card).
-Gire a tela para paisagem: a medição vale no espaço do sensor.	Rotate the screen to landscape: the measurement is in the sensor space.
 Não achei o toque (silead_ts) em /dev/input.	Touch device (silead_ts) not found in /dev/input.
 %d dedo	%d finger
 %d dedos	%d fingers
 Voltar	Back
+Trava do aperto	Press lock
+Trava do aperto: indisponível (kernel sem o patch)	Press lock: unavailable (kernel without the patch)
+Trava do aperto: ligada	Press lock: on
+Trava do aperto: desligada	Press lock: off
+Raio em que o toque fica preso no ponto do aperto	Radius in which the touch stays locked at the press point
+1 · borda de cima	1 · top edge
+2 · alto	2 · upper
+3 · meio	3 · middle
+4 · baixo	4 · lower
+5 · borda de baixo	5 · bottom edge
+sem trava	no lock
+Fileiras do sensor (números no mapa; nomes como em paisagem). Cada toque em − + muda 2 px.	Sensor rows (numbers on the map; names as in landscape). Each − + tap changes 2 px.
+Salvar	Save
+Padrão	Default
+Desligar	Turn off
+Trava salva e aplicada.	Lock saved and applied.
+Não consegui salvar a trava.	Could not save the lock.
+Trava de volta ao padrão.	Lock back to default.
+Trava desligada (também no próximo boot).	Lock turned off (also on next boot).
+Mudanças da trava não salvas.	Lock changes not saved.
+O driver não tem a trava (kernel sem o patch 0005).	The driver has no lock (kernel without patch 0005).
+Trava aplicada e salva (fileira de cima: %s; de baixo: %s).	Lock applied and saved (top row: %s; bottom: %s).
+Não consegui aplicar a trava.	Could not apply the lock.
+Trava sugerida: fileira de cima %s, de baixo %s	Suggested lock: top row %s, bottom %s
+Aplicar correção	Apply correction
+Aplicar trava	Apply lock

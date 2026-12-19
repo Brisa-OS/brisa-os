@@ -6,5 +6,5 @@ DESCRICAO_en="Adventure/RPG in English (Game Boy Color, free): lost in a strange
 CATEGORIA="Jogos"
 EXEC="jogo-labirinth"
 ICONE="labirinth/icone.png"
-REV="1"
+REV="2"
 JANELA="retroarch"

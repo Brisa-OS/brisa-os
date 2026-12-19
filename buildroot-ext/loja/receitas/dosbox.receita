@@ -6,5 +6,5 @@ DESCRICAO_en="DOS games: each folder in Home/DOS becomes a button (tap to play, 
 CATEGORIA="Emuladores"
 EXEC="dos-jogos"
 ICONE="dosbox/icone.png"
-REV="7"
+REV="8"
 JANELA="painel-dos-jogos"

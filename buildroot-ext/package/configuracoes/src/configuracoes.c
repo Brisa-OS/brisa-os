@@ -29,7 +29,7 @@
 
 #define TOPO 0   /* sem cabeçalho próprio: título e ✕ na barra do Matchbox */
 #define ESQ (W < 600 ? 66 : 200)   /* retrato (480 px, A3 19/12): coluna lateral só com ícones */
-#define CAT_H 44   /* 9 seções (com Atualizações, 29/11): 9 × 44 + 8 = 404 px ≤ ~414 da janela; 44 = alvo mínimo de toque */
+#define CAT_H (W < 600 ? 62 : 44)   /* retrato (19/12): mais espaço entre os ícones (toque impreciso). 9 seções (com Atualizações, 29/11): 9 × 44 + 8 = 404 px ≤ ~414 da janela; 44 = alvo mínimo de toque */
 /* N_: chaves em português (também servem de argumento: "configuracoes Sistema"); traduzidas no desenho com _() */
 static const char *SECOES[] = {N_("Tela"), N_("Som"), N_("Wi-Fi"), N_("Toque e teclado"), N_("Data e hora"), N_("Apps padrão"), N_("Jogos"), N_("Sistema"), N_("Atualizações")};
 static const char *SEC_ICO[] = {"sol", "som", "wifi", "mao", "relogio", "grade", "controle", "chip", "setas"};
@@ -196,9 +196,10 @@ static void desenha_salvas(void) {
 
 /* linha com rótulo à esquerda; devolve y da próxima */
 /* ---- layout em cartões (2.0): cursor Y desce pela seção; grupos = cartões com linhas ---- */
-#define LH 58     /* linha com controle */
+#define LH (W < 600 ? 74 : 58)     /* linha com controle; retrato (19/12): mais alta, o subtítulo quebra em até 3 linhas */
 #define LHI 40    /* linha de informação */
 static double Y, G0, GLH, FIM; static int GI, GN;
+static void pend_desenha(void);
 static double X0(void) { return ESQ + 18; }
 static double CW(void) { return W - ESQ - 36; }
 static double XDIR(void) { return X0() + CW() - 14; }   /* borda direita dos controles */
@@ -210,6 +211,7 @@ static void cabecalho_secao(void) {
     Y += 68;
 }
 static void grupo_lh(const char *titulo, int n, double lh) {
+    pend_desenha();
     if (titulo) { est_cor(cr, T.texto2, 1); est_texto(cr, titulo, X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 22; }
     if (n < 1) n = 1;
     est_cartao(cr, X0(), Y, CW(), n * lh, 0); G0 = Y; GI = 0; GN = n; GLH = lh;
@@ -217,25 +219,93 @@ static void grupo_lh(const char *titulo, int n, double lh) {
 }
 static void grupo(const char *titulo, int n) { grupo_lh(titulo, n, LH); }
 /* próxima linha do grupo: rótulo (e subtítulo); devolve o y do topo da linha */
+/* Texto da linha (19/12, retrato rodada 2): desenhado só depois do controle da linha, até a borda esquerda dele
+   (pend_lim). Antes o rótulo ia até CW()-250 fixo e o subtítulo encolhia a fonte ou passava por baixo do botão
+   ("Endereço da loja"). Agora: título com "…" (encolhe no máximo até 13), subtítulo quebra em até 3 linhas. */
+static struct { char t[160], sub[320]; double ry, lim; int on; } PL;
+static int quebra(const char *s, double maxw, double tam, char out[][160], int maxl) {   /* palavras em até maxl linhas */
+    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(cr, tam * EST_FONTE);
+    int nl = 0; const char *p = s; char cur[160] = "";
+    while (*p && nl < maxl) {
+        const char *e = p; while (*e && *e != ' ') e++;
+        char tent[160]; snprintf(tent, sizeof tent, "%s%s%.*s", cur, cur[0] ? " " : "", (int)(e - p), p);
+        cairo_text_extents_t te; cairo_text_extents(cr, tent, &te);
+        if (te.x_advance <= maxw || !cur[0]) {
+            if (te.x_advance > maxw) {   /* palavra sozinha maior que a linha (endereço): corta por caractere */
+                size_t l = strlen(tent);
+                while (l > 1) { cairo_text_extents(cr, tent, &te); if (te.x_advance <= maxw) break; do l--; while (l > 0 && (tent[l] & 0xC0) == 0x80); tent[l] = 0; }
+                snprintf(out[nl++], 160, "%s", tent); p += l; cur[0] = 0; continue;
+            }
+            snprintf(cur, sizeof cur, "%s", tent); p = *e ? e + 1 : e;
+        } else { snprintf(out[nl++], 160, "%s", cur); cur[0] = 0; }
+    }
+    if (cur[0] && nl < maxl) snprintf(out[nl++], 160, "%s", cur);
+    if (*p && nl == maxl) {   /* sobrou texto: "…" na última linha */
+        char *u = out[maxl - 1]; size_t l = strlen(u); cairo_text_extents_t te;
+        for (;;) { char t2[164]; snprintf(t2, sizeof t2, "%s…", u); cairo_text_extents(cr, t2, &te); if (te.x_advance <= maxw || l < 2) { snprintf(u, 160, "%s", t2); break; }
+                   do l--; while (l > 0 && (u[l] & 0xC0) == 0x80); u[l] = 0; }
+    }
+    return nl;
+}
+static void pend_desenha(void) {
+    if (!PL.on) return;
+    PL.on = 0;
+    double x = X0() + 18, maxw = PL.lim - x - 12; if (maxw < 60) maxw = 60;
+    char sl[3][160]; int nl = PL.sub[0] ? quebra(PL.sub, maxw, W < 600 ? 12 : 11.5, sl, GLH >= 70 ? 3 : 2) : 0;
+    double lh = W < 600 ? 15 : 14, bloco = 18 + nl * lh, top = PL.ry + (GLH - bloco) / 2 - (nl ? 2 : 0);
+    est_cor(cr, T.texto, 1);
+    {   /* título: encolhe até 13, depois "…" */
+        char b[160]; snprintf(b, sizeof b, "%s", PL.t); double tam = 14.5;
+        cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_text_extents_t te;
+        for (;;) { cairo_set_font_size(cr, tam * EST_FONTE); cairo_text_extents(cr, b, &te); if (te.x_advance <= maxw || tam <= 13) break; tam -= 0.5; }
+        size_t l = strlen(b); char t2[164]; snprintf(t2, sizeof t2, "%s", b);
+        while (te.x_advance > maxw && l > 1) { do l--; while (l > 0 && (b[l] & 0xC0) == 0x80); b[l] = 0; snprintf(t2, sizeof t2, "%s…", b); cairo_text_extents(cr, t2, &te); }
+        est_texto(cr, t2, x, nl ? top + 15 : PL.ry + GLH / 2 + 5, tam, 1, 0, 0);
+    }
+    est_cor(cr, T.texto2, 1);
+    for (int i = 0; i < nl; i++) est_texto(cr, sl[i], x, top + 18 + 13 + i * lh, W < 600 ? 12 : 11.5, 0, 0, 0);
+}
+static void pend_limite(double x) { if (PL.on && x < PL.lim) PL.lim = x; }   /* chamado pelos controles da linha */
 static double linha(const char *t, const char *sub) {
+    pend_desenha();
     double ry = G0 + GI * GLH;
     if (GI > 0) { est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X0() + 16, ry, CW() - 32, 1); cairo_fill(cr); }
     GI++;
-    if (t) {
-        est_cor(cr, T.texto, 1); est_texto(cr, t, X0() + 18, ry + (sub ? 25 : GLH / 2 + 5), 14.5, 1, 0, CW() - 250);
-        if (sub) { est_cor(cr, T.texto2, 1); est_texto(cr, sub, X0() + 18, ry + 44, 11.5, 0, 0, CW() - 250); }
-    }
+    if (t) { snprintf(PL.t, sizeof PL.t, "%s", t); snprintf(PL.sub, sizeof PL.sub, "%s", sub ? sub : ""); PL.ry = ry; PL.lim = X0() + CW(); PL.on = 1; }
     return ry;
 }
 /* linha de informação: chave à esquerda, valor à direita */
+/* texto que encolhe só até "min" e depois corta com "…" (19/12: o est_texto encolhia até 8 e ficava ilegível) */
+static double texto_corta(const char *s, double x, double y, double tam, int negrito, int alinh, double maxw, double min) {
+    char b[256]; snprintf(b, sizeof b, "%s", s); char t2[260]; snprintf(t2, sizeof t2, "%s", b);
+    cairo_select_font_face(cr, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL); cairo_text_extents_t te;
+    for (;;) { cairo_set_font_size(cr, tam * EST_FONTE); cairo_text_extents(cr, t2, &te); if (te.x_advance <= maxw || tam <= min) break; tam -= 0.5; }
+    size_t l = strlen(b);
+    while (te.x_advance > maxw && l > 1) { do l--; while (l > 0 && (b[l] & 0xC0) == 0x80); b[l] = 0; snprintf(t2, sizeof t2, "%s…", b); cairo_text_extents(cr, t2, &te); }
+    return est_texto(cr, t2, x, y, tam, negrito, alinh, 0);
+}
 static void info(const char *k, const char *v) {
     double ry = linha(NULL, NULL);
-    est_cor(cr, T.texto2, 1); est_texto(cr, k, X0() + 18, ry + GLH / 2 + 5, 13, 0, 0, 150);
-    est_cor(cr, T.texto, 1); est_texto(cr, v, XDIR(), ry + GLH / 2 + 5, 13, 1, 2, CW() - 190);
+    est_cor(cr, T.texto2, 1); double kw = texto_corta(k, X0() + 18, ry + GLH / 2 + 5, 13, 0, 0, 150, 12);
+    double mw = CW() - 36 - kw - 18;
+    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
+    cairo_text_extents_t te; cairo_text_extents(cr, v, &te);
+    est_cor(cr, T.texto, 1);
+    if (te.x_advance <= mw) { texto_corta(v, XDIR(), ry + GLH / 2 + 5, 13, 1, 2, mw, 11.5); return; }
+    /* 19/12: não cabe → quebra em 2 linhas alinhadas à direita (antes cortava com "…": "Instalado em") */
+    char l[2][160]; int n = quebra(v, mw - 14, 12, l, 2);   /* mede em normal; folga para o negrito */
+    double y0 = ry + GLH / 2 + 5 - (n - 1) * 8;
+    for (int i = 0; i < n; i++) texto_corta(l[i], XDIR(), y0 + i * 16, 12, 1, 2, mw, 10.5);
+}
+/* parágrafo com quebra de linha (até maxl linhas); devolve a altura usada */
+static double paragrafo(const char *s, double x, double y, double maxw, double tam, int maxl) {
+    char l[8][160]; if (maxl > 8) maxl = 8; int n = quebra(s, maxw, tam, l, maxl);
+    for (int i = 0; i < n; i++) est_texto(cr, l[i], x, y + i * (tam + 5), tam, 0, 0, 0);
+    return n * (tam + 5);
 }
 /* − valor + em pílula (ids id_menos, id_mais); sw = largura total */
 static void controle_w(double ry, const char *val, int id_menos, int id_mais, double sw) {
-    double x = XDIR() - sw, cy = ry + LH / 2;
+    double x = XDIR() - sw, cy = ry + LH / 2; pend_limite(x);
     est_cor(cr, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(cr, x, cy - 19, sw, 38, 19); cairo_fill(cr);
     for (int k = 0; k < 2; k++) {
         double bx = k ? XDIR() - 19 : x + 19;
@@ -250,7 +320,7 @@ static void controle_w(double ry, const char *val, int id_menos, int id_mais, do
 }
 static void controle(double ry, const char *val, int id_menos, int id_mais) { controle_w(ry, val, id_menos, id_mais, 176); }
 static void chave_lig(double ry, int ligado, int id) {
-    double x = XDIR() - 54, cy = ry + GLH / 2;
+    double x = XDIR() - 54, cy = ry + GLH / 2; pend_limite(x);
     est_cor(cr, ligado ? T.ok : (T.escuro ? "#4a5d72" : "#b8c6d4"), 1); est_ret(cr, x, cy - 16, 54, 32, 16); cairo_fill(cr);
     est_cor(cr, "#000000", 0.15); cairo_arc(cr, ligado ? x + 38 : x + 16, cy + 1.5, 12.5, 0, 2 * M_PI); cairo_fill(cr);
     est_cor(cr, "#ffffff", 1); cairo_arc(cr, ligado ? x + 38 : x + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(cr);
@@ -261,7 +331,7 @@ static void botao_dir_w(double ry, const char *rot, const char *cor, int contorn
     /* retrato (W < 600, 19/12): pílulas 20% mais estreitas (altura e zona de toque iguais), senão duas pílulas
        (Idioma, Orientação, Papel de parede) cobriam o rótulo da linha */
     double f = W < 600 ? 0.8 : 1; w *= f; dx *= f;
-    double x = XDIR() - w - dx, y = ry + (GLH - 38) / 2;
+    double x = XDIR() - w - dx, y = ry + (GLH - 38) / 2; pend_limite(x);
     est_pilula(cr, x, y, w, 38, rot, cor, contorno, W < 600 ? 12.5 : 13.5); zona(x - 4, y - 6, w + 8, 50, id);
 }
 static void botao_dir(double ry, const char *rot, const char *cor, int id) { botao_dir_w(ry, rot, cor, 0, id, 150, 0); }
@@ -544,7 +614,7 @@ static void secao_padrao(void) {
     if (!n) { double ry = linha(NULL, NULL); est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum navegador instalado (Loja → Internet)."), X0() + 18, ry + 30, 13, 0, 0, CW() - 36); }
     for (int k = 0; k < n; k++) {
         int i = idx[k], sel = !strcmp(atual, NAV_DESK[i]) || (!atual[0] && k == 0);
-        double ry = linha(_(NAV_NOME[i]), NULL), cx = XDIR() - 14, cy = ry + 25;
+        double ry = linha(_(NAV_NOME[i]), NULL), cx = XDIR() - 14, cy = ry + 25; pend_limite(cx - 16);
         if (sel) { est_cor(cr, T.ok, 1); cairo_arc(cr, cx, cy, 13, 0, 2 * M_PI); cairo_fill(cr); est_glifo(cr, "check", cx, cy, 15, "#ffffff", 1); }
         else { est_cor(cr, T.texto2, 0.6); cairo_set_line_width(cr, 2); cairo_arc(cr, cx, cy, 12, 0, 2 * M_PI); cairo_stroke(cr); }
         zona(X0(), ry, CW(), 50, 700 + i);
@@ -619,11 +689,12 @@ static void atu_ultimo_log(char *o, size_t n) {   /* última linha do log da ins
     o[0] = 0; FILE *f = fopen("/tmp/atualiza-sistema.log", "r"); char l[220];
     if (f) { while (fgets(l, sizeof l, f)) { l[strcspn(l, "\n")] = 0; if (strlen(l) > 9) snprintf(o, n, "%s", l + 9); } fclose(f); }
 }
-static char atu_inst[200], atu_uso[200]; static int atu_cache;   /* 08/12: lidos só ao entrar e depois das ações */
+static char atu_inst[200], atu_uso[200]; static int atu_cache, atu_kexec;   /* 08/12: lidos só ao entrar e depois das ações */
 static void secao_atualizacao(void) {
     if (!atu_cache) {
         le_linha("cat /etc/estacao-instalacao 2>/dev/null || cat /etc/estacao-versao", atu_inst, sizeof atu_inst);
         le_linha("atualiza-sistema estado 2>/dev/null | sed -n 2p", atu_uso, sizeof atu_uso); atu_cache = 1;
+        atu_kexec = access("/mnt/seletor/kexec-ok", F_OK) == 0;
     }
     if (atu_rodando) {
         char l[200]; atu_ultimo_log(l, sizeof l);
@@ -632,20 +703,49 @@ static void secao_atualizacao(void) {
             snprintf(atu_msg, sizeof atu_msg, "%s", l[0] ? l : _("terminou"));
         } else snprintf(atu_msg, sizeof atu_msg, _("Em andamento: %s"), l[0] ? l : _("começando..."));
     }
-    grupo_lh(NULL, 3, LHI);
-    info(_("Instalado"), atu_inst);
-    info(_("Versões"), atu_uso[0] ? atu_uso : "—");
-    info(_("Disponível"), atu_msg[0] ? atu_msg : _("toque em Procurar"));
-    { const char *rot[] = {_("Procurar atualização"), atu_rodando ? _("Instalando...") : _("Atualizar agora")};
-      const char *cor[] = {T.destaque, atu_rodando ? "#8a9bb0" : T.ok}; int ct[] = {1, 0}, id[] = {64, atu_rodando ? -1 : 65};
-      botoes_largos(2, rot, cor, ct, id); }
-    { const char *rot[] = {confirma == 3 ? _("Toque de novo: reiniciar") : _("Reiniciar"), _("Voltar à anterior")};
-      const char *cor[] = {atu_pronta || confirma == 3 ? T.ok : "#5b7894", T.perigo}; int ct[] = {atu_pronta || confirma == 3 ? 0 : 1, 1}, id[] = {66, 67};
-      botoes_largos(2, rot, cor, ct, id); }
+    /* 19/12 (retrato, rodada 2; pedido do Alan: "reestruture por completo"): cada dado numa linha própria, nada de
+       nome + versão + build + data numa linha só (comia o rótulo e saía da tela) */
+    char ver[96] = "", vert[48] = "", build[40] = "", quando[80] = "", ker[64] = "", lado[16] = "—", prox[16] = "—";
+    {   FILE *f = fopen("/etc/estacao-versao", "r"); if (f) { if (!fgets(ver, sizeof ver, f)) ver[0] = 0; fclose(f); ver[strcspn(ver, "\n")] = 0; }
+        char *pv = strstr(ver, " (vertente "); if (pv) { snprintf(vert, sizeof vert, "%s", pv + 11); vert[strcspn(vert, ")")] = 0; *pv = 0; }
+        f = fopen("/etc/estacao-build", "r"); if (f) { if (!fgets(build, sizeof build, f)) build[0] = 0; fclose(f); build[strcspn(build, "\n")] = 0; }
+        char *pq = strstr(atu_inst, "— "); if (pq) snprintf(quando, sizeof quando, "%s", pq + 4); else snprintf(quando, sizeof quando, "%s", _("gravada pelo cabo"));
+        if (pq) { char *e = strstr(quando, " em "); char tmp[80]; if (e) { snprintf(tmp, sizeof tmp, "%s (%.*s)", e + 4, (int)(e - quando), quando); snprintf(quando, sizeof quando, "%s", tmp); } }
+        char *a = strstr(atu_uso, "uso: sistema-"); if (a) { lado[0] = toupper((unsigned char)a[13]); lado[1] = 0; }
+        char *b = strstr(atu_uso, "boot: sistema-"); if (b) { prox[0] = toupper((unsigned char)b[14]); prox[1] = 0; }
+        struct utsname u; uname(&u); char *sp = strchr(u.version, ' ');
+        snprintf(ker, sizeof ker, "%s %.*s", u.release, sp ? (int)(sp - u.version) : (int)strlen(u.version), u.version);
+        if (atu_kexec) { size_t n = strlen(ker); snprintf(ker + n, sizeof ker - n, " · %s", _("pela rede")); } }
+    grupo_lh(_("SISTEMA INSTALADO"), 6, LHI);
+    info(_("Versão"), ver[0] ? ver : "?");
+    info(_("Vertente"), vert[0] ? vert : "—");
+    info("Build", build[0] ? build : "—");
+    info(_("Instalado em"), quando);
+    info("Kernel", ker);
+    {   char v[64]; snprintf(v, sizeof v, _("%s (próximo boot: %s)"), lado, prox); info(_("Lado em uso"), v); }
+    /* disponível: estado com quebra de linha (2–3 linhas), fonte legível */
+    {   const char *m = atu_msg[0] ? atu_msg : _("Toque em \"Procurar atualização\" para ver se há versão nova.");
+        /* 19/12: mede com folga (a 1ª linha sai em negrito, mais larga que a medida em normal) e fonte um pouco menor */
+        char l[4][160]; double tam = W < 600 ? 12.5 : 13; int n = quebra(m, CW() - 36 - 22, tam, l, 4);
+        est_cor(cr, T.texto2, 1); est_texto(cr, _("DISPONÍVEL"), X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 22;
+        double h = 24 + n * (tam + 6); est_cartao(cr, X0(), Y, CW(), h, 0);
+        est_cor(cr, atu_rodando ? T.destaque : atu_pronta ? T.ok : T.texto, 1);
+        for (int i = 0; i < n; i++) est_texto(cr, l[i], X0() + 18, Y + 14 + tam + i * (tam + 6), tam, i == 0, 0, 0);
+        Y += h + 16; }
+    /* botões: em retrato, um por linha (alvos largos); em paisagem, 2 × 2 */
+    const char *rot[] = {_("Procurar atualização"), atu_rodando ? _("Instalando...") : _("Atualizar agora"),
+                         confirma == 3 ? _("Toque de novo: reiniciar") : _("Reiniciar"), _("Voltar à anterior")};
+    const char *cor[] = {T.destaque, atu_rodando ? "#8a9bb0" : T.ok, atu_pronta || confirma == 3 ? T.ok : "#5b7894", T.perigo};
+    int ct[] = {1, 0, atu_pronta || confirma == 3 ? 0 : 1, 1}, id[] = {64, atu_rodando ? -1 : 65, 66, 67};
+    if (W < 600) for (int i = 0; i < 4; i++) { est_pilula(cr, X0(), Y, CW(), 48, rot[i], cor[i], ct[i], 14.5); if (id[i] >= 0) zona(X0(), Y - 4, CW(), 56, id[i]); Y += 60; }
+    else { botoes_largos(2, rot, cor, ct, id); botoes_largos(2, rot + 2, cor + 2, ct + 2, id + 2); }
+    /* opções */
+    grupo(_("OPÇÕES"), 1);
+    chave_lig(linha(_("Atualizar apps automaticamente"), _("no boot e a cada 6 h, pela Loja")), conf_le_int("loja_auto", 1), 62);
     est_cor(cr, T.texto2, 1);
-    est_texto(cr, _("A versão nova vai para o volume livre e a atual fica guardada. Se a nova não ligar,"), X0() + 6, Y + 4, 11.5, 0, 0, CW());
-    est_texto(cr, _("o tablet volta sozinho para a anterior depois de 3 tentativas. Seus dados não são tocados."), X0() + 6, Y + 22, 11.5, 0, 0, CW());
-    Y += 34; if (Y > FIM) FIM = Y;
+    Y += 4 + paragrafo(_("A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 60%. Seus dados não são tocados."),
+                       X0() + 6, Y + 8, CW() - 12, 12.5, 6);
+    Y += 12; if (Y > FIM) FIM = Y;
 }
 static void desenha(void) {
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
@@ -657,6 +757,7 @@ static void desenha(void) {
                    case 3: secao_toque(); break; case 4: secao_hora(); break; case 5: secao_padrao(); break;
                    case 6: secao_jogos(); break; case 8: secao_atualizacao(); break;
                    default: secao_sistema(); }
+    pend_desenha();
     if (Y > FIM) FIM = Y;
     rol_max = (int)(FIM + rol - H + 6); if (rol_max < 0) rol_max = 0;
     if (rol > rol_max) { rol = rol_max; cairo_pattern_destroy(cairo_pop_group(cr)); desenha(); return; }   /* conteúdo encolheu */

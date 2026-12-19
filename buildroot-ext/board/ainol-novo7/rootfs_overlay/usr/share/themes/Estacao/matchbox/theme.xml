@@ -39,8 +39,8 @@
   <!-- faixa de 1 px (cor do fundo) separa da barra de status; os botões cobrem a faixa -->
   <layer x="0" y="0" w="100%" h="1" type="plain" color="faixa" />
   <layer x="0" y="1" w="100%" h="32" type="plain" color="titlebg" />
-  <layer x="48" y="8" w="100%-96" h="22" type="label" color="textcol" justify="center" font="titlefont" />
-  <button x="100%-44" y="0" w="44" h="33" action="close" >
+  <layer x="72" y="8" w="100%-144" h="22" type="label" color="textcol" justify="center" font="titlefont" />
+  <button x="100%-72" y="0" w="72" h="33" action="close" >
    <active pixmap="fecharbig" blend="-100"/>
    <inactive pixmap="fecharbig" />
   </button>

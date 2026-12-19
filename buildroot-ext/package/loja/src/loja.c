@@ -50,8 +50,17 @@
 #define NOVOS_DIAS 7
 #define NOVOS_MAX 5
 enum { C_NOVOS, C_TODOS, C_ATUAL, C_INST, C_FIXAS };
-typedef struct { char id[48], ver[64], nome[64], cat[32], desc[200], inst[64]; long bytes, kb; time_t adic; cairo_surface_t *ico; } Item;
+typedef struct { char id[48], ver[64], nome[64], cat[32], desc[400], inst[64], dep[200], lic[96], site[128], dev[64];
+                 long bytes, kb; time_t adic, comp, emp; cairo_surface_t *ico; } Item;   /* lic..emp: colunas 13–17 (19/12) */
 static Item it[MAX]; static int n;
+/* bibliotecas do catálogo (não aparecem na lista): tamanho, para a tela de detalhes somar ao app */
+#define MAXB 96
+static struct { char id[48]; long bytes, kb; } bib[MAXB]; static int nbib;
+/* tela de detalhes (19/12): det = índice em it[] (-1 = lista); zonas de toque guardadas no desenho */
+static int det = -1, rol_det, rol_det_max;
+#define NZD 8
+static struct { double x, y, w, h; int id; } zd[NZD]; static int nzd;
+static void zona_det(double x, double y, double w, double h, int id) { if (nzd < NZD) { zd[nzd].x = x; zd[nzd].y = y; zd[nzd].w = w; zd[nzd].h = h; zd[nzd].id = id; nzd++; } }
 static int vis[MAX], nvis;
 static char cats[20][32]; static int ncats, cat_sel, ncat[20];
 static Display *d; static Window win; static int W = 800, H = 480, scr;
@@ -92,6 +101,7 @@ static double larg(const char *s, double tam, int negrito) {
 }
 /* cor estável por nome (categorias): paleta agradável nos dois temas */
 static const char *cor_de(const char *s) {
+    { const char *g, *c; if (est_categoria(s, &g, &c)) return c; }   /* 19/12: categorias conhecidas = cor do menu iniciar */
     static const char *pal[] = {"#2d6cdf", "#8b5cf6", "#e07a2e", "#16a394", "#d94f8a", "#4f9a2f", "#c9a227", "#3aa0d8", "#b5523b", "#6b7bd6"};
     unsigned h = 5381; for (const char *p = s; *p; p++) h = h * 33 + (unsigned char)*p; return pal[h % 10];
 }
@@ -128,13 +138,10 @@ static void ic_check(double cx, double cy, double r) {
     cairo_set_line_width(cr, 2.8); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND);
     cairo_move_to(cr, cx - r * 0.7, cy); cairo_line_to(cr, cx - r * 0.15, cy + r * 0.55); cairo_line_to(cr, cx + r * 0.75, cy - r * 0.55); cairo_stroke(cr);
 }
+/* caixa colorida da categoria com o glifo (19/12: o mesmo desenho e cores do menu iniciar, est_icone_categoria) */
+static void caixa_cat(const char *c, double cx, double cy, double tam, int sel) { est_icone_categoria(cr, c, cx, cy, tam, sel); }
 static void ic_categoria(int i, double cx, double cy, int sel) {
-    if (i >= C_FIXAS) {   /* categoria do catálogo: quadradinho colorido com a inicial */
-        hex(sel ? "#ffffff" : cor_de(cats[i]), sel ? 0.25 : 1); ret_arred(cx - 12, cy - 12, 24, 24, 7); cairo_fill(cr);
-        char ini[8] = ""; int k = 1; while (cats[i][k] && (cats[i][k] & 0xC0) == 0x80) k++;
-        snprintf(ini, sizeof ini, "%.*s", k, cats[i]);
-        hex("#ffffff", 1); texto(ini, cx, cy + 5, 13, 1, 0, 1); return;
-    }
+    if (i >= C_FIXAS) { caixa_cat(cats[i], cx, cy, 28, sel); return; }
     hex(sel ? "#ffffff" : i == C_ATUAL ? T.ok : i == C_NOVOS ? "#e0a32e" : T.destaque, 1);
     if (i == C_NOVOS) ic_estrela(cx, cy, 11); else if (i == C_TODOS) ic_grade(cx, cy, 10);
     else if (i == C_ATUAL) ic_setas(cx, cy, 11); else ic_check(cx, cy, 10);
@@ -189,21 +196,31 @@ static void traduz_catalogo(void) {
 }
 static void carrega(void) {
     for (int i = 0; i < n; i++) if (it[i].ico) cairo_surface_destroy(it[i].ico);
-    n = 0; tem_sd = access(SD_MARCA, F_OK) == 0;
+    n = 0; nbib = 0; tem_sd = access(SD_MARCA, F_OK) == 0;
     snprintf(cats[C_NOVOS], 32, N_("Novos")); snprintf(cats[C_TODOS], 32, N_("Todos"));   /* chaves em pt; tela: _(cats[i]) */
     snprintf(cats[C_ATUAL], 32, N_("Atualizações")); snprintf(cats[C_INST], 32, N_("Instalados")); ncats = C_FIXAS;
-    FILE *f = fopen(BASE "/cache/loja.lista", "r"); char l[1024];
+    FILE *f = fopen(BASE "/cache/loja.lista", "r"); char l[2048];
     if (f) {
         while (n < MAX && fgets(l, sizeof l, f)) {
-            l[strcspn(l, "\r\n")] = 0; char *c[10] = {0}; int k = 0; char *p = l;
-            while (k < 10) { c[k++] = p; char *t = strchr(p, '\t'); if (!t) break; *t = 0; p = t + 1; }
+            l[strcspn(l, "\r\n")] = 0; char *c[20] = {0}; int k = 0; char *p = l;
+            while (k < 20) { c[k++] = p; char *t = strchr(p, '\t'); if (!t) break; *t = 0; p = t + 1; }
             if (k < 9) continue;
-            if (!strcmp(c[3], "Bibliotecas")) continue;
+            if (!strcmp(c[3], "Bibliotecas")) {
+                if (nbib < MAXB) { snprintf(bib[nbib].id, sizeof bib[0].id, "%s", c[0]); bib[nbib].bytes = atol(c[4]); bib[nbib].kb = atol(c[5]); nbib++; }
+                continue;
+            }
             Item *a = &it[n]; memset(a, 0, sizeof *a);
             snprintf(a->id, sizeof a->id, "%s", c[0]); snprintf(a->ver, sizeof a->ver, "%s", c[1]);
             snprintf(a->nome, sizeof a->nome, "%s", c[2]); snprintf(a->cat, sizeof a->cat, "%s", c[3]);
             a->bytes = atol(c[4]); a->kb = atol(c[5]); snprintf(a->desc, sizeof a->desc, "%s", c[8]);
             a->adic = k >= 10 ? atol(c[9]) : 0;
+            /* 11 depende (bib-*), 13–17 (catálogo de 19/12): licença, site, desenvolvedor, compilado, empacotado */
+            if (k >= 11 && strcmp(c[10], "-")) { snprintf(a->dep, sizeof a->dep, "%s", c[10]); for (char *q = a->dep; *q; q++) if (*q == ',') *q = ' '; }
+            if (k >= 13 && strcmp(c[12], "-")) snprintf(a->lic, sizeof a->lic, "%s", c[12]);
+            if (k >= 14 && strcmp(c[13], "-")) snprintf(a->site, sizeof a->site, "%s", c[13]);
+            if (k >= 15 && strcmp(c[14], "-")) snprintf(a->dev, sizeof a->dev, "%s", c[14]);
+            if (k >= 16) a->comp = atol(c[15]);
+            if (k >= 17) a->emp = atol(c[16]);
             char ip[256]; snprintf(ip, sizeof ip, BASE "/cache/icones/%s.png", a->id);
             cairo_surface_t *s = cairo_image_surface_create_from_png(ip);
             if (cairo_surface_status(s) == CAIRO_STATUS_SUCCESS) a->ico = s; else cairo_surface_destroy(s);
@@ -267,12 +284,167 @@ static void desenha_icone_app(const Item *a, double x, double y, double tam) {
     }
 }
 
+
+/* ---------- tela de detalhes do app (19/12) ---------- */
+/* texto com quebra de linha por palavra (palavra maior que a linha, ex. URL, quebra por caractere); desenha se
+   desenhar=1; devolve o y da linha seguinte */
+static double quebra(const char *s, double x, double y, double tam, int negrito, double maxw, double lh, int desenhar) {
+    char linha[512] = "", tent[600]; const char *p = s;
+    while (*p) {
+        while (*p == ' ') p++;
+        if (!*p) break;
+        const char *fim = p; while (*fim && *fim != ' ') fim++;
+        char pal[400]; int lp = fim - p; if (lp > 399) lp = 399; memcpy(pal, p, lp); pal[lp] = 0;
+        snprintf(tent, sizeof tent, "%s%s%s", linha, linha[0] ? " " : "", pal);
+        if (larg(tent, tam, negrito) <= maxw) { snprintf(linha, sizeof linha, "%s", tent); p = fim; continue; }
+        if (linha[0]) {
+            if (desenhar) texto(linha, x, y, tam, negrito, maxw, 0);
+            y += lh; linha[0] = 0; continue;
+        }
+        /* palavra sozinha não cabe: corta no que couber (respeitando UTF-8) */
+        int k = 0, ult = 0; char peca[400];
+        while (pal[k]) { int t = 1; while (pal[k + t] && (pal[k + t] & 0xC0) == 0x80) t++;
+            memcpy(peca, pal, k + t); peca[k + t] = 0; if (larg(peca, tam, negrito) > maxw && ult) break; k += t; ult = k; }
+        memcpy(peca, pal, ult); peca[ult] = 0;
+        if (desenhar) texto(peca, x, y, tam, negrito, maxw, 0);
+        y += lh; p += ult;
+    }
+    if (linha[0]) {
+        if (desenhar) texto(linha, x, y, tam, negrito, maxw, 0);
+        y += lh;
+    }
+    return y;
+}
+static void data_txt(time_t t, char *s, size_t n_) {
+    if (t <= 0) { snprintf(s, n_, "—"); return; }
+    struct tm tm; localtime_r(&t, &tm); strftime(s, n_, "%d/%m/%Y %H:%M", &tm);
+}
+/* comando do atalho do app instalado (para "Abrir"): Exec= do .desktop que veio no pacote */
+static int exec_do_app(const char *id, char *out, size_t n_) {
+    char p[256], l[512]; out[0] = 0;
+    snprintf(p, sizeof p, BASE "/raiz/usr/share/applications/loja-%s.desktop", id);
+    FILE *f = fopen(p, "r");
+    if (!f) {   /* receitas SEM_DESKTOP: o .desktop vem pronto no pacote; procura na lista de arquivos instalados */
+        snprintf(p, sizeof p, BASE "/instalados/%s.lista", id); FILE *g = fopen(p, "r"); if (!g) return 0;
+        while (!f && fgets(l, sizeof l, g)) {
+            l[strcspn(l, "\r\n")] = 0; char *q = l; while (*q == '.' || *q == '/') q++;
+            if (strstr(q, "usr/share/applications/") && strstr(q, ".desktop")) { snprintf(p, sizeof p, BASE "/raiz/%s", q); f = fopen(p, "r"); }
+        }
+        fclose(g); if (!f) return 0;
+    }
+    while (fgets(l, sizeof l, f)) if (!strncmp(l, "Exec=", 5)) {
+        l[strcspn(l, "\r\n")] = 0; snprintf(out, n_, "%s", l + 5);
+        char *pc = strchr(out, '%'); if (pc) *pc = 0;   /* %f, %U... */
+        break;
+    }
+    fclose(f); return out[0] != 0;
+}
+/* linha "rótulo: valor" das informações; em retrato o valor vai na linha de baixo */
+static double info_linha(const char *rot, const char *val, double x, double y, double w, int desenhar) {
+    if (!val || !*val) return y;
+    int estreito = W < 600; double col = estreito ? 0 : 170;
+    if (desenhar) { hex(T.texto2, 1); texto(rot, x, y, 12.5, 0, estreito ? w : col - 10, 0); }
+    double yv = estreito ? y + 20 : y;
+    if (desenhar) hex(T.texto, 1);
+    double fim = quebra(val, x + col, yv, 14, 0, w - col, 20, desenhar);
+    return fim + 8;
+}
+static void desenha_det(void) {
+    Item *a = &it[det]; nzd = 0;
+    est_fundo(cr, W, H);
+    int estreito = W < 600; double m = estreito ? 14 : 24, cw = W - 2 * m, y = TOPO + 16 - rol_det;
+    char t[160], t2[64];
+    /* cabeçalho do app: ícone, nome, versão, categoria e estado */
+    double ic = estreito ? 72 : 96;
+    est_cartao(cr, m, y, cw, ic + 28, 0);
+    desenha_icone_app(a, m + 14, y + 14, ic);
+    double tx = m + 14 + ic + 16, tw = cw - (tx - m) - 14;
+    hex(T.texto, 1); double yn = quebra(a->nome, tx, y + 34, estreito ? 19 : 22, 1, tw, estreito ? 24 : 28, 1);
+    snprintf(t, sizeof t, _("versão %s"), a->ver); hex(T.texto2, 1); texto(t, tx, yn + 2, 13, 0, tw, 0);
+    double ex = tx, ey = yn + 12;
+    caixa_cat(a->cat, ex + 10, ey + 10, 20, 0); ex += 26;
+    ex += etiqueta(_(a->cat), ex, ey + 1, cor_de(a->cat)) + 6;
+    if (pendente(a)) ex += etiqueta(_("atualização disponível"), ex, ey + 1, T.ok) + 6;
+    else if (a->inst[0]) ex += etiqueta(_("instalado"), ex, ey + 1, T.ok) + 6;
+    if (eh_novo(a) && ex - tx < tw - 60) etiqueta(_("NOVO"), ex, ey + 1, "#e07a2e");
+    y += ic + 28 + 14;
+    /* botões grandes: Abrir / Instalar ou Atualizar / Remover (folga nas bordas: o toque é impreciso perto delas) */
+    const char *rot; TipoBotao tb = tipo_botao(a, &rot);
+    char cmd[300]; int pode_abrir = a->inst[0] && tb != B_RODANDO && exec_do_app(a->id, cmd, sizeof cmd);
+    int nb = 0; int ids[3]; const char *rots[3]; TipoBotao tps[3];
+    if (pode_abrir) { ids[nb] = 3; rots[nb] = _("Abrir"); tps[nb++] = B_INSTALAR; }
+    if (!a->inst[0] || tb == B_ATUALIZAR || tb == B_RODANDO || tb == B_FILA) { ids[nb] = 2; rots[nb] = rot; tps[nb++] = tb; }
+    if (a->inst[0] && tb != B_RODANDO && tb != B_FILA) { ids[nb] = 4; rots[nb] = _("Remover"); tps[nb++] = B_REMOVER; }
+    double gap = 14, bw = (cw - gap * (nb - 1)) / nb; if (bw > 260) bw = 260;
+    double bx = m + (cw - (bw * nb + gap * (nb - 1))) / 2;
+    for (int i = 0; i < nb; i++) {
+        double x = bx + i * (bw + gap);
+        if (ids[i] == 3) { hex(T.ok, 1); ret_arred(x, y, bw, 52, 26); cairo_fill(cr); hex("#ffffff", 1); texto(rots[i], x + bw / 2, y + 32, 16, 1, bw - 16, 1); }
+        else desenha_botao(x, y, bw, 52, tps[i], rots[i]);
+        zona_det(x - 6, y - 8, bw + 12, 52 + 16, ids[i]);
+    }
+    y += 52 + 22;
+    /* sobre o app */
+    hex(T.texto, 1); texto(_("Sobre este app"), m + 4, y, 16, 1, cw, 0); y += 12;
+    double hdesc = quebra(a->desc, 0, 0, 14.5, 0, cw - 32, 22, 0);
+    est_cartao(cr, m, y, cw, hdesc + 24, 0);
+    hex(T.texto, 1); quebra(a->desc, m + 16, y + 28, 14.5, 0, cw - 32, 22, 1);
+    y += hdesc + 24 + 26;
+    /* informações */
+    hex(T.texto, 1); texto(_("Informações"), m + 4, y, 16, 1, cw, 0); y += 12;
+    double iy0 = y, ix = m + 16, iw = cw - 32;
+    for (int passo = 0; passo < 2; passo++) {   /* 1ª passada mede, 2ª desenha por cima do cartão */
+        double yy = iy0 + 30;
+        if (passo) est_cartao(cr, m, iy0, cw, y - iy0, 0);
+        yy = info_linha(_("Desenvolvedor"), a->dev[0] ? a->dev : "—", ix, yy, iw, passo);
+        yy = info_linha(_("Licença"), a->lic[0] ? a->lic : "—", ix, yy, iw, passo);
+        yy = info_linha(_("Site"), a->site[0] ? a->site : "—", ix, yy, iw, passo);
+        yy = info_linha(_("Versão"), a->ver, ix, yy, iw, passo);
+        if (a->inst[0]) { snprintf(t, sizeof t, "%s", a->inst); t[strcspn(t, "*")] = 0; yy = info_linha(_("Versão instalada"), t, ix, yy, iw, passo); }
+        data_txt(a->comp, t, sizeof t); yy = info_linha(_("Compilado em"), t, ix, yy, iw, passo);
+        data_txt(a->emp, t, sizeof t); yy = info_linha(_("Publicado na loja"), t, ix, yy, iw, passo);
+        data_txt(a->adic, t, sizeof t); yy = info_linha(_("Na loja desde"), t, ix, yy, iw, passo);
+        {   /* tamanho do app + bibliotecas que ele usa (as que ainda não estiverem instaladas também são baixadas) */
+            long bb = 0, bk = 0; char dp[200]; snprintf(dp, sizeof dp, "%s", a->dep);
+            for (char *tk = strtok(dp, " "); tk; tk = strtok(NULL, " "))
+                for (int b = 0; b < nbib; b++) if (!strcmp(bib[b].id, tk)) { bb += bib[b].bytes; bk += bib[b].kb; }
+            char t3[64];
+            tamanho(a->bytes / 1024, t2, sizeof t2);
+            if (bb) { tamanho(bb / 1024, t3, sizeof t3); snprintf(t, sizeof t, _("%s + %s em bibliotecas"), t2, t3); } else snprintf(t, sizeof t, "%s", t2);
+            yy = info_linha(_("Download"), t, ix, yy, iw, passo);
+            tamanho(a->kb, t2, sizeof t2);
+            if (bk) { tamanho(bk, t3, sizeof t3); snprintf(t, sizeof t, _("%s + %s em bibliotecas"), t2, t3); } else snprintf(t, sizeof t, "%s", t2);
+            yy = info_linha(_("Espaço ocupado"), t, ix, yy, iw, passo);
+        }
+        yy = info_linha(_("Bibliotecas"), a->dep[0] ? a->dep : _("nenhuma"), ix, yy, iw, passo);
+        yy = info_linha(_("Identificador"), a->id, ix, yy, iw, passo);
+        if (!passo) y = yy + 6;
+    }
+    rol_det_max = (int)(y + rol_det + 20 - H); if (rol_det_max < 0) rol_det_max = 0;
+    /* cabeçalho fixo: Voltar grande + nome */
+    hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
+    hex("#ffffff", 0.14); ret_arred(8, 7, 118, 44, 22); cairo_fill(cr);
+    hex("#ffffff", 1); cairo_set_line_width(cr, 2.8); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_move_to(cr, 32, 20); cairo_line_to(cr, 24, 29); cairo_line_to(cr, 32, 38); cairo_stroke(cr);
+    texto(_("Voltar"), 42, 35, 15, 1, 80, 0);
+    zona_det(0, 0, 140, TOPO + 6, 1);
+    hex(T.barra_txt, 1); texto(a->nome, 140, 35, 15, 1, W - 150, 0);
+    if (filho) {   /* mesma barrinha de progresso da lista */
+        hex(T.ok, 1); double p = (fase % 20) / 20.0; cairo_rectangle(cr, W * p - 120, TOPO - 3, 240, 3); cairo_fill(cr);
+    }
+}
+
 /* ---------- tela ---------- */
-#define BT_TUDO_W 214
+#define BT_TUDO_W (W < 600 ? 120 : 214)
 static double bt_tudo_x(void) { return W - 64 - 62 - 10 - BT_TUDO_W; }   /* à esquerda do ⚙ e do ↻ */
 static void desenha(void) {
     if (idioma_confere()) { carrega(); if (d) est_janela_app(d, win, _("Loja de aplicativos"), "loja"); }   /* idioma trocado ao vivo */
     cairo_push_group(cr); tema_carrega();
+    if (det >= 0 && det < n) {
+        if (rol_det > rol_det_max && rol_det_max >= 0) rol_det = rol_det_max;
+        desenha_det(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); return;
+    }
+    det = -1;
     est_fundo(cr, W, H);
     double lx = ESQ + 10, lw = W - ESQ - 20;
     int ban = faixa();
@@ -362,7 +534,7 @@ static void desenha(void) {
     const char *st = ao_vivo[0] ? ao_vivo : msg[0] ? msg : stb;
     hex("#b9d0e8", 1); texto(st, 62, 45, 12, 0, txtw, 0);
     if (np && !rodando_todos()) {
-        double bx = bt_tudo_x(); char r[48]; snprintf(r, sizeof r, _("Atualizar tudo (%d)"), np);
+        double bx = bt_tudo_x(); char r[48]; snprintf(r, sizeof r, W < 600 ? _("Atualizar (%d)") : _("Atualizar tudo (%d)"), np);
         hex(filho ? "#5b7894" : T.ok, 1); ret_arred(bx, 9, BT_TUDO_W, 40, 20); cairo_fill(cr);
         hex("#ffffff", 1); texto(r, bx + BT_TUDO_W / 2, 34, 14, 1, BT_TUDO_W - 16, 1);
     }
@@ -450,7 +622,31 @@ static void atualizar_tudo(void) {
     executa("atualizar-todos", NULL);
 }
 /* devolve 1 para sair */
+static void acao_app(Item *a, const char *verbo) {
+    if ((filho && !strcmp(acao_id, a->id)) || rodando_todos()) return;
+    int f = na_fila(a->id);
+    if (f >= 0) {
+        memmove(fila_verbo + f, fila_verbo + f + 1, sizeof fila_verbo[0] * (nfila - f - 1));
+        memmove(fila_id + f, fila_id + f + 1, sizeof fila_id[0] * (nfila - f - 1)); nfila--;
+        snprintf(msg, sizeof msg, _("Removido da fila: %s"), a->nome); return;
+    }
+    executa(verbo, a->id);
+}
+static int toque_det(int x, int y) {
+    Item *a = &it[det];
+    for (int i = 0; i < nzd; i++) if (x >= zd[i].x && x <= zd[i].x + zd[i].w && y >= zd[i].y && y <= zd[i].y + zd[i].h) {
+        char cmd[300];
+        switch (zd[i].id) {
+        case 1: det = -1; filtra(); return 0;
+        case 2: acao_app(a, "instalar"); return 0;   /* instalar e atualizar são o mesmo verbo no lojactl */
+        case 3: if (exec_do_app(a->id, cmd, sizeof cmd)) est_executa(cmd); return 0;
+        case 4: acao_app(a, "remover"); return 0;
+        }
+    }
+    return 0;
+}
 static int toque(int x, int y) {
+    if (det >= 0) return toque_det(x, y);
     if (y < TOPO) {
         if (x >= W - 72) { if (!filho) executa("atualizar", NULL); }
         else if (x >= W - 134) est_executa("configuracoes loja");
@@ -465,16 +661,13 @@ static int toque(int x, int y) {
     }
     int k = (int)floor((y + rolagem - TOPO - ban - 8) / (double)LINHA); if (k < 0 || k >= nvis) return 0;
     double yy = TOPO + ban + k * LINHA - rolagem + 8, ch = LINHA - 10, bx = lx + lw - BW - 14, by = yy + (ch - BH) / 2.0;
-    if (x < bx - 12 || x > bx + BW + 12 || y < by - 12 || y > by + BH + 12) return 0;
     Item *a = &it[vis[k]];
-    if ((filho && !strcmp(acao_id, a->id)) || rodando_todos()) return 0;
-    int f = na_fila(a->id);
-    if (f >= 0) {
-        memmove(fila_verbo + f, fila_verbo + f + 1, sizeof fila_verbo[0] * (nfila - f - 1));
-        memmove(fila_id + f, fila_id + f + 1, sizeof fila_id[0] * (nfila - f - 1)); nfila--;
-        snprintf(msg, sizeof msg, _("Removido da fila: %s"), a->nome); return 0;
+    if (x < bx - 12 || x > bx + BW + 12 || y < by - 12 || y > by + BH + 12) {
+        /* 19/12: tocar no cartão (fora do botão) abre a tela de detalhes */
+        if (y >= yy && y <= yy + ch && x >= lx && x <= lx + lw) { det = vis[k]; rol_det = 0; rol_det_max = 0; }
+        return 0;
     }
-    executa(!a->inst[0] || pendente(a) ? "instalar" : "remover", a->id);
+    acao_app(a, !a->inst[0] || pendente(a) ? "instalar" : "remover");
     return 0;
 }
 int main(int argc, char **argv) {
@@ -495,6 +688,8 @@ int main(int argc, char **argv) {
             filho = 1; snprintf(acao_verbo, sizeof acao_verbo, "atualizar-todos"); fase = 3;
             snprintf(ao_vivo, sizeof ao_vivo, _("Atualizando %d de %d: %s"), todos_i, todos_t, todos_nome);
         }
+        if (getenv("LOJA_DET")) for (int i = 0; i < n; i++) if (!strcmp(it[i].id, getenv("LOJA_DET"))) det = i;
+        if (getenv("LOJA_ROL")) { desenha(); rol_det = atoi(getenv("LOJA_ROL")); }
         desenha(); cairo_surface_write_to_png(sup, getenv("LOJA_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
@@ -528,17 +723,20 @@ int main(int argc, char **argv) {
         if (e.type == Expose && e.xexpose.count == 0) desenha();
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); filtra(); desenha();
-        } else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) break;
+        } else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) { if (det >= 0) { det = -1; filtra(); desenha(); } else break; }
         else if (e.type == ButtonPress && e.xbutton.button == 1) {
-            px = e.xbutton.x; py = e.xbutton.y; rol0 = px < ESQ ? rol_cat : rolagem; arrastou = 0; apertado = 1;
+            px = e.xbutton.x; py = e.xbutton.y; rol0 = det >= 0 ? rol_det : px < ESQ ? rol_cat : rolagem; arrastou = 0; apertado = 1;
             est_marca_toque(cr, sup, px, py); XFlush(d);
         } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
-            rolagem += e.xbutton.button == 4 ? -LINHA : LINHA; filtra(); desenha();
+            if (det >= 0) { rol_det += e.xbutton.button == 4 ? -60 : 60; if (rol_det < 0) rol_det = 0; if (rol_det > rol_det_max) rol_det = rol_det_max; }
+            else { rolagem += e.xbutton.button == 4 ? -LINHA : LINHA; filtra(); }
+            desenha();
         } else if (e.type == MotionNotify && apertado) {
             while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
             int dy = e.xmotion.y - py;
             if (abs(dy) > 12 && py > TOPO) arrastou = 1;
-            if (arrastou && px > ESQ) { rolagem = rol0 - dy; filtra(); desenha(); }
+            if (arrastou && det >= 0) { rol_det = rol0 - dy; if (rol_det > rol_det_max) rol_det = rol_det_max; if (rol_det < 0) rol_det = 0; desenha(); }
+            else if (arrastou && px > ESQ) { rolagem = rol0 - dy; filtra(); desenha(); }
             else if (arrastou) {
                 int m = ncats * CAT_H + 16 - (H - TOPO); if (m < 0) m = 0;
                 rol_cat = rol0 - dy; if (rol_cat > m) rol_cat = m; if (rol_cat < 0) rol_cat = 0; desenha();

@@ -6,5 +6,5 @@ DESCRICAO_en="Game Boy and Game Boy Color emulator (Gambatte). Put the ROMs in H
 CATEGORIA="Emuladores"
 EXEC="retroarch-sistema GameBoy gambatte gameboy"
 ICONE="gameboy/icone.png"
-REV="6"
+REV="7"
 JANELA="painel-roms-gameboy"

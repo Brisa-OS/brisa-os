@@ -7,5 +7,5 @@ DESCRICAO_en="Comic adventure (1995), with voices. Free. Tap = walk/use; hold = 
 CATEGORIA="Jogos"
 EXEC="scummvm -f -p /usr/share/scummvm-jogos/scummvm-fotaq queen"
 ICONE="fotaq/icone.png"
-REV="3"
+REV="4"
 JANELA="scummvm"

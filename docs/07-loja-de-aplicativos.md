@@ -121,3 +121,19 @@ A loja permite manter 2 ou 3 alternativas para a mesma função (imagens, docume
 | vpn | `vpn-fortinet` + openfortivpn |
 | vpn-texto | painel |
 | backup | painel; o script `backup` está na imagem |
+
+
+## Catálogo: colunas 13–17 e tela de detalhes (19/12, Loja 3.2)
+
+`loja.lista` (TAB): 1 id · 2 versão-REV · 3 nome · 4 categoria · 5 bytes · 6 KB instalado · 7 sha256 · 8 arquivo · 9 descrição ·
+10 adicionado · 11 depende (bib-*) · 12 assinatura · **13 licença · 14 site · 15 desenvolvedor · 16 compilado (epoch) ·
+17 empacotado (epoch)**. Colunas novas sempre **no fim**: o `lojactl` de imagens antigas lê posições fixas (até a 12).
+
+- licença e URLs: `loja-info.json` (`make show-info`); site do projeto = última URL do help do `Config.in` do pacote
+  (Buildroot ou `buildroot-ext`); sem ela, o servidor do download (downloads./cdn. → www., SourceForge → página do projeto);
+- desenvolvedor: pacote local (`SITE_METHOD local`) = "Brisa OS"; terceiros = "Projeto <NOME> (código aberto), empacotado
+  pelo Brisa OS"; a receita pode fixar `DESENVOLVEDOR=` e `SITE=`;
+- compilado: data do `.stamp_target_installed` do pacote principal; empacotado: data em que o `.tar.gz` foi gravado (pacote
+  reaproveitado mantém a data anterior).
+
+O app Loja mostra tudo isso na tela de detalhes (tocar no cartão), com o tamanho das bibliotecas somado ao do app.

@@ -33,10 +33,11 @@
 #define ICONES RAIZ "/usr/share/estacao/icones"
 #define MAX 96
 #define TOPO 58      /* cabeçalho: marca, título, contagem e botão Loja */
-#define ESQ 192      /* largura da coluna de categorias */
-#define CAT_H 46     /* a coluna rola quando não cabe */
-#define CEL_W 136
-#define CEL_H 118
+#define ESQ (W < 600 ? 72 : 192)      /* largura da coluna de categorias; retrato (19/12): só ícones */
+#define CAT_H (W < 600 ? 60 : 46)     /* a coluna rola quando não cabe; retrato: mais espaço entre ícones */
+#define CEL_W (W < 600 ? 126 : 136)   /* retrato: 3 colunas (antes 1 coluna de cartões "em pé") */
+#define CEL_H (W < 600 ? 122 : 118)
+#define ICO (W < 600 ? 58 : 54)
 #define LOJA_BW 112  /* botão "Loja" no cabeçalho */
 /* 0 = Favoritos (★ no cartão ou segurar o dedo; chave "favoritos" do estacao.conf), 1 = Todos */
 /* 29/11: + Emuladores, Desenvolvimento e Segurança (os apps de Segurança caíam em "Outros") */
@@ -207,11 +208,13 @@ static void desenha(int apertado) {
         if (y > H || y + CEL_H < TOPO) continue;
         est_cartao(cr, x + 4, y, CEL_W - 8, CEL_H - 10, k == apertado);
         if (a->ico) {
-            int iw = cairo_image_surface_get_width(a->ico); double esc = 54.0 / iw;
-            cairo_save(cr); cairo_translate(cr, x + (CEL_W - 54) / 2.0, y + 10); cairo_scale(cr, esc, esc);
-            cairo_set_source_surface(cr, a->ico, 0, 0); cairo_paint(cr); cairo_restore(cr);
+            int iw = cairo_image_surface_get_width(a->ico); double esc = (double)ICO / iw;
+            cairo_save(cr); cairo_translate(cr, x + (CEL_W - ICO) / 2.0, y + 10); cairo_scale(cr, esc, esc);
+            cairo_set_source_surface(cr, a->ico, 0, 0);
+            cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);   /* 19/12: redução mais nítida (72 → 54/58) */
+            cairo_paint(cr); cairo_restore(cr);
         }
-        hex(T.texto, 1); nome_app(a->nome, x + CEL_W / 2.0, y + 82, CEL_W - 20);
+        hex(T.texto, 1); nome_app(a->nome, x + CEL_W / 2.0, y + ICO + 28, CEL_W - 20);
         estrela(x + CEL_W - 22, y + 15, 7.5, a->fav);   /* toque na ★ (área 44x40) = favorito */
     }
     if (!nvis) {   /* vazio: ícone grande + texto */
@@ -228,7 +231,15 @@ static void desenha(int apertado) {
     for (int i = 0; i < ncats_vis; i++) {
         int c = cats_vis[i]; double y = TOPO + 8 + i * CAT_H - rol_cat;
         if (y + CAT_H < TOPO || y > H) continue;
-        est_item_lateral(cr, 8, y, ESQ - 16, CAT_H - 6, c == cat_sel, CAT_ICO[c], CAT_COR[c], _(CATS[c]), ncat_apps[c], 0);
+        if (W >= 600) est_item_lateral(cr, 8, y, ESQ - 16, CAT_H - 6, c == cat_sel, CAT_ICO[c], CAT_COR[c], _(CATS[c]), ncat_apps[c], 0);
+        else {   /* retrato: ícone centrado (maior) e a contagem num selo discreto */
+            double cx = ESQ / 2.0, cy = y + (CAT_H - 6) / 2.0;
+            if (c == cat_sel) { est_cor(cr, T.destaque, 1); est_ret(cr, 8, y, ESQ - 16, CAT_H - 6, 12); cairo_fill(cr); }
+            est_cor(cr, c == cat_sel ? "#ffffff" : CAT_COR[c], c == cat_sel ? 0.22 : 1); est_ret(cr, cx - 16, cy - 16, 32, 32, 9); cairo_fill(cr);
+            est_glifo(cr, CAT_ICO[c], cx, cy, 20, "#ffffff", 1);
+            if (c != 0 && ncat_apps[c]) { char n[8]; snprintf(n, sizeof n, "%d", ncat_apps[c]);
+                est_cor(cr, c == cat_sel ? "#ffffff" : T.texto2, c == cat_sel ? 0.9 : 0.75); est_texto(cr, n, cx + 20, cy + 19, 9.5, 1, 1, 0); }
+        }
     }
     /* cabeçalho: marca, título, contagem e Loja */
     hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);

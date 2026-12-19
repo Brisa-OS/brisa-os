@@ -6,5 +6,5 @@ DESCRICAO_en="Watches the machines on your network (ping, ports, sites, Linux ov
 CATEGORIA="Diagnóstico"
 EXEC="monitor"
 ICONE="brisa-monitor/icone.png"
-REV="1"
+REV="2"
 JANELA="monitor"

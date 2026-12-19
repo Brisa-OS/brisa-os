@@ -1,0 +1,119 @@
+From: Brisa OS <brisa@localhost>
+Subject: [PATCH] input: silead: trava no ponto do aperto por região (19/12/2026)
+
+O GSL1680 escorrega entre apertar e soltar (até ~36 px na faixa de baixo): um toque vira arrasto curto e o
+clique cai fora do botão. Parâmetro "trava" (grade nx x ny de raios, unidades do evdev, interpolada): enquanto
+o dedo não se afasta mais que o raio do ponto do aperto, o driver reporta o ponto do aperto; passou do raio uma
+vez, segue o dedo até soltar. Por contato (slot). Vazio = desligada. Aplicado no boot pelo toque-correcao
+(/mnt/sd/toque-trava.conf ou o padrão); medido e ajustado no app Teste de toque. Depende do 0004.
+
+---
+--- a/drivers/input/touchscreen/silead.c
++++ b/drivers/input/touchscreen/silead.c
+@@ -103,6 +103,77 @@
+ 	p->y = clamp(p->y + v[1], 0, my);
+ }
+ 
++/*
++ * Brisa (19/12/2026): trava no ponto do aperto, por região.
++ * O GSL1680 "escorrega" entre apertar e soltar (até ~36 px na faixa de baixo): um toque vira um arrasto curto
++ * e o clique cai fora do botão. Ao apertar (contato novo num slot), guarda a posição (já corrigida); enquanto o
++ * dedo não se afastar mais que R do aperto, reporta a posição do aperto. Passou de R uma vez, solta a trava até
++ * levantar o dedo (arrasto normal). R vem de uma grade nx x ny em unidades do evdev (mesmo espaço da correcao),
++ * interpolada; 0 = sem trava naquela região. Formato: trava=nx,ny,r00,r10,...,r(nx-1)(ny-1) (linha a linha).
++ * Vazio ou inválido = desligada. Gravável em /sys/module/silead/parameters/trava (vale no próximo aperto).
++ */
++#define SILEAD_TRAVA_MAX	(2 + 9 * 9)
++static int silead_trava[SILEAD_TRAVA_MAX];
++static unsigned int silead_trava_n;
++module_param_array_named(trava, silead_trava, int, &silead_trava_n, 0644);
++MODULE_PARM_DESC(trava, "nx,ny,r,... raio da trava no ponto do aperto por região (unidades do evdev; 0 = sem trava)");
++
++static struct {
++	bool ativo, travado;
++	int x, y, r;
++} silead_trava_slot[SILEAD_MAX_FINGERS];
++
++static int silead_ts_raio(struct input_dev *input, int x, int y)
++{
++	int nx = silead_trava[0], ny = silead_trava[1];
++	int mx = input_abs_get_max(input, ABS_MT_POSITION_X);
++	int my = input_abs_get_max(input, ABS_MT_POSITION_Y);
++	int gx, gy, ix, iy, fx, fy, c[4], k;
++
++	if (silead_trava_n < 6 || nx < 2 || ny < 2 || nx > 9 || ny > 9 ||
++	    silead_trava_n < 2 + nx * ny || mx <= 0 || my <= 0)
++		return 0;
++	gx = clamp(x, 0, mx) * (nx - 1) * 1024 / mx;
++	gy = clamp(y, 0, my) * (ny - 1) * 1024 / my;
++	ix = min(gx >> 10, nx - 2);
++	iy = min(gy >> 10, ny - 2);
++	fx = gx - ix * 1024;
++	fy = gy - iy * 1024;
++	for (k = 0; k < 4; k++)
++		c[k] = clamp(silead_trava[2 + (iy + (k >> 1)) * nx + ix + (k & 1)], 0, 200);
++	return (int)(((s64)c[0] * (1024 - fx) * (1024 - fy) + (s64)c[1] * fx * (1024 - fy) +
++		      (s64)c[2] * (1024 - fx) * fy + (s64)c[3] * fx * fy) >> 20);
++}
++
++/* slot com contato neste quadro: novo = guarda o aperto; travado = segura no aperto até sair do raio */
++static void silead_ts_trava(struct input_dev *input, int slot, struct input_mt_pos *p)
++{
++	typeof(&silead_trava_slot[0]) t;
++	int dx, dy;
++
++	if (slot < 0 || slot >= SILEAD_MAX_FINGERS)
++		return;
++	t = &silead_trava_slot[slot];
++	if (!t->ativo) {
++		t->ativo = true;
++		t->x = p->x;
++		t->y = p->y;
++		t->r = silead_ts_raio(input, p->x, p->y);
++		t->travado = t->r > 0;
++		return;
++	}
++	if (!t->travado)
++		return;
++	dx = p->x - t->x;
++	dy = p->y - t->y;
++	if (dx * dx + dy * dy > t->r * t->r) {
++		t->travado = false;	/* virou arrasto: segue o dedo até soltar */
++		return;
++	}
++	p->x = t->x;
++	p->y = t->y;
++}
++
+ enum silead_ts_power {
+ 	SILEAD_POWER_ON  = 1,
+ 	SILEAD_POWER_OFF = 0
+@@ -292,6 +363,7 @@
+ 	u8 *bufp, buf[SILEAD_TS_DATA_LEN];
+ 	int touch_nr, softbutton, error, i;
+ 	bool softbutton_pressed = false;
++	bool visto[SILEAD_MAX_FINGERS] = { false };
+ 
+ 	error = i2c_smbus_read_i2c_block_data(client, SILEAD_REG_DATA,
+ 					      SILEAD_TS_DATA_LEN, buf);
+@@ -343,6 +415,9 @@
+ 	input_mt_assign_slots(input, data->slots, data->pos, touch_nr, 0);
+ 
+ 	for (i = 0; i < touch_nr; i++) {
++		if (data->slots[i] >= 0 && data->slots[i] < SILEAD_MAX_FINGERS)
++			visto[data->slots[i]] = true;
++		silead_ts_trava(input, data->slots[i], &data->pos[i]);
+ 		input_mt_slot(input, data->slots[i]);
+ 		input_mt_report_slot_state(input, MT_TOOL_FINGER, true);
+ 		input_report_abs(input, ABS_MT_POSITION_X, data->pos[i].x);
+@@ -353,6 +428,10 @@
+ 	}
+ 
+ sync:
++	/* slot sem contato neste quadro (dedo levantou, ou caneta): o próximo contato nele é um aperto novo */
++	for (i = 0; i < SILEAD_MAX_FINGERS; i++)
++		if (!visto[i])
++			silead_trava_slot[i].ativo = false;
+ 	input_mt_sync_frame(input);
+ 	input_report_key(input, KEY_LEFTMETA, softbutton_pressed);
+ 	input_sync(input);

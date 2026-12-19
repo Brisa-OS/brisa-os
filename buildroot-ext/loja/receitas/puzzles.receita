@@ -6,5 +6,5 @@ DESCRICAO_en="40 puzzles by Simon Tatham: Mines, Sudoku, Fifteen, Pegs, Bridges,
 CATEGORIA="Jogos"
 EXEC="painel /usr/share/estacao/paineis/puzzles.painel"
 ICONE="puzzles/icone.png"
-REV="1"
+REV="2"
 JANELA="painel-puzzles"

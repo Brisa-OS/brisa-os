@@ -244,6 +244,23 @@ static __attribute__((unused)) void est_glifo(cairo_t *c, const char *n, double 
 }
 /* item da coluna lateral (Loja 3.0): realce, quadrado colorido com o glifo, rótulo e contador em pílula
    (cont < 0: sem contador; destaca: contador verde, ex.: atualizações) */
+/* ---- categorias (19/12): mesmo glifo e cor do menu iniciar (CATS/CAT_ICO/CAT_COR do menu-iniciar.c) para a Loja e
+ * quem mais mostrar categorias. est_categoria(nome, &glifo, &cor) devolve 1 se conhece a categoria (chave em português). */
+static __attribute__((unused)) int est_categoria(const char *nome, const char **glifo, const char **cor) {
+    static const char *t[][3] = {{"Favoritos", "estrela", "#e0a32e"}, {"Todos", "grade", "#2d6cdf"}, {"Internet", "globo", "#3aa0d8"},
+        {"Escritório", "documento", "#2f7fd0"}, {"Multimídia", "play", "#d94f8a"}, {"Jogos", "controle", "#8b5cf6"},
+        {"Emuladores", "joystick", "#e07a2e"}, {"Utilitários", "chave", "#16a394"}, {"Desenvolvimento", "codigo", "#6b7bd6"},
+        {"Diagnóstico", "pulso", "#b5523b"}, {"Segurança", "escudo", "#4f9a2f"}, {"Sistema", "engrenagem", "#5b7894"},
+        {"Outros", "pontos", "#8a9bb0"}};
+    for (unsigned i = 0; i < sizeof t / sizeof t[0]; i++) if (!strcmp(nome, t[i][0])) { *glifo = t[i][1]; *cor = t[i][2]; return 1; }
+    *glifo = "pontos"; *cor = "#8a9bb0"; return 0;
+}
+/* caixa arredondada colorida da categoria com o glifo branco, centrada em (cx, cy); sel = item selecionado (fundo claro) */
+static __attribute__((unused)) void est_icone_categoria(cairo_t *c, const char *nome, double cx, double cy, double tam, int sel) {
+    const char *g, *cor; est_categoria(nome, &g, &cor);
+    est_cor(c, sel ? "#ffffff" : cor, sel ? 0.22 : 1); est_ret(c, cx - tam / 2, cy - tam / 2, tam, tam, tam * 0.3); cairo_fill(c);
+    est_glifo(c, g, cx, cy, tam * 0.65, "#ffffff", 1);
+}
 static __attribute__((unused)) void est_item_lateral(cairo_t *c, double x, double y, double w, double h, int sel,
                                                       const char *icone, const char *cor, const char *rot, int cont, int destaca) {
     if (sel) { est_cor(c, T.destaque, 1); est_ret(c, x, y, w, h, 12); cairo_fill(c); }

@@ -103,7 +103,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   contêiner `brisa-yt-login` (`scripts/yt-login.sh` no notebook); `/mnt/sd/yt.conf` aponta para :8097. Tela Remota: sites em versão
   celular por padrão (`TELA_UA=desktop` volta), janelas extras do Firefox fechadas. Pendentes: VN2 (cliente VNC), YT13 (velocidade e
   legenda, em desenvolvimento). Notebook com 16 GB livres; sudo sem senha só para limpeza (`/etc/sudoers.d/claude-limpeza`).
-- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-0928` (fim da rodada; caderno único no `docs/13`): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
+- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-1209` (caderno único no `docs/13`, "Ordem da retomada"): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
   Configurações → Toque e teclado), **girar a tela** (`gira-tela`, Configurações → Tela → Orientação), **kernel pela rede** (seletor com
   kexec instalado; **T1 ✅ 19/12: kernel #2 entrou pela rede**; kernel novo = build → 16 → 18, sem cabo; `docs/20` §7), **Brisa Monitor** 0.1 (sem servidor) e **Sobre 2.0**.
   Testes TC1–TC9, GT1–GT6, MO1–MO7, SB1–SB2 no `docs/13`. Builds: só com `flock ~/build/ainol-a13/build.lock scripts/03…`.

@@ -6,5 +6,5 @@ DESCRICAO_en="NetHack-style roguelike RPG (Game Boy Color, free): 15 dungeon flo
 CATEGORIA="Jogos"
 EXEC="jogo-gbhack"
 ICONE="gbhack/icone.png"
-REV="1"
+REV="2"
 JANELA="retroarch"

@@ -1746,3 +1746,44 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   - Lançador (tela inicial, dock, barra) e menu iniciar: já estavam aceitáveis (A3), sem mudança.
   - svkbd padrão: não capturado no tablet (o Alan estava usando); conferir no RT6.
 - **19/12 09:42 — fim da rodada: tablet no build `20261219-0928`** (retrato, Teste de toque + correção das bordas no módulo `silead.ko` — kernel continua #2, o módulo bastou; `/sys/module/silead/parameters/correcao` presente e vazio; Tela 0.5-3 com chave celular/computador, servidor já publicado; Brisa Teclados 0.1-3 com layout de retrato). Caderno único da rodada no `docs/13`. GitHub da loja falhou de novo (openttd preso no CIFS).
+- **19/12 — Loja 3.2 (pedido do Alan, testando em retrato):** (1) **ícones nas categorias** no lugar da letra na caixa: mesmo glifo e cor do menu iniciar, agora em `estacao.h` (`est_categoria`, `est_icone_categoria`; o `menu-iniciar.c` ainda usa as tabelas próprias, com os mesmos valores — pode migrar para a função comum quando a frente de retrato terminar). (2) **Tela de detalhes**: tocar no cartão (fora do botão) abre tela cheia com ícone, nome, versão, categoria e estado, botões grandes Abrir/Instalar/Atualizar/Remover (zona com folga), "Sobre este app" (descrição inteira com quebra de linha) e "Informações": desenvolvedor, licença, site, versão (e a instalada), compilado em, publicado na loja, na loja desde, download e espaço ocupado (+ bibliotecas), bibliotecas, identificador. Rola com o dedo; Voltar grande no alto (e Esc). (3) **Catálogo**: `loja.lista` ganhou as colunas 13–17 (licença, site, desenvolvedor, compilado, empacotado) **no fim** — o `lojactl` lê colunas fixas até a 12 e não muda; dados do `loja-info.json` (licença, URLs), help do Config.in (site do projeto) e `.stamp_target_installed` (data de compilação); receita aceita `DESENVOLVEDOR=` e `SITE=` opcionais. Retrato: "Atualizar tudo (N)" vira "Atualizar (N)" (o título "Loja…" era cortado). Prévias PNG `LOJA_DET=<id>` e `LOJA_ROL=<px>`.
+- **19/12 ~10:30 — retrato, rodada 2 (feedback do Alan com capturas reais):**
+  - **Nitidez:** sem causa em software. X em 24 bits (`Depth 24`, bpp 32), rotação do modesetting/glamor com transformação identidade (90° exato, sem filtro), fontes sem subpixel (`10-sub-pixel-none`, hinting leve); a captura sai nítida. Provável causa física: painel **TN**, cujo pior ângulo de visão é o eixo vertical do vidro (= horizontal de quem segura em retrato). Melhorado o que dava: ícones do menu reduzidos com `CAIRO_FILTER_GOOD` (72 → 54/58 px).
+  - **Menu iniciar:** em retrato, lateral só com ícones (72 px, item 60 px, contagem num selo discreto) e grade de **3 colunas** (cartões 126×122, ícone 58); antes era 1 coluna de cartões "em pé". Paisagem idêntica.
+  - **Configurações:** lateral com 62 px por item em retrato (antes 44); linhas com controle mais altas em retrato (74 px). **Texto da linha agora limitado pela borda do controle real** (botão, chave, − +, marcador), desenhado depois dele: título com "…" (encolhe no máximo até 13), subtítulo **quebra em até 3 linhas** (o "Endereço da loja" passava por baixo do "Alterar"; "Atualizar apps automaticamente" encolhia). `info()` com valor limitado pela largura que sobra depois do rótulo (mínimo 11,5 + "…").
+  - **Atualizações reestruturada:** cartão "Sistema instalado" (Versão, Vertente, Build, Instalado em, Kernel · pela rede, Lado em uso + próximo boot), cartão "Disponível" com quebra de linha, botões **um por linha em retrato** (48 px), 2×2 em paisagem, cartão "Opções" (atualizar apps automaticamente) e texto explicativo em 12,5 com quebra.
+  - **Tela inicial "espichada":** o papel de parede (JPEG 3840×2160) já é recortado proporcionalmente (cover, sem distorção; prévia idêntica à captura). Corrigido: ao mudar de tamanho (ConfigureNotify) o lançador recorta o papel de novo (antes ficava o de 800×480 até reiniciar o lançador).
+- **19/12 10:52 — tablet no build `20261219-1039`**: Loja 3.2 (ícones de categoria, tela de detalhes, catálogo com colunas 13–17) e Retrato rodada 2 (menu 3 colunas, Configurações com quebra de texto, Atualizações reestruturada). Nitidez em retrato: sem causa em software (24 bits, rotação exata, sem filtro); provável ângulo de visão do painel TN.
+- **19/12 — regra dos ícones (Alan):** auditoria de 87 receitas + 9 atalhos do sistema (`docs/12`, seção Ícones). 44 ícones que eram só texto numa caixa foram trocados: 12 oficiais tirados do código-fonte (Chocolate Doom, DOSBox, X-Moto, Vim, OpenTTD, ScummVM, ETR, Flare, R'n'D, Stella, OpenTyrian, Dinothawr) e 32 desenhos próprios (`scripts/icones-loja.py`); REV +1 nas 44. 15 receitas apontavam para o tema Pop do notebook: ícone copiado para a pasta da receita (o build não depende mais do notebook). `loja.py` avisa no build app sem ícone (exceção só com `SEM_ICONE="motivo"`). Regra no `docs/10` §4. Antigos guardados em `$CLAUDE_JOB_DIR/tmp/icones-antigos` (temporário).
+- **19/12 ~11h20 — toque com orientação (pedido do Alan):** o Teste de toque e o calibrador ignoravam o `gira-tela`.
+  Pipeline real: sensor → *libinput Calibration Matrix* (espaço do **sensor**) → *Coordinate Transformation Matrix* do X
+  (a rotação do `gira-tela`, aplicada **depois**) → tela. Correções:
+  - **calibra-toque 1.1:** lê `tela_rotacao`, mostra os 9 alvos na tela girada e leva toque e alvo de volta ao espaço do
+    painel (inversa da rotação) antes dos mínimos quadrados; a matriz salva no SD continua do sensor e vale em todas as
+    orientações (antes, calibrar em retrato gravava uma matriz do espaço da tela como se fosse do sensor = toque errado
+    depois). Resíduo calculado como calibração → rotação, comparado ao alvo na tela.
+  - **teste-toque 1.1 (REV 2):** `sensor_p_tela`/`tela_p_sensor` com a rotação; os 35 alvos continuam nos nós do sensor
+    (em retrato a grade aparece 5×7) e o erro vai para a tabela em unidades do sensor, como antes; retrato liberado
+    (antes pedia para girar para paisagem); painel de resultado e botões do desenho para 480 px; lê a calibração do
+    SD primeiro (`/etc` só é copiado no boot).
+  - Verificação numérica nas 4 orientações (`gira`/`desgira` = matrizes do `gira-tela`, ida e volta, ajuste com painel
+    distorcido acha a mesma matriz do sensor em qualquer orientação, correção leva a leitura ao alvo): tudo OK.
+    Prévias PNG 800×480 e 480×800 conferidas.
+- **19/12 ~12h — trava no ponto do aperto por região (escopo aprovado pelo Alan):** patch novo
+  `buildroot-ext/patches/linux/0005-input-silead-trava-no-ponto-do-aperto.patch` (depende do 0004; aplica limpo numa árvore
+  nova pelo `BR2_GLOBAL_PATCH_DIR`; na árvore já extraída foi aplicado à mão + `linux-rebuild`, como o 0004).
+  - Driver: por slot (depois do `input_mt_assign_slots`), contato novo guarda a posição já corrigida (0004) e o raio R
+    da grade; enquanto o dedo não passa de R do aperto, reporta o aperto; passou uma vez, solta até levantar (arrasto
+    normal). Slot sem contato no quadro (ou caneta) = próximo contato é aperto novo. Parâmetro
+    `/sys/module/silead/parameters/trava` = `nx,ny,r…` (unidades do evdev = px do sensor; 0..799 × 0..479, quase 1:1 com
+    a tela em paisagem), interpolação bilinear, 0/vazio = desligada.
+  - Padrão (grade 7×5, sem arquivo): 0 no meio, 14 nas laterais e no topo, 24–26 na fileira 4 e 28–30 na borda de baixo.
+    `toque-correcao` ganhou `trava-aplicar|trava-desligar|trava-padrao` (arquivo `/mnt/sd/toque-trava.conf`; desligar
+    grava "0" para não voltar no boot); o `S30modules` passa a chamar `toque-correcao aplicar` sempre.
+  - Teste de toque: a medição **desliga a trava** (guarda e restaura; também se o app for morto) e mede o escorregamento
+    aperto→soltar por nó no espaço do sensor; "Aplicar trava" grava p90 da vizinhança 3×3 + 4 px (0 se p90 < 3; limite
+    40). Tela "Trava do aperto": mapa da grade na orientação atual (tamanho do ponto = raio), − + por fileira do sensor
+    (2 px), Salvar/Padrão/Desligar. Botão "Aplicar" do resultado virou "Aplicar correção". Catálogo `en` completo.
+  - Limite conhecido: a trava atrasa o início de um arrasto/rolagem em até R px nas regiões travadas (é o objetivo: o
+    toque curto não vira arrasto).
+- **19/12 12:34 — retomada dos testes: tablet no build `20261219-1209`** (ajustes RT9, botão Retrato na cortina, Teste de toque 1.1 e Calibrar 1.1 com orientação, trava no ponto do aperto no silead.ko (padrão ativo: `/sys/module/silead/parameters/trava`), 44 ícones novos); todos os apps em dia. Kernel #2 (só o módulo mudou).

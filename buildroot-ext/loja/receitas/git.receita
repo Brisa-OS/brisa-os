@@ -6,5 +6,5 @@ DESCRICAO_en="Version control (command line): opens a terminal ready to use git.
 CATEGORIA="Desenvolvimento"
 EXEC="com-teclado xterm -fa DejaVuSansMono -fs 11 -T Git -e sh -c 'git --version; cd /root; exec sh'"
 ICONE="git/icone.png"
-REV="1"
+REV="2"
 UNICO="0"

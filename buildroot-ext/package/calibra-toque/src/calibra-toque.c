@@ -4,6 +4,10 @@
  * afim 3x3 por mínimos quadrados e aplica em "libinput Calibration Matrix".
  * Grava o trecho do xorg.conf em /tmp/calibracao-toque.conf e imprime no stdout.
  * Uso: calibra-toque [nome_do_dispositivo]   (padrão: silead_ts)
+ * 19/12: vale em qualquer orientação (gira-tela). O libinput aplica a Calibration Matrix no espaço do SENSOR e o X
+ * aplica DEPOIS a "Coordinate Transformation Matrix" (rotação do gira-tela). Os alvos são mostrados na tela girada;
+ * toque e alvo são levados de volta ao espaço do painel (inversa da rotação) antes do ajuste, e a matriz salva no SD
+ * continua no espaço do sensor (vale em todas as orientações, sem aplicar a rotação duas vezes).
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -14,6 +18,25 @@
 #include <unistd.h>
 
 static Display *d; static Window w; static GC gc; static int W, H;
+
+/* orientação salva pelo gira-tela (estacao.conf tela_rotacao); CALIBRA_ROT=… força (teste) */
+static int rot;   /* 0 normal, 1 direita, 2 esquerda, 3 invertida */
+static void le_rotacao(void) {
+    const char *e = getenv("CALIBRA_ROT"); char v[32] = "normal", l[128];
+    if (e) snprintf(v, sizeof v, "%s", e);
+    else { FILE *f = fopen(access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/estacao.conf" : "/tmp/estacao.conf", "r");
+           if (f) { while (fgets(l, sizeof l, f)) if (!strncmp(l, "tela_rotacao=", 13)) { l[strcspn(l, "\r\n")] = 0; snprintf(v, sizeof v, "%.31s", l + 13); } fclose(f); } }
+    rot = !strcmp(v, "direita") ? 1 : !strcmp(v, "esquerda") ? 2 : !strcmp(v, "invertida") ? 3 : 0;
+}
+/* mesmas matrizes do gira-tela, em coordenadas normalizadas: painel (u,v) → tela (x,y), e a inversa */
+static void gira(double u, double v, double *x, double *y) {
+    switch (rot) { case 1: *x = v; *y = 1 - u; break; case 2: *x = 1 - v; *y = u; break;
+                   case 3: *x = 1 - u; *y = 1 - v; break; default: *x = u; *y = v; }
+}
+static void desgira(double x, double y, double *u, double *v) {
+    switch (rot) { case 1: *u = 1 - y; *v = x; break; case 2: *u = y; *v = 1 - x; break;
+                   case 3: *u = 1 - x; *v = 1 - y; break; default: *u = x; *v = y; }
+}
 
 static void texto(int y, const char *s) {
     int n = strlen(s); XDrawString(d, w, gc, W / 2 - n * 3, y, s, n);
@@ -55,6 +78,7 @@ int main(int argc, char **argv) {
     if (system(cmd) != 0) fprintf(stderr, "aviso: não consegui zerar a matriz de '%s'\n", dev);
 
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
+    le_rotacao();
     int s = DefaultScreen(d); W = DisplayWidth(d, s); H = DisplayHeight(d, s);
     XSetWindowAttributes a; a.override_redirect = True; a.background_pixel = WhitePixel(d, s);
     w = XCreateWindow(d, RootWindow(d, s), 0, 0, W, H, 0, CopyFromParent, InputOutput, CopyFromParent,
@@ -70,18 +94,19 @@ int main(int argc, char **argv) {
     enum { N = 9 };
     double tx[N] = {0.05, 0.5, 0.95, 0.95, 0.95, 0.5, 0.05, 0.05, 0.5};
     double ty[N] = {0.06, 0.06, 0.06, 0.5, 0.94, 0.94, 0.94, 0.5, 0.5};
-    double rx[N], ry[N];
+    double rx[N], ry[N], su[N], sv[N], au[N], av[N];   /* tocado (tela) e, no espaço do painel, tocado e alvo */
     for (int i = 0; i < N; i++) {
         char nome[32]; snprintf(nome, sizeof nome, "%d/%d", i + 1, N);
         int x, y; alvo((int)(tx[i] * W), (int)(ty[i] * H), nome); le_toque(&x, &y);
         rx[i] = (double)x / W; ry[i] = (double)y / H;
+        desgira(rx[i], ry[i], &su[i], &sv[i]); desgira(tx[i], ty[i], &au[i], &av[i]);
         printf("alvo %d: esperado (%d,%d) tocado (%d,%d)\n", i + 1, (int)(tx[i]*W), (int)(ty[i]*H), x, y);
     }
-    /* mínimos quadrados: [rx ry 1] * [a b c]^T = tx ; idem para ty */
+    /* mínimos quadrados no espaço do painel: [su sv 1] * [a b c]^T = au ; idem para av */
     double M[3][3] = {{0}}, bx[3] = {0}, by[3] = {0}, px[3], py[3];
     for (int i = 0; i < N; i++) {
-        double v[3] = {rx[i], ry[i], 1};
-        for (int r = 0; r < 3; r++) { for (int c = 0; c < 3; c++) M[r][c] += v[r] * v[c]; bx[r] += v[r] * tx[i]; by[r] += v[r] * ty[i]; }
+        double v[3] = {su[i], sv[i], 1};
+        for (int r = 0; r < 3; r++) { for (int c = 0; c < 3; c++) M[r][c] += v[r] * v[c]; bx[r] += v[r] * au[i]; by[r] += v[r] * av[i]; }
     }
     double M2[3][3]; memcpy(M2, M, sizeof M);
     if (resolve3(M, bx, px) || resolve3(M2, by, py)) { fprintf(stderr, "toques inconsistentes; repita\n"); unlink("/tmp/calibrando"); return 2; }
@@ -94,7 +119,9 @@ int main(int argc, char **argv) {
     FILE *lg = fopen("/mnt/sd/logs/calibracao.txt", "a");
     if (lg) for (int i = 0; i < N; i++) fprintf(lg, "alvo %d esperado %.0f,%.0f tocado %.0f,%.0f\n", i + 1, tx[i] * W, ty[i] * H, rx[i] * W, ry[i] * H);
     for (int i = 0; i < N; i++) {
-        double ex = (px[0] * rx[i] + px[1] * ry[i] + px[2] - tx[i]) * W, ey = (py[0] * rx[i] + py[1] * ry[i] + py[2] - ty[i]) * H;
+        double gx, gy;   /* onde o toque cai agora: calibração (painel) e depois a rotação, comparado ao alvo na tela */
+        gira(px[0] * su[i] + px[1] * sv[i] + px[2], py[0] * su[i] + py[1] * sv[i] + py[2], &gx, &gy);
+        double ex = (gx - tx[i]) * W, ey = (gy - ty[i]) * H;
         double e = sqrt(ex * ex + ey * ey); if (e > emax) emax = e;
         printf("residuo alvo %d: %.1f px (dx %.1f dy %.1f)\n", i + 1, e, ex, ey);
         if (lg) fprintf(lg, "residuo alvo %d: %.1f px (dx %.1f dy %.1f)\n", i + 1, e, ex, ey);

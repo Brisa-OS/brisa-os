@@ -7,5 +7,5 @@ DESCRICAO_en="Science fiction adventure (1994), CD version with voices. Free. Ta
 CATEGORIA="Jogos"
 EXEC="scummvm -f -p /usr/share/scummvm-jogos/scummvm-bass sky"
 ICONE="bass/icone.png"
-REV="3"
+REV="4"
 JANELA="scummvm"

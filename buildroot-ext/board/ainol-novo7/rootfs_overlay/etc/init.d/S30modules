@@ -1,6 +1,6 @@
 #!/bin/sh
 case "$1" in start)
   for m in silead mt7601u rtl8xxxu uinput; do modprobe $m 2>/dev/null; done
-  # correção das bordas do toque (19/12, app Teste de toque): só se o arquivo existir
-  [ -f /mnt/sd/toque-correcao.conf ] && toque-correcao aplicar 2>/dev/null ;;
+  # toque (19/12, app Teste de toque): correção das bordas (se houver o arquivo) e trava do aperto (arquivo ou padrão)
+  toque-correcao aplicar 2>/dev/null ;;
 esac

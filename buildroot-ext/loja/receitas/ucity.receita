@@ -6,5 +6,5 @@ DESCRICAO_en="Build and run a city (Game Boy Color, free): zones, roads, power, 
 CATEGORIA="Jogos"
 EXEC="jogo-ucity"
 ICONE="ucity/icone.png"
-REV="2"
+REV="3"
 JANELA="retroarch"

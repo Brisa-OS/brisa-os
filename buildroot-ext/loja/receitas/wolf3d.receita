@@ -6,5 +6,5 @@ DESCRICAO_en="The grandfather of first-person shooters (1992), shareware episode
 CATEGORIA="Jogos"
 EXEC="jogo-wolf3d"
 ICONE="wolf3d/icone.png"
-REV="3"
+REV="4"
 JANELA="retroarch"

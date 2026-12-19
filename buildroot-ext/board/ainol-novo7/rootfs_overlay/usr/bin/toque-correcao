@@ -1,21 +1,44 @@
 #!/bin/sh
-# toque-correcao — correção não linear das bordas do toque (19/12/2026, A13; patch linux/0004 do driver silead).
-#   toque-correcao aplicar    grava /mnt/sd/toque-correcao.conf no parâmetro do driver (boot e app Teste de toque)
-#   toque-correcao desligar   zera o parâmetro e renomeia o arquivo para .desligado (não volta no boot)
-#   toque-correcao estado     mostra o parâmetro atual
-# O arquivo é gerado pelo app Teste de toque (grade nx,ny,dx,dy,... em unidades do evdev).
+# toque-correcao — correção do toque no driver silead (19/12/2026):
+#   * correção não linear das bordas (patch linux/0004): /mnt/sd/toque-correcao.conf → parâmetro "correcao"
+#   * trava no ponto do aperto por região (patch linux/0005): /mnt/sd/toque-trava.conf → parâmetro "trava"
+#     (sem o arquivo vale o PADRAO abaixo; "trava-desligar" grava "0" no arquivo e a trava não volta no boot)
+#   toque-correcao aplicar          aplica as duas (boot pelo S30modules e app Teste de toque)
+#   toque-correcao desligar         zera a correção e renomeia o arquivo para .desligado (não volta no boot)
+#   toque-correcao trava-aplicar    só a trava (arquivo ou padrão)
+#   toque-correcao trava-desligar   desliga a trava (também no boot)
+#   toque-correcao trava-padrao     apaga o arquivo da trava e volta ao padrão
+#   toque-correcao estado           mostra os dois parâmetros
+# Os arquivos são gerados pelo app Teste de toque (unidades do evdev, espaço do sensor = paisagem).
 P=/sys/module/silead/parameters/correcao; C=/mnt/sd/toque-correcao.conf
+PT=/sys/module/silead/parameters/trava; CT=/mnt/sd/toque-trava.conf
+# padrão da trava, grade 7x5 do sensor (linha a linha, de cima para baixo em paisagem): 0 no meio, ~14 nas
+# bordas laterais e no topo, 24–30 na faixa de baixo (onde o GSL1680 escorrega até ~36 px)
+PADRAO="7,5,14,14,14,14,14,14,14,14,0,0,0,0,0,14,14,0,0,0,0,0,14,26,24,24,24,24,24,26,30,28,28,28,28,28,30"
+valido() { case "$1" in *[!0-9,-]*|"") return 1 ;; esac; return 0; }
+trava() {
+  [ -w "$PT" ] || return 0   # kernel sem o 0005: nada a fazer
+  v=$PADRAO; [ -f "$CT" ] && read v < "$CT"
+  valido "$v" || { echo "arquivo inválido: $CT (usando o padrão)" >&2; v=$PADRAO; }
+  echo "$v" > "$PT"
+}
 case "$1" in
   aplicar)
+    trava
     [ -w "$P" ] || { echo "driver sem o parâmetro de correção" >&2; exit 2; }
     [ -f "$C" ] || exit 0
     read v < "$C"
-    case "$v" in *[!0-9,-]*|"") echo "arquivo inválido: $C" >&2; exit 3 ;; esac
+    valido "$v" || { echo "arquivo inválido: $C" >&2; exit 3; }
     echo "$v" > "$P" ;;
   desligar)
     [ -w "$P" ] && echo 0 > "$P"
     [ -f "$C" ] && mv "$C" "$C.desligado"
     exit 0 ;;
-  estado) cat "$P" 2>/dev/null || echo "sem o parâmetro (kernel sem o patch)" ;;
-  *) echo "uso: toque-correcao aplicar|desligar|estado" >&2; exit 1 ;;
+  trava-aplicar) [ -w "$PT" ] || { echo "driver sem o parâmetro da trava" >&2; exit 2; }; trava ;;
+  trava-desligar) echo 0 > "$CT"; [ -w "$PT" ] && echo 0 > "$PT"; exit 0 ;;
+  trava-padrao) rm -f "$CT"; trava ;;
+  estado)
+    echo "correcao: $(cat "$P" 2>/dev/null || echo 'sem o parâmetro (kernel sem o 0004)')"
+    echo "trava: $(cat "$PT" 2>/dev/null || echo 'sem o parâmetro (kernel sem o 0005)')" ;;
+  *) echo "uso: toque-correcao aplicar|desligar|trava-aplicar|trava-desligar|trava-padrao|estado" >&2; exit 1 ;;
 esac

@@ -7,5 +7,5 @@ DESCRICAO_en="2D motorbike trial with real physics: balance, accelerate and arri
 CATEGORIA="Jogos"
 EXEC="jogar xmoto xmoto -fs -res 800x480 --nowww"
 ICONE="xmoto/icone.png"
-REV="5"
+REV="6"
 JANELA="xmoto"
