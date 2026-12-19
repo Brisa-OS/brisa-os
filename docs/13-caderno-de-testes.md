@@ -289,8 +289,8 @@ Duke Nukem 1 / Cosmo**.
 | 13 | **Loja 3.2** (ícones nas categorias, tela de detalhes do app) | LJ1–LJ7 | ✅ concluída (Alan, 19/12) |
 | 14 | **Botão Retrato na cortina** | OR1–OR2 | ✅ (Alan, 19/12) |
 | 15 | **Ícones em todos os apps** (44 novos) | IC1–IC4 | ✅ (Alan, 19/12) |
-| 16 | **Teste de toque e calibração em retrato** | TT9–TT11, CT1–CT3 | a testar |
-| 17 | **Trava no ponto do aperto** (por região, no driver) | TT12–TT16 | a testar |
+| 16 | **Teste de toque 2.0 e calibração em retrato** | TT1–TT11, CT1–CT3 | ✅ (Alan, 19/12) |
+| 17 | **Trava no ponto do aperto** (por região, no driver) | TT12–TT16 | ✅ (Alan, 19/12) |
 
 **Build 20261219-1336 (19/12 13:52):** reteste do RT9 (ajustes) → TT1–TT16 (Teste de toque 2.0). Adiados a pedido do Alan: CV2–CV14 (controle, inclusive perfis de DOS), CP1–CP12 + ID3 (Copiar/Colar 2.0).
 
@@ -354,15 +354,14 @@ Antes: tablet no build com o kernel #3 (patch 0004); Loja → Diagnóstico → i
 
 | # | Teste | Resultado |
 |---|---|---|
-| TT1 | Abrir o **Teste de toque 2.0**: tela inicial com 2 cartões, cada um com selo colorido: **Correção das bordas** (cinza DESLIGADA "Ainda não calibrada" ou verde ✓ LIGADA "Calibrada em <data> · erro X px") e **Trava do aperto** (verde ✓ LIGADA "Ajuste padrão"); **‹ Sair** no alto à esquerda | |
-| TT2 | **Calibrar agora** → "Passo 1 de 3 · Toque nos alvos" com barra de progresso e "(n de 35)"; alvo vermelho pulsando; tocar longe pede para repetir; segurar 3 s cancela e volta com "Calibração cancelada. Nada foi mudado." | |
-| TT3 | "Passo 2 de 3 · Resultado": mapa verde/amarelo/vermelho dos 35 pontos, erro médio e pior ponto; caixa "Ajustar também a trava" marcada; **Descartar** volta sem mudar nada (cartão igual ao de antes) | |
-| TT4 | **Salvar e usar** → "Passo 3 de 3 · Conferir" (9 alvos) → tela **Antes X px → Depois Y px** com a frase (mais preciso / parecido / piorou); **Concluir** → cartão verde ✓ LIGADA com a data e o erro de agora | |
-| TT5 | No uso normal (teclado, menu, botões perto das bordas) o toque está igual ou melhor; nada "pula" | |
-| TT6 | **Conferir o toque** (cartão de baixo): linhas seguem o dedo, inclusive nas bordas; 2–5 dedos, cada um com uma cor; contador "n dedos na tela"; **‹ Voltar**/Limpar no alto à esquerda | |
-| TT7 | Reiniciar e abrir de novo: cartão continua ✓ LIGADA com a mesma data (o estado vem do driver e do cartão SD) | |
-| TT8 | **Desligar** a correção → selo DESLIGADA "Desligada por você", botões **Ligar**/Calibrar; reiniciar: continua desligada; **Ligar** → volta ✓ LIGADA com a calibração guardada | |
-
+| TT1 | Abrir o **Teste de toque 2.0**: tela inicial com 2 cartões, cada um com selo colorido: **Correção das bordas** (cinza DESLIGADA "Ainda não calibrada" ou verde ✓ LIGADA "Calibrada em <data> · erro X px") e **Trava do aperto** (verde ✓ LIGADA "Ajuste padrão"); **‹ Sair** no alto à esquerda | ✅ (Alan, 19/12) |
+| TT2 | **Calibrar agora** → "Passo 1 de 3 · Toque nos alvos" com barra de progresso e "(n de 35)"; alvo vermelho pulsando; tocar longe pede para repetir; segurar 3 s cancela e volta com "Calibração cancelada. Nada foi mudado." | ✅ (Alan, 19/12) |
+| TT3 | "Passo 2 de 3 · Resultado": mapa verde/amarelo/vermelho dos 35 pontos, erro médio e pior ponto; caixa "Ajustar também a trava" marcada; **Descartar** volta sem mudar nada (cartão igual ao de antes) | ✅ (Alan, 19/12) |
+| TT4 | **Salvar e usar** → "Passo 3 de 3 · Conferir" (9 alvos) → tela **Antes X px → Depois Y px** com a frase (mais preciso / parecido / piorou); **Concluir** → cartão verde ✓ LIGADA com a data e o erro de agora | ✅ (Alan, 19/12) |
+| TT5 | No uso normal (teclado, menu, botões perto das bordas) o toque está igual ou melhor; nada "pula" | ✅ (Alan, 19/12; erro 9,2 → 5,6 px) |
+| TT6 | **Conferir o toque** (cartão de baixo): linhas seguem o dedo, inclusive nas bordas; 2–5 dedos, cada um com uma cor; contador "n dedos na tela"; **‹ Voltar**/Limpar no alto à esquerda | ✅ (Alan, 19/12) |
+| TT7 | Reiniciar e abrir de novo: cartão continua ✓ LIGADA com a mesma data (o estado vem do driver e do cartão SD) | ✅ (Alan, 19/12) |
+| TT8 | **Desligar** a correção → selo DESLIGADA "Desligada por você", botões **Ligar**/Calibrar; reiniciar: continua desligada; **Ligar** → volta ✓ LIGADA com a calibração guardada | ✅ (Alan, 19/12) |
 ## Rodada 19/12 — interface em retrato (RT)
 
 Configurações → Tela → Orientação → **Retrato** antes; voltar para **Paisagem** no fim e conferir que tudo ficou como antes.
@@ -377,7 +376,7 @@ Configurações → Tela → Orientação → **Retrato** antes; voltar para **P
 | RT6 | **Teclados** em retrato: Brisa completo (números + QWERTY, "?123" com Esc/Tab/setas), numérico, só letras e o **Padrão (svkbd)** | |
 | RT7 | Voltar para **Paisagem**: Configurações, Arquivos, Loja, cortina e teclados iguais a antes | |
 | RT8 | **Menu iniciar** em retrato: lateral só com ícones (contagem pequena ao lado), apps em **3 colunas**, ícones nítidos; paisagem igual a antes | ✅ (Alan, 19/12) |
-| RT9 | **Configurações** em retrato: ícones da lateral mais espaçados, fáceis de acertar (inclusive o 1º e o último) | |
+| RT9 | **Configurações** em retrato: ícones da lateral mais espaçados, fáceis de acertar (inclusive o 1º e o último) | ✅ (Alan, 19/12, reteste no build 1336) |
 | RT10 | Configurações → **Sistema**: "Endereço da loja" quebra em linhas **sem passar por baixo do Alterar**; "Atualizar apps automaticamente" em tamanho normal | ✅ (Alan, 19/12) |
 | RT11 | Configurações → **Atualizações**: cartão "Sistema instalado" com Versão, Vertente, Build, Instalado em, Kernel, Lado em uso — nada cortado nem sobreposto | ✅ (Alan, 19/12) |
 | RT12 | Atualizações: "Procurar atualização" → o resultado aparece no cartão "Disponível" com quebra de linha; botões um por linha em retrato, 2×2 em paisagem | ✅ (Alan, 19/12) |
@@ -411,14 +410,14 @@ Configurações → Tela → Orientação → **Retrato** antes; voltar para **P
 
 | # | Teste | Resultado |
 |---|---|---|
-| TT9 | **Retrato**: tela inicial com os cartões um embaixo do outro; Calibrar: alvos espalhados na tela em pé, cada toque cai no alvo certo; barra de passos legível | |
-| TT10 | Retrato: Resultado (mapa em pé, Salvar e usar/Descartar embaixo) → Conferir → Antes/Depois; voltar para **Paisagem**: o toque **não piorou** (a tabela é do sensor, vale nas duas) | |
-| TT11 | **Desfazer** na tela Antes/Depois: volta exatamente ao estado anterior (cartão com a data antiga, ou "Ainda não calibrada"/"Desligada por você"); com resultado pior o Desfazer fica vermelho | |
-| TT12 | **Trava do aperto** ✓ LIGADA (padrão sem configurar). Tocar botões perto da **borda de baixo** (barra, teclado, Configurações): o clique sai no botão mesmo deslizando um pouco o dedo | |
-| TT13 | Com a trava: **rolar** listas (menu, Loja, Arquivos) começando na faixa de baixo: rola depois de um pequeno deslocamento (~1 cm), sem travar | |
-| TT14 | Calibrar com "Ajustar também a trava" marcado → depois, cartão da trava "Ajuste personalizado."; desmarcado → a trava fica como estava | |
-| TT15 | **Ajustar** (paisagem e retrato): faixas com nomes da tela ("Borda de baixo", "Borda direita"…), − + mudam o valor, **Salvar** ("Trava salva e em uso"), **Voltar ao padrão**; ‹ Voltar sem salvar avisa; **Desligar** no cartão → DESLIGADA (e reiniciar: continua); **Ligar** volta ao padrão | |
-| TT16 | Multitoque com a trava: pinça/2 dedos no Conferir o toque e no controle virtual continua funcionando; **Detalhes técnicos** mostra os parâmetros do driver e os arquivos do SD | |
+| TT9 | **Retrato**: tela inicial com os cartões um embaixo do outro; Calibrar: alvos espalhados na tela em pé, cada toque cai no alvo certo; barra de passos legível | ✅ (Alan, 19/12) |
+| TT10 | Retrato: Resultado (mapa em pé, Salvar e usar/Descartar embaixo) → Conferir → Antes/Depois; voltar para **Paisagem**: o toque **não piorou** (a tabela é do sensor, vale nas duas) | ✅ (Alan, 19/12) |
+| TT11 | **Desfazer** na tela Antes/Depois: volta exatamente ao estado anterior (cartão com a data antiga, ou "Ainda não calibrada"/"Desligada por você"); com resultado pior o Desfazer fica vermelho | ✅ (Alan, 19/12) |
+| TT12 | **Trava do aperto** ✓ LIGADA (padrão sem configurar). Tocar botões perto da **borda de baixo** (barra, teclado, Configurações): o clique sai no botão mesmo deslizando um pouco o dedo | ✅ (Alan, 19/12) |
+| TT13 | Com a trava: **rolar** listas (menu, Loja, Arquivos) começando na faixa de baixo: rola depois de um pequeno deslocamento (~1 cm), sem travar | ✅ (Alan, 19/12) |
+| TT14 | Calibrar com "Ajustar também a trava" marcado → depois, cartão da trava "Ajuste personalizado."; desmarcado → a trava fica como estava | ✅ (Alan, 19/12) |
+| TT15 | **Ajustar** (paisagem e retrato): faixas com nomes da tela ("Borda de baixo", "Borda direita"…), − + mudam o valor, **Salvar** ("Trava salva e em uso"), **Voltar ao padrão**; ‹ Voltar sem salvar avisa; **Desligar** no cartão → DESLIGADA (e reiniciar: continua); **Ligar** volta ao padrão | ✅ (Alan, 19/12) |
+| TT16 | Multitoque com a trava: pinça/2 dedos no Conferir o toque e no controle virtual continua funcionando; **Detalhes técnicos** mostra os parâmetros do driver e os arquivos do SD | ✅ (Alan, 19/12) |
 | CT1 | **Retrato** → Configurações → Toque e teclado → **Calibrar**: os 9 alvos aparecem nos cantos/meios da tela em pé; erro máximo informado no fim | ✅ (Alan, 19/12) |
 | CT2 | Depois do CT1, em retrato: tocar nos 4 cantos e no centro do menu/apps: o toque cai onde o dedo está | ✅ (Alan, 19/12) |
 | CT3 | Depois do CT1, voltar para **Paisagem**: o toque continua certo (a calibração é do sensor); reiniciar o tablet: continua certo | ✅ (Alan, 19/12) |

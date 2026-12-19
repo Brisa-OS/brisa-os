@@ -539,4 +539,4 @@ acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de ke
 - [x] RT9: ícone da lateral (só ícones) maior e centrado na caixa de seleção (`est_item_lateral`, vale para Configurações e Arquivos).
 - [x] RT9: "Instalado em": o que está entre parênteses vai inteiro para a linha de baixo (`info()`).
 - [x] RT9: cartão Disponível: texto todo em peso normal e quebra com mais folga (vazava à direita).
-- [ ] X de fechar ainda difícil: reavaliar depois da calibração (CT1) e da trava (TT12).
+- [x] X de fechar: ok depois da calibração (RT9 reteste, 19/12).

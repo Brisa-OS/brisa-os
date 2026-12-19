@@ -1848,3 +1848,4 @@ com `scripts/dirclean.sh area-transf toque-longo`; `area-transf` vira link para 
 - `.xinitrc` e `gira-tela` chamam `brisa-texto`. Catálogo `comum/idiomas/en.txt`: Recortar, Copiado, Selecionar palavra.
 Testes CP1–CP12 no `docs/13`. Não foi para o tablet (instalação única no fim da rodada de testes).
 - **19/12 13:52 — instalação única: tablet no build `20261219-1336`** (Teste de toque 2.0, controle 3.2 com perfis por jogo de DOS, Copiar/Colar 2.0 `brisa-texto` (2,6 MB; area-transf e toque-longo removidos), ajustes do RT9); 23 apps atualizados.
+- **19/12 ~15h — Alan aprovou** o reteste do RT9 e o **Teste de toque 2.0 inteiro (TT1–TT16)**: correção das bordas (erro médio 9,2 → 5,6 px), retrato, Desfazer, trava do aperto (borda de baixo, rolagem, ajuste manual, multitoque). Pendentes só os adiados: CV2–CV14 e CP1–CP12 + ID3.

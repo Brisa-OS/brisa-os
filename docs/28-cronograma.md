@@ -54,9 +54,9 @@ tablet monitora direto). Autonomia total para desenvolver.
 | 1 | **A5** — T1 ✅ 19/12: kernel #2 entrou pela rede, sem cabo | — | concluído |
 | 5 | **A7** Controle virtual 3.1 (joystick flutuante, canhoto, vazado, turbo, atalhos) | frente paralela | no tablet; testes CV1–CV8 |
 | 6 | **A8** jogos de DOS como apps (Keen 1, Duke 1, Cosmo) + **A11** idiomas fases 4–5 | frente paralela | no tablet; testes DJ1–DJ5, ID1–ID3 |
-| 7 | **A13** bordas do touch (app Teste de toque + correção não linear) | frente paralela | em desenvolvimento (19/12) |
-| 8 | **Interface em retrato** (ajustes pedidos depois do GT) | frente paralela | em desenvolvimento (19/12) |
-| 9 | **A12** Tela Remota repensada (estudo + chave celular/computador) | frente paralela | em desenvolvimento (19/12) |
+| 7 | **A13** bordas do touch (Teste de toque 2.0 + correção no driver + trava do aperto) | — | ✅ aprovado 19/12 |
+| 8 | **Interface em retrato** (rodadas 1 e 2) | — | ✅ aprovado 19/12 |
+| 9 | **A12** Tela Remota repensada (estudo + chave celular/computador) | — | ✅ chave aprovada (TR26); fases R1→R4 aguardam decisão do Alan |
 | — | Depois: A9 (adaptador BT), A10 (medições do Alan), ajustes do teclado (lista do Alan), B1–B6; A1 por último | — | — |
 
 **Testes (Alan, 19/12):** no fim da rodada, um caderno único (`docs/13`) e testes melhoria por melhoria; depois, ajustes pontuais por app.
