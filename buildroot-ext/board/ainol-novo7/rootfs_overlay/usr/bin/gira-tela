@@ -7,7 +7,7 @@
 # Como funciona: xrandr -o (modesetting + glamor alocam o quadro 480x800) e a "Coordinate Transformation Matrix" do
 # toque (libinput), que gira as coordenadas do silead_ts; a calibração do SD (libinput Calibration Matrix) vale no
 # espaço do próprio painel e continua a mesma. Salvo em estacao.conf (tela_rotacao). O Matchbox redimensiona as janelas;
-# lançador/barra e o toque-longo guardam a largura do início e são reiniciados; o teclado virtual é fechado (reabre
+# lançador/barra e o brisa-texto guardam a largura do início e são reiniciados; o teclado virtual é fechado (reabre
 # na largura nova).
 export DISPLAY=${DISPLAY:-:0}
 C=/mnt/sd/estacao.conf; [ -d /mnt/sd/lost+found ] || C=/tmp/estacao.conf
@@ -34,7 +34,7 @@ reinicia_ui() {
   killall svkbd-mobile-intl brisa-teclado 2>/dev/null
   # lançador: vigiado pelo .xinitrc (sobe de novo em 2 s, com a largura nova)
   killall lancador 2>/dev/null
-  if killall toque-longo 2>/dev/null; then ( sleep 1; toque-longo > /tmp/toque-longo.log 2>&1 ) & fi
+  if killall brisa-texto 2>/dev/null; then ( sleep 1; brisa-texto > /tmp/brisa-texto.log 2>&1 ) & fi
 }
 case "$1" in
   atual) salva_atual; exit 0 ;;

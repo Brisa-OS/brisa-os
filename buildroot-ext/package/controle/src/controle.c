@@ -97,6 +97,24 @@ static void le_arquivo(Perfil *p, const char *arq) {
     }
     fclose(f);
 }
+/* jogos de DOS (19/12): perfil "dos-<pasta>" (pasta de Início/DOS em minúsculas, sem espaços). A base é o controle.conf
+ * da pasta do jogo (gerado pelo dos-jogo ou escrito à mão); o ajuste do usuário fica em CONTROLES/dos-<pasta>.conf. */
+#define DOS_DIR (getenv("CTRL_DOSDIR") ? getenv("CTRL_DOSDIR") : "/root/DOS")   /* CTRL_DOSDIR: só para a prévia */
+static void dos_id_da_pasta(const char *pasta, char *o, size_t n) {
+    size_t k = snprintf(o, n, "dos-"); for (const char *c = pasta; *c && k + 1 < n; c++) if (*c != ' ') o[k++] = (*c >= 'A' && *c <= 'Z') ? *c + 32 : *c;
+    o[k] = 0;
+}
+static int dos_pasta(const char *perfil, char *pasta, size_t n) {   /* acha a pasta do jogo pelo id */
+    if (strncmp(perfil, "dos-", 4)) return 0;
+    DIR *dp = opendir(DOS_DIR); struct dirent *e; int ok = 0; char id[80];
+    while (dp && (e = readdir(dp)) && !ok) {
+        if (e->d_name[0] == '.') continue;
+        dos_id_da_pasta(e->d_name, id, sizeof id);
+        if (!strcmp(id, perfil)) { snprintf(pasta, n, "%s/%s", DOS_DIR, e->d_name); ok = 1; }
+    }
+    if (dp) closedir(dp);
+    return ok;
+}
 /* ordem (12/12): padrão embutido → padrão do usuário → perfil do jogo → ajuste do usuário para o jogo. Antes o padrão
  * do usuário vinha depois do jogo: um "modo=joystick" geral passava por cima do "modo=direcional" que o jogo de grade
  * pede (2048, Cobrinha...). usa_padrao: lê o padrao.conf do usuário; usa_jogo_usuario: lê o ajuste do usuário. */
@@ -106,7 +124,13 @@ static void carrega_perfil_de(Perfil *p, const char *perfil, int usa_padrao, int
     char a[300];
     if (usa_padrao) { snprintf(a, sizeof a, "%s/padrao.conf", dir_usuario()); le_arquivo(p, a); }
     if (strchr(perfil, '/')) { le_arquivo(p, perfil); }
-    else { snprintf(a, sizeof a, "/usr/share/estacao/controles/%s.conf", perfil); le_arquivo(p, a); }
+    else {
+        char pasta[280];
+        if (dos_pasta(perfil, pasta, sizeof pasta)) {   /* jogo de DOS: genérico "dos" do sistema + controle.conf da pasta */
+            le_arquivo(p, "/usr/share/estacao/controles/dos.conf");
+            snprintf(a, sizeof a, "%s/controle.conf", pasta); le_arquivo(p, a);
+        } else { snprintf(a, sizeof a, "/usr/share/estacao/controles/%s.conf", perfil); le_arquivo(p, a); }
+    }
     if (usa_jogo_usuario && !strchr(perfil, '/')) { snprintf(a, sizeof a, "%s/%s.conf", dir_usuario(), perfil); le_arquivo(p, a); }
 }
 static void carrega_perfil(Perfil *p, const char *perfil, int com_usuario) { carrega_perfil_de(p, perfil, com_usuario, com_usuario); }
@@ -582,7 +606,8 @@ static int overlay_main(int argc, char **argv) {
 }
 
 /* ---------- tela de configuração (controle --config) ---------- */
-#define ESQ_W 200
+static int lista_aberta;   /* retrato: lista de jogos em tela cheia (tocar no nome do jogo abre) */
+#define ESQ_W (W < 600 ? (lista_aberta ? W : 0) : 200)   /* 19/12: em retrato o painel usa a largura toda */
 #define MAXJ 40
 static char jid[MAXJ][48], jnome[MAXJ][64]; static int nj, jsel, rol_l, picker = -1, cfg_rol, cfg_rol_max; static char aviso[120];
 static Perfil cp;   /* perfil em edição */
@@ -615,19 +640,43 @@ static void nome_do_jogo(const char *id, char *o, size_t n) {
 }
 static char (*ord_nome)[64];   /* nomes usados pelo qsort */
 static int cmp_j(const void *a, const void *b) { return strcasecmp(ord_nome[*(const int *)a], ord_nome[*(const int *)b]); }
+/* lista agrupada (19/12): Padrão → Emuladores → Jogos → Jogos de DOS. Cabeçalho de grupo = jid vazio (não seleciona). */
+static int eh_emulador(const char *id, const char *nome) { return !strcmp(id, "retroarch") || !strcmp(id, "stella") || strstr(nome, "Emulador") != NULL; }
+static void poe_grupo(const char *titulo, char tid[][48], char tnome[][64], int nt) {
+    if (!nt || nj >= MAXJ - 1) return;
+    int idx[MAXJ]; for (int i = 0; i < nt; i++) idx[i] = i;
+    ord_nome = tnome; qsort(idx, nt, sizeof(int), cmp_j);
+    jid[nj][0] = 0; snprintf(jnome[nj], 64, "%s", titulo); nj++;
+    for (int i = 0; i < nt && nj < MAXJ; i++) { snprintf(jid[nj], 48, "%s", tid[idx[i]]); snprintf(jnome[nj], 64, "%s", tnome[idx[i]]); nj++; }
+}
 static void le_jogos(void) {
     nj = 0; snprintf(jid[nj], 48, "padrao"); snprintf(jnome[nj], 64, "Padrão (todos)"); nj++;
-    char tid[MAXJ][48], tnome[MAXJ][64]; int idx[MAXJ], nt = 0;
+    static char eid[MAXJ][48], enome[MAXJ][64], gid[MAXJ][48], gnome[MAXJ][64], did[MAXJ][48], dnome[MAXJ][64];
+    int ne = 0, ng = 0, nd = 0; char tid[48], tnome[64];
     DIR *dp = opendir("/usr/share/estacao/controles"); struct dirent *e;
-    while (dp && (e = readdir(dp)) && nt < MAXJ - 1) {
-        char *ext = strstr(e->d_name, ".conf"); if (!ext || ext[5] || !strcmp(e->d_name, "padrao.conf")) continue;
-        snprintf(tid[nt], 48, "%.*s", (int)(ext - e->d_name), e->d_name); nome_do_jogo(tid[nt], tnome[nt], 64); nt++;
+    while (dp && (e = readdir(dp))) {
+        char *ext = strstr(e->d_name, ".conf"); if (!ext || ext[5] || !strcmp(e->d_name, "padrao.conf") || !strcmp(e->d_name, "dos.conf")) continue;
+        snprintf(tid, 48, "%.*s", (int)(ext - e->d_name), e->d_name); nome_do_jogo(tid, tnome, 64);
+        if (eh_emulador(tid, tnome)) { if (ne < MAXJ) { snprintf(eid[ne], 48, "%s", tid); snprintf(enome[ne], 64, "%s", tnome); ne++; } }
+        else if (ng < MAXJ) { snprintf(gid[ng], 48, "%s", tid); snprintf(gnome[ng], 64, "%s", tnome); ng++; }
     }
     if (dp) closedir(dp);
-    for (int i = 0; i < nt; i++) idx[i] = i;
-    ord_nome = tnome;
-    qsort(idx, nt, sizeof(int), cmp_j);
-    for (int i = 0; i < nt; i++) { snprintf(jid[nj], 48, "%s", tid[idx[i]]); snprintf(jnome[nj], 64, "%s", tnome[idx[i]]); nj++; }
+    /* jogos de DOS: pastas de Início/DOS com controle.conf ou jogo.ini (nome do NOME= do jogo.ini) */
+    dp = opendir(DOS_DIR);
+    while (dp && (e = readdir(dp)) && nd < MAXJ) {
+        if (e->d_name[0] == '.') continue;
+        char a[400], b[400]; snprintf(a, sizeof a, "%s/%s/jogo.ini", DOS_DIR, e->d_name); snprintf(b, sizeof b, "%s/%s/controle.conf", DOS_DIR, e->d_name);
+        int tem_ini = access(a, R_OK) == 0; if (!tem_ini && access(b, R_OK)) continue;
+        dos_id_da_pasta(e->d_name, did[nd], 48); snprintf(dnome[nd], 64, "%s", e->d_name);
+        FILE *f = tem_ini ? fopen(a, "r") : NULL; char l[160];
+        while (f && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; if (!strncmp(l, "NOME=", 5) && l[5]) snprintf(dnome[nd], 64, "%s", l + 5); }
+        if (f) fclose(f);
+        nd++;
+    }
+    if (dp) closedir(dp);
+    poe_grupo("Emuladores", eid, enome, ne);
+    poe_grupo("Jogos", gid, gnome, ng);
+    poe_grupo("Jogos de DOS", did, dnome, nd);
 }
 static void seleciona(int i) {
     jsel = i; picker = -1; cfg_rol = 0;
@@ -645,8 +694,12 @@ static void desenha_cfg(void) {
     double X = ESQ_W + 16, CWd = W - ESQ_W - 32, y = 8 - cfg_rol;
     /* cabeçalho */
     est_cor(cr, "#2d6cdf", 1); est_ret(cr, X, y + 10, 42, 42, 12); cairo_fill(cr); est_glifo(cr, "controle", X + 21, y + 31, 24, "#ffffff", 1);
+    if (W < 600) { char t[80]; snprintf(t, sizeof t, "%s ▾", jnome[jsel]); est_cor(cr, T.texto, 1); est_texto(cr, t, X + 56, y + 29, 17, 1, 0, CWd - 200);
+        est_cor(cr, T.destaque, 1); est_texto(cr, "toque para trocar de jogo", X + 56, y + 48, 12, 0, 0, CWd - 200);
+        zona(X - 8, y + 4, CWd - 140, 56, 60); }
+    else {
     est_cor(cr, T.texto, 1); est_texto(cr, jnome[jsel], X + 56, y + 29, 18, 1, 0, CWd - 210);
-    est_cor(cr, T.texto2, 1); est_texto(cr, !strcmp(jid[jsel], "padrao") ? "vale para os jogos sem ajuste próprio" : "ajustes deste jogo", X + 56, y + 48, 12, 0, 0, CWd - 210);
+    est_cor(cr, T.texto2, 1); est_texto(cr, !strcmp(jid[jsel], "padrao") ? "vale para os jogos sem ajuste próprio" : "ajustes deste jogo", X + 56, y + 48, 12, 0, 0, CWd - 210); }
     est_pilula(cr, X + CWd - 128, y + 13, 128, 38, "Testar", T.ok, 0, 13.5); zona(X + CWd - 132, y + 6, 136, 52, 5);
     y += 66;
     /* prévia (escala 0.42) */
@@ -757,9 +810,15 @@ static void desenha_cfg(void) {
     /* lateral: jogos */
     est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ_W, H); cairo_fill(cr);
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ_W, 0, 3, H); cairo_fill(cr);
-    for (int i = 0; i < nj; i++) {
+    for (int i = 0; i < nj && ESQ_W > 0; i++) {   /* retrato com a lista fechada: sem lateral */
         double cy = 8 + i * 44 - rol_l; if (cy < -44 || cy > H) continue;
-        est_item_lateral(cr, 8, cy, ESQ_W - 16, 38, i == jsel, i ? "controle" : "estrela", i ? "#2d6cdf" : "#e0a32e", jnome[i], -1, 0);
+        if (!jid[i][0]) {   /* cabeçalho do grupo */
+            est_cor(cr, T.texto2, 1); est_texto(cr, jnome[i], 14, cy + 30, 11.5, 1, 0, ESQ_W - 24);
+            est_cor(cr, T.texto2, 0.25); cairo_rectangle(cr, 14, cy + 37, ESQ_W - 28, 1); cairo_fill(cr);
+            continue;
+        }
+        int dos = !strncmp(jid[i], "dos-", 4);
+        est_item_lateral(cr, 8, cy, ESQ_W - 16, 38, i == jsel, i ? "controle" : "estrela", i ? (dos ? "#7a5cd6" : "#2d6cdf") : "#e0a32e", jnome[i], -1, 0);
         zona(0, cy, ESQ_W, 40, 1000 + i);
     }
     /* seletor de tecla */
@@ -786,7 +845,8 @@ static void toque_cfg(int z) {
         if (z == 8 || z >= 2000) picker = -1;
         return;
     }
-    if (z >= 1000 && z < 1000 + nj) { seleciona(z - 1000); return; }
+    if (z >= 1000 && z < 1000 + nj && jid[z - 1000][0]) { seleciona(z - 1000); lista_aberta = 0; return; }
+    if (z == 60) { lista_aberta = 1; return; }
     if (z >= 100 && z < 100 + NTECLAS) { picker = z - 100; return; }
     switch (z) {
     case 5: { char c[128]; snprintf(c, sizeof c, "controle %s", jid[jsel]); est_executa(c); break; }
@@ -815,7 +875,7 @@ static int config_main(int argc, char **argv) {
     if (argc > 2) for (int i = 0; i < nj; i++) if (!strcmp(jid[i], argv[2])) jsel = i;
     seleciona(jsel);
     if (getenv("CTRL_PNG")) {   /* pré-visualização sem X */
-        tema_carrega(); H = 414; if (getenv("CTRL_JOY")) cp.joystick = 1; if (getenv("CTRL_B")) cp.botoes = atoi(getenv("CTRL_B"));
+        tema_carrega(); H = 414; if (getenv("CTRL_W")) W = atoi(getenv("CTRL_W")); lista_aberta = getenv("CTRL_LISTA") != NULL; if (getenv("CTRL_H")) H = atoi(getenv("CTRL_H")); if (getenv("CTRL_JOY")) cp.joystick = 1; if (getenv("CTRL_B")) cp.botoes = atoi(getenv("CTRL_B"));
         if (getenv("CTRL_PICK")) picker = BX; if (getenv("CTRL_ROL")) cfg_rol = atoi(getenv("CTRL_ROL"));
         if (getenv("CTRL_SAIDA")) cp.saida = atoi(getenv("CTRL_SAIDA"));
         cp.canhoto |= getenv("CTRL_CANHOTO") != NULL; cp.vazado |= getenv("CTRL_VAZADO") != NULL; cp.flutua |= getenv("CTRL_FLUT") != NULL;

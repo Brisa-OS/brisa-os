@@ -104,8 +104,8 @@ Calibrar o toque	Calibrate touch
 Calibrar	Calibrate
 Teclado virtual	On-screen keyboard
 mostrar ou esconder	show or hide
-Segurar o dedo = clique direito	Long press = right click
-abre menus de contexto	opens context menus
+Segurar o dedo	Long press
+copiar, colar, selecionar e menus de contexto	copy, paste, select and context menus
 UTC−3 (Brasília)	UTC−3 (Brasília)
 %1$s, %2$d de %3$s de %4$d	%1$s, %3$s %2$d, %4$d
 Fuso horário	Time zone

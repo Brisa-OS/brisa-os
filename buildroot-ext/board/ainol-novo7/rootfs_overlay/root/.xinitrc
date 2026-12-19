@@ -36,9 +36,8 @@ sleep 1
     sleep 2
   done ) &
 # área de transferência única: selecionar = copiar; colar com a tecla "Colar" do teclado (Shift+Insert)
-area-transf > /tmp/area-transf.log 2>&1 &
-# clique direito = segurar o dedo (toque-longo)
-toque-longo > /tmp/toque-longo.log 2>&1 &
+# Copiar/Colar/Selecionar 2.0 (19/12): área de transferência única + gesto de toque longo, um daemon só
+brisa-texto > /tmp/brisa-texto.log 2>&1 &
 # botões físicos (volume, Home → alternador) direto do hardware, acima de qualquer app
 teclas > /tmp/teclas.log 2>&1 &
 exec matchbox-window-manager -theme $TEMA -use_titlebar yes -use_cursor no -use_dialog_mode static

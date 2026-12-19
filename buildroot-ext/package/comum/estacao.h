@@ -13,6 +13,8 @@
 #include <string.h>
 #include <unistd.h>
 
+static __attribute__((unused)) const char *(*est_tr)(const char *) = 0;   /* 19/12: o idioma.h liga a tradução (idioma_inicia) */
+#define EST_TR(s) (est_tr ? est_tr(s) : (s))
 static __attribute__((unused)) const char *est_conf_arq(void) {
     return access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/estacao.conf" : "/tmp/estacao.conf";
 }
@@ -265,6 +267,13 @@ static __attribute__((unused)) void est_item_lateral(cairo_t *c, double x, doubl
                                                       const char *icone, const char *cor, const char *rot, int cont, int destaca) {
     if (sel) { est_cor(c, T.destaque, 1); est_ret(c, x, y, w, h, 12); cairo_fill(c); }
     double ic = y + h / 2.0;
+    if (!rot || !rot[0]) {   /* 19/12: lateral só com ícones (retrato): ícone maior e centrado na caixa de seleção */
+        double t = (w < h ? w : h) * 0.62; if (t > 40) t = 40; if (t < 26) t = 26; double cx = x + w / 2.0;
+        est_cor(c, sel ? "#ffffff" : cor, sel ? 0.22 : 1); est_ret(c, cx - t / 2, ic - t / 2, t, t, t * 0.3); cairo_fill(c);
+        est_glifo(c, icone, cx, ic, t * 0.65, "#ffffff", 1);
+        if (cont >= 0 && cont > 0 && destaca) { est_cor(c, T.ok, 1); cairo_arc(c, cx + t / 2, ic - t / 2, 5, 0, 2 * M_PI); cairo_fill(c); }
+        return;
+    }
     est_cor(c, sel ? "#ffffff" : cor, sel ? 0.22 : 1); est_ret(c, x + 8, ic - 13, 26, 26, 8); cairo_fill(c);
     est_glifo(c, icone, x + 21, ic, 17, "#ffffff", 1);
     double lw = w - 50 - (cont >= 0 ? 36 : 6);
@@ -402,6 +411,7 @@ static __attribute__((unused)) int est_tecla_colar(XKeyEvent *k) {
     KeySym ks = XLookupKeysym(k, 0);
     return (ks == XK_Insert && (k->state & ShiftMask)) || ((ks == XK_v || ks == XK_V) && (k->state & ControlMask));
 }
+/* 19/12 (Copiar/Colar 2.0): até 64 KB; quebra de linha vira espaço (campos de uma linha) */
 static __attribute__((unused)) int est_cola(Display *dp, Window w, char *dest, size_t n) {
     Atom clip = XInternAtom(dp, "CLIPBOARD", False), utf8 = XInternAtom(dp, "UTF8_STRING", False), prop = XInternAtom(dp, "_EST_COLA", False);
     XConvertSelection(dp, clip, utf8, prop, w, CurrentTime); XFlush(dp);
@@ -410,9 +420,13 @@ static __attribute__((unused)) int est_cola(Display *dp, Window w, char *dest, s
         if (XCheckTypedWindowEvent(dp, w, SelectionNotify, &e)) {
             if (e.xselection.property == None) return 0;
             Atom tipo; int fmt; unsigned long nn, resto; unsigned char *dados = NULL;
-            if (XGetWindowProperty(dp, w, prop, 0, 4096, True, AnyPropertyType, &tipo, &fmt, &nn, &resto, &dados) != Success || !dados) return 0;
+            if (XGetWindowProperty(dp, w, prop, 0, 16384, True, AnyPropertyType, &tipo, &fmt, &nn, &resto, &dados) != Success || !dados) return 0;
             size_t l = strlen(dest), c = 0;
-            for (unsigned long k = 0; k < nn && l + 1 < n; k++) if (dados[k] != '\n' && dados[k] != '\r') { dest[l++] = dados[k]; c++; }
+            for (unsigned long k = 0; k < nn && l + 1 < n; k++) {
+                if (dados[k] == '\r') continue;
+                if (dados[k] == '\n') { if (l && dest[l - 1] != ' ' && k + 1 < nn) { dest[l++] = ' '; c++; } continue; }
+                dest[l++] = dados[k]; c++;
+            }
             dest[l] = 0; XFree(dados);
             return (int)c;
         }
@@ -508,21 +522,52 @@ static __attribute__((unused)) int zona_em(int x, int y) {
     return -1;
 }
 #ifdef _X11_XLIB_H_
-/* ---- menu de toque longo nos campos de texto (29/11): Copiar / Colar / Selecionar tudo ----
- * Segurar o dedo num campo (o toque-longo manda o botão 3) abre o menu junto do dedo. Uso no app:
- *   ButtonPress botão 3 sobre um campo  → est_mt_abre(x, y, eh_senha)  (senha: sem "Copiar")
- *   fim do desenha()                    → est_mt_desenha(cr, W, H)     (zonas 9001–9003; por cima de tudo)
- *   toque com o menu aberto             → est_mt_toque(z, dp, win, campo, tamanho)  (fecha o menu)
+/* ---- Copiar/Colar/Selecionar 2.0 (19/12) ----
+ * Um mecanismo só no sistema: o daemon brisa-texto (área de transferência única + gesto de toque longo).
+ * Gesto: segurar o dedo ~0,7 s → aparece um anel ("pode soltar") → soltar → barra com as ações válidas.
+ * Nos nossos apps o brisa-texto manda o botão 3 ao soltar e o app abre ESTA barra (mesmo visual):
+ *   ButtonPress botão 3 sobre um campo  → est_mt_abre(x, y, eh_senha)  (senha: sem Copiar/Recortar)
+ *   fim do desenha()                    → est_mt_desenha(cr, W, H)     (zonas 9001–9004; por cima de tudo)
+ *   toque com a barra aberta            → est_mt_toque(z, dp, win, campo, tamanho)  (fecha a barra)
  *   tecla de texto/⌫ no campo           → if (est_mt_substitui(campo)) ... (com "tudo" selecionado, o 1º
  *                                          caractere substitui o texto e o ⌫ apaga tudo; devolve 1 se limpou)
  *   desenho do campo                    → est_mt.tudo: realçar o texto (est_mt_realce)
- * Copiar usa "area-transf --copia" (o texto fica na área de transferência mesmo depois de fechar o app). */
+ * Copiar: est_copia_dp(dp, texto) entrega o texto ao brisa-texto SEM criar processo (propriedade na raiz +
+ * ClientMessage); o texto continua colável depois que o app fecha. Colar: est_cola (CLIPBOARD). */
 typedef struct { int aberto, tudo, senha; double x, y; } EstMenuTexto;
 static EstMenuTexto est_mt;
+/* barra de ações (também usada pelo brisa-texto): n botões em pílula, quebra em mais fileiras se não couber.
+   Calcula o tamanho em bw/bh (sem desenhar) quando c == NULL. Botões: 50 px de altura, largura pelo texto. */
+#define EST_BARRA_H 50
+#define EST_BARRA_G 8
+static __attribute__((unused)) void est_barra(cairo_t *c, cairo_t *mede, double x0, double y0, double maxw, int n,
+                                              const char **rot, const char **cor, const int *id, int apertado,
+                                              double *bw, double *bh) {
+    double x = EST_BARRA_G, y = EST_BARRA_G, larg = 0;
+    cairo_select_font_face(mede, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(mede, 14 * EST_FONTE);
+    for (int i = 0; i < n; i++) {
+        cairo_text_extents_t te; cairo_text_extents(mede, rot[i], &te);
+        double w = te.x_advance + 30; if (w < 86) w = 86;
+        if (x + w + EST_BARRA_G > maxw && x > EST_BARRA_G) { x = EST_BARRA_G; y += EST_BARRA_H + EST_BARRA_G; }
+        if (c) {
+            est_botao(c, x0 + x, y0 + y, w, EST_BARRA_H, rot[i], cor[i], 14);
+            if (i == apertado) { cairo_set_source_rgba(c, 0, 0, 0, 0.28); est_ret(c, x0 + x, y0 + y, w, EST_BARRA_H, 12); cairo_fill(c); }
+            if (id) zona(x0 + x, y0 + y, w, EST_BARRA_H, id[i]);
+        }
+        x += w + EST_BARRA_G; if (x > larg) larg = x;
+    }
+    if (bw) *bw = larg;
+    if (bh) *bh = y + EST_BARRA_H + EST_BARRA_G;
+}
 static __attribute__((unused)) void est_mt_abre(int x, int y, int senha) { est_mt.aberto = 1; est_mt.x = x; est_mt.y = y; est_mt.senha = senha; }
 static __attribute__((unused)) void est_mt_desenha(cairo_t *c, int w, int h) {
     if (!est_mt.aberto) return;
-    int nb = est_mt.senha ? 2 : 3; double bw = 132, bh = 50, g = 8, mw = nb * bw + (nb + 1) * g, mh = bh + 2 * g;
+    const char *rot[4], *cor[4]; int id[4], n = 0;
+    rot[n] = EST_TR("Selecionar tudo"); cor[n] = "#5b7894"; id[n++] = 9003;
+    if (!est_mt.senha) { rot[n] = EST_TR("Copiar"); cor[n] = T.destaque; id[n++] = 9001;
+                         rot[n] = EST_TR("Recortar"); cor[n] = T.destaque; id[n++] = 9004; }
+    rot[n] = EST_TR("Colar"); cor[n] = T.ok; id[n++] = 9002;
+    double mw, mh; est_barra(NULL, c, 0, 0, w - 8, n, rot, cor, id, -1, &mw, &mh);
     double mx = est_mt.x - mw / 2, my = est_mt.y - mh - 30;     /* acima do dedo (o dedo cobre o que está embaixo) */
     if (my < 4) my = est_mt.y + 34;
     if (mx < 4) mx = 4;
@@ -530,21 +575,33 @@ static __attribute__((unused)) void est_mt_desenha(cairo_t *c, int w, int h) {
     if (my + mh > h - 4) my = h - 4 - mh;
     est_cor(c, "#000000", 0.18); cairo_paint(c);
     est_cartao(c, mx, my, mw, mh, 0);
-    static const char *rot[3] = {"Copiar", "Colar", "Selecionar tudo"}; static const int id[3] = {9001, 9002, 9003};
-    double bx = mx + g;
-    for (int i = 0; i < 3; i++) {
-        if (est_mt.senha && i == 0) continue;
-        est_botao(c, bx, my + g, bw, bh, rot[i], i == 1 ? T.ok : T.destaque, 14); zona(bx, my + g, bw, bh, id[i]); bx += bw + g;
-    }
+    est_barra(c, c, mx, my, w - 8, n, rot, cor, id, -1, NULL, NULL);
 }
-static __attribute__((unused)) void est_copia(const char *txt) {   /* texto → área de transferência */
+/* texto → área de transferência sem processo novo: grava na propriedade _ESTACAO_AREA_TRANSF da raiz e avisa o
+   brisa-texto (dono da seleção _BRISA_TEXTO) com uma ClientMessage. Sem o daemon: cai no "brisa-texto --copia". */
+static __attribute__((unused)) void est_copia_dp(Display *dp, const char *txt) {
+    Window dono = dp ? XGetSelectionOwner(dp, XInternAtom(dp, "_BRISA_TEXTO", False)) : None;
+    if (dono != None) {
+        Window raiz = DefaultRootWindow(dp);
+        XChangeProperty(dp, raiz, XInternAtom(dp, "_ESTACAO_AREA_TRANSF", False), XInternAtom(dp, "UTF8_STRING", False), 8,
+                        PropModeReplace, (const unsigned char *)txt, (int)strlen(txt));
+        XEvent e; memset(&e, 0, sizeof e);
+        e.xclient.type = ClientMessage; e.xclient.window = dono; e.xclient.format = 32;
+        e.xclient.message_type = XInternAtom(dp, "_BRISA_TEXTO_COPIA", False);
+        XSendEvent(dp, dono, False, NoEventMask, &e); XFlush(dp);
+        return;
+    }
     char arq[64]; snprintf(arq, sizeof arq, "/tmp/est-copia-%d", (int)getpid());
     FILE *f = fopen(arq, "w"); if (!f) return; fputs(txt, f); fclose(f);
-    char cmd[160]; snprintf(cmd, sizeof cmd, "area-transf --copia < %s; rm -f %s", arq, arq); est_executa(cmd);
+    char cmd[160]; snprintf(cmd, sizeof cmd, "brisa-texto --copia < %s; rm -f %s", arq, arq); est_executa(cmd);
+}
+static __attribute__((unused)) void est_copia(const char *txt) {   /* compatível (sem Display: abre um rápido) */
+    Display *dp = XOpenDisplay(NULL); est_copia_dp(dp, txt); if (dp) XCloseDisplay(dp);
 }
 static __attribute__((unused)) int est_mt_toque(int z, Display *dp, Window w, char *campo, size_t n) {
     est_mt.aberto = 0;
-    if (z == 9001 && !est_mt.senha) { est_copia(campo); est_mt.tudo = 0; return 1; }
+    if (z == 9001 && !est_mt.senha) { est_copia_dp(dp, campo); est_mt.tudo = 0; return 1; }
+    if (z == 9004 && !est_mt.senha) { est_copia_dp(dp, campo); campo[0] = 0; est_mt.tudo = 0; return 1; }   /* Recortar: o campo todo */
     if (z == 9002) { if (est_mt.tudo) campo[0] = 0; est_mt.tudo = 0; est_cola(dp, w, campo, n); return 1; }
     if (z == 9003) { est_mt.tudo = campo[0] != 0; return 1; }
     return 0;

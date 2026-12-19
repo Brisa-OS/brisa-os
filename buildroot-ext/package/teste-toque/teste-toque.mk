@@ -1,7 +1,7 @@
 ################################################################################
 # teste-toque — Teste de toque (mede o erro nas bordas e calibra a correção do driver silead; loja). 19/12/2026.
 ################################################################################
-TESTE_TOQUE_VERSION = 1.1
+TESTE_TOQUE_VERSION = 2.0
 TESTE_TOQUE_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/teste-toque/src
 TESTE_TOQUE_SITE_METHOD = local
 TESTE_TOQUE_LICENSE = GPL-3.0+

@@ -88,6 +88,7 @@ Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (se
 | B3 | Modo "clique direito" (`botao-direito`, usa xinput) | DECISÃO | já estava na lista para repensar; no Weston o xinput não vale. Opção: segurar o dedo = clique direito |
 | B4 | Calibração do toque (`calibra-toque`, app X) | VERIFICAR / DECISÃO | no Xwayland as coordenadas já chegam calibradas, então recalibrar lá distorce. Opções: rodar a calibração só no Matchbox, ou usar o `weston-touch-calibrator` |
 | B5 | Standby da tela (30 s sem toque apaga, Power acende) | VERIFICAR | é independente do X (lê o /dev/input); deve funcionar |
+| B6 | Copiar/Colar/Selecionar 2.0 (`brisa-texto`, 19/12) | PRONTO, A TESTAR | um daemon no lugar de `area-transf` + `toque-longo`; barra comum no `estacao.h`; testes CP1–CP12 no `docs/13`; vai para o tablet na instalação única do fim da rodada. No Weston: o gesto depende do XTest/XFixes (só apps X) |
 
 ## C. Janelas (Matchbox era "tudo maximizado, barra de título grande")
 
@@ -533,3 +534,9 @@ acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de ke
 - **Interface em retrato (19/12):** ajustes feitos em Configurações, Arquivos, Loja, cortina, menu do Power e Brisa Teclados (ver `docs/03`,
   testes RT1–RT7). Falta conferir no tablet o svkbd padrão em retrato e apps de terceiros (NetSurf, terminal).
 - Retrato, rodada 2 (19/12): menu iniciar só com ícones + 3 colunas, Configurações (texto da linha não invade o controle, quebra em até 3 linhas), Atualizações reestruturada — **feito**, testes RT8–RT13. Nitidez: provável ângulo de visão do painel TN (sem causa em software). Tela inicial em retrato: avaliar com o Alan (relógio centralizado? dock com 4 colunas?) se a sensação de "espichado" continuar.
+
+## Ajustes anotados no reteste (19/12 tarde) — compilar tudo junto no fim dos testes
+- [x] RT9: ícone da lateral (só ícones) maior e centrado na caixa de seleção (`est_item_lateral`, vale para Configurações e Arquivos).
+- [x] RT9: "Instalado em": o que está entre parênteses vai inteiro para a linha de baixo (`info()`).
+- [x] RT9: cartão Disponível: texto todo em peso normal e quebra com mais folga (vazava à direita).
+- [ ] X de fechar ainda difícil: reavaliar depois da calibração (CT1) e da trava (TT12).

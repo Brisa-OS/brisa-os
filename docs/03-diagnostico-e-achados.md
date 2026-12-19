@@ -1787,3 +1787,64 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
   - Limite conhecido: a trava atrasa o início de um arrasto/rolagem em até R px nas regiões travadas (é o objetivo: o
     toque curto não vira arrasto).
 - **19/12 12:34 — retomada dos testes: tablet no build `20261219-1209`** (ajustes RT9, botão Retrato na cortina, Teste de toque 1.1 e Calibrar 1.1 com orientação, trava no ponto do aperto no silead.ko (padrão ativo: `/sys/module/silead/parameters/trava`), 44 ícones novos); todos os apps em dia. Kernel #2 (só o módulo mudou).
+- **19/12 — Teste de toque 2.0 (interface refeita; motor igual ao da 1.1).** Pedido do Alan: "difícil entender quando está
+  ativo, se está calibrado, se está funcionando". O que mudou:
+  - **Tela inicial = painel de estado**, relido do driver (`/sys/module/silead/parameters/correcao` e `trava`) e do SD
+    toda vez que a tela volta:
+    - dois cartões com selo: **Correção das bordas** (✓ LIGADA "Calibrada em 19/12 13:10 · erro X px" / DESLIGADA
+      "Ainda não calibrada" ou "Desligada por você" / INDISPONÍVEL) e **Trava do aperto** (✓ LIGADA "Ajuste padrão" ou
+      "personalizado" / DESLIGADA);
+    - botões Calibrar agora/de novo, Ligar/Desligar, Ajustar; cartão "Conferir o toque" (desenho livre);
+    - "Detalhes técnicos" separado; ‹ Sair/‹ Voltar sempre no alto à esquerda.
+  - **Calibrar = assistente em 3 passos** com barra de progresso:
+    1. 35 alvos, com o alvo atual pulsando (redesenho a 60 ms só nessa tela);
+    2. resultado com mapa verde/amarelo/vermelho (< 6 / < 12 / ≥ 12 px), um botão **Salvar e usar** + Descartar e a caixa
+       "Ajustar também a trava (recomendado)";
+    3. conferência com 9 alvos (cantos, meios das bordas e centro) → **Antes X px → Depois Y px** (os mesmos 9 pontos
+       medidos antes da correção nova), com **Concluir**/**Desfazer**.
+  - **Desfazer** restaura exatamente o estado anterior: `toque-correcao.conf` (ou `.desligado`), `toque-trava.conf` e o info.
+  - Arquivo novo `/mnt/sd/toque-correcao.info` (`data=`, `antes=`, `depois=`), lido pelo cartão da correção.
+  - Trava: fileiras com nomes da tela ("Borda de baixo", "Borda direita" em retrato) em vez de "fileira 5 do sensor".
+  - Catálogo `en` refeito (106 textos; os antigos que saíram foram removidos). Versão 2.0, receita REV 3.
+  - Prévias 800×480 e 480×800 (pt e en) em `logs/previas/teste-toque-2.0/`, conferidas antes do build. Ainda não foi
+    para o tablet (o Alan pediu tudo de uma vez no fim dos testes). Caderno: TT1–TT16 reescritos para a 2.0.
+- **19/12 tarde — reteste:** ✅ RT8–RT13, OR1–OR2, IC1–IC4, CT1–CT3, DJ1–DJ5, ID1–ID2, TR26, LJ1–LJ7. Adiados: CV2–CV8 (controle), ID3 + Copiar/Colar 2.0. Em refatoração: Teste de toque 2.0 (interface), perfis de controle por jogo de DOS, Copiar/Colar 2.0. Ajustes do RT9 no código (lateral só-ícones centrada, parênteses na 2ª linha, Disponível). Tudo vai num build único no fim.
+- **19/12 ~13h — controle por jogo de DOS (pedido do Alan: "configurar o controle específico para os jogos em DOS, um a um"):**
+  antes o `dos-roda` passava o CAMINHO do `controle.conf` da pasta como perfil, e o controle ignorava o ajuste do usuário para
+  perfis com "/" (e os jogos de DOS não apareciam na tela de configuração). Agora cada jogo tem o perfil **`dos-<pasta>`**
+  (pasta de Início/DOS em minúsculas, sem espaços): `dos-roda` chama `jogar dos-<pasta>`; o controle acha a pasta e lê, em
+  ordem, padrao.conf do usuário → `dos.conf` do sistema (se houver) → `controle.conf` da pasta → ajuste do usuário
+  `CONTROLES/dos-<pasta>.conf`. Liga/desliga por jogo: `controle_dos-<pasta>`. Tela de configuração (Controle 3.2): lista
+  agrupada **Padrão → Emuladores (retroarch, stella) → Jogos → Jogos de DOS** (varre Início/DOS/*/ com jogo.ini ou
+  controle.conf; nome do `NOME=`); em retrato a lateral some e o nome do jogo no alto vira seletor ("toque para trocar de
+  jogo" → lista em tela cheia) — antes o painel de opções era cortado pela lateral em 480 px. Compatível com KEEN4/PRINCE/
+  LEMMINGS (base = controle.conf da pasta, se houver) e com a lista do app DOSBox. REV: controle 6, dosbox 9, dos-keen1/
+  dos-duke1/dos-cosmo1 3. Prévias: `$CLAUDE_JOB_DIR/tmp/cv-pais.png`, `cv-ret.png`, `cv-ret1.png`. Observação: em retrato o
+  subtítulo de "Mostrar"/"Lado" fica sob a 1ª pílula (layout antigo de posições fixas).
+
+### 19/12 — Copiar/Colar/Selecionar 2.0: `brisa-texto` (um daemon no lugar de dois)
+
+**Antes (medido por SSH, só leitura, build `20261219-1209`):** dois processos residentes — `area-transf` (RSS 1,4 MB,
+dormia no XFixes, 0 ticks) e `toque-longo` (RSS 2,6 MB, `poll` com prazo de 200 ms = **acordava 5×/s em repouso**,
+~1 tick a cada 10 s). Dois mecanismos de menu (o `toque-longo` para apps de fora e o `est_mt` do `estacao.h`, com visual
+e botões diferentes), Copiar dos apps nativos criando processo (`sh -c "area-transf --copia < /tmp/…"`), sem Recortar,
+sem Selecionar palavra, sem aviso de cópia, sem estender a seleção, e o menu abria **com o dedo ainda na tela** (o
+soltar caía no menu).
+
+**Depois:** `package/brisa-texto` (C, ~34 KB) substitui os dois pacotes (removidos do `Config.in`/defconfig e do target
+com `scripts/dirclean.sh area-transf toque-longo`; `area-transf` vira link para `brisa-texto` por compatibilidade):
+- área de transferência: XFixes (sem polling), PRIMARY ↔ CLIPBOARD iguais, guarda o texto quando o dono fecha;
+- gesto: `poll` **sem prazo** em repouso (só acorda com toque ou evento do X; prazo só com o dedo na tela ou com o aviso
+  na tela); 0,7 s parado → anel (janela recortada com Shape, sem entrada) → arrastar estende a seleção no próprio app
+  (o X continua recebendo o toque) → soltar → barra override-redirect acima do dedo com as ações válidas (tabela
+  `TERMINAIS`/`NATIVOS`); toque fora fecha (grab do ponteiro só depois de soltar);
+- teclas: Copiar Ctrl+C, Recortar Ctrl+X, Selecionar tudo Ctrl+A, Colar Shift+Insert (a mesma da tecla Colar dos
+  teclados virtuais), Selecionar palavra = toque duplo, Mais… = botão 3;
+- aviso "Copiado" (1,2 s) sempre que a CLIPBOARD muda de dono (qualquer app) ou um app nosso copia;
+- `estacao.h`: `est_barra()` (barra comum, quebra em fileiras em retrato), `est_mt_*` com Recortar e visual igual ao
+  universal, `est_copia_dp(dp, txt)` (propriedade na raiz + ClientMessage `_BRISA_TEXTO_COPIA`, **sem fork**), `est_cola`
+  até 64 KB (quebra de linha vira espaço), `est_tr` (barra traduzida pelo `idioma.h`). Nomes antigos mantidos: nenhum
+  app precisou mudar (Configurações: rótulo "Segurar o dedo" e `killall -HUP brisa-texto`);
+- `.xinitrc` e `gira-tela` chamam `brisa-texto`. Catálogo `comum/idiomas/en.txt`: Recortar, Copiado, Selecionar palavra.
+Testes CP1–CP12 no `docs/13`. Não foi para o tablet (instalação única no fim da rodada de testes).
+- **19/12 13:52 — instalação única: tablet no build `20261219-1336`** (Teste de toque 2.0, controle 3.2 com perfis por jogo de DOS, Copiar/Colar 2.0 `brisa-texto` (2,6 MB; area-transf e toque-longo removidos), ajustes do RT9); 23 apps atualizados.

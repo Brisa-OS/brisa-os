@@ -15,6 +15,9 @@ Ligado	On
 Desligado	Off
 Copiar	Copy
 Colar	Paste
+Recortar	Cut
+Copiado	Copied
+Selecionar palavra	Select word
 Selecionar tudo	Select all
 Mais…	More…
 Erro	Error

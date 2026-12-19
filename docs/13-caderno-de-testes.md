@@ -279,20 +279,22 @@ Duke Nukem 1 / Cosmo**.
 | 3 | Brisa Monitor 0.1 | MO1–MO7 | ✅ aprovado |
 | 4 | Sobre 2.0 | SB1–SB2 | ✅ concluído |
 | 5 | **Interface em retrato** (Configurações, Arquivos, Loja, cortina, menu do Power, teclados em retrato) | RT1–RT7 | a testar |
-| 6 | **Teste de toque + correção das bordas** (driver, kernel #3) | TT1–TT8 | a testar |
-| 7 | **Controle virtual 3.1** (joystick flutuante, canhoto, vazado, turbo, atalhos) | CV1–CV8 | a testar |
+| 6 | **Teste de toque 2.0** (painel de estado, calibração em 3 passos) | TT1–TT8 | a testar |
+| 7 | **Controle virtual 3.1** (joystick flutuante, canhoto, vazado, turbo, atalhos) | CV1–CV8 | ⏸️ adiado (Alan, 19/12: voltar depois; CV1 ✅) |
 | 8 | **Jogos de DOS como apps** (Keen 1, Duke 1, Cosmo) | DJ1–DJ5 | ✅ concluído (Alan, 19/12) |
-| 9 | **Idiomas fases 4–5** (RetroArch, ScummVM, "Paste") | ID1–ID3 | a testar |
-| 10 | **Tela Remota: sites celular/computador** (⚙ da Tela) | TR26 | a testar |
+| 9 | **Idiomas fases 4–5** (RetroArch, ScummVM, "Paste") | ID1–ID3 | ✅ ID1–ID2; ID3 adiado |
+| 10 | **Tela Remota: sites celular/computador** (⚙ da Tela) | TR26 | ✅ (Alan, 19/12) |
 | 11 | Kernel pela rede (T1) | — | ✅ feito por mim (kernel #2 e #3 sem cabo) |
-| 12 | **Retrato rodada 2** (menu em 3 colunas, lateral das Configurações, texto que quebra sem invadir botão, Atualizações nova, papel de parede) | RT8–RT13 | a testar (build 20261219-1039) |
+| 12 | **Retrato rodada 2** (menu em 3 colunas, lateral das Configurações, texto que quebra sem invadir botão, Atualizações nova, papel de parede) | RT8–RT13 | ✅ (Alan, 19/12; ajustes do RT9 no build final) |
 | 13 | **Loja 3.2** (ícones nas categorias, tela de detalhes do app) | LJ1–LJ7 | ✅ concluída (Alan, 19/12) |
-| 14 | **Botão Retrato na cortina** | OR1–OR2 | a testar |
-| 15 | **Ícones em todos os apps** (44 novos) | IC1–IC4 | a testar |
+| 14 | **Botão Retrato na cortina** | OR1–OR2 | ✅ (Alan, 19/12) |
+| 15 | **Ícones em todos os apps** (44 novos) | IC1–IC4 | ✅ (Alan, 19/12) |
 | 16 | **Teste de toque e calibração em retrato** | TT9–TT11, CT1–CT3 | a testar |
 | 17 | **Trava no ponto do aperto** (por região, no driver) | TT12–TT16 | a testar |
 
-**Ordem da retomada (19/12 tarde):** RT9–RT13 → OR1–OR2 → IC1–IC4 → CT1–CT3 → TT1–TT16 → CV1–CV8 → ID2–ID3 → TR26.
+**Build 20261219-1336 (19/12 13:52):** reteste do RT9 (ajustes) → TT1–TT16 (Teste de toque 2.0). Adiados a pedido do Alan: CV2–CV14 (controle, inclusive perfis de DOS), CP1–CP12 + ID3 (Copiar/Colar 2.0).
+
+**Ordem da retomada (19/12 tarde, anterior):** RT9–RT13 → OR1–OR2 → IC1–IC4 → CT1–CT3 → TT1–TT16 → CV1–CV8 → ID2–ID3 → TR26.
 
 ## Rodada 19/12 — Brisa Teclados (A2) e Girar a tela (A3)
 
@@ -322,7 +324,7 @@ Configurações → Jogos → **Configurar** (ou o app "Controle virtual"). Test
 
 | # | Teste | Resultado |
 |---|---|---|
-| CV1 | Padrão sem mudar nada: controle igual ao de antes (direcional, 4 botões) | |
+| CV1 | Padrão sem mudar nada: controle igual ao de antes (direcional, 4 botões) | ✅ (Alan, 19/12) |
 | CV2 | Direção **Joystick** + Joystick **Flutuante**: encostar o dedo em qualquer ponto da metade esquerda (abaixo do L) faz a base nascer ali; soltar = volta ao lugar | |
 | CV3 | Lado **Canhoto**: direção/joystick à direita, botões à esquerda; o flutuante passa a valer na metade direita | |
 | CV4 | Visual **Vazado**: dá para ver o jogo dentro dos botões (só o contorno e o símbolo cobrem); os toques continuam valendo no botão inteiro | |
@@ -341,27 +343,25 @@ Configurações → Jogos → **Configurar** (ou o app "Controle virtual"). Test
 | DJ4 | Salvar um jogo, sair e abrir de novo: o save continua (pasta gravável em Início/DOS) | ✅ (Alan, 19/12) |
 | DJ5 | App **DOSBox** → lista: os 3 jogos aparecem também ali (com KEEN4/PRINCE/LEMMINGS) e abrem | ✅ (Alan, 19/12) |
 | ID1 | Configurações → Idioma = **English** → abrir um emulador (ex.: NES → menu): RetroArch em inglês; voltar para Português: menu em português | ✅ (Alan, 19/12) |
-| ID2 | Idioma English → **ScummVM**: menus em inglês; Português: em português | |
-| ID3 | Idioma English → **Brisa Teclados**: a tecla "Colar" vira **"Paste"** (muda ao vivo ao redesenhar) | |
-
+| ID2 | Idioma English → **ScummVM**: menus em inglês; Português: em português | ✅ (Alan, 19/12) |
+| ID3 | Idioma English → **Brisa Teclados**: a tecla "Colar" vira **"Paste"** (muda ao vivo ao redesenhar) | ⏸️ adiado (junto com o Copiar/Colar 2.0) |
 | # | Teste (Tela Remota 0.5-3, 19/12) | Resultado |
 |---|---|---|
-| TR26 | ⚙ → **Sites na versão de computador** ligada: o navegador reabre na mesma página em ~3 s, no layout de computador; desligar volta à versão de celular | |
-
+| TR26 | ⚙ → **Sites na versão de computador** ligada: o navegador reabre na mesma página em ~3 s, no layout de computador; desligar volta à versão de celular | ✅ (Alan, 19/12) |
 ## Rodada 19/12 — Teste de toque e correção das bordas (A13)
 
-Antes: tablet no build com o kernel #3 (patch 0004); Loja → Diagnóstico → instalar **Teste de toque**. Em paisagem.
+Antes: tablet no build com o kernel #3 (patch 0004); Loja → Diagnóstico → instalar **Teste de toque** (2.0, REV 3). Em paisagem.
 
 | # | Teste | Resultado |
 |---|---|---|
-| TT1 | Abrir o Teste de toque: tela cheia; o subtítulo diz "Correção das bordas: desligada" (não "indisponível") | |
-| TT2 | **Medir e calibrar**: tocar os 35 alvos (cantos e bordas incluídos); tocar longe de um alvo pede para repetir; segurar 3 s cancela | |
-| TT3 | Resultado: erro médio/máximo e deriva aparecem; setas nos alvos; `/mnt/sd/toque-mapa.csv` gravado | |
-| TT4 | **Aplicar** → subtítulo "ligada (grade 7×5)"; **Medir de novo**: o erro médio/máximo cai (principalmente na faixa de baixo e nos cantos) | |
+| TT1 | Abrir o **Teste de toque 2.0**: tela inicial com 2 cartões, cada um com selo colorido: **Correção das bordas** (cinza DESLIGADA "Ainda não calibrada" ou verde ✓ LIGADA "Calibrada em <data> · erro X px") e **Trava do aperto** (verde ✓ LIGADA "Ajuste padrão"); **‹ Sair** no alto à esquerda | |
+| TT2 | **Calibrar agora** → "Passo 1 de 3 · Toque nos alvos" com barra de progresso e "(n de 35)"; alvo vermelho pulsando; tocar longe pede para repetir; segurar 3 s cancela e volta com "Calibração cancelada. Nada foi mudado." | |
+| TT3 | "Passo 2 de 3 · Resultado": mapa verde/amarelo/vermelho dos 35 pontos, erro médio e pior ponto; caixa "Ajustar também a trava" marcada; **Descartar** volta sem mudar nada (cartão igual ao de antes) | |
+| TT4 | **Salvar e usar** → "Passo 3 de 3 · Conferir" (9 alvos) → tela **Antes X px → Depois Y px** com a frase (mais preciso / parecido / piorou); **Concluir** → cartão verde ✓ LIGADA com a data e o erro de agora | |
 | TT5 | No uso normal (teclado, menu, botões perto das bordas) o toque está igual ou melhor; nada "pula" | |
-| TT6 | **Desenhar**: linhas seguem o dedo, inclusive nas bordas; 2–5 dedos ao mesmo tempo, cada um com uma cor | |
-| TT7 | Reiniciar: a correção continua ligada (o boot aplica) | |
-| TT8 | **Desligar a correção** → "desligada"; reiniciar: continua desligada | |
+| TT6 | **Conferir o toque** (cartão de baixo): linhas seguem o dedo, inclusive nas bordas; 2–5 dedos, cada um com uma cor; contador "n dedos na tela"; **‹ Voltar**/Limpar no alto à esquerda | |
+| TT7 | Reiniciar e abrir de novo: cartão continua ✓ LIGADA com a mesma data (o estado vem do driver e do cartão SD) | |
+| TT8 | **Desligar** a correção → selo DESLIGADA "Desligada por você", botões **Ligar**/Calibrar; reiniciar: continua desligada; **Ligar** → volta ✓ LIGADA com a calibração guardada | |
 
 ## Rodada 19/12 — interface em retrato (RT)
 
@@ -378,11 +378,10 @@ Configurações → Tela → Orientação → **Retrato** antes; voltar para **P
 | RT7 | Voltar para **Paisagem**: Configurações, Arquivos, Loja, cortina e teclados iguais a antes | |
 | RT8 | **Menu iniciar** em retrato: lateral só com ícones (contagem pequena ao lado), apps em **3 colunas**, ícones nítidos; paisagem igual a antes | ✅ (Alan, 19/12) |
 | RT9 | **Configurações** em retrato: ícones da lateral mais espaçados, fáceis de acertar (inclusive o 1º e o último) | |
-| RT10 | Configurações → **Sistema**: "Endereço da loja" quebra em linhas **sem passar por baixo do Alterar**; "Atualizar apps automaticamente" em tamanho normal | |
-| RT11 | Configurações → **Atualizações**: cartão "Sistema instalado" com Versão, Vertente, Build, Instalado em, Kernel, Lado em uso — nada cortado nem sobreposto | |
-| RT12 | Atualizações: "Procurar atualização" → o resultado aparece no cartão "Disponível" com quebra de linha; botões um por linha em retrato, 2×2 em paisagem | |
-| RT13 | Tela inicial em retrato: papel de parede sem distorção; girar com o lançador aberto refaz o recorte | |
-
+| RT10 | Configurações → **Sistema**: "Endereço da loja" quebra em linhas **sem passar por baixo do Alterar**; "Atualizar apps automaticamente" em tamanho normal | ✅ (Alan, 19/12) |
+| RT11 | Configurações → **Atualizações**: cartão "Sistema instalado" com Versão, Vertente, Build, Instalado em, Kernel, Lado em uso — nada cortado nem sobreposto | ✅ (Alan, 19/12) |
+| RT12 | Atualizações: "Procurar atualização" → o resultado aparece no cartão "Disponível" com quebra de linha; botões um por linha em retrato, 2×2 em paisagem | ✅ (Alan, 19/12) |
+| RT13 | Tela inicial em retrato: papel de parede sem distorção; girar com o lançador aberto refaz o recorte | ✅ (Alan, 19/12) |
 ## Rodada 19/12 — Loja 3.2: ícones nas categorias e tela de detalhes (LJ)
 
 | # | Teste | Resultado |
@@ -398,30 +397,58 @@ Configurações → Tela → Orientação → **Retrato** antes; voltar para **P
 
 | # | Teste | Resultado |
 |---|---|---|
-| OR1 | Cortina (puxar a barra) tem o bloco **Retrato** (ícone de aparelho com seta): tocar gira para retrato; o bloco fica aceso em retrato; tocar de novo volta para paisagem | |
-| OR2 | Cortina em paisagem com 6 colunas (2 fileiras, nomes inteiros); em retrato 4 colunas (3 fileiras) | |
-
+| OR1 | Cortina (puxar a barra) tem o bloco **Retrato** (ícone de aparelho com seta): tocar gira para retrato; o bloco fica aceso em retrato; tocar de novo volta para paisagem | ✅ (Alan, 19/12) |
+| OR2 | Cortina em paisagem com 6 colunas (2 fileiras, nomes inteiros); em retrato 4 colunas (3 fileiras) | ✅ (Alan, 19/12) |
 ## Rodada 19/12 — ícones de todos os apps (IC)
 
 | # | Teste | Resultado |
 |---|---|---|
-| IC1 | **Loja**, cada categoria: nenhum app com ícone só de texto/letra (ex.: Jogos: Game Boy, NES, SNES, Mega Drive, PC Engine com desenho do console; DOOM, Freedoom 1/2, Heretic, Quake, Wolf3D) | |
-| IC2 | **Menu iniciar → Todos**: os apps instalados mostram o mesmo ícone novo (depois do `atualizar-todos`) | |
-| IC3 | Ícones oficiais nítidos em 72 px: ScummVM, Vim, OpenTTD, Stella, X-Moto, DOSBox, Tux Racer, Flare | |
-| IC4 | Tela de detalhes da Loja (ícone grande) sem borrão nos desenhos próprios | |
-
+| IC1 | **Loja**, cada categoria: nenhum app com ícone só de texto/letra (ex.: Jogos: Game Boy, NES, SNES, Mega Drive, PC Engine com desenho do console; DOOM, Freedoom 1/2, Heretic, Quake, Wolf3D) | ✅ (Alan, 19/12) |
+| IC2 | **Menu iniciar → Todos**: os apps instalados mostram o mesmo ícone novo (depois do `atualizar-todos`) | ✅ (Alan, 19/12) |
+| IC3 | Ícones oficiais nítidos em 72 px: ScummVM, Vim, OpenTTD, Stella, X-Moto, DOSBox, Tux Racer, Flare | ✅ (Alan, 19/12) |
+| IC4 | Tela de detalhes da Loja (ícone grande) sem borrão nos desenhos próprios | ✅ (Alan, 19/12) |
 ## Rodada 19/12 — toque com orientação (Teste de toque 1.1 e calibrador)
 
 | # | Teste | Resultado |
 |---|---|---|
-| TT9 | **Retrato** → Teste de toque abre sem pedir para girar; "Medir": alvos espalhados na tela em pé (5 colunas × 7 linhas), cada toque cai no alvo certo | |
-| TT10 | Retrato: Resultado com botões um por linha (Aplicar no alto); **Aplicar**; voltar para **Paisagem** e medir de novo: o erro **não piorou** (a tabela é do sensor, vale nas duas) | |
-| TT11 | Retrato: **Desenhar** com 1 e 2 dedos: o traço sai embaixo do dedo; Limpar/Voltar acertáveis | |
-| TT12 | **Trava do aperto**: menu do Teste de toque mostra "Trava do aperto: ligada" (padrão sem configurar). Tocar botões perto da **borda de baixo** (barra, teclado, Configurações): o clique sai no botão mesmo deslizando um pouco o dedo | |
+| TT9 | **Retrato**: tela inicial com os cartões um embaixo do outro; Calibrar: alvos espalhados na tela em pé, cada toque cai no alvo certo; barra de passos legível | |
+| TT10 | Retrato: Resultado (mapa em pé, Salvar e usar/Descartar embaixo) → Conferir → Antes/Depois; voltar para **Paisagem**: o toque **não piorou** (a tabela é do sensor, vale nas duas) | |
+| TT11 | **Desfazer** na tela Antes/Depois: volta exatamente ao estado anterior (cartão com a data antiga, ou "Ainda não calibrada"/"Desligada por você"); com resultado pior o Desfazer fica vermelho | |
+| TT12 | **Trava do aperto** ✓ LIGADA (padrão sem configurar). Tocar botões perto da **borda de baixo** (barra, teclado, Configurações): o clique sai no botão mesmo deslizando um pouco o dedo | |
 | TT13 | Com a trava: **rolar** listas (menu, Loja, Arquivos) começando na faixa de baixo: rola depois de um pequeno deslocamento (~1 cm), sem travar | |
-| TT14 | Medir → Resultado mostra "Trava sugerida: fileira de cima …, de baixo …" → **Aplicar trava** → aviso com os valores; menu continua "ligada" | |
-| TT15 | Tela **Trava do aperto** (paisagem e retrato): mapa com pontos maiores onde a trava é maior (em retrato a borda de baixo do sensor fica na lateral); − + muda o valor da fileira; **Salvar**; **Padrão**; **Desligar** (e reiniciar: continua desligada) | |
-| TT16 | Multitoque com a trava: pinça/2 dedos no Desenhar e no controle virtual continua funcionando (cada dedo trava sozinho) | |
-| CT1 | **Retrato** → Configurações → Toque e teclado → **Calibrar**: os 9 alvos aparecem nos cantos/meios da tela em pé; erro máximo informado no fim | |
-| CT2 | Depois do CT1, em retrato: tocar nos 4 cantos e no centro do menu/apps: o toque cai onde o dedo está | |
-| CT3 | Depois do CT1, voltar para **Paisagem**: o toque continua certo (a calibração é do sensor); reiniciar o tablet: continua certo | |
+| TT14 | Calibrar com "Ajustar também a trava" marcado → depois, cartão da trava "Ajuste personalizado."; desmarcado → a trava fica como estava | |
+| TT15 | **Ajustar** (paisagem e retrato): faixas com nomes da tela ("Borda de baixo", "Borda direita"…), − + mudam o valor, **Salvar** ("Trava salva e em uso"), **Voltar ao padrão**; ‹ Voltar sem salvar avisa; **Desligar** no cartão → DESLIGADA (e reiniciar: continua); **Ligar** volta ao padrão | |
+| TT16 | Multitoque com a trava: pinça/2 dedos no Conferir o toque e no controle virtual continua funcionando; **Detalhes técnicos** mostra os parâmetros do driver e os arquivos do SD | |
+| CT1 | **Retrato** → Configurações → Toque e teclado → **Calibrar**: os 9 alvos aparecem nos cantos/meios da tela em pé; erro máximo informado no fim | ✅ (Alan, 19/12) |
+| CT2 | Depois do CT1, em retrato: tocar nos 4 cantos e no centro do menu/apps: o toque cai onde o dedo está | ✅ (Alan, 19/12) |
+| CT3 | Depois do CT1, voltar para **Paisagem**: o toque continua certo (a calibração é do sensor); reiniciar o tablet: continua certo | ✅ (Alan, 19/12) |
+## Rodada 19/12 (tarde) — Controle por jogo de DOS (Controle 3.2)
+
+| # | Teste | Resultado |
+|---|---|---|
+| CV9 | Configurações → Jogos → Configurar: a lista tem grupos **Emuladores / Jogos / Jogos de DOS**; os jogos de DOS aparecem com o nome (Commander Keen 1, Duke Nukem 1, Cosmo, e os da pasta DOS: KEEN4, PRINCE…) | |
+| CV10 | Escolher **Commander Keen 1** → mudar (ex.: Joystick, Canhoto) → abrir o Keen 1: vale o ajuste; abrir o **Duke 1**: continua o controle dele (ajuste não vazou) | |
+| CV11 | Keen 1 → **Restaurar o padrão deste jogo**: volta às teclas do jogo (✕ pula, ○ pogo) | |
+| CV12 | Desligar "Usar o controle neste jogo" só no Cosmo: o Cosmo abre sem controle; os outros com | |
+| CV13 | **Retrato**: o painel usa a largura toda; tocar no nome do jogo no alto ("toque para trocar de jogo") abre a lista em tela cheia; escolher volta ao painel | |
+| CV14 | App **DOSBox** → lista → KEEN4/PRINCE/LEMMINGS continuam abrindo com o controle de antes | |
+
+## Rodada 19/12 — Copiar/Colar/Selecionar 2.0 (`brisa-texto`, CP)
+
+Um daemon só (`brisa-texto`) no lugar de `area-transf` + `toque-longo`. Gesto: **segurar 0,7 s → aparece um anel azul em
+volta do dedo → (arrastar estende a seleção) → soltar → barra**. Prévias: `docs/imagens/previa-barra-*.png`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| CP1 | **Campo nativo** (Configurações → Wi-Fi, senha de outra rede; ou Arquivos → Renomear): segurar no campo → barra **Selecionar tudo / Copiar / Recortar / Colar** (mesmo visual da barra universal); Copiar → aviso **"Copiado"** embaixo; Colar em outro campo cola o texto | |
+| CP2 | Campo de **senha**: a barra só tem Selecionar tudo e Colar | |
+| CP3 | Campo nativo → **Recortar**: o campo esvazia e o texto cola em outro lugar; Selecionar tudo + digitar substitui o texto | |
+| CP4 | **xterm** (Terminal): arrastar o dedo seleciona (já fica copiado); segurar → anel → soltar → barra **Copiar / Colar / Mais…**; Copiar → "Copiado"; Colar cola; Mais… abre o menu do xterm | |
+| CP5 | **NetSurf**: segurar numa palavra → soltar → **Selecionar palavra** (marca a palavra); de novo → **Copiar** → "Copiado"; colar na barra de endereço (segurar → Colar) | |
+| CP6 | **Leafpad**: segurar → anel → **arrastar** (seleciona) → soltar → **Recortar**; segurar noutro ponto → **Colar**; **Selecionar tudo** marca o texto todo | |
+| CP7 | Tocar **fora** da barra fecha sem fazer nada; arrastar antes de 0,7 s (rolar a página) **não** abre a barra | |
+| CP8 | **Teclados**: copiar algo e apertar **Colar** no teclado virtual (svkbd e Brisa Teclado) num campo nativo, no xterm e no leafpad | |
+| CP9 | **App que fecha**: copiar no leafpad (ou num campo nativo) → fechar o app → colar no xterm/outro app: o texto continua lá | |
+| CP10 | Configurações → **"Segurar o dedo"** desligado: segurar não faz nada (nem anel); religado volta sem reiniciar | |
+| CP11 | Girar a tela (cortina): o gesto continua funcionando em retrato (a barra quebra em 2 linhas) | |
+| CP12 | Custo: em repouso o `brisa-texto` não acorda (CPU 0, forks do sistema iguais aos de antes); `pidof area-transf toque-longo` vazio | |

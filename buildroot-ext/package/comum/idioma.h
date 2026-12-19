@@ -96,7 +96,11 @@ static __attribute__((unused)) int est_id_mudou(int guarda) {
     if (guarda) { est_id.mt = mt; est_id.mtn = mtn; est_id.ino = ino; }
     return m;
 }
+static const char *idioma_tr(const char *pt);
 static __attribute__((unused)) void idioma_inicia(const char *app) {
+#ifdef EST_TR
+    est_tr = idioma_tr;   /* 19/12: barra de texto do estacao.h traduzida */
+#endif
     snprintf(est_id.app, sizeof est_id.app, "%s", app ? app : "");
     est_id_mudou(1);
     est_id_carrega();

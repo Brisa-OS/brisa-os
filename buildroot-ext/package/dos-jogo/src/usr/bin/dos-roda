@@ -12,7 +12,9 @@ EXE="${2:-$(ini EXE)}"; MODO="${3:-$(ini MODO)}"
 [ -n "$MODO" ] || MODO=controle
 set -- dosbox -conf /usr/share/estacao/dosbox-jogo.conf -c "cd \\$P" -c "$EXE" -c exit
 case "$MODO" in
-  controle) [ -f "$D/controle.conf" ] && export CONTROLE_PERFIL="$D/controle.conf"; exec jogar dos "$@" ;;
+  # 19/12: perfil próprio por jogo ("dos-<pasta>"): base = controle.conf da pasta, ajuste do usuário em Configurações →
+  # Jogos → Controle (CONTROLES/dos-<pasta>.conf); ligar/desligar o controle por jogo (controle_dos-<pasta>)
+  controle) ID=dos-$(echo "$P" | tr -d ' ' | tr 'A-Z' 'a-z'); exec jogar "$ID" "$@" ;;
   teclado)  exec com-teclado "$@" ;;
   *)        exec "$@" ;;
 esac

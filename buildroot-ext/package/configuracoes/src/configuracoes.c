@@ -293,7 +293,11 @@ static void info(const char *k, const char *v) {
     est_cor(cr, T.texto, 1);
     if (te.x_advance <= mw) { texto_corta(v, XDIR(), ry + GLH / 2 + 5, 13, 1, 2, mw, 11.5); return; }
     /* 19/12: não cabe → quebra em 2 linhas alinhadas à direita (antes cortava com "…": "Instalado em") */
-    char l[2][160]; int n = quebra(v, mw - 14, 12, l, 2);   /* mede em normal; folga para o negrito */
+    char l[2][160]; int n;
+    const char *par = strstr(v, " (");
+    if (par) {   /* 19/12: o que está entre parênteses vai inteiro para a linha de baixo ("Instalado em") */
+        snprintf(l[0], sizeof l[0], "%.*s", (int)(par - v), v); snprintf(l[1], sizeof l[1], "%s", par + 1); n = 2;
+    } else n = quebra(v, mw - 14, 12, l, 2);   /* mede em normal; folga para o negrito */
     double y0 = ry + GLH / 2 + 5 - (n - 1) * 8;
     for (int i = 0; i < n; i++) texto_corta(l[i], XDIR(), y0 + i * 16, 12, 1, 2, mw, 10.5);
 }
@@ -556,7 +560,7 @@ static void secao_toque(void) {
     botao_dir(linha(_("Calibrar o toque"), _("9 pontos; salvo no cartão SD")), _("Calibrar"), T.destaque, 40);
     botao_dir(linha(_("Teclado virtual"), _("mostrar ou esconder")), _("Teclado"), T.destaque, 41);
     if (tec) { int t = tec_atual(); botao_dir(linha(_("Modelo do teclado"), _(TEC_SUB[t])), _(TEC_NOME[t]), T.destaque, 120); }
-    chave_lig(linha(_("Segurar o dedo = clique direito"), _("abre menus de contexto")), conf_le_int("clique_longo", 1), 42);
+    chave_lig(linha(_("Segurar o dedo"), _("copiar, colar, selecionar e menus de contexto")), conf_le_int("clique_longo", 1), 42);
 }
 /* fusos do Brasil (arquivos mantidos na imagem pelo post-fakeroot.sh) */
 static const char *FUSO_ZONA[] = {"America/Noronha", "America/Sao_Paulo", "America/Manaus", "America/Rio_Branco", "UTC"};
@@ -726,11 +730,11 @@ static void secao_atualizacao(void) {
     /* disponível: estado com quebra de linha (2–3 linhas), fonte legível */
     {   const char *m = atu_msg[0] ? atu_msg : _("Toque em \"Procurar atualização\" para ver se há versão nova.");
         /* 19/12: mede com folga (a 1ª linha sai em negrito, mais larga que a medida em normal) e fonte um pouco menor */
-        char l[4][160]; double tam = W < 600 ? 12.5 : 13; int n = quebra(m, CW() - 36 - 22, tam, l, 4);
+        char l[4][160]; double tam = W < 600 ? 12.5 : 13; int n = quebra(m, CW() - 64, tam, l, 4);
         est_cor(cr, T.texto2, 1); est_texto(cr, _("DISPONÍVEL"), X0() + 6, Y + 14, 11.5, 1, 0, CW()); Y += 22;
         double h = 24 + n * (tam + 6); est_cartao(cr, X0(), Y, CW(), h, 0);
         est_cor(cr, atu_rodando ? T.destaque : atu_pronta ? T.ok : T.texto, 1);
-        for (int i = 0; i < n; i++) est_texto(cr, l[i], X0() + 18, Y + 14 + tam + i * (tam + 6), tam, i == 0, 0, 0);
+        for (int i = 0; i < n; i++) est_texto(cr, l[i], X0() + 18, Y + 14 + tam + i * (tam + 6), tam, 0, 0, 0);   /* 19/12: tudo em normal (o negrito vazava a caixa) */
         Y += h + 16; }
     /* botões: em retrato, um por linha (alvos largos); em paisagem, 2 × 2 */
     const char *rot[] = {_("Procurar atualização"), atu_rodando ? _("Instalando...") : _("Atualizar agora"),
@@ -870,7 +874,7 @@ static int toque(int z) {   /* devolve 1 para sair */
     case 40: est_executa("calibra-toque"); return 1;
     case 41: est_executa("teclado"); return 1;
     case 120: conf_grava("teclado_modelo", TEC_ID[(tec_atual() + 1) % 4]); est_executa("teclado fechar"); break;   /* o próximo abre no modelo novo */
-    case 42: conf_grava("clique_longo", conf_le_int("clique_longo", 1) ? "0" : "1"); est_executa("killall -HUP toque-longo"); break;
+    case 42: conf_grava("clique_longo", conf_le_int("clique_longo", 1) ? "0" : "1"); est_executa("killall -HUP brisa-texto"); break;
     case 50: snprintf(aviso, sizeof aviso, "%s", _("Sincronizando a hora...")); est_executa("hora-internet"); break;
     case 52: { int f = fuso_atual(); if (f > 0) aplica_fuso(f - 1); break; }
     case 53: { int f = fuso_atual(); if (f < NFUSO - 1) aplica_fuso(f + 1); break; }
