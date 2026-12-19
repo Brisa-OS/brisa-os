@@ -97,6 +97,17 @@ done
 # 18/12: um make só para todos os dirclean (antes: um make por pacote, ~15 s de leitura dos .mk cada = ~10 min)
 [ -n "${LIMPAR:-}" ] && { make -s O="$OUT" $LIMPAR >/dev/null 2>&1 || true; }
 make O="$OUT" -j"$(nproc)" ${1:-}
+# DTS próprio mudou? O Buildroot não recompila o DTB sozinho (armadilha conhecida). Compila SÓ o DTB no kernel já
+# construído (19/12): não religa o vmlinux, então a versão do kernel (e a compatibilidade com o K0 da NAND) não muda.
+KD=$(ls -d "$OUT"/build/linux-[0-9]* 2>/dev/null | head -1 || true)
+DTS="$EXT/board/ainol-novo7/sun5i-a13-ainol-novo7.dts"
+if [ -n "$KD" ] && [ -f "$KD/vmlinux" ] && ! cmp -s "$DTS" "$KD/arch/arm/boot/dts/sun5i-a13-ainol-novo7.dts"; then
+  cp -f "$DTS" "$KD/arch/arm/boot/dts/"
+  CROSS=$(ls "$OUT"/host/bin/arm-*linux*-gcc | head -1); CROSS="${CROSS%gcc}"
+  make -C "$KD" ARCH=arm CROSS_COMPILE="$CROSS" sun5i-a13-ainol-novo7.dtb
+  for d in "$OUT/images" "$OUT/target/boot"; do [ -d "$d" ] && cp -f "$KD/arch/arm/boot/dts/sun5i-a13-ainol-novo7.dtb" "$d/"; done
+  echo "== DTB recompilado (DTS mudou; kernel intacto: $(sed -n 's/^#define UTS_VERSION "\(.*\)"/\1/p' "$KD/include/generated/utsversion.h"))"
+fi
 [ "${LOJA:-1}" = 1 ] && python3 "$PROJ/scripts/loja.py" empacotar "$OUT" "$EXT/loja/receitas" "$PROJ/loja"
 # apps aposentados (receitas movidas para receitas-fora): o lojactl remove dos tablets ao atualizar o catálogo (29/11)
 [ "${LOJA:-1}" = 1 ] && for r in "$EXT"/loja/receitas-fora/*.receita; do [ -f "$r" ] && basename "$r" .receita; done > "$PROJ/loja/retirados.lista"

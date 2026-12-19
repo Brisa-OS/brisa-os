@@ -1,4 +1,4 @@
 #!/bin/sh
 # Mr.Boom pelo RetroArch (núcleo sem jogo)
 mkdir -p /root/ROMs/salvos
-exec retroarch --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/mrboom.cfg -L /usr/lib/libretro/mrboom_libretro.so
+exec retroarch --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig "/usr/share/estacao/retroarch/mrboom.cfg|$(ra-idioma)" -L /usr/lib/libretro/mrboom_libretro.so

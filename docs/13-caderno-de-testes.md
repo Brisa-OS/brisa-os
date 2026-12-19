@@ -253,3 +253,65 @@ Servidores (SERVIDOR-CASA): **Brisa YT independente** (porta 8097, contêiner/re
 | VN2 | **Cliente:** conectar num computador com servidor VNC (endereço + senha; o 👁 mostra a senha) | |
 | VN2b | Na sessão: tocar = clique, segurar = botão direito, arrastar = arrastar, ▲▼ rolam, ⌨ digita, **Ajustar / 1:1** (em 1:1 arrastar move a vista) | |
 | VN2c | "Recentes": o endereço usado aparece na lista (sem a senha); Esquecer apaga | |
+
+### Rodada 19/12 — Brisa Monitor 0.1 e Sobre o tablet 2.0
+| # | Teste | Resultado |
+|---|---|---|
+| MO1 | Loja → Diagnóstico → **Brisa Monitor**: abre com 2 máquinas de exemplo (NAS, Internet) e fica verde/vermelho em até 1 min | ✅ (Alan, 19/12) |
+| MO2 | **Editar lista** abre o editor com o `monitor.conf`; ao salvar, a lista do Monitor muda sozinha em ~5 s | ✅ (Alan, 19/12) |
+| MO3 | Tocar num cartão → detalhes (cada verificação com bolinha verde/vermelha, hora da última); **Fechar** e tocar fora fecham | ✅ (Alan, 19/12) |
+| MO4 | Máquina que cai (ex.: desligar um PC): fica vermelha em ~90 s, faixa "fora do ar" e a tela acende se estava apagada | ✅ (Alan, 19/12) |
+| MO5 | Desligar o Wi-Fi do tablet: tudo cinza "sem rede no tablet", sem alarme | ✅ (Alan, 19/12) |
+| MO6 | **Chave SSH**: aviso "linha copiada"; colar no `authorized_keys` de um Linux com `ssh:usuario` → cartão mostra carga/RAM/disco/dias | ✅ (Alan, 19/12) |
+| MO7 | **Acordar** numa máquina com MAC e WOL ligado: "acordando…" (amarelo) e volta ao verde quando liga (depende do FortiGate/WOL, `docs/26` §4) | ✅ (Alan, 19/12) |
+| SB1 | Sobre o tablet: abas no alto; Resumo igual ao de antes; tocar num cartão abre a aba dele | ✅ (Alan, 19/12) |
+| SB2 | Abas CPU, GPU, Memória, Tela, Energia, Armazenamento, Rede, Sistema mostram dados e atualizam a cada segundo, sem travar | ✅ (Alan, 19/12) |
+## Rodada 19/12 — Brisa Teclados (A2) e Girar a tela (A3)
+
+Antes: Loja → instalar **Brisa Teclados**. Trocar o modelo em Configurações → Toque e teclado → **Modelo do teclado**
+(cada toque passa para o próximo: Padrão → Completo → Numérico → Só letras).
+
+| # | Teste | Resultado |
+|---|---|---|
+| TC1 | **Completo**: abrir o ⌨ num campo; digitar uma frase com maiúscula (⇧ uma vez), números e "ç"; o balão mostra a letra antes de soltar | ✅ (Alan, 19/12) |
+| TC2 | Completo: tocar na **borda** entre duas teclas não digita nada (zona morta de 6 px); no centro sempre acerta | ✅ (Alan, 19/12) |
+| TC3 | Completo: fileira de baixo (espaço, setas, Del) acerta mesmo arrastando um pouco o dedo; ⌫ e setas repetem segurando, letras não | ✅ (Alan, 19/12) |
+| TC4 | Completo: "áç#" → acentos (á ã é ê ó õ ú) e símbolos; ⇧ duas vezes rápido = CAPS (⇪) | ✅ (Alan, 19/12) |
+| TC5 | Completo: Ctrl + c/v no terminal; "Colar" cola o que foi copiado | ✅ (Alan, 19/12) |
+| TC6 | **Numérico**: números, vírgula, ponto e ↵ num campo (ex.: Calculadora/Planilha) | ✅ (Alan, 19/12) |
+| TC7 | **Só letras**: ocupa menos tela; "?123" → números e símbolos; "áé" → acentos; "abc" volta | ✅ (Alan, 19/12) |
+| TC8 | ✕ fecha o teclado; o app volta ao tamanho cheio; abrir outro campo reabre no modelo escolhido | ✅ (Alan, 19/12) |
+| TC9 | Voltar para **Padrão**: o teclado antigo (svkbd) volta | ✅ (Alan, 19/12) |
+| GT1 | Configurações → Tela → **Orientação → Retrato**: a tela gira, o lançador volta em ~2 s com o dock em 2 fileiras, barra com hora/⌨/Wi-Fi/bateria | ✅ (Alan, 19/12) |
+| GT2 | Retrato: tocar nos 4 cantos e no centro: o toque cai onde o dedo está | ✅ (Alan, 19/12) |
+| GT3 | Retrato: menu iniciar, Configurações (lateral só com ícones) e um app usáveis | ✅ (Alan, 19/12) |
+| GT4 | Retrato: abrir o teclado (Padrão e Brisa) e digitar num campo | ✅ (Alan, 19/12) |
+| GT5 | Reiniciar em retrato: volta em retrato com o toque certo | ✅ (Alan, 19/12) |
+| GT6 | Voltar para **Paisagem**: tudo como antes | ✅ (Alan, 19/12) |
+## Rodada 19/12 — Controle virtual 3.1 (A7)
+
+Configurações → Jogos → **Configurar** (ou o app "Controle virtual"). Testar com um jogo do RetroArch (ex.: NES) e "Testar".
+
+| # | Teste | Resultado |
+|---|---|---|
+| CV1 | Padrão sem mudar nada: controle igual ao de antes (direcional, 4 botões) | |
+| CV2 | Direção **Joystick** + Joystick **Flutuante**: encostar o dedo em qualquer ponto da metade esquerda (abaixo do L) faz a base nascer ali; soltar = volta ao lugar | |
+| CV3 | Lado **Canhoto**: direção/joystick à direita, botões à esquerda; o flutuante passa a valer na metade direita | |
+| CV4 | Visual **Vazado**: dá para ver o jogo dentro dos botões (só o contorno e o símbolo cobrem); os toques continuam valendo no botão inteiro | |
+| CV5 | **Turbo** no ✕: segurar o ✕ dispara repetido (ex.: tiro num jogo de nave); os outros botões normais | |
+| CV6 | **Atalhos = Sim**: MENU abre o menu do RetroArch (F1), SALVAR/CARREGAR estado (F2/F4), PAUSA (p) | |
+| CV7 | Botões 2 e 6: turbo só oferece os botões visíveis; L/R aparecem com 6 | |
+| CV8 | Saída **Gamepad** com Atalhos: os atalhos ainda funcionam (vão pelo X) | |
+
+## Rodada 19/12 — Jogos de DOS como apps (A8) e idiomas fases 4–5 (A11)
+
+| # | Teste | Resultado |
+|---|---|---|
+| DJ1 | Loja → Jogos → **Commander Keen 1**: instala, abre direto no jogo (1ª vez extrai em Início/DOS/KEEN1); ✕ pula, ○ pogo | |
+| DJ2 | Loja → **Duke Nukem 1**: abre; ✕ pula, ○ atira, □ usa/abre | |
+| DJ3 | Loja → **Cosmo's Cosmic Adventure**: abre; ✕ pula, ○ bomba | |
+| DJ4 | Salvar um jogo, sair e abrir de novo: o save continua (pasta gravável em Início/DOS) | |
+| DJ5 | App **DOSBox** → lista: os 3 jogos aparecem também ali (com KEEN4/PRINCE/LEMMINGS) e abrem | |
+| ID1 | Configurações → Idioma = **English** → abrir um emulador (ex.: NES → menu): RetroArch em inglês; voltar para Português: menu em português | |
+| ID2 | Idioma English → **ScummVM**: menus em inglês; Português: em português | |
+| ID3 | Idioma English → **Brisa Teclados**: a tecla "Colar" vira **"Paste"** (muda ao vivo ao redesenhar) | |

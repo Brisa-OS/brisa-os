@@ -193,3 +193,53 @@ Nada no plano mexe no U-Boot, no SPL ou no layout do UBI.
 | `dts-memoria.diff.rascunho` | nó `/memory` no DTS |
 | `atualiza-sistema-kernel.diff.rascunho` | mudanças no `16`, no `atualiza-sistema` e no `13` |
 | `21-teste-kexec.sh.rascunho` | roteiro dos testes T1–T3 (FEL/RAM, sem gravar a área de boot) |
+
+## 7. Implementação (19/12/2026) — alternativa (c), sem cabo
+
+Pedido do Alan (19/12): "A5 acho que é o mais prioritário, assim você consegue enviar os kernels sem o cabo e sem a
+minha ajuda". O passo 6 do plano (K0 com `CONFIG_KEXEC` na NAND) **já foi feito em 15/12** junto com o kernel do
+VPU (`#1 SMP Tue Dec 15 21:51:46 -03 2026`, XZ 4,4 MB, cmdline embutido `watchdog.stop_on_reboot=0
+watchdog.open_timeout=180 panic=10`; conferido no tablet: `/sys/kernel/kexec_loaded` existe). Então **nada mais precisa
+do cabo**: o resto está no volume UBI `sistema` (seletor) e nos volumes `sistema-a/b`.
+
+Mudanças em relação aos rascunhos:
+- **O kexec vem do sistema, não do seletor.** O volume `sistema` tem 1,9 MiB úteis e só 76 KB livres (medido 19/12):
+  não cabe um kexec estático. O seletor monta o lado escolhido em `/novo`, monta `proc`/`sys` dentro dele e roda
+  `chroot /novo /usr/sbin/kexec -l /boot/zImage --dtb=/boot/sun5i-a13-ainol-novo7.dtb --command-line="<cmdline atual> brisa.kx=<lado>"`.
+  Vantagem: o kexec anda junto com o kernel/sistema (sempre coerente).
+- **DTB:** com `--dtb` o kexec-tools (ARM) não acrescenta `/memory`: o DTS ganhou `memory@40000000` (480 MiB, igual ao
+  U-Boot; no boot normal o U-Boot sobrescreve). Sem DTB no sistema, o kexec usa o `/sys/firmware/fdt` do boot atual.
+- **Boot degradado não confirma** (pendência 1): se o kexec falha e o sistema sobe no K0, o seletor grava `/degradado`
+  e o `S99zconfirma` não apaga o `/pendente` → a volta automática acontece.
+- `/kexec.log` limitado a ~20 linhas.
+
+| Arquivo | Mudança |
+|---|---|
+| `buildroot-ext/board/ainol-novo7/seletor/init` | kexec (1ª passada) + `brisa.kx` (2ª passada) + watchdog armado + `/degradado`; sem `/boot/zImage` ou kernel igual = caminho antigo |
+| `buildroot-ext/board/ainol-novo7/rootfs_overlay/etc/init.d/S99zconfirma` | não confirma boot degradado |
+| `buildroot-ext/board/ainol-novo7/rootfs_overlay/usr/bin/atualiza-sistema` | `verificar` aceita kernel novo com `$S/kexec-ok`; `instalar` baixa zImage/DTB (SHA256) para `/boot` do lado novo e confere (`usr/sbin/kexec`, `etc/estacao-kernel`); **`atualiza-sistema seletor`** instala o seletor que veio no sistema (`sh -n`, guarda `sbin/init.anterior`, troca com `mv`, grava `kexec-ok`); `estado` mostra o kernel |
+| `buildroot-ext/board/ainol-novo7/post-build.sh` | instala o seletor na imagem em `/usr/lib/estacao/seletor-init` |
+| `buildroot-ext/board/ainol-novo7/sun5i-a13-ainol-novo7.dts` | nó `/memory` |
+| `buildroot-ext/configs/ainol_novo7_defconfig` | `BR2_PACKAGE_KEXEC=y` (com liblzma, sem zlib) |
+| `scripts/03-build-linux.sh` | DTS mudou → compila **só o DTB** no kernel já construído (não religa o vmlinux; a versão do kernel não muda) |
+| `scripts/16-publica-sistema.sh` | publica `zImage-<build>` e `dtb-<build>` com SHA256 no manifesto; confere que o `vmlinux` do build é o `kernel=` do manifesto e que o zImage é o do build |
+| `scripts/13-instala-sistema-nand.sh` | copia zImage/DTB para `sistema-a/boot`; grava `kexec-ok` |
+
+### Como fica o fluxo
+1. Este build (kernel = K0) vai pela rede normalmente (`scripts/18`): o sistema novo traz o kexec, o seletor novo em
+   `/usr/lib/estacao/seletor-init` e o `atualiza-sistema` novo. Nada muda no boot ainda.
+2. **Passo único a autorizar (sem cabo):** no tablet, `atualiza-sistema seletor` (grava o `/sbin/init` do volume UBI
+   `sistema`). Com kernel igual ao K0 o seletor novo faz exatamente o mesmo de antes; confere-se com um reinício.
+3. **T1 (sem cabo):** publicar um build com kernel novo (#2, mudança inócua) → `scripts/18` → o seletor faz kexec
+   K0 → #2 → `brisa.kx` → confirma. Conferir: `cat /proc/sys/kernel/version` (#2), `/mnt/seletor/kexec.log`,
+   `dmesg | grep seletor`, Wi-Fi, tela, VPU.
+4. **T3 (volta):** `atualiza-sistema voltar` → o lado antigo (kernel = K0) sobe sem kexec.
+5. Daí em diante: kernel novo = build normal + `16` + `18`, sem cabo.
+
+### Segurança
+- Se o seletor novo tiver erro, nenhum sistema sobe: a volta é pelo FEL (chave de FEL no SD + `SO_SELETOR=1 scripts/13`
+  com o `sbin/init.anterior`). Mitigação: `sh -n` antes de trocar; o seletor só difere do antigo no bloco do kexec,
+  que não roda enquanto o kernel do sistema for igual ao K0.
+- Kernel novo ruim: watchdog (16 s) / `open_timeout=180` / `panic=10` → reset → K0 → +1 tentativa → depois de 3, volta
+  ao lado antigo. Boot degradado (kexec falhou) também não confirma.
+- A área de boot da NAND (SPL/U-Boot/K0) não é tocada.

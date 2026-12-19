@@ -1,137 +1,115 @@
-# Brisa Monitor: painel de recursos, alertas de inatividade e Wake-on-LAN do homelab (16/12/2026)
+# Brisa Monitor: o tablet vigia o homelab, sem servidor (revisto em 19/12/2026)
 
-> **Situação: PROJETO (planejamento).** Pedido do Alan (16/12): "transformar esse tablet em um monitor de recursos com
-> wakeonlan para os meus servidores privados [...] usar os recursos nativos dos sistemas operacionais Linux, Windows,
-> virtualizadores, rede, para monitorar eles e gerar alertas de inatividade; um aplicativo para o tablet,
-> desenvolvido por nós." Nada foi implementado. Quando começar, vira projeto à parte, como a Tela Remota:
-> `projetos/brisa-monitor/` (coletor + cliente), repositório `brisa-monitor`.
+> **Decisão do Alan (19/12):** o Monitor é **independente de servidor**: o próprio tablet faz as verificações,
+> mostra o estado e manda o Wake-on-LAN. Não há coletor, contêiner nem API no homelab.
+> A versão anterior deste documento (16/12, coletor no NAS) está no histórico do diário (`docs/03`, 16/12).
+>
+> **Situação:** app `monitor` 0.1 (pacote `buildroot-ext/package/brisa-monitor`, receita `brisa-monitor`, categoria
+> Diagnóstico). Fase 1 (ping, TCP, HTTP, SSH Linux, WOL, alertas na tela) implementada; falta o teste no tablet e as
+> regras do FortiGate (seção 6).
 
-## 1. A restrição que define a arquitetura
-
-O tablet está na **Wi-Fi de convidados (192.168.23.0/24)** e o FortiGate só deixa ele falar com o **NAS na 8088**. Isso
-tem três consequências:
-1. o tablet **não consegue** pingar nem consultar os servidores diretamente (e abrir isso no FortiGate seria dar à Wi-Fi
-   de convidados acesso ao homelab);
-2. o **Wake-on-LAN** é um broadcast de camada 2: não atravessa roteador, então tem que sair de dentro da rede dos
-   servidores;
-3. um tablet que dorme, perde o Wi-Fi e tem bateria **não é um bom vigia 24 h**.
-
-Portanto: **um coletor leve roda no homelab, e o tablet é a tela e o botão.**
+## 1. Arquitetura
 
 ```
- Servidores (Linux, Windows, Proxmox, rede)        Coletor (contêiner no NAS, sempre ligado)         Tablet (Wi-Fi)
- ┌──────────────────────────────┐   ping/TCP/SSH/  ┌──────────────────────────────────────┐  HTTP   ┌──────────────────┐
- │ Linux: SSH (comando forçado) │◄── API/SNMP ─────│ brisa-monitor-coletor (Python, stdlib)│  8088   │ app "Monitor"    │
- │ Windows: OpenSSH/WinRM       │                  │  verificações a cada 30–60 s          │◄────────│ (C + cairo)      │
- │ Proxmox: API 8006 (token RO) │                  │  histórico curto (24 h, SQLite)       │ estado  │ cartões verde/   │
- │ FortiGate: API/SNMPv3        │◄── magic packet ─│  alertas com histerese                │  .json  │ amarelo/vermelho │
- │ placas com WOL               │   (UDP 9, L2)    │  ações: WOL, ligar VM (Proxmox API)   │◄────────│ Acordar / Ligar  │
- └──────────────────────────────┘                  │  HTTP 127.0.0.1:8096 → nginx /monitor/│  POST   │ alerta com som   │
-                                                    └──────────────────────────────────────┘         └──────────────────┘
+ Tablet (app "Brisa Monitor", C + cairo)                          Máquinas do homelab
+ ┌───────────────────────────────────────────┐   ICMP eco        ┌──────────────────────────────┐
+ │ ~/.estacao/monitor.conf (lista de máquinas)│──────────────────►│ qualquer IP                  │
+ │ laço: uma máquina por vez, com prazo        │   TCP connect     │ portas (22, 445, 3389, 8006) │
+ │  - ping: socket ICMP próprio (sem fork)     │──────────────────►│                              │
+ │  - porta: connect() não bloqueante          │   HTTP GET        │ sites internos               │
+ │  - http: GET mínimo, só a linha de status   │──────────────────►│                              │
+ │  - ssh (Linux): 1 fork a cada 5 min         │   ssh com chave   │ Linux: lê /proc (load, RAM,  │
+ │  - wol: pacote mágico UDP 9                 │──────────────────►│ disco, uptime), sem agente   │
+ │ cartões verde/vermelho, alerta na tela      │   UDP 9 (WOL)     │ placa com WOL                │
+ └───────────────────────────────────────────┘                   └──────────────────────────────┘
 ```
 
-**Por que no NAS e não na VM nova ou no Proxmox:** o vigia tem que estar fora do que vigia. Se o Proxmox cair, um
-coletor numa VM cai junto e ninguém avisa. O NAS é outra máquina, está sempre ligado e já serve o tablet na 8088.
-(Alternativa: um Raspberry Pi/LXC separado. O tablet ainda avisa se o próprio coletor parar de responder: ver §5.)
+Por que dá para fazer sem servidor:
+- **ping e porta TCP** não precisam de nada no alvo; o tablet roda como root, então o socket ICMP é aberto direto
+  pelo app (sem `fork` do `ping`);
+- **SSH** já está na imagem (OpenSSH); a chave do Monitor é só dele (`/mnt/sd/monitor/id_ed25519`, gerada no
+  1º uso) e o alvo pode prendê-la a um comando de leitura (seção 3);
+- **WOL** é um pacote UDP que o tablet monta sozinho.
 
-## 2. Como monitorar cada tipo de alvo com recursos nativos (sem agente sempre que possível)
+Limites (aceitos pelo desenho):
+- só vigia **enquanto o app está aberto** (fase 1). Na fase 3, opcional: serviço leve `monitor-vigia` com intervalo
+  longo (5 min) que só acende a tela quando algo cai;
+- o tablet dorme e troca de rede: o Monitor marca "sem rede" (cinza) em vez de vermelho quando o próprio Wi-Fi está
+  fora (`est_wifi_livre()`/`/tmp/wifi-estado`), para não dar alarme falso.
 
-| Alvo | Método nativo | O que dá para ler | O que instalar no alvo |
+## 2. Verificações e intervalos (leveza: CPU em repouso = forks)
+
+| Tipo | Como | Intervalo padrão | Custo no tablet |
 |---|---|---|---|
-| Qualquer coisa com IP | **ICMP ping**, **conexão TCP** numa porta (22, 445, 3389, 8006…), **HTTP(S)** com código e validade do certificado | de pé ou não, latência, serviço respondendo, certificado vencendo | nada |
-| **Linux** (Ubuntu, Debian, OMV) | **SSH com chave de comando forçado** (`command="/usr/local/bin/brisa-coleta",no-pty,no-port-forwarding` no `authorized_keys`): o script só lê `/proc` e imprime chave=valor | CPU (load), RAM, disco por ponto de montagem, uptime, `systemctl --failed`, temperatura, SMART (`smartctl -H`), atualizações pendentes | só o script de leitura (~40 linhas, sem serviço) e a chave |
-| | alternativa: **SNMPv3** (`snmpd`, leitura) | CPU, RAM, disco, interfaces | `snmpd` |
-| **Windows** 10/11/Server 2019+ | **OpenSSH Server** (recurso nativo do Windows) + PowerShell com comando forçado: `Get-CimInstance Win32_OperatingSystem/LogicalDisk`, `Get-Service` | mesmo conjunto do Linux, serviços parados, última atualização | habilitar o OpenSSH Server (recurso opcional) |
-| | alternativa: **WinRM** (5985/5986) | idem | `winrm quickconfig` |
-| **Proxmox VE** | **API REST 8006** com **token só leitura** (papel `PVEAuditor`) | nós, VMs/CTs (rodando/parada, CPU, RAM), storages, ZFS, **último backup (vzdump)** de cada VM | nada (token criado no painel) |
-| | ação: **ligar VM/CT** pela API (`POST /nodes/{n}/qemu/{id}/status/start`) | — | token separado com `VM.PowerMgmt` só nas VMs liberadas |
-| VMware ESXi / Hyper-V | API do vSphere (só leitura) / `Get-VM` pelo mesmo SSH do Windows | estado das VMs | conforme o caso |
-| **Rede**: FortiGate, switches, AP | **SNMPv3** ou a **API REST do FortiGate** (perfil de administrador só leitura) | interfaces, banda, CPU/sessões do FortiGate, link de Internet, VPN | habilitar SNMPv3/API só para o IP do coletor |
-| Internet | ping a 1.1.1.1/8.8.8.8 + DNS + HTTP externo | queda do link, DNS fora | nada |
-| Nobreak (se houver) | **NUT** (porta 3493) | na bateria, carga, autonomia | `nut-server` |
+| `ping` | socket `SOCK_RAW` ICMP, 1 eco, prazo 1,5 s | 30 s | sem fork |
+| `porta` | `connect()` não bloqueante, prazo 2 s | 30 s | sem fork |
+| `http` | GET em texto (HTTP; HTTPS só pela porta) e código de status | 60 s | sem fork |
+| `ssh` (Linux) | `ssh -o BatchMode=yes -o ConnectTimeout=5 …` lendo `/proc/loadavg`, `/proc/meminfo`, `df -P /`, `/proc/uptime` | 300 s | 1 fork a cada 5 min por máquina |
+| `wol` | pacote mágico (6×FF + 16×MAC) para o broadcast configurado, UDP 9 | só ao tocar **Acordar** | — |
 
-Princípios: **credenciais só leitura**, uma por alvo; segredos em `/etc/brisa-monitor/` no NAS (fora do projeto);
-nenhuma senha no tablet (ele só tem o token do coletor).
+Alerta: 3 falhas seguidas = **vermelho** (≈ 90 s); volta ao verde depois de 2 sucessos (histerese). Ao ficar vermelho:
+cartão vermelho no alto, faixa de aviso e a tela acende (`SIGUSR2` no `standby-tela`, o mesmo do alarme do Relógio).
 
-## 3. Wake-on-LAN
+## 3. Linux por SSH (sem agente)
 
-- O coletor manda o **magic packet** (UDP 9, broadcast da rede do alvo, 6×`FF` + 16×MAC). O contêiner precisa de
-  `network_mode: host` (broadcast na interface do NAS) ou de um IP na mesma rede dos alvos.
-- **VM** não usa WOL: o botão "Ligar" chama a API do Proxmox.
-- **Servidor físico** (inclusive o próprio Proxmox): WOL. Pré-requisitos por máquina:
-  - BIOS/UEFI com "Wake on LAN"/"Power on by PCI-E" ligado;
-  - Linux: `ethtool -s <if> wol g`, persistente (netplan `wakeonlan: true` ou um `.link` do systemd);
-  - Windows: placa com "Wake on Magic Packet" e **Inicialização rápida desligada**.
-- Depois do pacote, o coletor acompanha: "acordando…" até o ping responder (prazo de 3 min) ou "não acordou".
-- Ações sempre pedem **confirmação no tablet** e ficam num registro (quem, quando, o quê).
+No alvo, uma linha no `authorized_keys` prende a chave do Monitor a um comando só de leitura:
+```
+command="cat /proc/loadavg /proc/uptime; grep -E '^(MemTotal|MemAvailable):' /proc/meminfo; df -P /",no-pty,no-port-forwarding,no-agent-forwarding,no-X11-forwarding ssh-ed25519 AAAA... brisa-monitor
+```
+O app mostra a chave pública em **Detalhes → Chave SSH** para copiar (área de transferência). Windows e Proxmox: fase 2
+(OpenSSH do Windows com o mesmo método; API do Proxmox com token só leitura, que exige HTTPS → `curl`).
 
-## 4. Alertas
+## 4. Wake-on-LAN
 
-| Regra | Padrão |
-|---|---|
-| Inatividade | 3 verificações seguidas falhando (≈ 90 s) = vermelho; volta ao verde só após 2 seguidas ok (histerese) |
-| Recursos | disco > 90%, RAM > 95% por 5 min, temperatura acima do limite, SMART com falha |
-| Serviços | `systemctl --failed` não vazio; serviço Windows marcado como essencial parado |
-| Proxmox | VM marcada "deve estar ligada" parada; último backup com mais de 26 h |
-| Certificados | vencendo em menos de 14 dias |
-| O próprio coletor | o tablet não recebe estado novo há 3 min → alerta local "coletor sem resposta" |
+O tablet está na Wi-Fi **192.168.23.0/24**, roteada pelo FortiGate. O pacote mágico é broadcast, e broadcast não atravessa
+roteador. Três caminhos, em ordem de preferência:
+1. **Broadcast dirigido** (ex.: `192.168.10.255` para a rede do NAS): o tablet manda; o FortiGate precisa encaminhar
+   (por padrão o FortiOS **não** encaminha broadcast dirigido; exige regra + `set broadcast-forward enable` na interface);
+2. **Unicast para o IP do alvo** (funciona enquanto o FortiGate ainda tem o ARP do alvo, alguns minutos depois de
+   desligar; com ARP estático no FortiGate funciona sempre);
+3. **Repetidor por SSH**: o tablet pede, por SSH, a uma máquina sempre ligada da mesma rede (o NAS) para mandar o pacote
+   (`wakeonlan`/`etherwake`). Não é um servidor nosso, só um comando, mas depende dessa máquina.
 
-No tablet: cartão vermelho + **som** + tela acende (usa o mesmo aviso do standby-tela que o Vídeos usa); botão
-**Silenciar** (1 h / até voltar). Depois, opcional: o coletor também avisa por **ntfy**/Telegram/e-mail, para quando
-o tablet não estiver por perto.
+O `monitor.conf` aceita os três (`wol_destino=192.168.10.255`, `wol_destino=<ip>` ou `wol_ssh=usuario@nas`).
+Pré-requisitos na máquina: WOL ligado na BIOS/UEFI; Linux `ethtool -s <if> wol g` persistente; Windows sem
+"Inicialização rápida". Depois de mandar, o cartão mostra "acordando…" até o ping responder (prazo 3 min).
 
-## 5. App do tablet ("Monitor", C + cairo + `estacao.h`)
+## 5. Arquivo de configuração (`~/.estacao/monitor.conf`)
 
-- Tela cheia; grade de **cartões grandes** (≥ 44 px de toque) por alvo, agrupados (Servidores, VMs, Rede, Internet).
-- Toque num cartão: detalhes (CPU, RAM, discos, serviços, últimos 24 h em mini-gráfico) e ações (**Acordar**,
-  **Ligar VM**, **Silenciar**).
-- Lê **um** `GET /monitor/estado.json` (poucos KB) a cada 30 s, com `If-None-Match` (nada muda = resposta vazia).
-  Nada de consultar os servidores direto. CPU no tablet ≈ zero entre leituras.
-- **Modo painel**: com o carregador ligado, tela sempre acesa com brilho baixo, como "monitor de parede"; na bateria,
-  só alerta. Respeita o guarda-bateria.
-- Instância única; idioma pt/en (`idioma.h`); entra pela Loja (categoria Diagnóstico).
+```
+# nome | ip | verificações (vírgulas) | mac (WOL, opcional) | opções
+NAS        | 192.168.10.30 | ping,porta:445,http:8088 | aa:bb:cc:dd:ee:ff | wol_destino=192.168.10.255
+SERVIDOR-CASA| 192.168.21.22 | ping,porta:22,ssh:sa_monitor |                 |
+Internet   | 1.1.1.1     | ping                      |                   |
+```
+O app cria um exemplo no 1º uso. Edição: pelo Editor (fase 1); formulário nativo de adicionar/editar (fase 2).
 
-## 6. Coletor (servidor)
+## 6. Rede: o que o FortiGate precisa liberar
 
-- **Python só com a biblioteca padrão** (sockets, `subprocess` para `ssh`/`ping`, `urllib` para APIs, `sqlite3`),
-  num contêiner pequeno no NAS (OMV com compose). Uma thread por verificação, com prazo; uma VM lenta não trava as
-  outras.
-- Configuração em um arquivo (`alvos.toml`): nome, grupo, IP, MAC (WOL), métodos, limites, "deve estar ligado".
-- API (atrás do nginx, `location /monitor/`, mesmo padrão da Tela Remota: `allow` tablet + LAN, token):
-  `GET /monitor/estado.json`, `GET /monitor/historico?alvo=…`, `POST /monitor/acao` (`acordar`, `ligar`,
-  `silenciar`).
-- Alternativas prontas avaliadas: **Uptime Kuma** e **Gatus** (bons em "de pé ou não", sem recursos de CPU/disco e
-  sem WOL), **Zabbix/Prometheus+Grafana** (completos, mas pesados para um painel de tablet e exigem agente).
-  O coletor próprio é pequeno e entrega exatamente o JSON que o tablet precisa. Se um dia houver Prometheus no
-  homelab, o coletor pode ler dele em vez de coletar.
+Hoje a Wi-Fi só alcança o NAS (8088) e o SERVIDOR-CASA (8095/8097). Para o Monitor funcionar, **do IP do tablet
+(192.168.23.69)** para cada máquina vigiada:
 
-## 7. Rede e portas
-
-| Origem → destino | Porta | Para quê |
+| Para | Porta | Quando |
 |---|---|---|
-| Tablet → NAS | TCP 8088 (já existe) | `/monitor/` (estado e ações) |
-| NAS (coletor) → servidores | ICMP; TCP 22 (SSH); TCP 8006 (Proxmox); TCP 5985/5986 (WinRM, se usado); UDP 161 (SNMP); TCP 443 (API do FortiGate); TCP 3493 (NUT) | verificações |
-| NAS (coletor) → broadcast da rede dos servidores | UDP 9 | Wake-on-LAN |
-| NAS (coletor) → Internet | ICMP, UDP/TCP 53, TCP 443 | verificar o link; ntfy/Telegram (opcional) |
+| máquinas vigiadas | ICMP eco | sempre (verificação básica) |
+| máquinas vigiadas | as portas TCP escolhidas (22, 445, 3389, 8006…) | se configuradas |
+| máquinas Linux | TCP 22 | métricas por SSH |
+| broadcast da rede do alvo ou o IP do alvo | UDP 9 | WOL (seção 4) |
 
-Se o NAS e os servidores estiverem em redes diferentes, o WOL precisa de **broadcast direcionado** liberado no
-FortiGate para a rede de destino, ou de um pequeno repetidor dentro dessa rede (decisão do Alan).
+Restringir à origem 192.168.23.69 mantém o resto da Wi-Fi de convidados fora do homelab.
 
-## 8. Plano em fases
+## 7. Fases
 
-| Fase | O quê |
-|---|---|
-| 0 | Inventário com o Alan: lista de máquinas (nome, IP, MAC, SO, físico/VM), redes, o que é "essencial" |
-| 1 | Coletor com ping/TCP/HTTP + WOL + `estado.json`; app do tablet com cartões, alertas e "Acordar" |
-| 2 | Linux e Windows por SSH (script de leitura), Proxmox pela API (estado, backups, ligar VM) |
-| 3 | Rede (FortiGate/SNMP), histórico de 24 h com mini-gráficos, modo painel, ntfy |
-| 4 | Ajustes: limites por alvo, janelas de manutenção (não alertar), exportar relatório |
+| Fase | O quê | Situação |
+|---|---|---|
+| 1 | App: lista, ping/porta/http/ssh, cartões, detalhes, Acordar (WOL), alertas na tela | código pronto (19/12) |
+| 2 | Formulário de máquinas; Windows por OpenSSH; Proxmox pela API (ligar VM) | — |
+| 3 | `monitor-vigia` (serviço leve, 5 min) e modo painel (carregador ligado = tela acesa com brilho baixo) | — |
+| 4 | Histórico curto (mini-gráfico 24 h no SD), janelas de manutenção | — |
 
-## 9. Decisões do Alan
+## 8. Decisões que faltam do Alan
 
-1. Onde roda o coletor: **NAS** (recomendado), Raspberry Pi/LXC dedicado ou a VM nova?
-2. Inventário inicial (fase 0) e quais máquinas têm WOL.
-3. Windows: OpenSSH (recomendado, mesmo método do Linux) ou WinRM?
-4. Rede: FortiGate pela API REST ou SNMPv3?
-5. Avisos fora do tablet (ntfy/Telegram/e-mail)?
-6. Nome: "Brisa Monitor" (`brisa-monitor`)?
+1. **Lista de máquinas**: nome, IP, MAC (as que têm WOL), quais são Linux.
+2. **FortiGate**: liberar ICMP/portas do tablet para essas máquinas (seção 6).
+3. **WOL**: broadcast dirigido, unicast com ARP estático ou repetidor pelo NAS (seção 4)?
+4. **Serviço em segundo plano** (fase 3): quer que vigie com o app fechado?

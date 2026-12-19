@@ -4,9 +4,13 @@
 #   atualiza-sistema instalar    baixa, confere o SHA256, grava no volume inativo, confere e ativa no próximo boot
 #   atualiza-sistema voltar      volta para a outra versão no próximo boot
 #   atualiza-sistema estado      resumo (para as Configurações)
+#   atualiza-sistema seletor     instala o seletor de boot que veio neste sistema (/usr/lib/estacao/seletor-init)
 # Volumes UBI: "sistema" = seletor (montado em /mnt/seletor depois do boot), "sistema-a"/"sistema-b" = versões,
 # "dados" = dados do usuário (não é tocado). Volta automática: ver o init do seletor.
 # Manifesto no NAS: <espelho>/sistema/manifesto.txt (build=, versao=, arquivo=, sha256=, bytes=, kernel=)
+# Kernel pela rede (19/12, docs/20): o manifesto traz também zimage=/zimage_sha256= e dtb=/dtb_sha256=; eles vão
+# para /boot do volume novo e o seletor troca de kernel com kexec. Kernel diferente do rodando só é aceito se o
+# seletor souber fazer isso ($S/kexec-ok, gravado pelo "atualiza-sistema seletor" ou pelo scripts/13).
 ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"; [ -f /etc/loja.conf ] && . /etc/loja.conf; [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf
 S=/mnt/seletor; T=/tmp/atualiza-sistema; L=/tmp/atualiza-sistema.log
 # idioma (15/12, docs/19-idiomas.md): msg/erro/ok traduzem o texto ({1}.. = argumentos; sem processo). Os prefixos
@@ -48,6 +52,7 @@ verificar() {
     msg "em dia: a versão instalada ({1}) é mais nova que a do servidor ({2})" "$I" "$B"; return 1
   fi
   if [ "$(campo kernel)" != "$(cat /proc/sys/kernel/version)" ]; then
+    if [ -f $S/kexec-ok ] && [ -n "$(campo zimage)" ]; then msg "disponível: {1} ({2}), com kernel novo" "$V" "$B"; return 0; fi
     msg "disponível: {1} ({2}), mas exige kernel novo: atualize pelo cabo" "$V" "$B"; return 3
   fi
   msg "disponível: {1} ({2})" "$V" "$B"; return 0
@@ -62,6 +67,17 @@ instalar() {
   wget -q -T 30 -O $T/sistema.cpio.gz "$M/sistema/$A" || erro "falha no download"
   echo "$SH  $T/sistema.cpio.gz" | sha256sum -c -s || { rm -f $T/sistema.cpio.gz; erro "SHA256 não confere"; }
   gzip -t $T/sistema.cpio.gz || erro "arquivo corrompido"
+  # kernel e DTB do sistema novo (19/12): baixados e conferidos ANTES de tocar no volume inativo
+  ZI=$(campo zimage); DT=$(campo dtb)
+  if [ -n "$ZI" ]; then
+    msg "baixando o kernel {1}..." "$(campo kernel)"
+    wget -q -T 30 -O $T/zImage "$M/sistema/$ZI" || erro "falha no download do kernel"
+    echo "$(campo zimage_sha256)  $T/zImage" | sha256sum -c -s || { rm -f $T/zImage; erro "SHA256 do kernel não confere"; }
+    if [ -n "$DT" ]; then
+      wget -q -T 30 -O $T/sistema.dtb "$M/sistema/$DT" || erro "falha no download do DTB"
+      echo "$(campo dtb_sha256)  $T/sistema.dtb" | sha256sum -c -s || { rm -f $T/sistema.dtb; erro "SHA256 do DTB não confere"; }
+    fi
+  fi
   confere_bateria
   msg "gravando em sistema-{1} (a versão em uso, sistema-{2}, não é tocada)..." "$X" "$U"
   V=$(vol_id sistema-$X); D=/mnt/novo-sistema
@@ -70,8 +86,17 @@ instalar() {
   ( cd $D && gzip -dc $T/sistema.cpio.gz | cpio -idmu 2>/dev/null )
   rm -f $T/sistema.cpio.gz
   cd $D; mkdir -p proc sys dev tmp run mnt/sd mnt/cartao mnt/seletor root
+  if [ -n "$ZI" ]; then
+    mkdir -p boot; cp $T/zImage boot/zImage; [ -f $T/sistema.dtb ] && cp $T/sistema.dtb boot/sun5i-a13-ainol-novo7.dtb
+    rm -f $T/zImage $T/sistema.dtb
+  fi
   OK=1; for f in sbin/init bin/sh etc/inittab etc/estacao-build; do [ -e "$f" ] || [ -L "$f" ] || OK=0; done
   [ "$(cat etc/estacao-build 2>/dev/null)" = "$(campo build)" ] || OK=0
+  # kernel diferente do rodando: o volume novo precisa levar o kernel e o kexec, com a versão que o manifesto diz
+  if [ "$(campo kernel)" != "$(cat /proc/sys/kernel/version)" ]; then
+    [ -s boot/zImage ] && [ -x usr/sbin/kexec ] || OK=0
+    [ "$(cat etc/estacao-kernel 2>/dev/null)" = "$(campo kernel)" ] || OK=0
+  fi
   t_var _as_i "{1} ({2}) — instalada pela rede em {3}" "$(campo versao)" "$(campo build)" "$(date "+%d/%m/%Y %H:%M")"
   echo "$_as_i" > etc/estacao-instalacao
   cd /; sync; umount $D
@@ -88,17 +113,36 @@ voltar() {
   ok "no próximo boot volta para sistema-{1}. Reinicie." "$X"
 }
 
+# instala o seletor de boot que veio dentro deste sistema (19/12). O seletor é o /sbin/init do volume "sistema":
+# erro nele = nenhum sistema sobe (volta só pelo FEL). Por isso: confere a sintaxe com o sh do próprio seletor,
+# guarda o anterior em sbin/init.anterior e troca com mv (atômico no UBIFS).
+seletor() {
+  N=/usr/lib/estacao/seletor-init
+  [ -f $N ] || erro "este sistema não traz o seletor novo"
+  [ -f $S/sbin/init ] || erro "seletor não encontrado em {1}" "$S"
+  $S/bin/busybox sh -n $N || erro "o seletor novo tem erro de sintaxe (nada foi trocado)"
+  if cmp -s $N $S/sbin/init; then msg "o seletor já é o deste sistema"
+  else
+    cp $S/sbin/init $S/sbin/init.anterior && cp $N $S/sbin/init.novo && chmod 755 $S/sbin/init.novo && sync \
+      && mv $S/sbin/init.novo $S/sbin/init && sync || erro "falha ao gravar o seletor"
+  fi
+  grep -q "brisa.kx" $S/sbin/init && touch $S/kexec-ok && sync
+  ok "seletor de boot instalado (anterior em sbin/init.anterior)"
+}
+
 estado() {
   echo "instalado: $(cat /etc/estacao-instalacao 2>/dev/null || echo "$(cat /etc/estacao-versao) ($(instalado))")"
   t_var _as_p " (nova, aguardando confirmação)"; [ -f $S/pendente ] || _as_p=""
   if pronto; then t_var _as_m "versão em uso: sistema-{1}; próximo boot: sistema-{2}{3}" "$(em_uso)" "$(cat $S/ativo)" "$_as_p"; echo "$_as_m"
   else t_var _as_m "A/B: não preparado"; echo "$_as_m"; fi
+  echo "kernel: $(cat /proc/sys/kernel/version)$( [ -f $S/kexec-ok ] && echo " (kernel pela rede: sim)")$( [ -f $S/degradado ] && echo " — DEGRADADO")"
 }
 
 case "$1" in
   verificar) verificar ;;
   instalar) : > $L; instalar ;;
   voltar) voltar ;;
+  seletor) seletor ;;
   estado) estado; echo "bateria: $(bateria)% (mínimo para atualizar: mais de $BAT_MIN%)" ;;
   *) sed -n '2,6p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

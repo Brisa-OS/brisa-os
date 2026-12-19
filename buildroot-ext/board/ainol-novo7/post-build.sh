@@ -33,6 +33,8 @@ rm -f "$1/usr/bin/xcalc" "$1/usr/share/X11/app-defaults/XCalc" "$1/usr/share/X11
 date +%Y%m%d-%H%M > "$1/etc/estacao-build"
 U=$(ls "$BUILD_DIR"/linux-*/include/generated/utsversion.h 2>/dev/null | head -1)
 [ -n "$U" ] && sed -n 's/^#define UTS_VERSION "\(.*\)"/\1/p' "$U" > "$1/etc/estacao-kernel"
+# kernel pela rede (19/12, docs/20): o seletor de boot viaja dentro do sistema; "atualiza-sistema seletor" o instala
+install -D -m 0755 "$BOARD/seletor/init" "$1/usr/lib/estacao/seletor-init"
 # idiomas (15/12, docs/19-idiomas.md): função de shell e catálogos comuns da Brisa Base (package/comum);
 # cada app instala o próprio catálogo no .mk (/usr/share/estacao/idiomas/<código>/<app>.txt)
 COMUM="$BOARD/../../package/comum"

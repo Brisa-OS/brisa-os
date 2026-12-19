@@ -593,3 +593,11 @@ Armadilha: aspas escapadas (`\"`) dentro do texto em shell não casam com a chav
 - `sh -n` em todos os scripts mexidos. `idioma.py verificar en`: 0 erros, 0 avisos.
 - `lojactl`, `atualiza-sistema` e `backup-nas-motor` testados em pt e en numa área em `/tmp`.
 - Prévias PT/EN em `~/.claude/jobs/b7e42680/tmp/idioma3/prev/`: loja, arquivos, calendário, relógio, backup e cobrinha.
+
+## Fases 4–5 (19/12)
+
+- **RetroArch:** `ra-idioma` grava `user_language` (7 pt-BR / 0 inglês) em `/root/.config/estacao/retroarch-idioma.cfg`;
+  os lançadores usam `--appendconfig "<emulador>.cfg|$(ra-idioma)"`. Vale ao abrir o jogo.
+- **ScummVM:** `scummvm-estacao` grava `gui_language=pt_BR|C` em `[scummvm]` do `scummvm.ini` ao abrir.
+- **Brisa Teclados:** `idioma.h`; "Colar" → "Paste" (`package/brisa-teclado/idiomas/en.txt`).
+- **svkbd:** pendente (layout `en` duplicado nos patches; só "Colar" muda; baixa prioridade).

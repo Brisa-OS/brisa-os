@@ -1,0 +1,8 @@
+config BR2_PACKAGE_BRISA_TECLADO
+	bool "brisa-teclado (Brisa Teclados)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_CAIRO
+	help
+	  Teclados virtuais leves (completo, numérico, só letras), escolhidos em Configurações. App da loja.

@@ -1,35 +1,110 @@
 #!/bin/sh
-# Seletor de boot A/B da Estação A13 (29/11) — é o /sbin/init do volume UBI "sistema" (16 MiB, só BusyBox).
+# Seletor de boot A/B da Estação A13 — é o /sbin/init do volume UBI "sistema" (16 MiB, só BusyBox).
 # O kernel monta ubi0:sistema (U-Boot fixo); este script escolhe sistema-a ou sistema-b e passa o controle
 # (pivot_root). Arquivos aqui no seletor:
 #   /ativo      "a" ou "b": versão a usar
 #   /pendente   existe enquanto a versão ativa (nova) não completou um boot; o sistema apaga ao terminar o
-#               boot (S99). Mais de 3 tentativas sem confirmar → volta sozinho para a outra versão.
+#               boot (S99zconfirma). Mais de 3 tentativas sem confirmar → volta sozinho para a outra versão.
 #   /em-uso     a versão que este boot realmente usou
-PATH=/bin:/sbin:/usr/bin:/usr/sbin
+#   /kexec-ok   (19/12) marca de que este seletor sabe trocar de kernel; o atualiza-sistema só aceita kernel novo
+#               pela rede se ela existir
+#   /degradado  (19/12) o sistema escolhido pedia kernel próprio e o kexec falhou: o S99zconfirma NÃO confirma,
+#               então a volta automática acontece
+#   /kexec.log  últimos eventos de kexec (curto)
+#
+# Kernel pela rede (19/12, docs/20-kernel-pela-rede.md): o kernel da NAND ("K0", desde 15/12 com CONFIG_KEXEC)
+# só serve de partida. Se o sistema escolhido traz um kernel diferente (/boot/zImage + /etc/estacao-kernel ≠ K0),
+# o seletor o carrega com o kexec DO PRÓPRIO SISTEMA (chroot; o volume do seletor não tem espaço para o kexec) e
+# salta para ele com "brisa.kx=<lado>" no cmdline. Na 2ª passada (já no kernel do sistema) este mesmo init vê o
+# brisa.kx: não conta tentativa, não faz kexec de novo, só dá o pivot_root no lado indicado.
+# Antes do salto o watchdog é ARMADO (aberto sem "V"); o cmdline embutido no kernel tem watchdog.stop_on_reboot=0,
+# então ele continua contando através do kexec: kernel novo que trava = reset em ~16 s = nova tentativa pelo K0.
+# Sem /boot/zImage no sistema, ou kernel igual ao K0, o caminho é exatamente o de antes (sem custo).
+PATH=/bin:/sbin
+BB=/bin/busybox
 mount -t proc proc /proc
 grep -q " /dev " /proc/mounts || mount -t devtmpfs dev /dev
 log() { echo "seletor: $*" > /dev/kmsg; }
 outra() { [ "$1" = a ] && echo b || echo a; }
+# valor de "chave=" no cmdline (builtins)
+KX=""; read CMDL < /proc/cmdline
+for w in $CMDL; do case "$w" in brisa.kx=*) KX="${w#brisa.kx=}" ;; esac; done
+case "$KX" in a|b) ;; *) KX="" ;; esac
+read K0 < /proc/sys/kernel/version
+
 A=$(cat /ativo 2>/dev/null); [ "$A" = b ] || A=a
-if [ -f /pendente ]; then
-  N=$(( $(cat /pendente 2>/dev/null || echo 0) + 1 )); echo $N > /pendente; sync
-  if [ $N -gt 3 ]; then
-    log "sistema-$A não completou o boot em 3 tentativas: voltando para sistema-$(outra $A)"
-    A=$(outra $A); echo $A > /ativo; rm -f /pendente; sync
+if [ -z "$KX" ]; then
+  rm -f /degradado
+  if [ -f /pendente ]; then
+    N=$(( $(cat /pendente 2>/dev/null || echo 0) + 1 )); echo $N > /pendente; sync
+    if [ $N -gt 3 ]; then
+      log "sistema-$A não completou o boot em 3 tentativas: voltando para sistema-$(outra $A)"
+      A=$(outra $A); echo $A > /ativo; rm -f /pendente; sync
+    fi
   fi
+else
+  A=$KX   # 2ª passada: o lado foi escolhido na 1ª (já com a volta automática aplicada)
 fi
+
 mkdir -p /novo
+monta() {   # $1 = a|b → 0 se montou e tem /sbin/init
+  mount -t ubifs -o rw ubi0:sistema-$1 /novo 2>/dev/null || return 1
+  { [ -e /novo/sbin/init ] || [ -L /novo/sbin/init ]; } && return 0
+  umount /novo; return 1
+}
+KS=""
+precisa_kx() {   # o sistema em /novo traz kernel próprio diferente do que está rodando?
+  KS=""; [ -f /novo/boot/zImage ] && [ -f /novo/etc/estacao-kernel ] || return 1
+  read KS < /novo/etc/estacao-kernel; [ -n "$KS" ] && [ "$KS" != "$K0" ]
+}
+kxlog() { read u _ < /proc/uptime; echo "$u $*" >> /kexec.log; }
+OK=""
 for s in $A $(outra $A); do
-  if mount -t ubifs -o rw ubi0:sistema-$s /novo 2>/dev/null; then
-    if [ -e /novo/sbin/init ] || [ -L /novo/sbin/init ]; then OK=$s; break; fi
-    umount /novo
-  fi
+  if monta $s; then OK=$s; break; fi
   log "sistema-$s não serve (não montou ou sem /sbin/init)"
 done
 if [ -z "$OK" ]; then log "nenhum sistema utilizável: shell de emergência no console"; exec /bin/sh; fi
+
+# ---- kexec: só na 1ª passada, só se o sistema trouxer kernel diferente e tiver o kexec ----
+if [ -z "$KX" ] && precisa_kx; then
+  if [ -x /novo/usr/sbin/kexec ]; then
+    # log curto: guarda só as últimas ~20 linhas
+    [ -f /kexec.log ] && { $BB tail -n 20 /kexec.log > /kexec.log.n 2>/dev/null && $BB mv /kexec.log.n /kexec.log; }
+    DTB=""; [ -f /novo/boot/sun5i-a13-ainol-novo7.dtb ] && DTB="--dtb=/boot/sun5i-a13-ainol-novo7.dtb"
+    log "sistema-$OK usa o kernel $KS (rodando: $K0): kexec"
+    mount -t proc proc /novo/proc 2>/dev/null; mount -t sysfs sys /novo/sys 2>/dev/null
+    if chroot /novo /usr/sbin/kexec -l /boot/zImage $DTB --command-line="$CMDL brisa.kx=$OK" > /dev/kmsg 2>&1; then
+      kxlog "kexec $OK $KS"
+      sync; mount -o remount,ro /novo 2>/dev/null; mount -o remount,ro / 2>/dev/null; sync
+      # arma o watchdog: aberto sem o "V" ele não para (stop_on_reboot=0 o mantém através do kexec)
+      exec 3>/dev/watchdog
+      chroot /novo /usr/sbin/kexec -e > /dev/kmsg 2>&1
+      # só chega aqui se o "kexec -e" falhar: desarma ("V") e segue sem kexec
+      echo V >&3; exec 3>&-
+      mount -o remount,rw / 2>/dev/null; mount -o remount,rw /novo 2>/dev/null
+      log "kexec -e falhou"; kxlog "falhou-e $OK"
+    else
+      log "kexec -l falhou (sistema-$OK)"; kxlog "falhou-l $OK"
+    fi
+    umount /novo/sys 2>/dev/null; umount /novo/proc 2>/dev/null
+  else
+    log "sistema-$OK pede o kernel $KS mas não tem /usr/sbin/kexec"; kxlog "sem-kexec $OK"
+  fi
+  # falhou: prefere o outro lado SE ele roda no kernel atual (módulos batem); senão segue degradado
+  umount /novo
+  O=$(outra $OK)
+  if monta $O && ! precisa_kx; then
+    log "usando sistema-$O (roda no kernel atual)"; OK=$O
+  else
+    grep -q " /novo " /proc/mounts && umount /novo
+    monta $OK || { log "sistema-$OK sumiu"; exec /bin/sh; }
+    log "ATENÇÃO: sistema-$OK no kernel $K0 (o kernel dele não carregou): boot degradado, não será confirmado"
+    echo "$OK" > /degradado
+  fi
+fi
+
 echo $OK > /em-uso; sync
-log "iniciando sistema-$OK"
+log "iniciando sistema-$OK (kernel $K0)"
 mkdir -p /novo/mnt/seletor
 mount --move /dev /novo/dev 2>/dev/null
 umount /proc

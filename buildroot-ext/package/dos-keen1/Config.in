@@ -1,0 +1,5 @@
+config BR2_PACKAGE_DOS_KEEN1
+	bool "dos-keen1 (Commander Keen 1, shareware)"
+	select BR2_PACKAGE_DOS_JOGO
+	help
+	  Commander Keen 1: arquivo shareware original para o app da loja (dos-jogo).

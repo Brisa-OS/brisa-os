@@ -20,6 +20,8 @@ export LANG=C.UTF-8
 # SDL2 tem GLES2 e OpenGL (08/12, pelo XMoto): os jogos que usam o renderizador do SDL continuam no GLES2 (o testado)
 export SDL_RENDER_DRIVER=opengles2
 aplicar-tema --so-xrdb
+# orientação salva (Configurações → Tela → Orientação; gira-tela, 19/12): antes do lançador, que já nasce na largura certa
+gira-tela aplicar
 sleep 1
 # lançador vigiado (08/12): em 08/12 ele sumiu no boot sem deixar log (tela preta sem ícones, X e Matchbox vivos).
 # Se sair, sobe de novo em 2 s e anota o código de saída em /mnt/sd/logs/lancador-saidas.log (139 = SIGSEGV,

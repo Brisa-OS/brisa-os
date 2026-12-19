@@ -1,0 +1,49 @@
+#!/bin/sh
+# gira-tela — orientação da tela (A3, 19/12/2026): paisagem (normal) ou retrato (esquerda/direita).
+#   gira-tela                  alterna: normal → direita → esquerda → normal
+#   gira-tela normal|direita|esquerda|invertida
+#   gira-tela aplicar          reaplica a orientação salva (no início da sessão, pelo .xinitrc)
+#   gira-tela atual            mostra a orientação salva
+# Como funciona: xrandr -o (modesetting + glamor alocam o quadro 480x800) e a "Coordinate Transformation Matrix" do
+# toque (libinput), que gira as coordenadas do silead_ts; a calibração do SD (libinput Calibration Matrix) vale no
+# espaço do próprio painel e continua a mesma. Salvo em estacao.conf (tela_rotacao). O Matchbox redimensiona as janelas;
+# lançador/barra e o toque-longo guardam a largura do início e são reiniciados; o teclado virtual é fechado (reabre
+# na largura nova).
+export DISPLAY=${DISPLAY:-:0}
+C=/mnt/sd/estacao.conf; [ -d /mnt/sd/lost+found ] || C=/tmp/estacao.conf
+salva_atual() { r=normal; [ -f $C ] && while IFS='=' read k v; do [ "$k" = tela_rotacao ] && r=$v; done < $C; echo "$r"; }
+grava() {
+  [ -f $C ] && { grep -v '^tela_rotacao=' $C > $C.novo; } || : > $C.novo
+  echo "tela_rotacao=$1" >> $C.novo; mv $C.novo $C
+}
+matriz() {
+  case "$1" in
+    esquerda)  echo "0 -1 1 1 0 0 0 0 1" ;;
+    direita)   echo "0 1 0 -1 0 1 0 0 1" ;;
+    invertida) echo "-1 0 1 0 -1 1 0 0 1" ;;
+    *)         echo "1 0 0 0 1 0 0 0 1" ;;
+  esac
+}
+xr() { case "$1" in esquerda) echo left ;; direita) echo right ;; invertida) echo inverted ;; *) echo normal ;; esac; }
+aplica() {
+  xrandr -o "$(xr "$1")" 2>/dev/null || return 1
+  # o toque: todos os dispositivos de toque absoluto (hoje só o silead_ts)
+  xinput set-prop silead_ts "Coordinate Transformation Matrix" $(matriz "$1") 2>/dev/null
+}
+reinicia_ui() {
+  killall svkbd-mobile-intl brisa-teclado 2>/dev/null
+  # lançador: vigiado pelo .xinitrc (sobe de novo em 2 s, com a largura nova)
+  killall lancador 2>/dev/null
+  if killall toque-longo 2>/dev/null; then ( sleep 1; toque-longo > /tmp/toque-longo.log 2>&1 ) & fi
+}
+case "$1" in
+  atual) salva_atual; exit 0 ;;
+  aplicar) r=$(salva_atual); [ "$r" = normal ] || aplica "$r"; exit 0 ;;
+  normal|direita|esquerda|invertida) novo=$1 ;;
+  "") case "$(salva_atual)" in normal) novo=direita ;; direita) novo=esquerda ;; *) novo=normal ;; esac ;;
+  *) echo "uso: gira-tela [normal|direita|esquerda|invertida|aplicar|atual]" >&2; exit 2 ;;
+esac
+aplica "$novo" || { echo "gira-tela: xrandr falhou" >&2; exit 1; }
+grava "$novo"
+reinicia_ui
+exit 0

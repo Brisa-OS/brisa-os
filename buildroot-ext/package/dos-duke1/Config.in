@@ -1,0 +1,5 @@
+config BR2_PACKAGE_DOS_DUKE1
+	bool "dos-duke1 (Duke Nukem 1, shareware)"
+	select BR2_PACKAGE_DOS_JOGO
+	help
+	  Duke Nukem 1: arquivo shareware original para o app da loja (dos-jogo).

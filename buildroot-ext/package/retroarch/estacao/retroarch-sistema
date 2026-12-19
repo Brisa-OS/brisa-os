@@ -13,7 +13,7 @@
 [ $# -ge 3 ] || { echo "uso: retroarch-sistema PASTA NUCLEO CFG [ROM|--menu]" >&2; exit 1; }
 D="/root/ROMs/$1"; N="$2"; C="$3"
 mkdir -p "$D" /root/ROMs/salvos /root/ROMs/bios
-RA="retroarch -L /usr/lib/libretro/${N}_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/$C.cfg"
+RA="retroarch -L /usr/lib/libretro/${N}_libretro.so --config /usr/share/estacao/retroarch/retroarch.cfg --appendconfig /usr/share/estacao/retroarch/$C.cfg|$(ra-idioma)"
 # overlay de toque (14/12, docs/17): se o .cfg do sistema liga o overlay do próprio RetroArch (desenhado pela GPU,
 # multitoque pelo udev), o jogo abre SEM o controle virtual por cima (o controle custava desempenho)
 J="jogar retroarch"

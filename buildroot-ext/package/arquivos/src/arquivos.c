@@ -688,8 +688,8 @@ static void toque(int z) {
         if (est_mt.aberto) { est_mt_toque(z, d, win, txt, sizeof txt); return; }
         if (z == 503) return;
         if (z == 504) { est_ver_senha = !est_ver_senha; return; }
-        if (z == 500) { modo = txt_nas >= 0 ? NASCONF : NADA; txt_nas = -1; memset(txt, 0, sizeof txt); est_executa("killall svkbd-mobile-intl 2>/dev/null"); }
-        else if (z == 501) { modo = NADA; est_executa("killall svkbd-mobile-intl 2>/dev/null"); conclui_texto(); }
+        if (z == 500) { modo = txt_nas >= 0 ? NASCONF : NADA; txt_nas = -1; memset(txt, 0, sizeof txt); est_executa("teclado fechar"); }
+        else if (z == 501) { modo = NADA; est_executa("teclado fechar"); conclui_texto(); }
         else if (z == 502) est_executa("teclado");
         return;
     }
@@ -771,7 +771,7 @@ int main(int argc, char **argv) {
             char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
             if (modo == TEXTO) {
                 if (est_tecla_colar(&e.xkey)) { est_mt_substitui(txt); est_cola(d, win, txt, sizeof txt); }   /* tecla "Colar" */
-                else if (k == XK_Return || k == XK_KP_Enter) { modo = NADA; est_executa("killall svkbd-mobile-intl 2>/dev/null"); conclui_texto(); }
+                else if (k == XK_Return || k == XK_KP_Enter) { modo = NADA; est_executa("teclado fechar"); conclui_texto(); }
                 else if (k == XK_Escape) modo = NADA;
                 else if (k == XK_BackSpace && est_mt_substitui(txt)) { }
                 else if (k == XK_BackSpace) { size_t l = strlen(txt); while (l > 0 && (txt[l - 1] & 0xC0) == 0x80) l--; if (l) txt[l - 1] = 0; }

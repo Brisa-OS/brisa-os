@@ -8,6 +8,14 @@
 / {
 	model = "Ainol Novo 7 Rainbow (SC3076N_V02)";
 	compatible = "ainol,novo7-rainbow", "allwinner,q8-a13", "allwinner,sun5i-a13";
+
+	/* 19/12 (kernel pela rede, docs/20): no kexec o DTB vem do arquivo /boot do sistema, sem as correções que o
+	 * U-Boot faz. Mesmo valor que o U-Boot passa (480 MiB; o topo é o framebuffer simplefb em 0x5e000000); no boot
+	 * normal o U-Boot sobrescreve este nó. */
+	memory@40000000 {
+		device_type = "memory";
+		reg = <0x40000000 0x1e000000>;
+	};
 };
 
 &touchscreen {

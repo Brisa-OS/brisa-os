@@ -1,0 +1,80 @@
+# 28 — Ideias guardadas e cronograma (19/12/2026)
+
+Pedido do Alan (19/12): listar todas as ideias guardadas, montar um cronograma com atividades paralelas, primeiro
+**desenvolver as ideias novas**, depois **aperfeiçoar o que já existe**. Brisa YT considerado **concluído** (0.4, 18/12).
+
+Regras que valem para o cronograma:
+- **um build do sistema por vez** (mesmo `O=` do Buildroot); em paralelo: servidor, código, docs, compilação avulsa;
+- etapas físicas (solda, módulo, medições com multímetro) são do Alan;
+- gravar a NAND pelo cabo continua pedindo confirmação.
+
+## 1. Todas as ideias guardadas
+
+### A. Desenvolver (novas)
+| # | Ideia | Origem | Situação | Documento |
+|---|---|---|---|---|
+| A1 | **Tela de entrada (login)**: escolher Leve/Mobile e idioma; **uma imagem só** com as duas interfaces | premissa 3; 15/12 | protótipo `package/login` (não integrado) | `docs/21` |
+| A2 | **Teclados na loja** + escolha em Configurações → Teclado (o padrão vem no sistema) | Alan 18/12 | ideia | `docs/08` |
+| A3 | **Girar a tela** (retrato/paisagem), botão na cortina ou em Configurações | Alan 16/12 e 18/12 | ideia | `docs/08` |
+| A4 | **Brisa Monitor**: recursos do homelab, alertas de inatividade, Wake-on-LAN | Alan 16/12 | planejado; faltam as decisões do §9 | `docs/26` |
+| A5 | **Kernel e DTB pela rede** com volta segura (hoje só pelo cabo) | roadmap | estudo + rascunhos | `docs/20` |
+| A6 | **Categoria Diagnóstico**: Info do sistema (CPU/GPU/memória/tela/energia/rede), comandos úteis, testes de GPU, CPU e toque | Alan 27/11 | ideia | `docs/08` |
+| A7 | **Controle virtual configurável**: joystick analógico, 2/4/6 botões, tamanho/posição, perfis por jogo, turbo | Alan 02/12 | estudo | `docs/17`, `docs/08` |
+| A8 | **Jogos de DOS como apps** da loja (Prince of Persia, Commander Keen, Lemmings) | Alan 02/12 | ideia | `docs/08` |
+| A9 | **Bluetooth** (fones, teclado, controle de jogo): adaptador USB no OTG primeiro; depois combo RTL8723BU interno | Alan 08/12 | estudo | `docs/18` |
+| A10 | **Economia: cortar o painel LCD** no standby (hoje só o backlight) | 16/12 | ideia (achar o GPIO, medir corrente) | `docs/03` 16/12 |
+| A11 | **Idiomas fases 4–5**: idioma do RetroArch/ScummVM, teclado com rótulos em inglês | 12/12 | fases 1–3 prontas | `docs/19` |
+| A12 | **Tela Remota repensada** (pausada: digitar pela rede é ruim) + chave celular/computador | Alan 17–18/12 | pausada | `docs/24` |
+| A13 | **Correção não linear das bordas do touch** (sai do teste de toque do A6) | roadmap | despriorizado | `docs/09` |
+
+### B. Aperfeiçoar (o que já existe)
+| # | Item | Situação |
+|---|---|---|
+| B1 | **Rumo à 1.0**: acompanhar `vigia-boot.log` e `bateria.csv` (calibrar 0–100%); testes pendentes Ponte D2–D5/D7, G2, G11–G13, H2–H7, pendrive (cabo OTG) | em aberto desde 07/12 |
+| B2 | **Revisão app por app** (Ferramentas de rede, Sobre, Planilha, Tocador, Galeria, VPN, Arquivos…) | pedido de 28/11 |
+| B3 | **Brisa VNC cliente** (VN2) | aguarda teste |
+| B4 | Som dos emuladores (latência, taxa, vsync) | baixa prioridade |
+| B5 | Galeria com escala pela GPU | despriorizado |
+| B6 | Câmera | **estacionada** (defeito do lado da placa) |
+
+## 2. Cronograma revisto (Alan, 19/12 manhã): desenvolvimento em paralelo, sem ociosidade
+
+Decisões do Alan: **A5 é a prioridade** (kernel sem cabo); A2, A3 e A4 começam já; A6 e A10 entram em paralelo;
+A1 fica para depois; os outros (A7–A9, A11–A13, B*) depois destes. **Brisa Monitor independente de servidor** (o
+tablet monitora direto). Autonomia total para desenvolver.
+
+| Frente | Item | Quem | Estado (19/12) |
+|---|---|---|---|
+| 1 | **A5** kernel/DTB pela rede com volta segura | frente paralela | em desenvolvimento; 1 gravação pelo cabo com o Alan no fim |
+| 2 | **A2** Brisa Teclados (completo, numérico, só letras) + seletor em Configurações | sessão principal | ✅ aprovado 19/12 (ajustes depois) |
+| 3 | **A3** girar a tela (`gira-tela`, matriz do toque, Configurações → Tela) | frente paralela | ✅ aprovado 19/12 (interface em retrato a melhorar) |
+| 4 | **A4** Brisa Monitor no tablet (ping/portas/HTTP/SSH, WOL, alertas) | frente paralela | ✅ 0.1 aprovado 19/12 |
+| 4 | **A6** Info do sistema (Diagnóstico) | mesma frente do A4 | ✅ concluído (Sobre 2.0) |
+| 4 | **A10** painel LCD no standby: achar o GPIO, plano de medição | mesma frente do A4 | estudo |
+| — | Depois: A7, A8, A9, A11, A12, A13 e o aperfeiçoamento B1–B6; A1 por último | — | — |
+
+Regras das frentes: build só com `flock ~/build/ainol-a13/build.lock scripts/03-build-linux.sh` (um por vez); só a
+sessão principal atualiza o tablet (`scripts/18`); NAND pelo cabo só com o Alan.
+
+## 2b. Cronograma original (19/12, antes da revisão)
+
+Três frentes paralelas: **Tablet** (builds, uma de cada vez), **Servidor/homelab** (não disputa o build) e
+**Alan** (decisões, etapas físicas e testes).
+
+| Período | Frente Tablet (build) | Frente Servidor / código em paralelo | Frente Alan |
+|---|---|---|---|
+| **19–20/12** | **A1** tela de entrada + imagem única (integrar o protótipo, boot pela escolha, idioma) | **A4** Brisa Monitor fase 0–1: coletor em contêiner no SERVIDOR-CASA (sem porta nova até a decisão) | decisões do Monitor (`docs/26` §9) e inventário das máquinas; testar A1 |
+| **21–22/12** | **A2** teclados na loja (2–3 modelos: "simples", "numérico grande", "completo") + seletor em Configurações | **A6** app Info do sistema (código e prévia PNG, sem build) | escolher os modelos de teclado; comprar adaptador Bluetooth USB (A9) |
+| **23–24/12** | **A3** girar a tela (xrandr + matriz do toque + apps em 480×800) | **A4** painel do Monitor no tablet (app) + Wake-on-LAN | testar A2/A3; medir corrente do painel (A10) |
+| **26–28/12** | **A6** categoria Diagnóstico (Info do sistema, testes de GPU/CPU/toque) | **A4** alertas (inatividade, disco, temperatura) | testar A4 e A6 |
+| **29–31/12** | **A7** controle virtual configurável + **A8** jogos de DOS como apps | **A5** kernel pela rede: preparar e testar pela RAM (FEL) | testar A7/A8; confirmar a gravação do boot (A5) |
+| **02–03/01** | **A5** kernel/DTB pela rede (gravação do boot pelo cabo, com o Alan) | **A9** Bluetooth: BlueZ + bluez-alsa + HID (com o adaptador) | plugar o adaptador; testar fone/controle |
+| **05–06/01** | **A11** idiomas fases 4–5; **A10** painel LCD (se o GPIO aparecer) | **A12** Tela Remota: proposta nova (estudo) | decidir o rumo da Tela Remota |
+| **07–10/01** | **Aperfeiçoar:** B1 (rumo à 1.0), B2 (revisão app por app), B3, A13 | GitHub, docs, releases | rodada de testes da **BETA 0.8** → caminho da **1.0** |
+
+Entre um item e outro: **diário (`docs/03`), caderno (`docs/13`), CLAUDE.md e GitHub** a cada resultado.
+
+## 3. Decisões que destravam o cronograma
+1. **Brisa Monitor** (A4): as perguntas do §9 do `docs/26` (quais máquinas, quais alertas, onde mostrar, WOL).
+2. **Teclados** (A2): quais modelos (sugestão: simples só letras grandes; numérico grande; completo atual).
+3. **Ordem**: confirmar A1 → A2 → A3 como primeiros (ou trocar).

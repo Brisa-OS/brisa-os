@@ -3,5 +3,8 @@
 # sozinho para a anterior se o boot não chegar até aqui em 3 tentativas.
 case "$1" in start)
   S=/mnt/seletor
-  if [ -f $S/pendente ]; then rm -f $S/pendente; sync; echo "sistema-$(cat $S/em-uso 2>/dev/null): boot confirmado" > /dev/kmsg; fi
+  # 19/12 (kernel pela rede): boot "degradado" (o sistema pedia kernel próprio e o kexec falhou; rodou no K0) não
+  # confirma: o seletor conta a tentativa e, depois de 3, volta para a outra versão
+  if [ -f $S/degradado ]; then echo "sistema-$(cat $S/em-uso 2>/dev/null): boot degradado (kernel do sistema não carregou), não confirmado" > /dev/kmsg
+  elif [ -f $S/pendente ]; then rm -f $S/pendente; sync; echo "sistema-$(cat $S/em-uso 2>/dev/null): boot confirmado" > /dev/kmsg; fi
   ;; esac

@@ -48,3 +48,54 @@ não montado	not mounted
 %.0f MB em RAM (initramfs)	%.0f MB in RAM (initramfs)
 Versão	Version
 Swap (SD)	Swap (SD)
+Resumo	Summary
+Energia	Power
+Armazen.	Storage
+Degraus (MHz)	Steps (MHz)
+Tempo por freq.	Time per freq.
+Trocas/s	Switches/s
+Interrupções/s	Interrupts/s
+Processos/s	Processes/s
+desde o boot	since boot
+Núcleos	Cores
+Governador	Governor
+Faixa	Range
+Trocas de freq.	Freq. changes
+Vídeo	Video
+ligado (GPU)	on (GPU)
+Áreas de troca	Swap areas
+Resolução	Resolution
+Painel	Panel
+Modo	Mode
+Luz de fundo	Backlight
+acesa	on
+apagada	off
+Toque	Touch
+Calibração	Calibration
+salva no cartão	saved on the card
+Estado	State
+Carga (AXP)	Charge (AXP)
+Ligado	Online
+Presente	Present
+Tensão mín.	Min. voltage
+Tensão máx.	Max. voltage
+Corrente de carga	Charge current
+Corrente máx.	Max. current
+real	real
+Registro	Log
+%d linhas	%d lines
+Montados	Mounted
+%s livres de %s (%s, %s)	%s free of %s (%s, %s)
+Volumes UBI (NAND)	UBI volumes (NAND)
+Partições da NAND	NAND partitions
+Recebido / enviado	Received / sent
+Agora	Now
+Roteador	Router
+Nome	Name
+Compilado	Built
+Raiz	Root
+Processos	Processes
+Criados desde o boot	Created since boot
+Idioma	Language
+Tema	Theme
+%.0f MB usados (memória interna)	%.0f MB used (internal memory)

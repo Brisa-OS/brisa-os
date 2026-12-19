@@ -62,7 +62,7 @@ static void le_janelas(void) {
         for (unsigned long k = 0; tp && k < nt; k++) if (tp[k] == A_DOCK || tp[k] == A_DESKTOP) pula = 1;
         if (tp) XFree(tp);
         XClassHint ch = {0}; XGetClassHint(d, w, &ch);
-        if (ch.res_name && (!strcmp(ch.res_name, "svkbd") || !strncmp(ch.res_name, "svkbd", 5) || !strcmp(ch.res_name, "lancador"))) pula = 1;
+        if (ch.res_name && (!strcmp(ch.res_name, "svkbd") || !strncmp(ch.res_name, "svkbd", 5) || !strcmp(ch.res_name, "brisa-teclado") || !strcmp(ch.res_name, "lancador"))) pula = 1;
         if (!pula) {
             Jan *j = &jan[nj]; memset(j, 0, sizeof *j); j->w = w;
             unsigned long nn = 0; unsigned char *nm = prop(w, A_NOME, A_UTF8, &nn);

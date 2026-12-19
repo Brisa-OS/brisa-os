@@ -40,6 +40,7 @@ endef
 define RETROARCH_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/retroarch $(TARGET_DIR)/usr/bin/retroarch
 	$(INSTALL) -D -m 0755 $(RETROARCH_PKGDIR)/estacao/retroarch-sistema $(TARGET_DIR)/usr/bin/retroarch-sistema
+	$(INSTALL) -D -m 0755 $(RETROARCH_PKGDIR)/estacao/ra-idioma $(TARGET_DIR)/usr/bin/ra-idioma
 	$(INSTALL) -D -m 0644 $(RETROARCH_PKGDIR)/estacao/retroarch.cfg $(TARGET_DIR)/usr/share/estacao/retroarch/retroarch.cfg
 	$(INSTALL) -D -m 0644 $(RETROARCH_PKGDIR)/estacao/retroarch.conf $(TARGET_DIR)/usr/share/estacao/controles/retroarch.conf
 	# overlays de toque (14/12, scripts/gera-overlay.py): desenhados pela GPU no quadro do jogo, multitoque pelo udev

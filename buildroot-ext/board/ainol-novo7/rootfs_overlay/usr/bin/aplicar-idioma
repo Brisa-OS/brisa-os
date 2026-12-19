@@ -6,7 +6,7 @@
 #   - as outras janelas: "redesenha" manda Expose para todas → os apps convertidos chamam idioma_confere() no
 #     desenho (um stat() do estacao.conf) e trocam os textos ao vivo; os ainda não convertidos ficam em português.
 # Programas de terceiros (NetSurf, mpv, htop...) seguem em inglês com LANG=C.UTF-8 (decisão D4), sem nada a fazer aqui.
-# Fase 4: user_language do RetroArch e gui_language do ScummVM.
+# Fase 4 (19/12): o RetroArch (ra-idioma, no --appendconfig) e o ScummVM (scummvm-estacao) leem o idioma ao abrir.
 export DISPLAY=${DISPLAY:-:0}
 killall -HUP lancador 2>/dev/null
 killall -HUP menu-iniciar 2>/dev/null

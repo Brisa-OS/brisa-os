@@ -1,0 +1,2 @@
+# brisa-teclado — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Colar	Paste

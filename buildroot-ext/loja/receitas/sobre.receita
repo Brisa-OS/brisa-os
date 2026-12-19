@@ -6,4 +6,4 @@ DESCRICAO_en="Live processor, memory, battery, Wi-Fi, GPU and storage (CPU-Z sty
 CATEGORIA="Diagnóstico"
 EXEC="sobre"
 ICONE="sobre/icone.png"
-REV="1"
+REV="2"

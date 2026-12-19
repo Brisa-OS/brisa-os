@@ -6,5 +6,5 @@ DESCRICAO_en="Bombs, maze and power-ups for up to 8 players (against the compute
 CATEGORIA="Jogos"
 EXEC="jogo-mrboom"
 ICONE="mrboom/icone.png"
-REV="2"
+REV="3"
 JANELA="retroarch"

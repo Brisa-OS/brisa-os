@@ -11,7 +11,12 @@ T=/tmp/teclado.ficha
 # resolução de 1 s): um "mostrar" no mesmo segundo de um "esconder" não cancelava o fechamento e o
 # teclado sumia no meio da digitação (VPN, 28/11). /proc/uptime (centésimos) + PID nunca se repete.
 ficha() { read up _ < /proc/uptime; echo "$up-$$"; }
-rodando() { pidof svkbd-mobile-intl >/dev/null; }
+# modelo (Configurações → Toque e teclado, 19/12): "padrao" = svkbd; outros = Brisa Teclados (app da loja)
+modelo() { m=padrao; [ -f /mnt/sd/estacao.conf ] && while IFS='=' read k v; do [ "$k" = teclado_modelo ] && m=$v; done < /mnt/sd/estacao.conf
+           [ "$m" != padrao ] && ! command -v brisa-teclado >/dev/null && m=padrao; echo "$m"; }
+rodando() { pidof svkbd-mobile-intl >/dev/null || pidof brisa-teclado >/dev/null; }
+# geometria pela tela atual (19/12: em retrato a tela é 480x800; antes era fixa 800x230+0+250)
+geo() { set -- $(xdotool getdisplaygeometry 2>/dev/null); w=${1:-800}; h=${2:-480}; echo "${w}x230+0+$((h - 230))"; }
 abre() {
   ficha > $T
   rodando || { read up _ < /proc/uptime; echo "$up" > /tmp/teclado.aberto; }
@@ -19,10 +24,12 @@ abre() {
   # 230 px de altura (teclas ~44 px: a fileira Z X C, perto da borda, precisa de alvo maior)
   # quando o teclado sai (✕, ⌨ ou automático), a janela do app cresce de volta: "redesenha" força o
   # redesenho (o NetSurf deixava uma faixa vazia embaixo, 28/11)
-  rodando || ( svkbd-mobile-intl -d -l en,symbols,navigation -s en -g 800x230+0+250 -fn "DejaVu Sans:bold:size=16" >/dev/null 2>&1
+  M=$(modelo)
+  [ "$M" != padrao ] && { rodando || ( brisa-teclado "$M" >/dev/null 2>&1 & sleep 0.3; redesenha 2>/dev/null ) & return; }
+  rodando || ( svkbd-mobile-intl -d -l en,symbols,navigation -s en -g $(geo) -fn "DejaVu Sans:bold:size=16" >/dev/null 2>&1
                sleep 0.3; redesenha 2>/dev/null ) &
 }
-fecha() { killall svkbd-mobile-intl 2>/dev/null; }
+fecha() { killall svkbd-mobile-intl brisa-teclado 2>/dev/null; }
 # devolve o foco do teclado ao app ativo (29/11): sem janela com foco o X fica em "PointerRoot" e a tecla vai
 # para a janela sob o dedo, ou seja, para o próprio teclado (senha do NAS no Arquivos não entrava)
 foca_app() { ( sleep "${1:-0}"; A=$(xdotool getactivewindow 2>/dev/null) && xdotool windowfocus "$A" 2>/dev/null ) >/dev/null 2>&1 & }

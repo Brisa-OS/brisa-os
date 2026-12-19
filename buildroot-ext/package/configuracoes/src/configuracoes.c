@@ -28,7 +28,7 @@
 #include "idioma.h"
 
 #define TOPO 0   /* sem cabeçalho próprio: título e ✕ na barra do Matchbox */
-#define ESQ 200
+#define ESQ (W < 600 ? 66 : 200)   /* retrato (480 px, A3 19/12): coluna lateral só com ícones */
 #define CAT_H 44   /* 9 seções (com Atualizações, 29/11): 9 × 44 + 8 = 404 px ≤ ~414 da janela; 44 = alvo mínimo de toque */
 /* N_: chaves em português (também servem de argumento: "configuracoes Sistema"); traduzidas no desenho com _() */
 static const char *SECOES[] = {N_("Tela"), N_("Som"), N_("Wi-Fi"), N_("Toque e teclado"), N_("Data e hora"), N_("Apps padrão"), N_("Jogos"), N_("Sistema"), N_("Atualizações")};
@@ -295,7 +295,11 @@ static void secao_tela(void) {
     { int tem = access("/root/.fundo", F_OK) == 0; double ry = linha(_("Papel de parede"), tem ? _("imagem definida") : _("sem imagem (degradê)"));
       botao_dir_w(ry, _("Escolher"), T.destaque, 0, 15, 112, 0);
       if (tem) botao_dir_w(ry, _("Remover"), T.perigo, 1, 16, 104, 122); }
-    grupo(_("TELA"), 2);
+    grupo(_("TELA"), 3);
+    /* orientação (A3, 19/12): gira-tela (xrandr + matriz do toque), salva em tela_rotacao; ids 130–139 */
+    { int ret = strcmp(conf_le("tela_rotacao", "normal"), "normal") != 0; double ry = linha(_("Orientação"), ret ? _("retrato (480×800)") : _("paisagem (800×480)"));
+      botao_dir_w(ry, _("Retrato"), T.destaque, !ret, 131, 112, 0);
+      botao_dir_w(ry, _("Paisagem"), T.destaque, ret, 130, 112, 122); }
     int b = brilho_pct(0); snprintf(v, sizeof v, "%d%%", b);
     controle(linha(_("Brilho"), NULL), v, 10, 11);
     int s = conf_le_int("standby", 30), k = 0; while (k < 5 && STANDBY[k] != s) k++;
@@ -466,10 +470,19 @@ static void desenha_senha(void) {
     est_botao(cr, px + 190, py + 120, 130, 42, _("Teclado"), "#5b7894", 14); zona(px + 190, py + 120, 130, 42, 82);
     est_botao(cr, px + pw - 170, py + 120, 150, 42, _("Conectar"), T.ok, 14); zona(px + pw - 170, py + 120, 150, 42, 81);
 }
+/* Brisa Teclados (app da loja, 19/12): modelo escolhido aqui; "padrao" = svkbd do sistema */
+static const char *TEC_ID[] = {"padrao", "completo", "numerico", "letras"};
+static const char *TEC_NOME[] = {N_("Padrão"), N_("Completo"), N_("Numérico"), N_("Só letras")};
+static const char *TEC_SUB[] = {N_("o teclado do sistema"), N_("QWERTY compacto: números, ç, Tab, Ctrl e setas"),
+                                N_("teclas grandes: números e contas"), N_("menor; ?123 mostra números e símbolos")};
+static int tec_instalado(void) { return access("/mnt/sd/loja/raiz/usr/bin/brisa-teclado", X_OK) == 0 || access("/usr/bin/brisa-teclado", X_OK) == 0; }
+static int tec_atual(void) { const char *m = conf_le("teclado_modelo", "padrao"); for (int i = 0; i < 4; i++) if (!strcmp(m, TEC_ID[i])) return i; return 0; }
 static void secao_toque(void) {
-    grupo(NULL, 3);
+    int tec = tec_instalado();
+    grupo(NULL, tec ? 4 : 3);
     botao_dir(linha(_("Calibrar o toque"), _("9 pontos; salvo no cartão SD")), _("Calibrar"), T.destaque, 40);
     botao_dir(linha(_("Teclado virtual"), _("mostrar ou esconder")), _("Teclado"), T.destaque, 41);
+    if (tec) { int t = tec_atual(); botao_dir(linha(_("Modelo do teclado"), _(TEC_SUB[t])), _(TEC_NOME[t]), T.destaque, 120); }
     chave_lig(linha(_("Segurar o dedo = clique direito"), _("abre menus de contexto")), conf_le_int("clique_longo", 1), 42);
 }
 /* fusos do Brasil (arquivos mantidos na imagem pelo post-fakeroot.sh) */
@@ -665,7 +678,7 @@ static void desenha(void) {
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, TOPO, 3, H - TOPO); cairo_fill(cr);
     for (int i = 0; i < NSEC; i++) {
         double cy = TOPO + 8 + i * CAT_H;
-        est_item_lateral(cr, 8, cy, ESQ - 16, CAT_H - 6, i == sec, SEC_ICO[i], SEC_COR[i], _(SECOES[i]), -1, 0);
+        est_item_lateral(cr, 8, cy, ESQ - 16, CAT_H - 6, i == sec, SEC_ICO[i], SEC_COR[i], ESQ < 100 ? "" : _(SECOES[i]), -1, 0);
         zona(0, cy, ESQ, CAT_H - 4, 1000 + i);
     }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
@@ -685,6 +698,9 @@ static int toque(int z) {   /* devolve 1 para sair */
     case 13: if (k < 5) aplica_standby(STANDBY[k + 1]); break;
     case 14: conf_grava("tema", T.escuro ? "claro" : "escuro"); est_executa("aplicar-tema");
              snprintf(aviso, sizeof aviso, "%s", _("Navegador e Editor mudam de tema na próxima vez que o tablet ligar.")); break;
+    case 130: case 131:   /* orientação (A3, 19/12): o gira-tela reinicia lançador/barra; esta janela é redimensionada pelo WM */
+        if ((z == 131) == (strcmp(conf_le("tela_rotacao", "normal"), "normal") != 0)) break;
+        est_executa(z == 131 ? "gira-tela direita" : "gira-tela normal"); break;
     case 24: case 25: {   /* idioma (15/12, docs/19): grava, recarrega aqui na hora e avisa o resto da sessão */
         const char *novo = z == 25 ? "en" : "pt";
         if (!strcmp(idioma_atual(), novo)) break;
@@ -749,6 +765,7 @@ static int toque(int z) {   /* devolve 1 para sair */
         le_abrir_com(); if (z - 750 < nabr) { snprintf(aviso, sizeof aviso, _(".%s volta ao app padrão."), abr_ext[z - 750]); esquece_abrir_com(z - 750); } break;
     case 40: est_executa("calibra-toque"); return 1;
     case 41: est_executa("teclado"); return 1;
+    case 120: conf_grava("teclado_modelo", TEC_ID[(tec_atual() + 1) % 4]); est_executa("teclado fechar"); break;   /* o próximo abre no modelo novo */
     case 42: conf_grava("clique_longo", conf_le_int("clique_longo", 1) ? "0" : "1"); est_executa("killall -HUP toque-longo"); break;
     case 50: snprintf(aviso, sizeof aviso, "%s", _("Sincronizando a hora...")); est_executa("hora-internet"); break;
     case 52: { int f = fuso_atual(); if (f > 0) aplica_fuso(f - 1); break; }
@@ -769,7 +786,8 @@ static int toque(int z) {   /* devolve 1 para sair */
 }
 int main(int argc, char **argv) {
     if (getenv("CONF_PNG")) {   /* pré-visualização sem X: CONF_PNG=saida.png [CONF_SEC=n] [CONF_ROL=px] */
-        W = 800; H = 414; tema_carrega(); idioma_inicia("configuracoes"); sec = getenv("CONF_SEC") ? atoi(getenv("CONF_SEC")) : 0;
+        W = getenv("CONF_W") ? atoi(getenv("CONF_W")) : 800; H = getenv("CONF_H") ? atoi(getenv("CONF_H")) : 414;   /* retrato: 480x734 */
+        tema_carrega(); idioma_inicia("configuracoes"); sec = getenv("CONF_SEC") ? atoi(getenv("CONF_SEC")) : 0;
         rol = getenv("CONF_ROL") ? atoi(getenv("CONF_ROL")) : 0; if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO"));
         if (getenv("CONF_LOJA")) { abre_loja_campo(); if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO")); }
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();

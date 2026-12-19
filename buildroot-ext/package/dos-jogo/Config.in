@@ -1,0 +1,4 @@
+config BR2_PACKAGE_DOS_JOGO
+	bool "dos-jogo (scripts dos jogos de DOS)"
+	help
+	  dos-roda, dos-acha-exe e dos-jogo (jogos de DOS como apps da loja).

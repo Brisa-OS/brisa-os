@@ -24,7 +24,8 @@ t 'grep -q " / ubifs" /proc/mounts && { echo "ERRO: a raiz está na NAND; dê bo
 if [ -n "${SO_SELETOR:-}" ]; then
   scp -q "${SSHO[@]}" "$INIT" root@$IP:/tmp/seletor-init
   t 'set -e; S=/mnt/seletor-novo; umount $S 2>/dev/null || true; mkdir -p $S; mount -t ubifs ubi0:sistema $S
-     cp /tmp/seletor-init $S/sbin/init; chmod 755 $S/sbin/init; rm -f $S/pendente; sync
+     cp /tmp/seletor-init $S/sbin/init; chmod 755 $S/sbin/init; rm -f $S/pendente
+     grep -q brisa.kx $S/sbin/init && touch $S/kexec-ok; sync
      echo "seletor atualizado: ativo=$(cat $S/ativo)"; umount $S'
   exit 0
 fi
@@ -58,12 +59,16 @@ t 'set -e; S=/mnt/seletor-novo; umount $S 2>/dev/null || true; V=$(ubinfo -d 0 -
    cp -a /bin/busybox $S/bin/; cp -aL /lib/libc.so.6 /lib/libresolv.so.2 /lib/ld-linux-armhf.so.3 $S/lib/
    for a in sh mount umount mkdir cat echo sleep grep chroot pivot_root sync rm; do ln -sf busybox $S/bin/$a; done
    cp /tmp/seletor-init $S/sbin/init; chmod 755 $S/sbin/init
+   grep -q brisa.kx $S/sbin/init && touch $S/kexec-ok
    echo a > $S/ativo; rm -f $S/pendente; sync; du -sh $S | cut -f1; umount $S'
 
 echo "== 5. sistema em sistema-a"
 t 'set -e; D=/mnt/novo-sistema; umount $D 2>/dev/null || true; V=$(ubinfo -d 0 -N sistema-a | sed -n "s/^Volume ID: *\([0-9]*\).*/\1/p")
    ubiupdatevol /dev/ubi0_$V -t; mkdir -p $D; mount -t ubifs ubi0:sistema-a $D; echo montado'
 tail -c +65 "$CPIO" | t 'cd /mnt/novo-sistema && gzip -dc | cpio -idmu 2>/dev/null; echo "extraído: $(du -sh /mnt/novo-sistema | cut -f1)"'
+# kernel pela rede (19/12, docs/20): o sistema leva o próprio kernel em /boot; igual ao K0 = o seletor nem usa
+scp -q "${SSHO[@]}" "$L/zImage" root@$IP:/tmp/sistema-zImage && scp -q "${SSHO[@]}" "$L/sun5i-a13-ainol-novo7.dtb" root@$IP:/tmp/sistema.dtb
+t 'set -e; cd /mnt/novo-sistema; mkdir -p boot; mv /tmp/sistema-zImage boot/zImage; mv /tmp/sistema.dtb boot/sun5i-a13-ainol-novo7.dtb; echo "kernel em /boot: $(ls -la boot/zImage | tr -s " " | cut -d" " -f5) bytes"'
 t 'set -e; cd /mnt/novo-sistema; mkdir -p proc sys dev tmp run mnt/sd mnt/cartao mnt/seletor root
    echo "$(cat etc/estacao-versao) ($(cat etc/estacao-build 2>/dev/null)) — instalada pelo cabo em $(date "+%d/%m/%Y %H:%M")" > etc/estacao-instalacao
    [ -e sbin/init ] || [ -L sbin/init ]; sync; cd /; umount /mnt/novo-sistema; echo ok'

@@ -47,7 +47,7 @@ static long agora_ms(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &
 /* nossos apps (têm o próprio menu de toque longo ou não têm texto): continuam com o clique direito */
 static const char *NATIVOS[] = {"lancador", "menu-iniciar", "alternador", "configuracoes", "arquivos", "vpn-fortinet",
     "armazenamento", "sobre", "loja", "calculadora", "captura", "calibra-toque", "botoes-tela", "standby-tela",
-    "svkbd", "teclas", "galeria", "tocador", "videos", "controle",
+    "svkbd", "brisa-teclado", "teclas", "galeria", "tocador", "videos", "controle",
     /* jogos e visualizadores: sem texto, o menu só atrapalharia */
     "lbreakout2", "ltris", "mpv", "feh", "mupdf", "mupdf-x11", "imagens",
     /* jogos e emuladores da loja (29/11): segurar = botão direito (ScummVM: examinar) */

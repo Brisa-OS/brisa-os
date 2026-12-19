@@ -55,7 +55,7 @@ Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (se
 | **Brisa Tela Remota** (navegação pesada cliente-servidor) | 0.5 (18/12): VPU, extensão, campo local, ⚙ (teclado só no ⌨), uBlock 32 listas. **Pausada** (Alan, 17/12: digitar pela rede é ruim; repensar o app) | repensar; serve de navegador do login do Brisa YT | `projetos/brisa-tela/docs/roteiro.md`, `docs/24` |
 | **Brisa YT** (YouTube pelo servidor) | 0.3 (18/12): busca, canais, favoritos, histórico, Configurações, Novidades/Meus canais da conta; YT1–YT5 ✅ | Alan: login pelo VNC do notebook (`scripts/vnc-servidor.sh`) e testes YT6–YT10; depois SponsorBlock (pular patrocínios) | `projetos/brisa-yt`, `docs/27` |
 | **Brisa VNC** (cliente de toque + servidor x11vnc) | 0.1 (18/12) na loja | teste do Alan (VN1–VN2) | `projetos/brisa-vnc` |
-| **Rotação da tela** (botão para mudar a orientação retrato/paisagem) | pedido do Alan (16/12), futuro | levantar: `xrandr -o` no X (fbdev/modesetting do sun4i), rotação do toque (matriz do libinput/evdev + calibração), lançador/menu/teclado em 480x800; botão na cortina ou em Configurações | — |
+| **Rotação da tela** (botão para mudar a orientação retrato/paisagem) | **feito 19/12 (A3), aguarda teste**: `gira-tela` + Configurações → Tela → Orientação; falta conferir o toque em retrato e o teclado (svkbd 800x230 fixo) | levantar: `xrandr -o` no X (fbdev/modesetting do sun4i), rotação do toque (matriz do libinput/evdev + calibração), lançador/menu/teclado em 480x800; botão na cortina ou em Configurações | — |
 | Economia: cortar o **painel LCD** no standby (hoje só o backlight) | ideia (16/12): um GPIO livre apaga/pisca o painel na varredura da câmera | medir a corrente da bateria (AXP) por pino, sem carregador; declarar o pino como alimentação do painel no DTS | `docs/03` 16/12 |
 | **Brisa Monitor** (recursos + alertas de inatividade + Wake-on-LAN do homelab) | **planejado** (arquitetura, métodos nativos por SO, WOL, alertas, portas, fases) | Alan: decisões do §9 e inventário das máquinas (fase 0) | `docs/26-monitor-de-recursos.md` |
 
@@ -358,6 +358,7 @@ ou rolar o conteúdo nos nossos apps.
   esquerdo por 150 ms): patch `scummvm/0001` feito, build disparado às 20:00. Aventuras ScummVM ficam **sem** controle virtual (toque = mouse; segurar = botão direito).
   Detalhes no diário (02/12, noite).
 - **Aprovados na 3ª rodada de jogos:** DOOM (tela não apaga), DOSBox, ScummVM (lista), Stella abre.
+- ✅ **Feito 19/12 (Controle 3.1, A7):** joystick flutuante, 2/4/6 botões, tamanho, destro/canhoto, visual vazado (no lugar da transparência, que exige compositor), turbo, atalhos menu/salvar/carregar/pausa, teclas por jogo na tela; testes CV1–CV8 no `docs/13`.
 - **Futuro — Configurações do "Controle virtual"** (pedido do Alan, 02/12): fazer as diagonais/verticais no pad é
   ruim. Ideias:
   - **lado esquerdo configurável:** direcional (pad, como hoje) **ou joystick analógico** (círculo com "pino" que
@@ -368,6 +369,7 @@ ou rolar o conteúdo nos nossos apps.
   - turbo (repetição automática) num botão; vibração não existe no tablet;
   - botões extras de atalho (menu do emulador, salvar/carregar estado, pausa);
   - um app de configuração nativo (formulário = app nativo) dentro de Configurações → Jogos.
+- **Jogos de DOS como apps — FEITO 19/12 (A8):** `dos-jogo <id>` + pacote `dos-<id>` (zip shareware original + ficha `.ini`). Para um jogo novo: copiar `package/dos-keen1` (trocar SITE/SOURCE/.hash/ficha) e `loja/receitas/dos-keen1.receita`; só jogos com licença de distribuição gratuita. Keen 1, Duke 1, Cosmo 1 prontos (testes DJ1–DJ5). Pendente: svkbd com rótulos em inglês (A11 fase 5).
 - **Futuro — jogos de DOS como apps** (ideia do Alan, 02/12): cada jogo vira um app da loja (receita) que chama o
   DOSBox com parâmetros (`-c "mount c ..." -c "JOGO.EXE"`, conf próprio), sem prompt. Escolher jogos que funcionem
   **com o controle virtual** (perfil de teclas por jogo via `jogar`) ou **só com mouse/toque**. Testes iniciais:
@@ -492,3 +494,34 @@ Cada frente com um ajudante, em arquivos separados; build, publicação e atuali
 | 7 | Navegação pesada/YouTube pelo homelab | estudo pronto (docs/22) + **Brisa Tela Remota** (docs/24) | **decidido (15/12):** servidor no homelab grava a tela do navegador e o app `tela` mostra ao vivo com som. Protótipo pronto (servidor em modo teste medido em loopback: 54 ms do comando à imagem; app compila, não testado no tablet); aguarda o Alan: onde instalar, `location /tela/` na 8088, token (docs/24 §10) |
 | 8 | Página do projeto: capturas reais e lista de SoCs | depois do 1 | na fila |
 | 9 | Despriorizados: VPU, Galeria pela GPU, bordas do touch, travamento ao soltar o cabo USB, velocidade da NAND, unificar vertentes | — | na fila |
+
+## A10 — Cortar o painel LCD no standby (plano, 19/12)
+
+**Achado (DTS + fex de 8 firmwares clones):** em todos os `sys_config.fex` do A13 Q8 `lcd_power = port:power0` e
+`lcd_bl_en = port:power1`, ou seja, **GPIO0 do AXP209 = alimentação/enable do painel** e **GPIO1 do AXP209 = enable do
+backlight**; PWM do brilho em PB02. O DTS do mainline que usamos (`sun5i-a13-q8-tablet.dts`) já declara isso: o
+`panel` (simple-panel `bananapi,s070wv20-ct16`) tem `enable-gpios = <&axp_gpio 0>` e o `backlight` tem
+`enable-gpios = <&axp_gpio 1>`. O X usa o driver **modesetting** (DRM), então o painel já é desligável por software:
+**DPMS off** → o DRM desliga o CRTC → o `panel-simple` faz disable/unprepare → GPIO0 do AXP vai a 0.
+Hoje o `standby-tela` só escreve `bl_power=4` (apaga a luz; o painel e o TCON seguem ligados) e o `.xinitrc` faz
+`xset -dpms`.
+Os pinos que "piscaram/apagaram a tela" na varredura da câmera (16/12) eram do PIO do A13 (linhas do LCD/TCON),
+não o enable: não servem para isso.
+
+**O que medir (Alan, sem carregador, tablet parado, Wi-Fi ligado; leitura por SSH em
+`/sys/class/power_supply/axp20x-battery/current_now`, média de 30 s em cada estado):**
+1. tela acesa, brilho atual;
+2. standby de hoje (`bl_power=4`);
+3. `bl_power=4` + `xset dpms force off` (painel + TCON desligados pelo DRM);
+4. (opcional) só `xset dpms force off`.
+O ganho esperado do painel + TCON é de 10–40 mA (o backlight é o grosso).
+
+**Se 3 ganhar ≥ 5 mA:** `standby-tela` passa a apagar com DPMS (`DPMSForceLevel(Off)` via libXext, sem fork) além do
+`bl_power`, e acende com `DPMSForceLevel(On)`; manter `xset -dpms` (o X não apaga sozinho). Riscos a testar: o painel
+volta sem lixo/cores trocadas; o toque continua preso (EVIOCGRAB) durante o apagado; o alarme do Relógio (SIGUSR2)
+acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de kernel.
+
+## Ajustes depois da 1ª versão (Alan, 19/12)
+- **Brisa Teclados 0.1** aprovado (TC1–TC9); "precisamos fazer alguns ajustes" — levantar com o Alan quais.
+- **Girar a tela** aprovado (GT1–GT6), mas "a interface fica ruim quando vira": revisar lançador, menu, Configurações e apps em 480×800.
+- Brisa Monitor 0.1 aprovado (MO1–MO7); Sobre 2.0 **concluído** (SB1–SB2).

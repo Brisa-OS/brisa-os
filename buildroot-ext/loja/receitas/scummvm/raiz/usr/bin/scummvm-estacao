@@ -10,4 +10,18 @@ for d in /usr/share/scummvm-jogos/*/ /mnt/sd/jogos/*/; do
   [ -n "$(ls -A "$d" 2>/dev/null)" ] || continue
   grep -qxF "path=$d" "$INI" 2>/dev/null || scummvm --add --path="$d" >/dev/null 2>&1
 done
+# idioma do sistema (19/12, docs/19 fase 4): gui_language na seção [scummvm] (pt_BR vem no translations.dat;
+# "C" = inglês, o padrão do ScummVM)
+IDIOMA_APP=scummvm . /usr/lib/estacao/idioma.sh
+case $IDIOMA in pt) L=pt_BR ;; *) L=C ;; esac
+mkdir -p "${INI%/*}"
+if ! grep -qx "gui_language=$L" "$INI" 2>/dev/null; then
+  awk -v L="$L" '
+    /^\[/ { if (s && !f) { print "gui_language=" L; f = 1 } s = ($0 == "[scummvm]"); if (s) t = 1 }
+    s && /^gui_language=/ { if (!f) { print "gui_language=" L; f = 1 } next }
+    { print }
+    END { if (s && !f) print "gui_language=" L; else if (!t) { print "[scummvm]"; print "gui_language=" L } }
+  ' "$INI" 2>/dev/null > "$INI.novo" || printf '[scummvm]\ngui_language=%s\n' "$L" > "$INI.novo"
+  mv "$INI.novo" "$INI"
+fi
 exec scummvm "$@"

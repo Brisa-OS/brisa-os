@@ -1660,3 +1660,50 @@ com escopo `repo`, chave SSH do notebook). Decisão: tudo no GitHub, Bitbucket d
 - **18/12 ~20h40 — Brisa YT 0.4 + Vídeos 3.2:** velocidade (setpts + atempo, AAC 96k) e legenda queimada (yt-dlp baixa o .vtt, cache em /tmp/legendas; filtro subtitles com deslocamento setpts=PTS±t/TB para o pulo) no servidor 0.4.0; só recodifica quando v≠1 ou com legenda. Vídeos: botões 1× e CC trocam v=/leg= na URL e reabrem na posição; posição = início + tocado × X-Velocidade. Testado no servidor: 1,5× e legenda pt/en num TED (quadro conferido).
 - **18/12 21:25 — erro "Could not demultiplex stream" num vídeo AO VIVO:** o ffmpeg do servidor falhava ao escrever o cabeçalho ("Error parsing AAC extradata": o AAC do HLS chega sem configuração no começo). Servidor 0.4.1: ao vivo recodifica só o som (AAC 96k) e sonda mais (analyzeduration/probesize 8M); 3 de 3 tentativas ok. Ao vivo ignora velocidade e legenda.
 - **18/12 ~21h45 — Alan aprovou velocidade, legenda e live (YT13–YT15).** Servidor 0.4.2 manda `X-AoVivo`; Vídeos 3.2-16 troca 1×/CC pelo selo AO VIVO e desliga o pulo na barra em transmissão ao vivo.
+- **19/12 — A3 girar a tela (retrato/paisagem).** Levantamento por SSH: X com **modesetting** + glamor e toque **libinput**
+  (silead_ts, com "Coordinate Transformation Matrix" e a calibração do SD em "libinput Calibration Matrix"). `xrandr -o left`
+  funciona (quadro 480x800 alocado) e volta com `-o normal`; o Matchbox redimensiona sozinho o lançador e a barra. Feito:
+  comando **`gira-tela`** (overlay: `xrandr -o` + matriz do toque; `tela_rotacao` no estacao.conf; reaplicado pelo `.xinitrc`
+  antes do lançador; reinicia lançador/barra e toque-longo e fecha o teclado); **Configurações → Tela → Orientação**
+  (Paisagem/Retrato, ids 130/131); Configurações com a coluna lateral só de ícones abaixo de 600 px; lançador com o dock em
+  várias fileiras dentro do vidro e a barra sem RAM/CPU quando falta espaço. Prévias PNG em 480x800 (lançador, menu,
+  Configurações): ok; o menu iniciar já se adaptava. Falta: teste de toque em retrato (matriz) pelo Alan; o `teclado` (svkbd)
+  abre com geometria fixa 800x230 (a frente do teclado ajusta).
+- **19/12 — frente A4/A6/A10 (docs/28):**
+  - **Brisa Monitor 0.1** (A4, decisão do Alan: sem servidor): `docs/26` reescrito; app `monitor` (pacote
+    `brisa-monitor`, receita `brisa-monitor`, Diagnóstico). Ping por socket ICMP próprio, porta TCP e HTTP sem fork,
+    SSH Linux a cada 5 min (chave do Monitor em `/mnt/sd/monitor`, linha do `authorized_keys` copiada pelo botão Chave
+    SSH), WOL (broadcast dirigido / unicast / repetidor por SSH), histerese 3/2, Wi-Fi fora = cinza, queda acende a tela
+    (SIGUSR2 do standby-tela). Prévias PNG ok; checagens de porta/HTTP testadas no notebook (NAS 8088 → 200; porta 22 do
+    servidor aberta; porta 9 fechada). Para funcionar de verdade falta o FortiGate liberar ICMP/portas do tablet.
+  - **Sobre o tablet 2.0** (A6): em vez de um app novo, o Sobre ganhou abas (Resumo, CPU, GPU, Memória, Tela, Energia,
+    Armazenamento, Rede, Sistema); tocar num cartão do Resumo abre a aba. Corrigido "MB em RAM (initramfs)" (a raiz é a
+    NAND desde a 0.4). Sem fork; só a aba aberta é coletada. REV 2.
+  - **A10:** GPIO0 do AXP209 = enable do painel (todos os fex + DTS mainline); dá para desligar o painel por DPMS sem
+    mexer em DTS. Plano de medição em `docs/08` (A10).
+- **19/12 ~08h — A5 kernel pela rede (kexec) implementado, ainda sem efeito no boot:** o K0 com KEXEC já está na NAND desde 15/12 (conferido: `/sys/kernel/kexec_loaded`). O volume do seletor tem só 76 KB livres, então o seletor usa o kexec do próprio sistema (`chroot /novo /usr/sbin/kexec`). Mudanças: `seletor/init` (kexec + `brisa.kx` + watchdog armado + `/degradado`), `S99zconfirma`, `atualiza-sistema` (kernel no manifesto; subcomando novo `seletor`), `post-build` (seletor em `/usr/lib/estacao/seletor-init`), DTS com `/memory`, `BR2_PACKAGE_KEXEC` (116 KB), 03 compila só o DTB quando o DTS muda, 16 publica zImage/DTB com SHA256, 13 copia `/boot` e grava `kexec-ok`. Build 07:47 conferido: kernel intacto (#1 de 15/12, vmlinux de 15/12), DTB com `memory@40000000`, kexec em `/usr/sbin`. **Nada instalado no seletor ainda.** O passo a autorizar é `atualiza-sistema seletor` no tablet (sem cabo) + reinício; depois, T1 com um kernel #2 pela rede. Detalhes: `docs/20` §7.
+- **19/12 — A7 Controle virtual 3.1 (configurável):** o 3.0 já tinha direcional/joystick, 2/4/6 botões, tamanho, teclas por jogo e a tela `controle --config` (aberta por Configurações → Jogos → Configurar). Novos no perfil e na tela: `joy_flutuante=1` (a base nasce sob o dedo no lado da direção, abaixo dos L/R e fora dos botões; volta ao lugar ao soltar; o recorte da janela é refeito só no encostar/soltar), `lado=canhoto` (direção à direita), `visual=vazado` (sem compositor não há transparência real: a máscara Shape cobre só contorno + símbolo; o joystick fica cheio), `turbo=<botão>` (aperta/solta a cada 40 ms enquanto seguro; o laço só acorda a 10 ms com o turbo seguro), `atalhos=1` (MENU/SALVAR/CARREGAR/PAUSA no alto, teclas `menu/salvar/carregar/pausa`, padrão F1/F2/F4/p do RetroArch; no modo gamepad vão pelo XTest). Seletor de teclas ganhou F3, F4, F6–F8. Configurações (`configuracoes.c`) não mudou: o botão "Configurar" (799) já abre a tela. Prévias PNG ok; build `logs/build-20261219-*-a7-controle.log`.
+- **19/12 08:23 — tablet no build `20261219-0807`** (teclados A2, girar a tela A3, kernel pela rede A5, Monitor A4, Sobre 2.0 A6). **Seletor novo instalado** (`atualiza-sistema seletor`, autorizado pelo Alan) e reinício conferido: `seletor: iniciando sistema-b`, `atualiza-sistema estado` → "kernel pela rede: sim". Kernel continua o K0 (#1 de 15/12). Próximo: T1 (kernel #2 pela rede com kexec).
+
+### 19/12 — A8 jogos de DOS como apps + A11 idiomas fases 4–5 (frente paralela)
+- **A8:** mecanismo genérico `dos-jogo <id>` (pacote novo `dos-jogo`, que agora também leva `dos-roda`, `dos-acha-exe` e
+  `dosbox-jogo.conf`, antes na raiz da receita `dosbox`; `dosbox.receita` REV 7 declara `dos-jogo`). Cada jogo = pacote
+  `dos-<id>` com o **zip original do shareware, sem mudança** (`/usr/share/estacao/dos/<id>.zip`) + ficha `<id>.ini`
+  (PASTA, INTERNO, NOME, DESCRICAO, EXE, MODO e teclas do controle). Na 1ª vez extrai em Início/DOS/<PASTA> (gravável; o
+  jogo aparece também na lista do DOSBox) e chama o `dos-roda`. Jogos: **Commander Keen 1**, **Duke Nukem 1**,
+  **Cosmo's Cosmic Adventure** (episódios shareware da Apogee). Wolfenstein 3D não entrou (já existe na loja pelo ECWolf).
+- **Licença:** VENDOR.DOC da Apogee: distribuição gratuita/não comercial permitida do pacote completo no formato original
+  (por isso o zip vai intacto e só é extraído no tablet). Fonte: espelho Apogee do FUNET
+  (`http://ftp.funet.fi/pub/msdos/games/apogee/`, o mesmo do game-data-packager do Debian). SHA256 nos `.hash`:
+  1keen.zip `db2cca0b…0be1`, 1duke.zip `c6c7aab5…dc5f`, 1cosmo.zip `c4ca7e40…1b61` (zips internos em Deflate: o `unzip`
+  do BusyBox abre). Os arquivos 3D Realms (`share/1keen.zip`, `1duke.zip`) conferiram com o Debian mas usam `.SHR`
+  (precisa do INSTALL.EXE), por isso ficou o formato Apogee/DEICE (KEEN.1 etc. = zip).
+- **A11 fase 4:** `ra-idioma` (pacote retroarch) grava `/root/.config/estacao/retroarch-idioma.cfg` com
+  `user_language` (7 = pt-BR, 0 = inglês; enum `RETRO_LANGUAGE` do libretro.h) e todos os lançadores do RetroArch o
+  acrescentam no `--appendconfig "A.cfg|…"` (retroarch-sistema e jogo-quake/wolf3d/cavestory/jogo2048/mrboom/dinothawr,
+  REVs +1). ScummVM: `scummvm-estacao` grava `gui_language=pt_BR` ou `C` na seção `[scummvm]` ao abrir (translations.dat
+  já vem no pacote; awk testado com ini vazio, sem seção, com seção e com idioma antigo). REV 5.
+- **A11 fase 5:** Brisa Teclados com `idioma.h` ("Colar" → "Paste"; catálogo `package/brisa-teclado/idiomas/en.txt`;
+  prévia em inglês conferida; receita REV 2). **svkbd** (teclado padrão) ficou como está: o único rótulo em português é
+  "Colar" e trocar exige um layout `en` duplicado nos patches gerados (`gera-svkbd-*`): pendente, baixa prioridade.
+- **19/12 — Alan aprovou** TC1–TC9 (teclados, com ajustes depois), GT1–GT6 (rotação; interface em retrato a melhorar), MO1–MO7 (Monitor) e SB1–SB2 (Sobre 2.0, concluído).

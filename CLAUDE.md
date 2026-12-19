@@ -103,6 +103,10 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   contêiner `brisa-yt-login` (`scripts/yt-login.sh` no notebook); `/mnt/sd/yt.conf` aponta para :8097. Tela Remota: sites em versão
   celular por padrão (`TELA_UA=desktop` volta), janelas extras do Firefox fechadas. Pendentes: VN2 (cliente VNC), YT13 (velocidade e
   legenda, em desenvolvimento). Notebook com 16 GB livres; sudo sem senha só para limpeza (`/etc/sudoers.d/claude-limpeza`).
+- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-0807`: **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
+  Configurações → Toque e teclado), **girar a tela** (`gira-tela`, Configurações → Tela → Orientação), **kernel pela rede** (seletor com
+  kexec instalado: kernel novo = build → 16 → 18, sem cabo; `docs/20` §7), **Brisa Monitor** 0.1 (sem servidor) e **Sobre 2.0**.
+  Testes TC1–TC9, GT1–GT6, MO1–MO7, SB1–SB2 no `docs/13`. Builds: só com `flock ~/build/ainol-a13/build.lock scripts/03…`.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
 - **No tablet:** build `20261216-1307` (16/12). **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: **consertado pelo Alan (15/12)**; cartão lido no boot (mmcblk0 p1–p3, `/mnt/cartao` ext4, swap no p2). Antes (12/12): detecção presa em "presente", cartão ilegível.
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.
@@ -327,6 +331,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 | `docs/14-nomes-e-repositorios.md` | **Nomes Brisa** de cada programa e repositório no Bitbucket |
 | `docs/26-monitor-de-recursos.md` | **Brisa Monitor** (planejado): coletor no NAS + painel no tablet, alertas, Wake-on-LAN |
 | `docs/27-app-youtube.md` | **App de vídeos online** (desenho, 17/12): yt-dlp no servidor, H.264 ≤480p pelo VPU no tablet; separado da Tela Remota |
+| `docs/28-cronograma.md` | **Ideias guardadas e cronograma** (19/12): A1–A13 a desenvolver, B1–B6 a aperfeiçoar, frentes paralelas |
 | `projetos/` | **Projetos à parte** (cliente-servidor, repo próprio): `brisa-tela` (Tela Remota: servidor em VM Ubuntu 24.04, protocolo BTL1, cliente multiarquitetura). O `03` copia `projetos/` (sem `servidor/`, `docs/`) para o build |
 | `docs/19-idiomas.md` | **Idiomas** (pt + en): catálogo próprio (`idioma.h`, `idioma.sh`, `scripts/idioma.py`), plano em fases, decisões pendentes |
 | `docs/09-estado-do-projeto.md` | **Visão geral:** versões, funcionalidades prontas, lições aprendidas, roadmap |

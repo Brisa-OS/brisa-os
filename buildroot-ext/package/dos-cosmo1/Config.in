@@ -1,0 +1,5 @@
+config BR2_PACKAGE_DOS_COSMO1
+	bool "dos-cosmo1 (Cosmo's Cosmic Adventure, shareware)"
+	select BR2_PACKAGE_DOS_JOGO
+	help
+	  Cosmo's Cosmic Adventure: arquivo shareware original para o app da loja (dos-jogo).

@@ -1,0 +1,10 @@
+#!/bin/sh
+# ra-idioma (19/12, docs/19 fase 4): grava o idioma do sistema para o RetroArch num .cfg pequeno e imprime o caminho;
+# os lançadores do RetroArch o acrescentam ao --appendconfig ("A.cfg|$(ra-idioma)"). user_language é o enum
+# RETRO_LANGUAGE do libretro.h: 0 = inglês, 7 = português do Brasil. Só builtins (CPU em repouso).
+IDIOMA_APP=ra-idioma . /usr/lib/estacao/idioma.sh
+case $IDIOMA in pt) n=7 ;; *) n=0 ;; esac
+F=/root/.config/estacao/retroarch-idioma.cfg
+l=; [ -r "$F" ] && read -r l < "$F"
+[ "$l" = "user_language = \"$n\"" ] || { mkdir -p /root/.config/estacao; echo "user_language = \"$n\"" > "$F"; }
+echo "$F"

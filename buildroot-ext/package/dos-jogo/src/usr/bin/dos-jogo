@@ -1,0 +1,25 @@
+#!/bin/sh
+# dos-jogo ID: jogo de DOS como app da loja (19/12/2026, frente A8). Cada jogo é um pacote dos-<ID> que traz o
+# arquivo ORIGINAL do shareware, sem mudança (/usr/share/estacao/dos/ID.zip: a licença da Apogee só permite
+# distribuir o pacote completo, no formato em que foi lançado) e uma ficha ID.ini:
+#   PASTA=KEEN1  INTERNO=KEEN.1   (pasta em Início/DOS; arquivo interno com o jogo, também zip)
+#   NOME= DESCRICAO= EXE= MODO=controle|mouse|teclado      (viram o jogo.ini da pasta, como no app DOSBox)
+#   x= circulo= quadrado= triangulo= select= start=        (teclas do controle virtual: controle.conf)
+# Na 1ª vez extrai para Início/DOS/PASTA (gravável: o jogo salva ali e aparece também na lista do DOSBox);
+# depois só chama o dos-roda. Para um jogo novo: pacote dos-<id> + receita (ver docs/08, "jogos de DOS como apps").
+id=$1; S=/usr/share/estacao/dos; I=$S/$id.ini
+[ -f "$I" ] && [ -f "$S/$id.zip" ] || { echo "dos-jogo: jogo '$id' não instalado" >&2; exit 1; }
+ini() { r=; while IFS='=' read k v; do [ "$k" = "$1" ] && r=$v; done < "$I"; echo "$r"; }
+P=$(ini PASTA); D=/root/DOS/$P; M="$D/.dos-jogo-$id"
+if [ ! -f "$M" ]; then
+  T=/tmp/dos-jogo.$$; rm -rf "$T"; mkdir -p "$T" "$D"
+  unzip -o -q "$S/$id.zip" -d "$T" || { rm -rf "$T"; echo "dos-jogo: zip inválido" >&2; exit 1; }
+  IN=$(ini INTERNO)
+  if [ -n "$IN" ]; then unzip -o -q "$T/$IN" -d "$D" || { rm -rf "$T"; exit 1; }; else cp -r "$T"/. "$D"/; fi
+  for f in FILE_ID.DIZ VENDOR.DOC; do [ -f "$T/$f" ] && cp "$T/$f" "$D/"; done
+  rm -rf "$T"
+  grep '^[A-Z]' "$I" | grep -v '^PASTA=\|^INTERNO=' > "$D/jogo.ini"
+  grep '^[a-z]' "$I" > "$D/controle.conf"
+  touch "$M"
+fi
+exec dos-roda "$P"

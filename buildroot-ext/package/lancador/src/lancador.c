@@ -153,12 +153,14 @@ static void layout(void) {
     if (n_inicio >= 0) {   /* tela limpa: dock centrado embaixo */
         int n = napps > 0 ? napps : 1, max_n = (W - 2 * DOCK_PAD - 24) / (DOCK_CEL + DOCK_ESP);
         if (n > max_n) n = max_n;
-        dock_w = n * DOCK_CEL + (n - 1) * DOCK_ESP + 2 * DOCK_PAD; dock_h = DOCK_CEL + 2 * DOCK_PAD - 6;
+        /* mais de uma fileira quando não cabe (retrato 480x800, 19/12): o vidro cresce para cima e abriga todas */
+        int filas = napps > 0 ? (napps + n - 1) / n : 1;
+        dock_w = n * DOCK_CEL + (n - 1) * DOCK_ESP + 2 * DOCK_PAD; dock_h = filas * DOCK_CEL + (filas - 1) * DOCK_ESP + 2 * DOCK_PAD - 6;
         dock_x = (W - dock_w) / 2; dock_y = H - dock_h - 18;
         for (int i = 0; i < napps; i++) {
-            int c = i % n, l = i / n;   /* mais de uma linha só se não couber (não deve acontecer) */
+            int c = i % n, l = i / n;
             apps[i].w = DOCK_CEL; apps[i].h = DOCK_CEL - 6;
-            apps[i].x = dock_x + DOCK_PAD + c * (DOCK_CEL + DOCK_ESP); apps[i].y = dock_y + DOCK_PAD - l * (DOCK_CEL + DOCK_ESP);
+            apps[i].x = dock_x + DOCK_PAD + c * (DOCK_CEL + DOCK_ESP); apps[i].y = dock_y + DOCK_PAD + l * (DOCK_CEL + DOCK_ESP);
         }
         return;
     }
@@ -240,7 +242,7 @@ static int pidof_teclado(void) {
         if (!isdigit((unsigned char)e->d_name[0])) continue;
         snprintf(p, sizeof p, "/proc/%s/comm", e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
-        if (fgets(c, sizeof c, f) && !strncmp(c, "svkbd-mobile-in", 15)) achou = 1;   /* comm: 15 caracteres */
+        if (fgets(c, sizeof c, f) && (!strncmp(c, "svkbd-mobile-in", 15) || !strncmp(c, "brisa-teclado", 13))) achou = 1;   /* comm: 15 caracteres */
         fclose(f);
     }
     closedir(dp); return achou;
@@ -536,8 +538,11 @@ static void desenha_barra(void) {
     /* memória e CPU */
     FILE *f = fopen("/proc/meminfo", "r"); long mt = 0, ma = 0; char l[128];
     if (f) { while (fgets(l, sizeof l, f)) { sscanf(l, "MemTotal: %ld", &mt); sscanf(l, "MemAvailable: %ld", &ma); } fclose(f); }
-    if (mt) { snprintf(s, sizeof s, "RAM %ldM", ma / 1024); x = txt_dir(s, x, 11, 0, "#b9d0e8") - 10; }
-    int c = cpu_atual; if (c >= 0) { snprintf(s, sizeof s, "CPU %d%%", c); txt_dir(s, x, 11, 0, c > 80 ? "#ffb36b" : "#b9d0e8"); }
+    /* retrato (19/12): na barra estreita RAM e CPU ficariam em cima da tecla ⌨; somem quando não há espaço */
+    if (x - 130 > TECLA_X1) {
+        if (mt) { snprintf(s, sizeof s, "RAM %ldM", ma / 1024); x = txt_dir(s, x, 11, 0, "#b9d0e8") - 10; }
+        int c = cpu_atual; if (c >= 0) { snprintf(s, sizeof s, "CPU %d%%", c); txt_dir(s, x, 11, 0, c > 80 ? "#ffb36b" : "#b9d0e8"); }
+    }
     cairo_restore(cr); W = W_real;
     cairo_surface_flush(supb); if (d) XFlush(d);
     cr = salvo;
@@ -681,7 +686,8 @@ static void executa(const char *cmd) {
 int main(void) {
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup); signal(SIGUSR1, sig_usr1);
     if (getenv("LANCADOR_PNG")) {   /* pré-visualização sem X: tela inicial + barra num PNG */
-        W = 800; H = 480; tema_carrega(); idioma_inicia("lancador"); le_apps(); conta_atualizacoes(); layout();
+        W = getenv("LANCADOR_W") ? atoi(getenv("LANCADOR_W")) : 800; H = getenv("LANCADOR_H") ? atoi(getenv("LANCADOR_H")) : 480;   /* retrato: 480x800 */
+        PW = W; tema_carrega(); idioma_inicia("lancador"); le_apps(); conta_atualizacoes(); layout();
         cairo_surface_t *tudo = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H);
         sup = cairo_surface_create_for_rectangle(tudo, 0, 0, W, H); cr = cairo_create(sup);
         recarregar = 0; carrega_fundo(); desenha_tudo(getenv("LANCADOR_APERTA") ? atoi(getenv("LANCADOR_APERTA")) : -1);

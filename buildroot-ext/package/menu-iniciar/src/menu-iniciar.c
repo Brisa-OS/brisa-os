@@ -262,7 +262,8 @@ static void recarrega(void) {
 int main(void) {
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup);
     if (getenv("MENU_PNG")) {   /* pré-visualização sem X: MENU_PNG=saida.png [MENU_CAT=n] */
-        W = 800; H = 414; tema_carrega(); idioma_inicia("menu-iniciar"); le_apps(); lista_cats();
+        W = getenv("MENU_W") ? atoi(getenv("MENU_W")) : 800; H = getenv("MENU_H") ? atoi(getenv("MENU_H")) : 414;   /* retrato: 480x734 */
+        tema_carrega(); idioma_inicia("menu-iniciar"); le_apps(); lista_cats();
         cat_sel = getenv("MENU_CAT") ? atoi(getenv("MENU_CAT")) : (ncat_apps[0] ? 0 : 1); filtra();
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha(-1);
         cairo_surface_write_to_png(sup, getenv("MENU_PNG")); return 0;
