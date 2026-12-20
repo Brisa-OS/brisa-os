@@ -103,7 +103,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   contêiner `brisa-yt-login` (`scripts/yt-login.sh` no notebook); `/mnt/sd/yt.conf` aponta para :8097. Tela Remota: sites em versão
   celular por padrão (`TELA_UA=desktop` volta), janelas extras do Firefox fechadas. Pendentes: VN2 (cliente VNC), YT13 (velocidade e
   legenda, em desenvolvimento). Notebook com 16 GB livres; sudo sem senha só para limpeza (`/etc/sudoers.d/claude-limpeza`).
-- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-1336` (caderno único no `docs/13`): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
+- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-1513` (caderno único no `docs/13`): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
   Configurações → Toque e teclado), **girar a tela** (`gira-tela`, Configurações → Tela → Orientação), **kernel pela rede** (seletor com
   kexec instalado; **T1 ✅ 19/12: kernel #2 entrou pela rede**; kernel novo = build → 16 → 18, sem cabo; `docs/20` §7), **Brisa Monitor** 0.1 (sem servidor) e **Sobre 2.0**.
   Testes TC1–TC9, GT1–GT6, MO1–MO7, SB1–SB2 no `docs/13`. Builds: só com `flock ~/build/ainol-a13/build.lock scripts/03…`.
@@ -146,9 +146,12 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 
 ## Fluxo de trabalho (obrigatório)
 
-1. **Mudança = nova imagem + boot.** Nunca alterar o tablet ao vivo (trocar binários por SSH,
-   ler o /dev/fb0 com o X rodando etc.): isso coincidiu com travamentos. Ler logs e rodar
-   comandos de diagnóstico por SSH pode.
+1. **Iterar ao vivo, imagem quando der certo (Alan, 19/12; substitui "mudança = nova imagem").** Para testar e
+   ajustar, pode compilar só o programa (toolchain do Buildroot, `$O/host/bin/arm-linux-gcc` com o sysroot do staging)
+   e rodá-lo **de `/tmp`** no tablet por SSH (matar a instância da imagem e subir a de teste). Nunca sobrescrever
+   `/usr`, `/etc` ou a NAND ao vivo: um reboot volta ao sistema limpo. Quando funcionar, gerar a imagem (03 → 16 → 18).
+   Continua proibido ler o /dev/fb0 com o X rodando (use `captura`). Se o tablet travar durante um teste ao vivo,
+   registrar no `docs/03` (em 28/11 um teste em /tmp coincidiu com travamento).
 2. **Build:** `scripts/03-build-linux.sh`. Padrões: saída `~/build/ainol-a13/br-out-weston`,
    kernel 6.12.119, `gpu.fragment` (Mesa/lima) + `weston.fragment` (sempre compilado), loja
    ligada (`LOJA=0` desliga). **Duas vertentes** do mesmo build (decisão de 27/11, por causa da
@@ -244,7 +247,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   - `evtest` para o touch;
   - `captura` para ver a tela;
   - console USB `/dev/ttyACM0` quando o tablet está em outra rede.
-  Trocar binários ao vivo continua proibido (o teste de um binário em /tmp coincidiu com travamento, 28/11).
+  Binários de teste rodam de /tmp (regra 1 do Fluxo, 19/12); nada de sobrescrever o sistema ao vivo.
 - Idioma: português do Brasil, tom técnico e objetivo.
 
 ## Ambiente e rede

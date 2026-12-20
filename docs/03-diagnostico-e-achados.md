@@ -1849,3 +1849,168 @@ com `scripts/dirclean.sh area-transf toque-longo`; `area-transf` vira link para 
 Testes CP1–CP12 no `docs/13`. Não foi para o tablet (instalação única no fim da rodada de testes).
 - **19/12 13:52 — instalação única: tablet no build `20261219-1336`** (Teste de toque 2.0, controle 3.2 com perfis por jogo de DOS, Copiar/Colar 2.0 `brisa-texto` (2,6 MB; area-transf e toque-longo removidos), ajustes do RT9); 23 apps atualizados.
 - **19/12 ~15h — Alan aprovou** o reteste do RT9 e o **Teste de toque 2.0 inteiro (TT1–TT16)**: correção das bordas (erro médio 9,2 → 5,6 px), retrato, Desfazer, trava do aperto (borda de baixo, rolagem, ajuste manual, multitoque). Pendentes só os adiados: CV2–CV14 e CP1–CP12 + ID3.
+- **19/12 ~15h — Alan testou o Copiar/Colar 2.0:** copiar e colar funcionaram; **selecionar está ruim** (não se vê o que está sendo marcado). Frente "Selecionar 2.1" aberta: palavra no toque longo, alças nas pontas, lupa, seleção real nos campos nativos.
+
+### 19/12 — Selecionar 2.1 (marcar o texto como no celular)
+
+Pedido do Alan (teste do Copiar/Colar 2.0): copiar e colar funcionaram, mas "o selecionar está muito ruim … marcar o texto que está sendo selecionado".
+
+**Diagnóstico (lendo o código e o tablet, só leitura):**
+- O X recebe o toque pelo libinput (silead_ts, Calibration Matrix do SD; ABS_X 0–799). O toque emula o botão 1: no 2.0, segurar e arrastar selecionava pelo próprio app (xterm, leafpad, NetSurf realçam ao vivo), mas **o dedo cobria o ponto da seleção**, o começo ficava onde o dedo apertou (impreciso), a trava do aperto segura os primeiros px e, sem arrastar, nada ficava marcado (o "Selecionar palavra" era um 2º passo na barra).
+- Nos nossos campos (estacao.h) só existia "tudo ou nada" (`est_mt.tudo`), com o realce do campo inteiro e a tela escurecida por baixo da barra.
+- O XTest não consegue mexer no botão 1 enquanto o dedo está na tela (o botão já está apertado no ponteiro mestre; e a janela da alça ficaria com a pega implícita). Por isso as alças só funcionam com o **toque preso pelo brisa-texto** (EVIOCGRAB) depois que o dedo sobe.
+
+**O que mudou (brisa-texto 2.1 + estacao.h):**
+- Toque longo e soltar sem arrastar → **palavra** (toque duplo emulado) nos apps de texto (`TEXTO_APPS`: leafpad, NetSurf, terminais…); nos outros o toque duplo podia apertar um botão duas vezes, então lá sai só a barra com "Selecionar palavra" (que então põe as alças). Arrastar sem soltar → o app seleciona, com **lupa 2×** (XGetImage 84×36 a até 30 q/s, só durante o arrasto).
+- Ao soltar: **pontas achadas por comparação** da janela do app antes (foto tirada no disparo, antes do anel) e depois (1ª/última fileira que mudou com largura ≥ 6 px) → **alças** (janelas em gota 44×30) e barra **acima da seleção** (sem "Selecionar palavra"; "Selecionar tudo" leva as alças ao texto todo).
+- Com as alças: **EVIOCGRAB** no touch; o mapa bruto→tela usa a faixa do eixo + `libinput Calibration Matrix` + `Coordinate Transformation Matrix` (rotação) e é conferido com o ponteiro do X ao soltar (erro > 40 px → sem alças, só a barra como no 2.0; o erro vai para `/tmp/brisa-texto.log`). Alça → Shift+botão 1 (xterm: botão 3 = estender) pelo XTest; fora → tudo some e o toque é **repassado ao vivo** (apertar/arrastar/soltar) — o toque fora funciona normalmente; 60 s parado → solta.
+- Campos nativos: seleção real `[ini, fim)` com realce, palavra no toque longo (separadores espaço `/ : . @ ? & = # , ;`), arrasto com lupa, alças (zonas 9010/9011), barra Copiar · Recortar · Colar · **Apagar** (9005) · Selecionar tudo acima do campo, sem escurecer a tela. API compatível (`est_mt.tudo` = há seleção); novas: `est_mt_liga`, `est_mt_campo`, `est_mt_aperta`, `est_mt_cola`. Ligadas em VPN Fortinet, Backup no NAS, Ponte, Arquivos e Configurações.
+- Custo em repouso: igual (poll sem prazo); com as alças na tela, um prazo de 60 s. libXi passa a ser dependência do brisa-texto (já estava na imagem).
+- Prévias: `docs/previas/selecionar-2.1/`. Testes CP13–CP27 no `docs/13`.
+- **Build `20261219-1513`** (rc=0; rootfs 34,8 MB, dentro do limite): brisa-texto 2.1 (38 KB) + estacao.h com a seleção nos campos (VPN, Backup, Ponte, Arquivos, Configurações). **Ainda não publicado** (16/18 ficam com a sessão principal).
+- **19/12 15:28 — tablet no build `20261219-1513`** (Selecionar 2.1: palavra no toque longo, alças, lupa, seleção por trecho nos campos nativos). Testes CP13–CP27.
+
+### 19/12 (tarde) — Selecionar 2.2: seleção por teclado + teste automatizado (`brisa-texto-teste`)
+
+- **Relato do Alan (2.1, build `20261219-1513`):** "não marca o texto selecionado … fica pulando para um texto maior".
+  O log do daemon mostrava o mapa do toque certo (erro 2–3 px), então o problema era o jeito de estender.
+- **Causa (código do GTK 2.24.33, `gtk_text_view_start_selection_drag`):** o 2.1 estendia com Shift+botão 1 na ponta
+  da alça. Com o clique **dentro** da seleção o GTK move a ponta "mexida por último" (insert), não a que o dedo
+  segura: puxar a alça do fim para dentro mexia o início → seleção pulando. Também no GTK 2.24 ←/→ sem Shift com
+  seleção vão para a ponta dela (`cancel_selection`) e Shift+Ctrl+A / Ctrl+\ desmarcam sem mover o cursor.
+- **2.2 (`package/brisa-texto/src/brisa-texto.c`):** editores GTK (`TECLAS_APPS`) por teclado: palavra = clique +
+  Ctrl+→ Ctrl+← Ctrl+Shift+→ (2ª tentativa Ctrl+← Ctrl+Shift+→ quando o dedo estava no fim da palavra; nada realçou
+  → toque duplo do 2.1); ao pegar a alça a seleção é refeita com a âncora do outro lado (← ou → + Shift×nº de letras
+  do PRIMARY, até 4000); o arrasto manda só a diferença em Shift+setas e confere a ponta real pela tela a cada envio
+  (as nossas janelas visíveis são tapadas com a "foto de antes" na comparação); passar do fim da linha desfaz e trava
+  aquele sentido. Foco vai para a janela do app antes das teclas; `XSetErrorHandler` (janela que some no meio não
+  derruba mais o daemon). xterm (botão 3) e NetSurf (2.1) sem mudança.
+- **Teste automatizado `brisa-texto-teste`** (mesmo pacote, entra na imagem): touchscreen virtual pelo uinput com as
+  faixas e propriedades do silead; o X o adota (udev + calibração), o teste lê as matrizes DELE e inverte o mapa;
+  o daemon passa a ler esse dispositivo (`_BRISA_TEXTO_TOQUE` na raiz + ClientMessage `_BRISA_TEXTO_REABRE`; volta
+  sozinho ao silead se o dispositivo sumir). Leafpad com texto conhecido (caixas das palavras achadas selecionando
+  cada uma pelo teclado), xterm (caixas pela tinta) e uma janela nativa própria (classe `brisa-texto-teste`, em
+  `NATIVOS`, publica seleção e caixas). Confere PRIMARY, realce na tela e alças/barra (janelas com nome
+  "brisa-texto …"; a barra publica os botões em `_BRISA_TEXTO_BOTOES`). Relatório `/tmp/brisa-texto-teste.txt`.
+- Não testado no notebook (sem Xvfb/leafpad; o XTest iria para a área de trabalho do Alan). Só compilação no host
+  (gcc -Wall limpo). Rodar no tablet só com autorização (dirige a interface).
+
+- **Build `20261219-1617`** (rc=0; rootfs 34,8 MB): brisa-texto 2.2 (47 KB) + brisa-texto-teste (51 KB). Não publicado (16/18 com a sessão principal).
+
+- **19/12 (noite) — Theme Hospital pelo CorsixTH (frente nova, pedido do Alan):** pacote `buildroot-ext/package/corsixth` (CorsixTH
+  **0.70.3**, MIT, tarball da tag no GitHub, sha256 `83bb4469…93b1ed8`) + receita `corsixth` (REV 1, Jogos, ícone = logo do CorsixTH).
+  Decisões: **Lua 5.4** (LuaJIT no ARM 32 bits exige `gcc-multilib` no notebook — `sudo apt install gcc-multilib`, só com o Alan;
+  seria a melhoria de desempenho nº 1, já que a lógica do jogo é toda em Lua); **sem vídeos** (o CorsixTH 0.70 usa `ch_layout`/
+  `swr_alloc_set_opts2`, FFmpeg ≥ 5.1; o nosso é 4.4); **sem RtMidi** e **sem procurar atualização** (curl); música desligada no
+  `config.txt` inicial (MIDI por software pesa no A8). O Lua 5.4 não muda o mpv (só reage a Lua 5.1/LuaJIT).
+  **Toque:** patch `0001-toque-arrastar-o-mapa-com-um-dedo` (Lua, `game_ui.lua`: um toque que começa no mapa vira arrasto depois de
+  14 px, com inércia; não vale com construir sala/pôr objeto/contratar abertos; dois dedos cancelam); pinça e arrasto de 2 dedos já
+  são do CorsixTH (SDL2 com XInput2 multitoque); `prevent_edge_scrolling = true` (o ponteiro fica parado onde o dedo soltou e rolaria
+  sem parar perto da borda), `capture_mouse = false`. **Pendente fora desta frente:** pôr `corsix-th` na lista NATIVOS do
+  `brisa-texto` (segurar = botão direito, como nos outros jogos).
+  **Lançador `jogo-hospital`:** procura DATA+LEVELS+QDATA (maiúsculas ou minúsculas) em `/mnt/cartao/Jogos/ThemeHospital`,
+  `/root/Jogos/ThemeHospital`, `/mnt/sd/Jogos/ThemeHospital` (ou "Theme Hospital", uma pasta abaixo, ou `.iso`); sem os arquivos, cria
+  a pasta e abre a tela nativa **`hospital-dados`** (estacao.h + idioma, catálogo `hospital`); com eles, grava o `config.txt` uma vez
+  (800×480 tela cheia, pt_br/en pelo idioma do sistema, fonte DejaVu) e atualiza a pasta/idioma a cada abertura; fecha o teclado
+  virtual; em retrato vira para paisagem durante o jogo e volta. Classe da janela `corsix-th` (`SDL_VIDEO_X11_WMCLASS`), também
+  usada pela tela de dados (o `unico` acha os dois).
+  Conferido no notebook: busca com os dados do NAS descompactados em tmp (achou a pasta e o caso "uma pasta abaixo"), `luac -p` do
+  `game_ui.lua` com o patch, `patch --dry-run` na fonte limpa, prévias da tela (`docs/previas/theme-hospital/`). Nada de dados do
+  jogo no projeto. Testes TH1–TH11 no `docs/13`.
+- **19/12 noite — frentes de jogos abertas:** Theme Hospital (CorsixTH), Diablo (DevilutionX), Heroes 3 (VCMI). StarCraft/AoE inviáveis; RCT2 adiado (pesado, sem dados no NAS). Selecionar 2.2: teste automático (uinput) rodou no tablet, 1/16 passou; frente iterando.
+- **19/12 (noite) — Heroes III pelo VCMI (frente aberta pelo Alan):** pacote `buildroot-ext/package/vcmi` (VCMI 1.7.5, GPL-2, sha256
+  conferido; FuzzyLite do submódulo no commit `13b3122f` da tag, baixado como EXTRA_DOWNLOADS) + receita `vcmi` ("Heroes III", ícone do VCMI),
+  lançador `jogo-heroes3` e tela nativa `heroes3-dados` (cópia adaptada do `hospital-dados`). Só o cliente (servidor embutido), sem launcher/editor
+  Qt, sem vídeos, sem Lua/ERM, sem MMAI (onnxruntime) e Nullkiller2. Deps declaradas: boost (date_time, filesystem, locale, program_options,
+  system, thread, atomic: o `dirclean.sh boost` antes do build, porque opção de pacote do Buildroot não recompila sozinha), minizip-zlib, tbb,
+  libsquish, SDL2 (image, mixer, ttf). O boost vai para a loja (bib compartilhada com o `mpd` da Música). O libvcmi mora em `usr/lib/vcmi`
+  (RPATH): link `usr/lib/libvcmi.so` para o `loja.py verificar` achar. Configuração inicial (settings.json na 1ª vez): 800×480 com escala
+  automática (o VCMI exige 800×600 lógicos → ~80%), opengles2, 30 q/s, sem vsync, sem animação de terreno/objetos, toque nativo ligado,
+  interface em português. Dados e jogos salvos em `Jogos/Heroes3/.vcmi` (XDG_DATA_HOME, no cartão).
+  **Dados do Alan no NAS não servem:** (1) `1. Windows/9. Heroes…/` são duas cópias da **HD Edition** (RAR com ISO de 3,2 GB e um repack):
+  o VCMI recusa a HD Edition (não tem os `H3ab_*.lod` do Armageddon's Blade; `launcher/firstLaunch`); (2) o CD de Mac (`Heroes3InstallDisc.toast`)
+  é o **Complete** (tem os nomes `H3AB_BMP.LOD`), mas é HFS clássico (partição Apple a partir do bloco 37, o 7z não lê) com os dados dentro de um
+  instalador **Installer VISE** (compressão proprietária, sem extrator livre confiável); o Play Disc está em StuffIt 5 (sem `unar` no notebook).
+  Caminho viável: o **Heroes III Complete da GOG** (instalador Inno → `innoextract`, ou instalar num PC e copiar Data/Maps/Mp3). Testes H3-1…H3-7 no `docs/13`.
+- **19/12 noite — diretriz do Alan (jogos com dados originais):** código, receitas, patches e lançadores no GitHub (`projetos/brisa-jogos/<id>/`, repo `brisa-jogos` privado), com LEIA-ME passo a passo (o que ter, quais arquivos, como copiar) e impressões de desempenho no A13; dados nunca.
+- **19/12 noite — regra nova (Alan):** iterar ao vivo (programa compilado avulso, rodando de /tmp no tablet, sem sobrescrever o sistema) e gerar imagem só quando der certo. CLAUDE.md (Fluxo 1) atualizado.
+- **19/12 22h — 1ª rodada do `brisa-texto-teste` no tablet (build 1617: 1/16; build 2208: 1/14).** Achados e correções
+  (fonte atualizada, ainda não em imagem):
+  - restos do anel/lupa entravam na comparação de tela (alças no lugar errado): a "foto de antes" agora é tirada
+    depois do clique (sem anel); maior faixa contínua por fileira (cursor e restos soltos não contam); janelas sem
+    `save_under` (o X devolvia pixels velhos ao mover a lupa);
+  - a fila do evdev enchia durante o arrasto (medir na tela leva dezenas de ms) e o "soltou" se perdia → alça presa:
+    teclas só com a fila vazia, `SYN_DROPPED` relê o estado, 1,5 s parado confere o BTN_TOUCH (soltar perdido);
+  - depois do `_BRISA_TEXTO_REABRE` o daemon ficava sem toque aberto até o próximo evento do X: reabre na hora e,
+    sem toque aberto, tenta de novo a cada 3 s;
+  - teste: caixas das palavras pela maior faixa (o cursor no início do texto puxava tudo para x=8); xterm por pixels
+    escuros. Caixas certas na 2ª rodada (ex.: beta 58–98, gama 108–148).
+  **Build `logs/build-20261219-2223-vcmi.log` OK** (rc=0; `loja.py verificar` sem problemas; imagem 34,8 MB, sem vazamento): loja `vcmi 1.7.5-1`
+  11,1 MB para baixar / 27,1 MB instalado + `bib-boost` 1,0 MB (16 arquivos) e as bibs SDL2 já existentes. `vcmiclient` 8,3 MB, `libvcmi.so` 8,5 MB
+  (RUNPATH `/usr/lib/vcmi`), IAs 2,4 MB. Não publicado (16/18) nem testado no tablet: falta a cópia certa dos dados (Complete/SoD).
+  Diretriz dos jogos: `projetos/brisa-jogos/vcmi/` (LEIA-ME.md com o passo a passo dos dados + cópias do pacote, receita, lançador e ícone).
+  **Build:** o 1º (`logs/build-20261219-2211-corsixth.log`) passou sem o corsixth: o `Config.in` dependia de `BR2_USE_DYNAMIC_LIB`,
+  símbolo que não existe nesta versão do Buildroot, e a opção sumia em silêncio (lição: conferir `grep CORSIXTH .config`).
+  Corrigido; o corsixth entrou no build da frente VCMI (`logs/build-20261219-2223-vcmi.log`, rc=0): pacote **`corsixth 0.70.3-1`**
+  (2,8 MB baixados, 12,6 MB instalados; leva lua 5.4 + lpeg + luafilesystem; bibliotecas sdl2/sdl2_mixer/flac/ogg/tremor já
+  compartilhadas), `loja.py verificar` ok, **lua/lpeg/luafilesystem/corsixth fora da imagem** (`loja-excluir.txt`). Meu 2º build
+  (`…-2233-corsixth-2.log`) falhou no **devilutionx** de outra frente (`/usr/lib/libSDL2_image.so` do notebook no link), não no
+  corsixth. Dados do jogo no NAS (`Jogos/3. MS-Dos/DOScollection/Theme Hospital (1997)(Bullfrog Productions)(F).zip`): em
+  inglês (lang-0.dat) e **sem `sound/data/SOUND-0.DAT`** (sem efeitos e locutor). LEIA-ME para o GitHub em
+  `projetos/brisa-jogos/corsixth/` (+ `repos.conf.trecho`).
+- **19–20/12 — StarCraft (Stratagus + Stargus) e Freeciv 3.2.7 (frente de jogos).** Pacotes `stratagus`/`stargus`/`freeciv` em
+  `buildroot-ext/package/`, receitas `starcraft` e `freeciv` (Jogos), cópias + LEIA-ME em `projetos/brisa-jogos/{starcraft,freeciv}/`.
+  - **Stratagus** (commit `f9e030b`): Lua 5.1 exata embutida (`BUILD_VENDORED_LUA`, toluapp do host compilado com HOSTCC; a lua do
+    sistema é 5.4 por causa do CorsixTH); patch `0001` = **segurar 450 ms = botão direito** (arrastar > 12 px continua sendo
+    arrasto; `BRISA_TOQUE_LONGO=0` desliga). Rolagem pela borda desligada no arquivo de início (`SetMouseScroll(false)`, o toque
+    nas bordas é impreciso): o mapa anda pelo minimapa. Compilado: `stratagus` 3,4 MB (sem debug).
+  - **Stargus** (`b6b90dc`): só scripts Lua + lançador; dados extraídos **no notebook** com o `startool` (host, `-DWITH_CASCLIB=OFF`,
+    rodar da pasta do stargus por causa do `dataset/units.json`, `stardat.mpq` com link na pasta de destino). O notebook não tem
+    ffmpeg: `wav2ogg.c` (libvorbis dos tarballs do `dl`) + ffmpeg falso (`projetos/brisa-jogos/starcraft/ferramentas/`); som
+    589 MB em WAV → 67 MB em Ogg. Resultado: 2829 ok / 4 nok, ~130 MB (gráficos 20, sons 67, 38 mapas, 34 missões). **Dados
+    proprietários: fora do projeto, da loja e do GitHub**; ficam no cartão (`/mnt/cartao/Jogos/StarCraft`). Sem dados, o
+    lançador abre a tela nativa `starcraft-dados`.
+  - **Freeciv 3.2.7** (cliente SDL2 + servidor; sem gtk/qt, sem ICU pelo patch `0001` (~30 MB a menos), `localeprefix` próprio para
+    escapar do `LOCALE_PURGE`); patch `0002`: o meson do freeciv punha `''` em `cross_lib_path` quando o arquivo de cross não
+    define a propriedade ("Search directory . is not an absolute path"). Compilado: `freeciv-sdl2` 1,2 MB, `freeciv-server` 1,8 MB,
+    `libfreeciv.so` 2,1 MB (curl, sqlite, bz2, lzma, z).
+  - **1º build (`logs/build-20261219-2242-starcraft-freeciv.log`) não levou os pacotes:** os `Config.in` dependiam de
+    `BR2_USE_DYNAMIC_LIB` (não existe nesta versão; a mesma armadilha do CorsixTH) → trocado por `!BR2_STATIC_LIBS`; e o build caiu
+    no **devilutionx** de outra frente. Antes do 2º build: compilação de teste isolada dos dois (fora da fila, ~1 GB, apagada).
+  - Para o Alan: segurar o dedo = botão direito (mover/atacar); o "brisa-texto" precisa tratar o `stratagus` (excluir, senão a
+    barra de texto aparece) e o `freeciv` (NATIVOS); os `.mo` do 7kaa em `/usr/share/locale` podem ser apagados pelo
+    `LOCALE_PURGE` (frente do 7kaa). Testes SC1–SC8 e FC1–FC6 no `docs/13`.
+- **19–20/12 (noite) — Diablo pelo DevilutionX (frente Diablo):** pacote `buildroot-ext/package/devilutionx` (DevilutionX 1.5.5, tarball `devilutionx-src.tar.xz` oficial, sha256 `dfe7894d…de6a`, licença *Sustainable Use License 1.0*; só um jogador, `NONET`, sem LTO, bibliotecas do sistema SDL2/SDL2_image/fmt/zlib/bzip2, nada baixado no build) + receita `devilutionx` (Jogos, ícone do DevilutionX CC BY 4.0) + lançador `jogo-diablo` (procura `DIABDAT.MPQ` em `/mnt/cartao/Jogos/Diablo`, Início e `/mnt/sd/Jogos`; escreve `diablo.ini` 800×480 sem ampliação, áudio 22 kHz, sem vídeo de abertura, idioma do sistema; fecha o teclado e volta a paisagem) + tela nativa `diablo-dados` (prévias em `docs/previas/diablo/`). Build `logs/build-diablo-b-20261219-2343.log` rc=0, imagem sem crescer; pacote da loja `devilutionx 1.5.5-1` (6,5 MB baixados, 8,2 MB instalados, + bib-fmt, bib-sdl2, bib-sdl2_image). Dois tropeços: (1) `depends on BR2_USE_DYNAMIC_LIB` não existe neste Buildroot → pacote nunca ligava; trocado por `!BR2_STATIC_LIBS`; (2) o `sdl2_image-config.cmake` do staging (SDL2_image 2.8, autotools) tem `libdir "/usr/lib"` **absoluto** → o devilutionx linkou o `/usr/lib/libSDL2_image.so` do notebook e quebrou o build `2233-corsixth-2` das outras frentes; o `.mk` tira o `find_package(SDL2_image CONFIG)` do finder do DevilutionX (vai pelo pkg-config do staging). Conferido com `readelf -d`: só sonames, sem RPATH. **Dados:** os do Alan saíram do NAS (só leitura): `DIABDAT.MPQ` (517 MB, md5 `011bc6518e6166206231080a4440b373`) do CD híbrido PC/Mac `Diablo_CD.toast_.sit` (StuffIt 5, aberto com o `unar` dos .deb oficiais extraídos sem instalar) e os 4 MPQ do Hellfire do `HELLFIRE.toast_.zip`; ficaram fora do projeto, no tmp do job, para a sessão principal copiar a `/mnt/cartao/Jogos/Diablo`. **Pendente:** o `brisa-texto` (toque longo) precisa ignorar a janela `devilutionx`: segurar o direcional do controle virtual por 0,7 s abriria a barra/botão 3 (teste DI6). Projeto para o GitHub: `projetos/brisa-jogos/devilutionx/` (LEIA-ME PT-BR + inglês). Testes DI1–DI9 no `docs/13`.
+- **20/12 madrugada — Dune II (OpenDUNE) e Seven Kingdoms (7kaa) na loja** (build `logs/build-20261220-d2sk-6.log`; não publicados no tablet):
+  - **Dune II:** OpenDUNE commit `5b3905d` (GPL-2), pacote `opendune` + tela nativa `dune2-dados` (adaptada do `hospital-dados`), patch 0001 (tela cheia
+    `FULLSCREEN_DESKTOP`: o X só tem 800x480), 30 q/s, sem música (MIDI). Dados do Alan: `Dune II … (1993)(Avalon Interactive).zip` = **1.07 US**, abriu no
+    notebook (OpenDUNE nativo, SDL offscreen, ~82 MB RSS x86-64); o zip de 1992 (`english.pak` 50 KB) é 1.0 e não serve; o da Westwood traz só o instalador
+    (`hdinst.exe` + `dune2.rnc`). Dados preparados (sem o treinador `trnr.*`) em `$CLAUDE_JOB_DIR/tmp/Dune2` (7,2 MB) para copiar a `/mnt/cartao/Jogos/Dune2`.
+    Configure próprio do OpenDUNE: `--host` exige `<triplet>-gcc` no PATH (o toolchain só tem `arm-linux-gcc`) → usar só `--cc-host`; ele liga o SDL2_image
+    sozinho pelo pkg-config (declarado como dependência).
+  - **Seven Kingdoms:** 7kaa 2.15.5 (código e dados GPL-2), pacote `seven-kingdoms` (43 MB baixados, 104 MB instalados), OpenAL, sem multijogador (exige
+    FPU x87). Patch 0001 (`SK_TOQUE=1`): tocar = clique, arrastar = caixa, **segurar 0,55 s = botão direito**, descarta o direito do toque longo do sistema
+    com o dedo na tela. Tradução pt_BR (parcial, 590/1634): a imagem só tem o locale C.UTF-8 e o gettext do glibc **ignora o `LANGUAGE` com C/C.UTF-8**
+    (conferido no notebook) → o pacote gera com o `host-localedef` C.UTF-8 + LC_MESSAGES do pt_BR em `/usr/share/7kaa/locales` (`LOCPATH`, 0,4 MB); os
+    `.mo` ficam em `/usr/share/7kaa/locale` (`SKLOCALE`) porque o *locale purge* apaga `/usr/share/locale/pt_BR`.
+  - **Armadilhas novas:** (1) `BR2_USE_DYNAMIC_LIB` **não existe** neste Buildroot: `depends on` nele nunca liga o pacote (build passa, loja gera pacote
+    vazio "0-1" com "já faz parte da imagem") → usar `!BR2_STATIC_LIBS` (o `devilutionx` tinha o mesmo); (2) frentes paralelas **não podem tirar receitas** da
+    pasta durante o build das outras: os arquivos do pacote ficam no target sem receita e o `loja.py verificar` aborta tudo ("IMAGEM (freeciv) precisa de
+    libSDL2… que foi para a loja").
+  - Projeto: `projetos/brisa-jogos/opendune/` e `projetos/brisa-jogos/seven-kingdoms/` (LEIA-ME PT-BR + resumo em inglês). Testes D2-1…D2-8 e SK1…SK8 no `docs/13`.
+    Pendente: `opendune` e `7kaa` na lista NATIVOS do `brisa-texto` (para o toque longo não abrir a barra de copiar/colar dentro dos jogos).
+  - **Builds (20/12):** `-2` caiu na instalação do stratagus (o CMake transforma `-DGAMEDIR=bin` de PATH em absoluto relativo à
+    pasta de build → arquivos em `target/home/usuario/...`; corrigido para `/usr/bin` e a árvore errada apagada do target); `-3`
+    compilou os meus, mas o `verificar` barrou opendune/seven-kingdoms (receitas de outra frente entraram no meio do build);
+    **`logs/build-20261220-0058-starcraft-freeciv-4.log` e `…-0117-…-5.log`: rc=0**, `verificar` ok, imagem **34,96 MB** (sem
+    vazamento). Loja: **`starcraft f9e030b2-1`** 1,6 MB baixados / 4,1 MB instalados (stratagus + stargus + `starcraft-dados`);
+    **`freeciv 3.2.7-1`** 11,3 MB / 16,3 MB (era 23,1 / 40,2: saíram as fontes CJK do tema, 25 MB, e os modpacks/ruledit sem uso).
+    Não publicado (16/18) nem testado no tablet. Lição: meu wrapper tirava as receitas quando o build falhava → arquivos no target
+    sem receita derrubavam o `verificar` dos outros; agora as receitas ficam no lugar e o wrapper só roda o `03`.
+  - **Build `logs/build-20261220-0143-starcraft-freeciv-6.log` (rc=0, imagem 34,96 MB):** o meson do Freeciv instalava os `.mo` em
+    `/usr/share/locale` (o `LOCALE_PURGE` apagava o pt_BR), mas o binário procura em `LOCALEDIR=/usr/share/freeciv/share/locale` →
+    o hook agora move `freeciv-core`/`freeciv-nations` de pt_BR e pt para lá (conferido no pacote da loja) e descarta os outros
+    idiomas. Receita `starcraft` com `DESENVOLVEDOR` certo (Stratagus/Stargus, não Blizzard).
+- **20/12 ~02h — frentes de jogos concluídas (build):** Theme Hospital (corsixth 0.70.3), Diablo/Hellfire (devilutionx 1.5.5), Heroes 3 (vcmi 1.7.5; faltam dados GOG Complete), Dune II (opendune), Seven Kingdoms (7kaa 2.15.5, dados livres), StarCraft (stratagus+stargus), Freeciv 3.2.7. Dados preparados (proprietários, fora do projeto) em `~/build/ainol-a13/dados-jogos/` (Diablo 661 MB, Dune2 7 MB, StarCraft 130 MB) para copiar a /mnt/cartao/Jogos/ quando a rede notebook→tablet voltar (cabo do notebook desligado desde ~23h).
+- **20/12 07:26 — rede notebook→tablet de volta.** Não era cabo (o notebook usa a Wi-Fi "MinhaRede", mesma rede em 2,4/5 GHz): o ARP do notebook para o tablet tinha ficado FAILED desde a reconexão das 23:04; o tablet via o MAC do notebook. Voltou depois de um ping do tablet para o notebook (pelo console USB) — se repetir, pingar o notebook a partir do tablet pelo /dev/ttyACM0.
+- **20/12 ~07:45 — Heroes 3: dados GOG do Alan** (`Jogos/1. Windows/Heroes of Might and Magic 3: Complete/`, setup 4.0 (3.2) 77075): extraídos com innoextract avulso (sem instalar) → `~/build/ainol-a13/dados-jogos/Heroes3` (Data 260 MB, Maps 5 MB, Mp3 76 MB; vídeos descartados — VCMI sem vídeo). CD do Mac reconferido: Play Disc só tem Heroes3.snd/heroes3.vid; o Install Disc guarda tudo num Installer VISE (SVCT) sem extrator livre → inviável. Link GOG no LEIA-ME do vcmi.

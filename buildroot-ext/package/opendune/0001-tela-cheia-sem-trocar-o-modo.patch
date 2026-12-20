@@ -1,0 +1,25 @@
+Brisa OS (19/12/2026): tela cheia sem trocar o modo de vídeo (SDL_WINDOW_FULLSCREEN_DESKTOP).
+O X do tablet só tem 800x480: pedir 640x400 trocava/falhava; com DESKTOP o SDL escala o 320x200 na tela inteira.
+
+Signed-off-by: Brisa OS
+
+--- a/src/video/video_sdl2.c
++++ b/src/video/video_sdl2.c
+@@ -317,7 +317,7 @@
+ 	}
+ 
+ 	if (IniFile_GetInteger("fullscreen", 0) != 0) {
+-		window_flags |= SDL_WINDOW_FULLSCREEN;
++		window_flags |= SDL_WINDOW_FULLSCREEN_DESKTOP;   /* Brisa OS: sem trocar o modo da tela */
+ 		s_full_screen = true;
+ 	}
+ 
+@@ -645,7 +645,7 @@
+ 				if ((sym == SDLK_RETURN && (event.key.keysym.mod & KMOD_ALT)) || sym == SDLK_F11) {
+ 					/* ALT-ENTER was pressed */
+ 					if (keyup) continue;	/* ignore key-up */
+-					if (SDL_SetWindowFullscreen(s_window, s_full_screen ? 0 : SDL_WINDOW_FULLSCREEN) < 0) {
++					if (SDL_SetWindowFullscreen(s_window, s_full_screen ? 0 : SDL_WINDOW_FULLSCREEN_DESKTOP) < 0) {
+ 						Warning("Failed to toggle full screen : %s\n", SDL_GetError());
+ 					}
+ 					s_full_screen = !s_full_screen;

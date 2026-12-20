@@ -532,11 +532,11 @@ static void pinta(int so_lista) {
             est_cor(cr, T.texto, 1); est_texto(cr, txt_nas >= 0 ? _(NAS_ROT[txt_nas]) : txt_renomear ? _("Novo nome:") : _("Nome da nova pasta:"), px - 40, py + 30, 14, 1, 0, 0);
             est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px - 40, py + 44, pw + 80, 44, 8); cairo_fill(cr);
             zona(px - 40, py + 44, pw + 80, 44, 503);   /* o campo: segurar o dedo = Copiar/Colar/Selecionar tudo */
-            if (est_mt.tudo && txt[0]) { cairo_text_extents_t te; cairo_set_font_size(cr, 16 * EST_FONTE); cairo_text_extents(cr, txt, &te);
-                est_mt_realce(cr, px - 32, py + 52, te.x_advance + 4 < pw + 60 ? te.x_advance + 4 : pw + 60, 28); }
             char vis[270]; snprintf(vis, sizeof vis, "%s▏", txt);
             if (txt_nas == 2) { est_olho(cr, px + pw + 40 - 46, py + 46, 40); zona(px + pw + 40 - 46, py + 44, 46, 44, 504); }
             if (txt_nas == 2 && !est_ver_senha) { size_t n = strlen(txt); vis[0] = 0; for (size_t k = 0; k < n && k < 60; k++) strcat(vis, "•"); strcat(vis, "▏"); }
+            { char so[270]; snprintf(so, sizeof so, "%s", vis); size_t k = strlen(so); if (k >= 3) so[k - 3] = 0;   /* sem o "▏" */
+              est_mt_campo(cr, so, vis, px - 30, py + 73, 16, pw + 60, py + 52, 28); }   /* seleção (Selecionar 2.1) */
             est_cor(cr, T.texto, 1); est_texto(cr, vis, px - 30, py + 73, 16, 0, 0, pw + 60);
             est_pilula(cr, px - 40, py + 100, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(px - 40, py + 100, 150, 46, 500);
             est_pilula(cr, px + 120, py + 100, 120, 46, _("Teclado"), "#5b7894", 1, 14); zona(px + 120, py + 100, 120, 46, 502);
@@ -755,7 +755,7 @@ int main(int argc, char **argv) {
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("Arquivos"), "arquivos");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
-    XMapRaised(d, win);
+    XMapRaised(d, win); est_mt_liga(d, win, desenha);
     jan = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); crj = cairo_create(jan);
     sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
     signal(SIGCHLD, SIG_DFL);
@@ -772,7 +772,7 @@ int main(int argc, char **argv) {
         } else if (e.type == KeyPress) {
             char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
             if (modo == TEXTO) {
-                if (est_tecla_colar(&e.xkey)) { est_mt_substitui(txt); est_cola(d, win, txt, sizeof txt); }   /* tecla "Colar" */
+                if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, txt, sizeof txt);   /* tecla "Colar" */
                 else if (k == XK_Return || k == XK_KP_Enter) { modo = NADA; est_executa("teclado fechar"); conclui_texto(); }
                 else if (k == XK_Escape) modo = NADA;
                 else if (k == XK_BackSpace && est_mt_substitui(txt)) { }
@@ -789,6 +789,7 @@ int main(int argc, char **argv) {
         } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
             rolagem += e.xbutton.button == 4 ? -LINHA : LINHA; limites(); desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }   /* arrastou uma alça da seleção */
             px = e.xbutton.x; py = e.xbutton.y; rol0 = rolagem; arrastou = 0; apertado = 1; alvo = zona_em(px, py);
             /* 16/12: o touch às vezes "solta" e "aperta" de novo no meio do arrasto: aperto até 300 ms depois de um
                arrasto, na lista, é o mesmo arrasto (como no celular: tocar durante a rolagem não abre nada) */
@@ -808,7 +809,7 @@ int main(int argc, char **argv) {
             fim_arrasto = 0;
             int z = zona_em(e.xbutton.x, e.xbutton.y);
             if (z == 1 && modo == NADA) break;
-            if (est_mt.aberto && z != alvo) { est_mt.aberto = 0; }
+            if (est_mt.aberto && z != alvo) { est_mt.aberto = est_mt.tudo = 0; }
             else if (z == alvo) toque(z);
             else if (modo == MENU || modo == CONFIRMA) modo = NADA;   /* tocou fora: cancela */
             else if (modo == ORDEM) { modo = ordem_volta ? OPCOES : NADA; ordem_volta = 0; }

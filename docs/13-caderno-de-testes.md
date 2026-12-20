@@ -451,3 +451,164 @@ volta do dedo → (arrastar estende a seleção) → soltar → barra**. Prévia
 | CP10 | Configurações → **"Segurar o dedo"** desligado: segurar não faz nada (nem anel); religado volta sem reiniciar | |
 | CP11 | Girar a tela (cortina): o gesto continua funcionando em retrato (a barra quebra em 2 linhas) | |
 | CP12 | Custo: em repouso o `brisa-texto` não acorda (CPU 0, forks do sistema iguais aos de antes); `pidof area-transf toque-longo` vazio | |
+
+### Selecionar 2.1 (19/12) — marcar o texto como no celular (palavra, alças, lupa)
+
+Pedido do Alan: "o selecionar está muito ruim … de alguma forma marcar o texto que está sendo selecionado".
+Prévias: `docs/previas/selecionar-2.1/` (paisagem e retrato; campo nativo e app comum, com e sem lupa). **Build `20261219-1513`.**
+
+| # | Teste | Resultado |
+|---|---|---|
+| CP13 | **leafpad:** segurar o dedo numa palavra até o anel e soltar → a **palavra fica marcada** (azul), aparecem **duas alças** (gotas) embaixo das pontas e a barra **acima** da seleção | |
+| CP14 | **leafpad:** arrastar a **alça do fim** para a direita/linha de baixo → a marcação acompanha o dedo ao vivo; uma **lupa 2×** acima do dedo mostra onde está a ponta; ao soltar, a barra volta acima | |
+| CP15 | **leafpad:** arrastar a **alça do início** para a esquerda → estende para trás; depois Copiar → "Copiado" e colar em outro lugar traz o trecho exato | |
+| CP16 | Com as alças na tela, **tocar fora** (outro ponto do texto, um botão, rolar) → alças e barra somem e **o toque funciona normalmente** (o botão responde, a rolagem rola) | |
+| CP17 | Segurar e **arrastar sem soltar** (como antes) → seleção pelo app com a **lupa** acima do dedo; ao soltar, alças nas pontas certas | |
+| CP18 | Barra → **Selecionar tudo** (leafpad) → o texto todo marcado e as alças vão para o início e o fim | |
+| CP19 | **xterm (Terminal):** segurar numa palavra e soltar → palavra marcada; arrastar uma alça → a seleção estende (botão 3 do xterm); Colar em outro lugar traz o trecho | |
+| CP20 | **NetSurf:** segurar numa palavra de texto comum (fora de link) e soltar → palavra marcada; arrastar alça (Shift+arrasto) estende; Copiar | |
+| CP21 | **Campo nativo** (VPN Fortinet, endereço `https://vpn.exemplo.com.br:8443`): segurar em "exemplo" → só "exemplo" marcado, alças, barra **Copiar · Recortar · Colar · Apagar · Selecionar tudo** acima do campo | |
+| CP22 | Campo nativo: segurar e **arrastar sem soltar** → estende por letra com a lupa; arrastar as alças depois de soltar → muda as pontas (com lupa) | |
+| CP23 | Campo nativo: **Recortar** / **Apagar** tiram só o trecho marcado; **Colar** com trecho marcado substitui só ele; digitar com trecho marcado apaga o trecho (a letra vai no fim) | |
+| CP24 | Campo de **senha** (VPN, Wi-Fi em Configurações): segurar → o campo todo marcado, sem Copiar/Recortar e sem alças; Colar/Apagar funcionam | |
+| CP25 | Arquivos → Renomear `foto.jpg`: segurar em "foto" → só "foto" marcado (o ponto separa) | |
+| CP26 | Deixar as alças na tela sem tocar → somem sozinhas em ~60 s e o toque volta ao normal; em **retrato** tudo igual (alças nas pontas, barra quebra em 2 linhas) | |
+| CP26b | App que não é de texto (ex.: botão de outro app GTK): segurar e soltar → **não** clica duas vezes; sai só a barra com "Selecionar palavra" | |
+| CP27 | Custo: em repouso o `brisa-texto` não acorda (CPU 0); `cat /tmp/brisa-texto.log` mostra "mapa … erro x,y" pequeno (≤ 2 px) depois de uma seleção | |
+
+### Selecionar 2.2 (19/12) — seleção por teclado nos editores + teste automatizado
+
+Pedido do Alan (testando o 2.1): "não marca o texto selecionado, e fica muito doido quando eu tento ajustar … fica
+pulando para um texto maior". Causa achada no GTK 2.24 (`gtk_text_view_start_selection_drag`): o Shift+clique que o
+2.1 usava para estender, quando cai **dentro** da seleção, mexe a ponta "mexida por último" e não a da alça → a
+seleção pulava. No 2.2 os editores GTK (`TECLAS_APPS`: leafpad, mousepad, geany…) vão **por teclado**: palavra =
+clique + Ctrl+→ Ctrl+← Ctrl+Shift+→ (conferida na tela); alça = a seleção é refeita com a âncora na outra ponta e o
+arrasto vira Shift+setas, conferindo a ponta real a cada passo (a alça fica na ponta real). xterm e NetSurf como antes.
+
+**Teste automatizado (antes do Alan):** por SSH, com ninguém tocando a tela:
+`scripts/ssh-tablet.sh 'DISPLAY=:0 brisa-texto-teste'` (~1–2 min) → relatório `/tmp/brisa-texto-teste.txt`
+(PASSOU/FALHOU por passo) e capturas em `/tmp/brisa-texto-teste/`. Passos: leafpad L1–L10 (palavra, alça do fim,
+alça do início, linha de baixo, encolher, Selecionar tudo, tocar fora, fim/começo da palavra, arrastar sem soltar),
+xterm X1–X3, campo nativo N1–N3. Só `leafpad`, `xterm` ou `nativo` como argumento roda uma parte.
+
+| # | Teste | Resultado |
+|---|---|---|
+| CP28 | (build `20261219-1617`) `brisa-texto-teste` no tablet: todos os passos PASSOU (rodado por mim, com o Alan longe da tela) | |
+| CP29 | **leafpad:** segurar numa palavra e soltar → a palavra **fica marcada** (azul), duas alças e a barra; vale tocando no começo, no meio e no fim da palavra | |
+| CP30 | **leafpad:** arrastar a alça do fim devagar → a marcação anda **letra por letra** atrás do dedo, sem pular; descer para a linha de baixo e voltar → encolhe certinho | |
+| CP31 | **leafpad:** alça do início para a esquerda e depois para a direita (encolhendo) → só a ponta do início se mexe | |
+| CP32 | Dedo além do fim da linha arrastando a alça → a ponta para no fim da linha (não fica indo e voltando) | |
+
+## Rodada 19/12 (noite) — Theme Hospital pelo CorsixTH (TH)
+
+Pré-requisito: os arquivos do jogo original no cartão, em `/mnt/cartao/Jogos/ThemeHospital` (pasta com DATA, LEVELS e QDATA).
+Prévias da tela "faltam os arquivos": `docs/previas/theme-hospital/`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| TH1 | **Sem os arquivos** (pasta vazia): tocar no Theme Hospital abre a tela "Faltam os arquivos do jogo" com onde copiar (Cartão microSD › Jogos › ThemeHospital) e o que copiar; a pasta já existe no Arquivos | |
+| TH2 | Na tela: **Abrir o Arquivos** abre a pasta; **Procurar de novo** sem arquivos mostra o aviso vermelho; **Fechar** fecha; tocar no ícone de novo com a tela aberta só traz ela para a frente | |
+| TH3 | **Com os arquivos**: abre em tela cheia 800×480, menus em português, sem vídeo de abertura; o tempo até o menu (anotar segundos) | |
+| TH4 | Toque simples = clique (botões do menu, da barra de baixo, construir sala); **arrastar com um dedo no mapa rola**; soltar depois do arrasto **não** clica em ninguém | |
+| TH5 | Construir uma sala (arrastar a planta), pôr objetos e contratar: o arrasto **não** rola o mapa nessas horas (vale o da ferramenta) | |
+| TH6 | **Dois dedos**: pinça dá zoom; o mapa não "pula" quando o segundo dedo encosta | |
+| TH7 | **Segurar** o dedo = botão direito (cancelar, girar objeto); deixar o dedo parado perto da borda **não** rola o mapa sozinho | |
+| TH8 | Desempenho: hospital pequeno e médio sem travar (anotar se fica lento com muita gente); RAM livre durante o jogo (`free`) | |
+| TH9 | Som dos efeitos e do locutor; salvar e carregar o jogo; sair pelo menu volta ao lançador | |
+| TH10 | Em **retrato**: o jogo vira a tela para paisagem e, ao sair, volta para retrato | |
+| TH11 | Idioma do sistema em inglês: o jogo abre em inglês | |
+
+## Rodada 19/12 (noite) — Heroes III pelo VCMI (H3)
+
+Pré-requisito: os arquivos do **Heroes III Complete ou Shadow of Death** (Data com `H3ab_bmp.lod`, Maps, Mp3) em
+`/mnt/cartao/Jogos/Heroes3`. **Os dados do NAS não servem** (ver `docs/03`, 19/12 noite): a HD Edition não tem o
+Armageddon's Blade e o CD de Mac traz os dados num instalador VISE. Prévias da tela de dados: `docs/previas/heroes3/`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| H3-1 | **Sem os arquivos**: tocar no Heroes III abre a tela "Faltam os arquivos do jogo" (onde copiar: Cartão microSD › Jogos › Heroes3; o que copiar: Data, Maps, Mp3; aviso da HD Edition); a pasta já existe no Arquivos | |
+| H3-2 | Na tela: **Abrir o Arquivos** abre a pasta; **Procurar de novo** sem arquivos mostra o aviso vermelho; **Fechar** fecha; tocar no ícone de novo com a tela aberta traz a mesma janela | |
+| H3-3 | **Com os arquivos**: abre em tela cheia, interface em português (textos do jogo na língua dos dados), sem vídeo; anotar o tempo até o menu e a RAM livre (`free`) | |
+| H3-4 | Toque = clique; **segurar** = botão direito (informação de criatura/objeto); arrastar o dedo no mapa rola; botões do menu acertam com o dedo | |
+| H3-5 | Mapa pequeno (S) contra o computador: turnos do computador terminam em tempo razoável (anotar segundos); combate (BattleAI) sem travar | |
+| H3-6 | Salvar e carregar (os jogos salvos ficam em `Jogos/Heroes3/.vcmi/vcmi/Saves`); sair pelo menu volta ao lançador | |
+| H3-7 | Em **retrato**: o jogo vira a tela para paisagem e, ao sair, volta; idioma do sistema em inglês → interface em inglês | |
+
+## Rodada 19/12 (noite) — Diablo pelo DevilutionX (DI)
+
+Pré-requisito: `DIABDAT.MPQ` (e, para o Hellfire, `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq`, `hfvoice.mpq`) em
+`/mnt/cartao/Jogos/Diablo`. Os do Alan já foram extraídos do NAS (CD do Diablo e do Hellfire); a sessão principal copia
+para o cartão. Prévias da tela de dados: `docs/previas/diablo/`. Guia completo: `projetos/brisa-jogos/devilutionx/LEIA-ME.md`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| DI1 | **Sem os arquivos** (pasta vazia): tocar no Diablo abre a tela "Faltam os arquivos do jogo" (onde copiar: Cartão microSD › Jogos › Diablo; o que copiar: DIABDAT.MPQ e os do Hellfire) | |
+| DI2 | Na tela: **Abrir o Arquivos** abre a pasta; **Procurar de novo** sem arquivos mostra o aviso vermelho; **Fechar** fecha; em retrato os botões ficam um embaixo do outro | |
+| DI3 | **Com os arquivos**: abre em tela cheia (800×480), sem vídeo de abertura, em português; com os do Hellfire pergunta **Diablo ou Hellfire** | |
+| DI4 | Criar personagem e entrar na cidade: aparece o **controle virtual**; o direcional anda; atacar/conversar com os personagens funciona; poções e magia pelos botões | |
+| DI5 | Descer à masmorra (nível 1–2) e lutar: anotar **fluidez** (trava? som picota?) e o tempo para entrar numa fase nova | |
+| DI6 | Inventário, loja do ferreiro e menus pelo toque; **segurar** o direcional não abre a barra de copiar/colar nem dispara o botão direito (ver `brisa-texto`) | |
+| DI7 | Salvar e sair pelo menu; abrir de novo e continuar o personagem; tocar no ícone com o jogo aberto traz a janela (não abre 2×) | |
+| DI8 | Em **retrato**: o jogo vira a tela para paisagem e, ao sair, volta; idioma do sistema em inglês → jogo em inglês | |
+| DI9 | Memória e CPU em jogo (`top` por SSH): anotar RSS do `devilutionx` e se o tablet continua respondendo | |
+
+
+## Rodada 19/12 (noite) — Dune II pelo OpenDUNE (D2)
+
+Pré-requisito: os arquivos da versão 1.07 em `/mnt/cartao/Jogos/Dune2` (`DUNE2.EXE` + `.PAK`; os do NAS do Alan, versão US
+1.07, já foram preparados e conferidos no notebook). Prévia da tela de ajuda: `projetos/brisa-jogos/opendune/faltam-arquivos-800x480.png`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| D2-1 | **Sem os arquivos** (pasta vazia): tocar no Dune II abre a tela "Faltam os arquivos do jogo" (Cartão microSD › Jogos › Dune2; DUNE2.EXE e os .PAK); **Abrir o Arquivos**, **Procurar de novo** (aviso vermelho) e **Fechar** funcionam | |
+| D2-2 | **Com os arquivos**: abre em tela cheia (320×200 ampliado, barras finas nas laterais), abertura/menu do jogo com som (efeitos e vozes; sem música); anotar segundos até o menu | |
+| D2-3 | Toque = mouse de um botão: escolher a casa (Atreides/Harkonnen/Ordos), passar o briefing do mentat, botões da lateral respondem no lugar certo (inclusive perto das bordas) | |
+| D2-4 | Primeira missão: selecionar unidade, tocar no mapa → ela anda; construir (Construction Yard → ícone pronto → local); **rolar pelo radar** | |
+| D2-5 | Desempenho numa batalha (várias unidades): sem engasgos fortes; anotar a CPU (`top`) e a memória (RSS do `opendune`) | |
+| D2-6 | **Options** → salvar e carregar um jogo; sair volta ao sistema; tocar no ícone com o jogo aberto só traz para a frente | |
+| D2-7 | Em **retrato**: o jogo vira a tela para paisagem e, ao sair, volta para retrato | |
+| D2-8 | Segurar o dedo no jogo **não** abre a barra de copiar/colar do sistema (precisa de `opendune` na lista NATIVOS do `brisa-texto`) | |
+
+## Rodada 19/12 (noite) — Seven Kingdoms (SK)
+
+Não precisa de arquivos: o jogo inteiro vem no pacote da Loja.
+
+| # | Teste | Resultado |
+|---|---|---|
+| SK1 | Instalar pela Loja (~43 MB) e abrir: tela cheia, jogo 640×480 centrado (barras nas laterais), **menus em português**; anotar segundos até o menu | |
+| SK2 | Idioma do sistema em inglês → o jogo abre em inglês | |
+| SK3 | **Tocar e soltar** = clique: botões do menu, selecionar unidade/construção | |
+| SK4 | **Segurar parado ~0,5 s** no mapa com unidade selecionada → ela **anda/ataca** (botão direito), e a seleção **não** se perde ao soltar | |
+| SK5 | **Tocar e arrastar** = caixa de seleção de várias unidades; **dois dedos** rolam o mapa sem selecionar nada; tocar no minimapa move a vista | |
+| SK6 | Tutorial/1ª partida contra o computador por uns minutos: desempenho (anotar CPU e RSS do `7kaa`), música e efeitos | |
+| SK7 | Salvar/carregar; sair volta ao sistema; tocar no ícone com o jogo aberto só traz para a frente | |
+| SK8 | Em **retrato**: vira para paisagem durante o jogo e volta depois; segurar o dedo não abre a barra de copiar/colar (precisa de `7kaa` nos NATIVOS do `brisa-texto`) | |
+
+## Rodada 19/12 (noite) — StarCraft pelo Stratagus + Stargus (SC)
+
+Dados convertidos no notebook a partir do `Starcraft.zip` do NAS (startool, ~130 MB); a sessão principal copia para
+`/mnt/cartao/Jogos/StarCraft`. Passo a passo: `projetos/brisa-jogos/starcraft/LEIA-ME.md`.
+
+| # | Teste | Resultado |
+|---|---|---|
+| SC1 | **Sem os dados** (pasta vazia): tocar no StarCraft abre a tela "Faltam os arquivos do jogo" (Cartão microSD › Jogos › StarCraft; o que copiar: pasta do startool); a pasta já existe no Arquivos | |
+| SC2 | Com os dados: abre em tela cheia 800×480 até o menu principal; anotar segundos até o menu | |
+| SC3 | **Partida avulsa** (Single player → um mapa de 2 jogadores, Terran contra o computador): mapa, unidades e interface desenhados; música e efeitos tocam | |
+| SC4 | **Tocar** = clique (selecionar SCV, botões do painel); **segurar parado ~0,5 s** = botão direito (a unidade anda/coleta/ataca) e soltar não faz mais nada | |
+| SC5 | **Arrastar** = caixa de seleção; tocar no **minimapa** move a vista; a tela **não** rola sozinha depois de tocar perto da borda | |
+| SC6 | Jogar ~10 min (construir base, coletar, atacar): desempenho (anotar CPU e RSS do `stratagus` no Monitor), travadas com muitas unidades | |
+| SC7 | Campanha: abrir a 1ª missão Terran (anotar o que falha) | |
+| SC8 | Salvar/carregar; sair volta ao sistema; tocar no ícone com o jogo aberto só traz para a frente; em retrato vira para paisagem e volta; segurar o dedo não abre a barra de copiar/colar (precisa de `stratagus` fora do toque longo do `brisa-texto`) | |
+
+## Rodada 19/12 (noite) — Freeciv (FC)
+
+Não precisa de arquivos: dados livres no pacote da Loja.
+
+| # | Teste | Resultado |
+|---|---|---|
+| FC1 | Instalar pela Loja e abrir: tela cheia, **menus em português**; anotar segundos até o menu | |
+| FC2 | Idioma do sistema em inglês → o jogo abre em inglês | |
+| FC3 | **Começar novo jogo** (mapa pequeno, 3 adversários): o servidor local sobe sozinho e o jogo começa; anotar segundos | |
+| FC4 | Toque: selecionar unidade, mover pelo painel de ordens, fundar cidade, abrir a cidade e trocar a produção; tocar no minimapa move a vista | |
+| FC5 | Jogar ~20 turnos: tempo do turno da IA, CPU e RSS de `freeciv-sdl2` + `freeciv-server` no Monitor | |
+| FC6 | Salvar/carregar; sair volta ao sistema (o `freeciv-server` não fica rodando); tocar no ícone com o jogo aberto só traz para a frente; retrato → paisagem e volta | |

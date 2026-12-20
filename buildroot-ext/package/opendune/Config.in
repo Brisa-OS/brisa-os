@@ -1,0 +1,13 @@
+config BR2_PACKAGE_OPENDUNE
+	bool "opendune"
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBX11
+	help
+	  OpenDUNE: motor livre (GPL-2.0) do Dune II (Westwood, 1992). Precisa dos arquivos do jogo
+	  original 1.07 (não incluídos). Com a tela "faltam os arquivos" (dune2-dados) e tela cheia
+	  sem trocar o modo de vídeo (patch 0001).
+
+	  https://github.com/OpenDUNE/OpenDUNE

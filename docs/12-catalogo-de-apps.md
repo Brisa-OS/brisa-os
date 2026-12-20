@@ -92,6 +92,35 @@ download (Freedoom, jogos do ScummVM, RetroArch).
 - **toque-longo:** jogos e emuladores usam o clique direito (no ScummVM, segurar = examinar).
 - **Menu iniciar:** categorias Emuladores, Desenvolvimento e Segurança.
 
+## Theme Hospital pelo CorsixTH (19/12, pedido do Alan)
+| App | Categoria | Adaptação para toque | Observação |
+|---|---|---|---|
+| **Theme Hospital** (CorsixTH 0.70.3, MIT; receita `corsixth`, pacote `buildroot-ext/package/corsixth`) | Jogos | toque = botão esquerdo; **arrastar com um dedo rola o mapa** (patch 0001); dois dedos = pinça/zoom e arrasto (do próprio CorsixTH, XInput2 do SDL2); segurar = botão direito (`brisa-texto`, se `corsix-th` estiver na lista NATIVOS); sem rolagem pela borda | **Precisa dos arquivos do jogo original** (não vêm na loja nem no GitHub): pasta com DATA, LEVELS e QDATA em `/mnt/cartao/Jogos/ThemeHospital` (ou Início › Jogos › ThemeHospital, ou um `.iso`). Sem eles abre a tela nativa `hospital-dados`. Lua 5.4 (LuaJIT exigiria gcc-multilib no notebook), sem vídeos (FFmpeg 4.4 < 5.1 exigido), sem música (MIDI pesado; liga no próprio jogo). Ícone: logo do CorsixTH (`Original_Logo.svg`, MIT) |
+
+## Heroes III pelo VCMI (19/12, pedido do Alan)
+| App | Categoria | Adaptação para toque | Observação |
+|---|---|---|---|
+| **Heroes III** (VCMI 1.7.5, GPL-2; receita `vcmi`, pacote `buildroot-ext/package/vcmi`) | Jogos | toque nativo do VCMI (o mesmo do Android: segurar = botão direito, arrastar rola o mapa), resolução 800×480 com escala automática | **Precisa dos arquivos do Heroes III Complete ou Shadow of Death** (Data com `H3ab_bmp.lod`, Maps, Mp3) em `/mnt/cartao/Jogos/Heroes3`; sem eles abre a tela nativa `heroes3-dados`. A **HD Edition não serve** (o VCMI recusa: falta o Armageddon's Blade). Só o cliente (servidor embutido); sem launcher/editor Qt, sem vídeos, sem Lua/ERM; IAs Nullkiller, BattleAI e StupidAI (sem MMAI/onnxruntime e Nullkiller2). FuzzyLite do submódulo fixado no commit da tag. Ícone: o do VCMI (`clientapp/icons`, GPL) |
+
+Onde comprar os dados: [Heroes of Might and Magic 3: Complete (GOG)](https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition). Dados do Alan (GOG, 20/12) já extraídos em `~/build/ainol-a13/dados-jogos/Heroes3`.
+
+## Diablo pelo DevilutionX (19/12, pedido do Alan)
+| App | Categoria | Adaptação para toque | Observação |
+|---|---|---|---|
+| **Diablo** (DevilutionX 1.5.5, Sustainable Use License; receita `devilutionx`, pacote `buildroot-ext/package/devilutionx`) | Jogos | controle virtual de toque nativo do DevilutionX (direcional à esquerda; atacar, magia, poções e menu à direita) via XInput2 multitoque do SDL2; menus por toque | **Precisa do `DIABDAT.MPQ`** do jogo original (CD, GOG ou Battle.net; não vem na loja nem no GitHub) em `/mnt/cartao/Jogos/Diablo`; com `hellfire.mpq`, `hfmonk.mpq`, `hfmusic.mpq`, `hfvoice.mpq` também o Hellfire. Sem eles abre a tela nativa `diablo-dados`. Só um jogador (`NONET`), 800×480 sem ampliação, áudio 22 kHz, sem vídeo de abertura. Os dados do Alan saíram do NAS (CD híbrido PC/Mac em `.sit` + CD do Hellfire em `.toast`). Ícone: o do DevilutionX (CC BY 4.0). Projeto: `projetos/brisa-jogos/devilutionx/` |
+
+## Dune II pelo OpenDUNE e Seven Kingdoms (19/12, pedido do Alan)
+| App | Categoria | Adaptação para toque | Observação |
+|---|---|---|---|
+| **Dune II** (OpenDUNE commit `5b3905d`, GPL-2; receita `opendune`, pacote `buildroot-ext/package/opendune`) | Jogos | o original é de **um botão** de mouse: toque = clique; ordens pelos botões da lateral ou tocando no mapa; rolar pelo radar | **Precisa dos arquivos da versão 1.07** (EU, HitSquad ou US; 1.0/1.1 não servem; não vêm na loja nem no GitHub): `DUNE2.EXE` + `.PAK` em `/mnt/cartao/Jogos/Dune2`; sem eles abre a tela nativa `dune2-dados`. Tela cheia sem trocar o modo (patch 0001), 30 q/s, sem música (MIDI; efeitos e vozes sim). Dados do Alan: `Dune II … (1993)(Avalon Interactive).zip` (US 1.07, testado no notebook). Ícone próprio. Projeto: `projetos/brisa-jogos/opendune/` |
+| **Seven Kingdoms** (7kaa 2.15.5, GPL-2, código **e dados** livres; receita `seven-kingdoms`, pacote `buildroot-ext/package/seven-kingdoms`) | Jogos | patch 0001 (`SK_TOQUE=1`): tocar = clique esquerdo, arrastar = caixa de seleção, **segurar parado 0,55 s = botão direito** (ordens), dois dedos = rolar (do próprio 7kaa); descarta o botão direito do toque longo do sistema com o dedo na tela | Jogo completo na loja (~100 MB instalados), estilo Age of Empires. 800×600 fixo → 640×480 centrado. Português do Brasil (tradução do 7kfans, `LANGUAGE` com o locale C.UTF-8) ou inglês. Só um jogador (multijogador exige FPU x87). OpenAL. Ícone próprio. Projeto: `projetos/brisa-jogos/seven-kingdoms/` |
+
+## StarCraft pelo Stratagus + Stargus e Freeciv (19/12, pedido do Alan)
+| App | Categoria | Adaptação para toque | Observação |
+|---|---|---|---|
+| **StarCraft** (Stratagus commit `f9e030b` + Stargus commit `b6b90dc`, GPL-2; receita `starcraft`, pacotes `buildroot-ext/package/stratagus` e `stargus`) | Jogos | patch `stratagus/0001`: tocar = clique, **segurar parado 0,45 s = botão direito** (mover/atacar), arrastar = caixa de seleção; rolar pela borda desligado (minimapa) | **Precisa dos dados do StarCraft original** (CD/instalação de 1998; Remastered/CASC e Brood War não), convertidos num PC com o `startool` (~130 MB: graphics, sounds em Ogg, maps, campaigns) em `/mnt/cartao/Jogos/StarCraft`; sem eles abre a tela nativa `starcraft-dados`. Lua 5.1 + tolua++ embutidos (estáticos; o sistema tem o 5.4), sem OpenMP/Theora. Só partidas avulsas confiáveis; campanha com falhas. Dados do Alan: `Starcraft.zip` (STARDAT.MPQ + StarCraft.mpq, convertidos no notebook). Ícone próprio. Projeto: `projetos/brisa-jogos/starcraft/` |
+| **Freeciv** (3.2.7, GPL-2+, código **e dados** livres; receita `freeciv`, pacote `buildroot-ext/package/freeciv`) | Jogos | cliente SDL2 (interface própria): toque = clique, painel de ordens da unidade, minimapa | Jogo completo na loja, por turnos (estilo Civilization), servidor local iniciado pelo cliente. Sem ICU (patch 0001, −30 MB), sem GTK/Qt/ferramentas/cenários; regras classic + civ2civ3, peças amplio2 + trident. Traduções em `/usr/share/freeciv/share/locale` (fora do purge de locales), `LANGUAGE` com o locale C.UTF-8. Ícone oficial. Projeto: `projetos/brisa-jogos/freeciv/` |
+
 ## Ícones dos apps — auditoria de 19/12 (regra dos ícones, `docs/10` §4)
 
 Auditoria: 87 receitas da loja + 9 atalhos da imagem do sistema. Ferramenta: `scripts/icones-loja.py` (gera e faz a folha

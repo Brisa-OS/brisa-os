@@ -1,11 +1,32 @@
-# Brisa OS
+<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/banner.png" alt="Brisa OS" width="100%"></p>
 
-🇧🇷 **Um sistema Linux leve, feito para o dedo, para dar vida nova a tablets parados na gaveta.**
-🇺🇸 **A lightweight, finger-first Linux system to bring forgotten tablets back to life.**
+<p align="center">
+🇧🇷 <b>Um sistema Linux leve, feito para o dedo, para dar vida nova a tablets parados na gaveta.</b><br>
+🇺🇸 <b>A lightweight, finger-first Linux system to bring forgotten tablets back to life.</b>
+</p>
 
-Feito no tablet **Ainol Novo 7 Rainbow** (Allwinner A13, Cortex-A8, 512 MB de RAM, tela 800×480): um "PDA moderno",
-com tarefas básicas no tablet e o processamento pesado num servidor de casa.
-*Built on the Ainol Novo 7 Rainbow tablet: a "modern PDA" for everyday tasks, with heavy work done by a home server.*
+<p align="center">
+  <a href="https://github.com/Brisa-OS/brisa-os/releases/latest"><img alt="stable" src="https://img.shields.io/github/v/release/Brisa-OS/brisa-os?label=est%C3%A1vel%20%C2%B7%20stable&color=2ea44f"></a>
+  <img alt="~35 MB" src="https://img.shields.io/badge/sistema%20%C2%B7%20system-~35%20MB-1f6feb">
+  <img alt="3% CPU" src="https://img.shields.io/badge/CPU%20em%20repouso%20%C2%B7%20idle-3%25-1f6feb">
+  <img alt="95 apps" src="https://img.shields.io/badge/loja%20%C2%B7%20store-95%20apps-8250df">
+</p>
+
+Feito no tablet **Ainol Novo 7 Rainbow** de 2012 (Allwinner A13, **1 núcleo a 1 GHz, 512 MB de RAM**, tela
+800×480): um "PDA moderno", com tarefas do dia a dia no tablet e o processamento pesado num servidor de casa.
+*Built on a 2012 Ainol Novo 7 Rainbow tablet (single core at 1 GHz, 512 MB of RAM): a "modern PDA" for everyday
+tasks, with the heavy lifting done by a home server.*
+
+| 🪶 ~35 MB | 💤 3% CPU | 🔁 A/B + kernel pela rede · over the air | 🎬 720p (VPU) | 🛍️ 95 apps | 🌐 pt · en |
+|:---:|:---:|:---:|:---:|:---:|:---:|
+| sistema · system | em repouso · idle | sem cabo · no cable | H.264 | loja · store | interface |
+
+| | | |
+|---|---|---|
+| ![Tela inicial · Home](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/inicio.png) | ![Loja · Store](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/loja-3.png) | ![Jogos · Games](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/jogos.png) |
+
+**Novidades · What's new (19–20/12):** kernel pela rede (`kexec`) · Brisa Teclados · retrato · Teste de toque 2.0 ·
+Loja 3.2 · Brisa Monitor · 7 jogos clássicos com motores livres (em teste) — [veja mais · see more](https://github.com/Brisa-OS/brisa-os#novidades-1920122026)
 
 ## Comece aqui · Start here
 

@@ -1,0 +1,67 @@
+#!/bin/sh
+# jogo-starcraft: StarCraft pelo Stratagus (motor livre) + Stargus (scripts livres) no tablet (19/12/2026).
+#   jogo-starcraft            procura os dados extraídos; achou → abre em tela cheia;
+#                             não achou → cria a pasta e mostra a tela "faltam os arquivos" (starcraft-dados)
+#   jogo-starcraft --procura  só escreve o caminho achado (nada se não achar); usado pelo starcraft-dados
+# Os dados vêm do CD/instalação do StarCraft, convertidos num PC pelo startool (o tablet não tem fôlego para
+# isso; passo a passo no LEIA-ME do brisa-jogos). Onde procura (nessa ordem): /mnt/cartao/Jogos, Início
+# (/root/Jogos), /mnt/sd/Jogos; em cada um a pasta "StarCraft" (ou uma pasta abaixo dela) com o arquivo
+# "extracted" e as pastas graphics e sounds.
+S=/usr/share/games/stratagus/stargus   # scripts do Stargus (vêm na Loja, casam com o Stratagus instalado)
+ok() { [ -f "$1/extracted" ] && [ -d "$1/graphics" ] && [ -d "$1/sounds" ]; }
+procura() {
+  for b in /mnt/cartao/Jogos /root/Jogos /mnt/sd/Jogos; do
+    d="$b/StarCraft"
+    [ -d "$d" ] || continue
+    ok "$d" && { echo "$d"; return 0; }
+    for s in "$d"/*/; do s=${s%/}; [ -d "$s" ] && ok "$s" && { echo "$s"; return 0; }; done
+  done
+  return 1
+}
+case "$1" in --procura) procura; exit 0 ;; esac
+
+D=$(procura)
+if [ -z "$D" ]; then
+  P=/root/Jogos/StarCraft
+  while read -r _ m _; do [ "$m" = /mnt/cartao ] && P=/mnt/cartao/Jogos/StarCraft; done < /proc/mounts
+  mkdir -p "$P" 2>/dev/null
+  exec starcraft-dados "$P"
+fi
+
+# junta os scripts da Loja com os dados extraídos (como o instalador do Stargus faz num PC): os scripts
+# entram como link, para acompanhar as atualizações do Stratagus pela Loja
+# (pasta "scripts" de verdade = veio do instalador do Stargus no PC: fica guardada como scripts.pc, porque os
+# scripts precisam casar com o Stratagus do tablet)
+[ -d "$D/scripts" ] && [ ! -L "$D/scripts" ] && mv "$D/scripts" "$D/scripts.pc.$$"
+[ "$(readlink "$D/scripts" 2>/dev/null)" = "$S/scripts" ] || ln -sfn "$S/scripts" "$D/scripts"
+[ -f "$D/mpqlist.txt" ] || cp "$S/mpqlist.txt" "$D/mpqlist.txt"
+[ -f "$D/graphics/tilesets/fog.png" ] || { mkdir -p "$D/graphics/tilesets"; cp "$S/contrib/fog.png" "$D/graphics/tilesets/"; }
+[ -f "$D/graphics/ui/transparent.png" ] || { mkdir -p "$D/graphics/ui"; cp "$S/contrib/transparent.png" "$D/graphics/ui/"; }
+
+# ajustes para o toque, depois da configuração do Stargus: sem rolar o mapa pela borda (o ponteiro fica onde
+# o dedo saiu e a tela ficaria rolando sozinha); rolar = tocar no minimapa
+U="$HOME/.stratagus"
+mkdir -p "$U"
+cat > "$U/brisa-stargus.lua" <<'FIM'
+-- Brisa OS (jogo-starcraft): carrega a configuração do Stargus e ajusta para a tela de toque
+Load("scripts/stratagus.lua")
+SetMouseScroll(false)
+SetLeaveStops(true)
+SetGrabMouse(false)
+SetDoubleClickDelay(400)
+FIM
+
+# tela: o jogo é de paisagem; em retrato, vira a tela durante o jogo e volta depois
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+G=$(xdotool getdisplaygeometry 2>/dev/null); W=${G% *}; H=${G#* }
+case "$W" in ''|*[!0-9]*) W=800; H=480 ;; esac
+[ "$W" -lt "$H" ] && { t=$W; W=$H; H=$t; }
+
+teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
+export SDL_VIDEO_X11_WMCLASS=stratagus   # classe da janela: o "unico" da Loja acha o jogo e a tela de dados
+cd "$D" || exit 1
+stratagus -d "$D" -u "$U" -c "$U/brisa-stargus.lua" -F -v "${W}x${H}" "$@"
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

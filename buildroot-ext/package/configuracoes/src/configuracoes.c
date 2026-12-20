@@ -509,9 +509,10 @@ static void desenha_loja_campo(void) {
     est_cor(cr, T.texto, 1); est_texto(cr, _("Endereço da loja"), px + 20, py + 32, 15, 1, 0, pw - 40);
     est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px + 20, py + 46, pw - 40, 46, 8); cairo_fill(cr);
     zona(px + 20, py + 46, pw - 40, 46, 83);
-    if (est_mt.tudo && senha[0]) est_mt_realce(cr, px + 30, py + 54, pw - 70, 30);
     char v[300]; size_t n = strlen(senha); const char *ini = n > 70 ? senha + n - 70 : senha;   /* mostra o fim (onde se digita) */
     snprintf(v, sizeof v, "%s%s▏", n > 70 ? "…" : "", ini);
+    { char so[300]; snprintf(so, sizeof so, "%s", n > 70 ? v : senha); if (n > 70) { size_t k = strlen(so); if (k >= 3) so[k - 3] = 0; }
+      est_mt_campo(cr, so, v, px + 32, py + 76, 14, pw - 60, py + 54, 30); }   /* seleção (Selecionar 2.1; >70: só tudo) */
     est_cor(cr, T.texto, 1); est_texto(cr, v, px + 32, py + 76, 14, 0, 0, pw - 60);
     est_cor(cr, T.texto2, 1);
     est_texto(cr, aviso[0] ? aviso : _("Vários endereços separados por espaço: vale o primeiro que responder."), px + 20, py + 112, 11.5, 0, 0, pw - 40);
@@ -535,12 +536,12 @@ static void desenha_senha(void) {
     est_cor(cr, T.texto, 1); est_texto(cr, t, px + 20, py + 32, 15, 1, 0, pw - 40);
     est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, px + 20, py + 46, pw - 40, 46, 8); cairo_fill(cr);
     zona(px + 20, py + 46, pw - 40, 46, 83);   /* o campo: segurar o dedo = Colar/Selecionar tudo */
-    if (est_mt.tudo && senha[0]) est_mt_realce(cr, px + 30, py + 54, strlen(senha) * 11.0 < pw - 70 ? strlen(senha) * 11.0 : pw - 70, 30);
     char v[140]; size_t n = strlen(senha); if (n > 60) n = 60; memset(v, 0, sizeof v);
     for (size_t i = 0; i < n; i++) v[i] = '*';
     if (n) v[n - 1] = senha[strlen(senha) - 1];   /* mostra só o último caractere digitado */
     if (est_ver_senha) snprintf(v, sizeof v, "%.60s", senha);
     est_olho(cr, px + pw - 66, py + 49, 40); zona(px + pw - 66, py + 46, 46, 46, 84);   /* 👁 mostrar a senha */
+    { char v2[150]; snprintf(v2, sizeof v2, "%s▏", v); est_mt_campo(cr, v, v2, px + 32, py + 76, 17, pw - 60, py + 54, 30); }
     strcat(v, "▏"); est_cor(cr, T.texto, 1); est_texto(cr, v, px + 32, py + 76, 17, 0, 0, pw - 60);
     est_cor(cr, T.texto2, 1); est_texto(cr, _("Rede aberta: deixe em branco e toque em Conectar."), px + 20, py + 112, 11.5, 0, 0, pw - 40);
     est_botao(cr, px + 20, py + 120, 150, 42, _("Cancelar"), "#8a9bb0", 14); zona(px + 20, py + 120, 150, 42, 80);
@@ -914,7 +915,7 @@ int main(int argc, char **argv) {
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("Configurações"), "configuracoes");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
-    XMapRaised(d, win);
+    XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     signal(SIGCHLD, SIG_IGN);
     if (abrir_loja) abre_loja_campo();   /* "configuracoes loja" (botão ⚙ da Loja) */
@@ -931,7 +932,7 @@ int main(int argc, char **argv) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress && pedindo_senha) {   /* digitando a senha */
             char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
-            if (est_tecla_colar(&e.xkey)) { est_mt_substitui(senha); est_cola(d, win, senha, sizeof senha); }   /* tecla "Colar" */
+            if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, senha, sizeof senha);   /* tecla "Colar" */
             else if (k == XK_BackSpace && est_mt_substitui(senha)) { }
             else if (k == XK_Return || k == XK_KP_Enter) { toque(campo_loja ? 86 : 81); }
             else if (k == XK_Escape) toque(80);
@@ -940,9 +941,10 @@ int main(int argc, char **argv) {
             desenha();
         } else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) break;
         else if (e.type == ButtonPress && e.xbutton.button == 3 && pedindo_senha && !est_mt.aberto && zona_em(e.xbutton.x, e.xbutton.y) == 83) {
-            est_mt_abre(e.xbutton.x, e.xbutton.y, 1); desenha(); alvo = -2;   /* segurar o dedo no campo da senha */
+            est_mt_abre(e.xbutton.x, e.xbutton.y, !campo_loja || strlen(senha) > 70); desenha(); alvo = -2;   /* segurar o dedo no campo da senha */
         }
         else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }   /* arrastou uma alça da seleção */
             alvo = zona_em(e.xbutton.x, e.xbutton.y); px = e.xbutton.x; py = e.xbutton.y; rol0 = rol; apertado = 1; arrastou = 0;
             est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d);
         }
@@ -958,7 +960,7 @@ int main(int argc, char **argv) {
             if (arrastou) { arrastou = 0; alvo = -1; desenha(); continue; }
             int z = zona_em(e.xbutton.x, e.xbutton.y);
             if (alvo == -2) { alvo = -1; continue; }   /* soltar o dedo depois de abrir o menu */
-            if (est_mt.aberto && (z != alvo || z < 0)) { est_mt.aberto = 0; }
+            if (est_mt.aberto && (z != alvo || z < 0)) { est_mt.aberto = est_mt.tudo = 0; }
             else if (z >= 0 && z == alvo) { if (toque(z)) break; }
             desenha();   /* tira o realce do toque */
         }

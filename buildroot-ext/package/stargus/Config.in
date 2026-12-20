@@ -1,0 +1,12 @@
+config BR2_PACKAGE_STARGUS
+	bool "stargus"
+	depends on BR2_PACKAGE_STRATAGUS
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBX11
+	help
+	  Stargus: scripts livres (GPL-2) que fazem o Stratagus rodar o StarCraft (Blizzard, 1998).
+	  Os gráficos, sons e mapas são do jogo original (não incluídos): extraídos num PC com o
+	  startool e copiados para o cartão (Jogos/StarCraft). Com a tela "faltam os arquivos"
+	  (starcraft-dados).
+
+	  https://github.com/Wargus/stargus

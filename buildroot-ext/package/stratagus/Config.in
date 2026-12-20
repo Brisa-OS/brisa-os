@@ -1,0 +1,19 @@
+config BR2_PACKAGE_STRATAGUS
+	bool "stratagus"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_BZIP2
+	select BR2_PACKAGE_LIBOGG
+	select BR2_PACKAGE_LIBVORBIS
+	help
+	  Stratagus: motor livre (GPL-2) de estratégia em tempo real, usado pelo Stargus (StarCraft),
+	  Wargus (Warcraft II) e outros. Lua 5.1 e tolua++ embutidos (estáticos; o Lua do sistema
+	  é o 5.4). Patch 0001: segurar o dedo parado = botão direito.
+
+	  https://github.com/Wargus/stratagus

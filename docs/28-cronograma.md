@@ -86,3 +86,16 @@ Entre um item e outro: **diário (`docs/03`), caderno (`docs/13`), CLAUDE.md e G
 1. **Brisa Monitor** (A4): as perguntas do §9 do `docs/26` (quais máquinas, quais alertas, onde mostrar, WOL).
 2. **Teclados** (A2): quais modelos (sugestão: simples só letras grandes; numérico grande; completo atual).
 3. **Ordem**: confirmar A1 → A2 → A3 como primeiros (ou trocar).
+
+### Frentes de jogos (19/12, noite — Alan)
+| Jogo | Motor livre | Dados (NAS do Alan, só leitura; nunca no projeto/GitHub) | Estado |
+|---|---|---|---|
+| Theme Hospital | CorsixTH | `Jogos/3. MS-Dos/…/Theme Hospital (1997)…(F).zip` | em desenvolvimento |
+| Diablo 1 | DevilutionX | `Jogos/2. Mac OS/Diablo/` (CD do Mac; alternativa: shareware) | em desenvolvimento |
+| Heroes 3 | VCMI (sem launcher Qt) | `Jogos/2. Mac OS/Heroes…III/` e `Jogos/1. Windows/9. Heroes…/` (HD) | em desenvolvimento |
+| Dune II | OpenDUNE | `Jogos/3. MS-Dos/DOScollection/Dune II … (1993)(Avalon Interactive).zip` (US 1.07; preparado no notebook) | ✅ na loja (opendune 5b3905d5-1, 0,3 MB); falta testar no tablet (D2) |
+| Seven Kingdoms | 7kaa (código e dados livres) | não precisa (vem no pacote) | ✅ na loja (seven-kingdoms 2.15.5-1, 43 MB); falta testar no tablet (SK) |
+| StarCraft | Stratagus + Stargus (scripts livres; patch "segurar = botão direito") | `Jogos/1. Windows/6. StarCraft/Starcraft.zip` (STARDAT.MPQ + StarCraft.mpq; convertidos no notebook com o startool, ~130 MB) | em desenvolvimento (build) — partidas avulsas; campanha com falhas |
+| Freeciv | Freeciv 3.2.7 (cliente SDL2 + servidor local; código e dados livres) | não precisa (vem no pacote) | em desenvolvimento (build) |
+| RollerCoaster Tycoon 2 | OpenRCT2 | não há no NAS (Steam do Alan) | experimento futuro, provavelmente pesado |
+| Age of Empires | — | — | inviável (sem motor livre jogável leve) |

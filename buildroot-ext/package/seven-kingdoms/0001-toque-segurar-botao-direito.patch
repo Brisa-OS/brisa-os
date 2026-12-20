@@ -1,0 +1,123 @@
+Brisa OS (19/12/2026): toque → mouse no Seven Kingdoms (SK_TOQUE=1).
+Tocar = clique esquerdo; arrastar = esquerdo arrastando; segurar parado 0,55 s = botão direito (ordens).
+O direito do toque longo do sistema é descartado com o dedo na tela. Dois dedos rolam o mapa (já existia).
+
+Signed-off-by: Brisa OS
+
+--- a/src/OVGA.cpp
++++ b/src/OVGA.cpp
+@@ -353,11 +353,44 @@
+ //--------- End of function Vga::adjust_brightness ----------//
+ 
+ 
++//-------- Brisa OS: toque → mouse (SK_TOQUE=1, jogo-7kaa) --------//
++// O dedo só dá o botão esquerdo. Segurar parado ~0,55 s = botão direito (dar ordens: mover, atacar,
++// construir); tocar e soltar = clique esquerdo; tocar e arrastar = esquerdo arrastando (caixa de seleção).
++// O esquerdo fica retido até o dedo andar ou soltar; botões direitos "de verdade" que chegam com o dedo na
++// tela (o toque longo do sistema) são descartados para não dar a ordem duas vezes. Dois dedos = rolar o mapa
++// (o 7kaa já faz pelo SDL_MULTIGESTURE): cancela o clique pendente.
++#include <stdlib.h>
++static int toque_ativo = -1;
++static int toque_pendente, toque_engolir;
++static Uint32 toque_t0;
++static int toque_x0, toque_y0;
++#define TOQUE_LONGO_MS 550
++#define TOQUE_ANDOU 10
++
++static int toque_ligado()
++{
++   if( toque_ativo < 0 )
++   {
++      const char *v = getenv("SK_TOQUE");
++      toque_ativo = v && v[0] == '1';
++   }
++   return toque_ativo;
++}
++//-------- Fim do toque → mouse --------//
++
+ //-------- Begin of function Vga::handle_messages --------//
+ void Vga::handle_messages()
+ {
+    SDL_Event event;
+ 
++   if( toque_ligado() && toque_pendente && SDL_GetTicks() - toque_t0 >= TOQUE_LONGO_MS )
++   {
++      toque_pendente = 0;
++      toque_engolir = 1;
++      mouse.add_event(RIGHT_BUTTON);
++      mouse.add_event(RIGHT_BUTTON_RELEASE);
++   }
++
+    while( SDL_PollEvent(&event) )
+    {
+       switch (event.type)
+@@ -366,6 +399,11 @@
+          sys.signal_exit_flag = 1;
+          break;
+       case SDL_MULTIGESTURE:
++         if( toque_ligado() && toque_pendente )
++         {
++            toque_pendente = 0;
++            toque_engolir = 1;
++         }
+          if (event.mgesture.numFingers == 2) {
+             mouse.process_scroll(event.mgesture.x, event.mgesture.y);
+          }
+@@ -411,6 +449,12 @@
+          break;
+ 
+       case SDL_MOUSEMOTION:
++         if( toque_ligado() && toque_pendente &&
++             ( abs(event.motion.x - toque_x0) > TOQUE_ANDOU || abs(event.motion.y - toque_y0) > TOQUE_ANDOU ) )
++         {
++            toque_pendente = 0;
++            mouse.add_event(LEFT_BUTTON);   // o aperto no ponto inicial (cur_x/cur_y ainda não andaram)
++         }
+          if( mouse_mode == MOUSE_INPUT_ABS )
+          {
+             int logical_x, logical_y;
+@@ -470,7 +514,19 @@
+          }
+          break;
+       case SDL_MOUSEBUTTONDOWN:
+-         if( event.button.button == SDL_BUTTON_LEFT )
++         if( toque_ligado() && event.button.button == SDL_BUTTON_LEFT )
++         {
++            toque_pendente = 1;
++            toque_engolir = 0;
++            toque_t0 = SDL_GetTicks();
++            toque_x0 = event.button.x;
++            toque_y0 = event.button.y;
++         }
++         else if( toque_ligado() && event.button.button == SDL_BUTTON_RIGHT && ( toque_pendente || toque_engolir ) )
++         {
++            // toque longo do sistema com o dedo na tela: o direito já é nosso
++         }
++         else if( event.button.button == SDL_BUTTON_LEFT )
+          {
+             mouse.add_event(LEFT_BUTTON);
+          }
+@@ -481,7 +537,22 @@
+          set_window_grab(WINGRAB_FORCE);
+          break;
+       case SDL_MOUSEBUTTONUP:
+-         if( event.button.button == SDL_BUTTON_LEFT )
++         if( toque_ligado() && event.button.button == SDL_BUTTON_LEFT && toque_pendente )
++         {
++            toque_pendente = 0;              // tocou e soltou: clique esquerdo
++            mouse.add_event(LEFT_BUTTON);
++            mouse.add_event(LEFT_BUTTON_RELEASE);
++            mouse.reset_boundary();
++         }
++         else if( toque_ligado() && event.button.button == SDL_BUTTON_LEFT && toque_engolir )
++         {
++            toque_engolir = 0;               // soltou depois do direito (ou dos dois dedos): nada
++            mouse.reset_boundary();
++         }
++         else if( toque_ligado() && event.button.button == SDL_BUTTON_RIGHT && toque_engolir )
++         {
++         }
++         else if( event.button.button == SDL_BUTTON_LEFT )
+          {
+             mouse.add_event(LEFT_BUTTON_RELEASE);
+             mouse.reset_boundary();

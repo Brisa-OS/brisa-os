@@ -1,0 +1,64 @@
+#!/bin/sh
+# jogo-diablo: Diablo (e Hellfire) pelo DevilutionX no tablet (19/12/2026).
+#   jogo-diablo            procura o DIABDAT.MPQ do jogo original; achou → abre em tela cheia (800x480);
+#                          não achou → cria a pasta e mostra a tela "faltam os arquivos" (diablo-dados)
+#   jogo-diablo --procura  só escreve a pasta achada (nada se não achar); usado pelo diablo-dados
+# Onde procura (nessa ordem): /mnt/cartao/Jogos, Início (/root/Jogos), /mnt/sd/Jogos; em cada um a pasta "Diablo"
+# com DIABDAT.MPQ (maiúsculas ou minúsculas) direto dentro ou uma pasta abaixo. Os hellfire*.mpq/hf*.mpq na mesma
+# pasta liberam o Hellfire (o jogo pergunta qual abrir).
+ok() { for f in "$1"/[Dd][Ii][Aa][Bb][Dd][Aa][Tt].[Mm][Pp][Qq]; do [ -f "$f" ] && return 0; done; return 1; }
+procura() {
+  for b in /mnt/cartao/Jogos /root/Jogos /mnt/sd/Jogos; do
+    d="$b/Diablo"; [ -d "$d" ] || continue
+    ok "$d" && { echo "$d"; return 0; }
+    for s in "$d"/*/; do s=${s%/}; [ -d "$s" ] && ok "$s" && { echo "$s"; return 0; }; done
+  done
+  return 1
+}
+case "$1" in --procura) procura; exit 0 ;; esac
+
+D=$(procura)
+if [ -z "$D" ]; then
+  P=/root/Jogos/Diablo
+  while read -r _ m _; do [ "$m" = /mnt/cartao ] && P=/mnt/cartao/Jogos/Diablo; done < /proc/mounts
+  mkdir -p "$P" 2>/dev/null
+  exec diablo-dados "$P"
+fi
+
+# configuração para o tablet, escrita na 1ª vez (marca .brisa-1); o jogo reescreve o diablo.ini e mantém as chaves.
+# O idioma acompanha o do sistema a cada abertura.
+C="${XDG_DATA_HOME:-$HOME/.local/share}/diasurgical/devilutionx"
+I=pt_BR
+while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) I=en ;; *) I=pt_BR ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
+if [ ! -f "$C/.brisa-1" ]; then
+  mkdir -p "$C"
+  cat > "$C/diablo.ini" <<FIM
+[Graphics]
+Width=800
+Height=480
+Fullscreen=1
+Fit to Screen=1
+Upscale=0
+Show FPS=0
+[Audio]
+Sample Rate=22050
+Channels=2
+Buffer Size=2048
+[StartUp]
+Diablo Intro=0
+Hellfire Intro=0
+[Language]
+Code=$I
+FIM
+  : > "$C/.brisa-1"
+fi
+
+teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
+# o jogo é de paisagem: em retrato, vira a tela durante o jogo e volta depois
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+export SDL_VIDEO_X11_WMCLASS=devilutionx
+devilutionx --data-dir "$D" --lang "$I" "$@"
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

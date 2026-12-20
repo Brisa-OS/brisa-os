@@ -1,0 +1,258 @@
+--- a/utility/support.c
++++ b/utility/support.c
+@@ -98,8 +98,7 @@
+ #include <zlib.h>
+ #endif
+ 
+-/* ICU */
+-#include "unicode/ustring.h"
++#include <strings.h>
+ 
+ /* utility */
+ #include "fciconv.h"
+@@ -113,10 +112,6 @@
+ 
+ static bool support_initialized = FALSE;
+ 
+-static int icu_buffer_uchars = 0;
+-static UChar *icu_buffer1 = NULL;
+-static UChar *icu_buffer2 = NULL;
+-fc_mutex icu_buffer_mutex;
+ 
+ #ifndef HAVE_WORKING_VSNPRINTF
+ static char *vsnprintf_buf = NULL;
+@@ -128,44 +123,10 @@
+ #endif /* HAVE_LOCALTIME_R */
+ 
+ /************************************************************************//**
+-  Initial allocation of string comparison buffers.
+-****************************************************************************/
+-static void icu_buffers_initial(void)
+-{
+-  if (icu_buffer1 == NULL) {
+-    icu_buffer_uchars = 1024;
+-    icu_buffer1 = fc_malloc((icu_buffer_uchars + 1) * sizeof(UChar));
+-    icu_buffer2 = fc_malloc((icu_buffer_uchars + 1) * sizeof(UChar));
+-
+-    /* Make sure there's zero after the buffer published with cmp_buffer_uchars */
+-    icu_buffer1[icu_buffer_uchars] = 0;
+-    icu_buffer2[icu_buffer_uchars] = 0;
+-  }
+-}
+-
+-/************************************************************************//**
+-  Make string comparison buffers bigger
+-****************************************************************************/
+-static void icu_buffers_increase(void)
+-{
+-  icu_buffer_uchars *= 1.5;
+-  icu_buffer1 = fc_realloc(icu_buffer1, (icu_buffer_uchars + 1) * sizeof(UChar));
+-  icu_buffer2 = fc_realloc(icu_buffer2, (icu_buffer_uchars + 1) * sizeof(UChar));
+-
+-  /* Make sure there's zero after the buffer published with cmp_buffer_uchars */
+-  icu_buffer1[icu_buffer_uchars] = 0;
+-  icu_buffer2[icu_buffer_uchars] = 0;
+-}
+-
+-/************************************************************************//**
+-  Initialize string handling API
++  Initialize string handling API (Brisa OS: sem ICU, nada a preparar)
+ ****************************************************************************/
+ static void fc_strAPI_init(void)
+ {
+-  if (icu_buffer_uchars == 0) {
+-    fc_mutex_init(&icu_buffer_mutex);
+-    icu_buffers_initial();
+-  }
+ }
+ 
+ /************************************************************************//**
+@@ -173,27 +134,14 @@
+ ****************************************************************************/
+ static void fc_strAPI_free(void)
+ {
+-  if (icu_buffer1 != NULL) {
+-    free(icu_buffer1);
+-    icu_buffer1 = NULL;
+-    free(icu_buffer2);
+-    icu_buffer2 = NULL;
+-    icu_buffer_uchars = 0;
+-  }
+-  fc_mutex_destroy(&icu_buffer_mutex);
+ }
+ 
+ /************************************************************************//**
+-  Compare strings like strcmp(), but ignoring case. UTF8 aware.
++  Compare strings like strcmp(), but ignoring case.
++  Brisa OS: sem ICU (a libicudata tem ~30 MB); só ASCII ignora maiúsculas.
+ ****************************************************************************/
+ int fc_strcasecmp(const char *str0, const char *str1)
+ {
+-  UErrorCode err_code = U_ZERO_ERROR;
+-  int len0;
+-  int len1;
+-  bool enough_mem = FALSE;
+-  int ret;
+-
+   if (str0 == NULL) {
+     return -1;
+   }
+@@ -201,48 +149,15 @@
+     return 1;
+   }
+ 
+-  if (icu_buffer_uchars == 0) {
+-    fc_strAPI_init();
+-  }
+-
+-  fc_mutex_allocate(&icu_buffer_mutex);
+-
+-  while (!enough_mem) {
+-    UErrorCode err_code0 = U_ZERO_ERROR;
+-    UErrorCode err_code1 = U_ZERO_ERROR;
+-
+-    u_strFromUTF8Lenient(icu_buffer1, icu_buffer_uchars, &len0, str0, -1, &err_code0);
+-    u_strFromUTF8Lenient(icu_buffer2, icu_buffer_uchars, &len1, str1, -1, &err_code1);
+-
+-    /* No need to handle U_STRING_NOT_TERMINATED_WARNING here as there's '0' after
+-     * the buffers we were using */
+-    if (err_code0 == U_BUFFER_OVERFLOW_ERROR || err_code1 == U_BUFFER_OVERFLOW_ERROR) {
+-      icu_buffers_increase();
+-    } else {
+-      enough_mem = TRUE;
+-    }
+-  }
+-
+-  ret = u_strCaseCompare(icu_buffer1, -1, icu_buffer2, -1,
+-                         0, &err_code);
+-
+-  fc_mutex_release(&icu_buffer_mutex);
+-
+-  return ret;
++  return strcasecmp(str0, str1);
+ }
+ 
+ /************************************************************************//**
+   Compare strings like strncmp(), but ignoring case.
+-  i.e. only compares first n chars. UTF8 aware.
++  i.e. only compares first n chars. Brisa OS: sem ICU.
+ ****************************************************************************/
+ int fc_strncasecmp(const char *str0, const char *str1, size_t n)
+ {
+-  UErrorCode err_code = U_ZERO_ERROR;
+-  int len0;
+-  int len1;
+-  bool enough_mem = FALSE;
+-  int ret;
+-
+   if (str0 == NULL) {
+     return -1;
+   }
+@@ -250,41 +165,7 @@
+     return 1;
+   }
+ 
+-  if (icu_buffer_uchars == 0) {
+-    fc_strAPI_init();
+-  }
+-
+-  fc_mutex_allocate(&icu_buffer_mutex);
+-
+-  while (!enough_mem) {
+-    UErrorCode err_code0 = U_ZERO_ERROR;
+-    UErrorCode err_code1 = U_ZERO_ERROR;
+-
+-    u_strFromUTF8Lenient(icu_buffer1, icu_buffer_uchars, &len0, str0, -1, &err_code0);
+-    u_strFromUTF8Lenient(icu_buffer2, icu_buffer_uchars, &len1, str1, -1, &err_code1);
+-
+-    /* No need to handle U_STRING_NOT_TERMINATED_WARNING here as there's '0' after
+-     * the buffers we were using */
+-    if (err_code0 == U_BUFFER_OVERFLOW_ERROR || err_code1 == U_BUFFER_OVERFLOW_ERROR) {
+-      icu_buffers_increase();
+-    } else {
+-      enough_mem = TRUE;
+-    }
+-  }
+-
+-  if (len0 > n) {
+-    len0 = n;
+-  }
+-  if (len1 > n) {
+-    len1 = n;
+-  }
+-
+-  ret = u_strCaseCompare(icu_buffer1, len0, icu_buffer2, len1,
+-                         0, &err_code);
+-
+-  fc_mutex_release(&icu_buffer_mutex);
+-
+-  return ret;
++  return strncasecmp(str0, str1, n);
+ }
+ 
+ /************************************************************************//**
+@@ -790,41 +671,27 @@
+ ****************************************************************************/
+ size_t fc_strlcpy(char *dest, const char *src, size_t n)
+ {
+-  bool enough_mem = FALSE;
+-  int slen;
+-  int dlen;
+-  UErrorCode err_code = U_ZERO_ERROR;
++  size_t slen, len;
+ 
+   fc_assert_ret_val(NULL != dest, -1);
+   fc_assert_ret_val(NULL != src, -1);
+   fc_assert_ret_val(0 < n, -1);
+ 
+-  if (icu_buffer_uchars == 0) {
+-    fc_strAPI_init();
+-  }
+-
+-  fc_mutex_allocate(&icu_buffer_mutex);
+-
+-  while (!enough_mem) {
+-    u_strFromUTF8(icu_buffer1, icu_buffer_uchars, &slen, src, -1, &err_code);
++  /* Brisa OS: sem ICU. Copia e, se cortar, não deixa um caractere UTF-8 pela metade. */
++  slen = strlen(src);
++  len = slen < n - 1 ? slen : n - 1;
++  if (len < slen) {
++    size_t k = len;
+ 
+-    /* No need to handle U_STRING_NOT_TERMINATED_WARNING here as there's '0' after
+-     * the buffers we were using */
+-    if (err_code == U_BUFFER_OVERFLOW_ERROR) {
+-      icu_buffers_increase();
+-      err_code = U_ZERO_ERROR;
+-    } else {
+-      enough_mem = TRUE;
++    while (k > 0 && ((unsigned char)src[k] & 0xC0) == 0x80) {
++      k--;
+     }
++    len = k;
+   }
++  memcpy(dest, src, len);
++  dest[len] = '\0';
+ 
+-  u_strToUTF8(dest, n - 1, &dlen, icu_buffer1, slen, &err_code);
+-
+-  fc_mutex_release(&icu_buffer_mutex);
+-
+-  dest[n - 1] = '\0';
+-
+-  return dlen;
++  return slen;
+ }
+ 
+ /************************************************************************//**
+--- a/meson.build
++++ b/meson.build
+@@ -681,7 +681,7 @@
+   if not c_compiler.has_header('zlib.h', args: header_arg)
+     error('Mandatory header zlib.h not found!')
+   endif
+-  icu_dep = dependency('icu-uc')
++  icu_dep = []
+   syslua = get_option('syslua')
+   if syslua != 'false'
+     lua_dep_tmp = dependency('lua-5.4', 'lua-54', 'lua54', 'lua5.4', required:false)

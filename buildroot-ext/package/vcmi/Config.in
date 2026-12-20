@@ -1,0 +1,27 @@
+config BR2_PACKAGE_VCMI
+	bool "vcmi"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on BR2_TOOLCHAIN_USES_GLIBC
+	select BR2_PACKAGE_BOOST
+	select BR2_PACKAGE_BOOST_DATE_TIME
+	select BR2_PACKAGE_BOOST_FILESYSTEM
+	select BR2_PACKAGE_BOOST_LOCALE
+	select BR2_PACKAGE_BOOST_PROGRAM_OPTIONS
+	select BR2_PACKAGE_BOOST_SYSTEM
+	select BR2_PACKAGE_BOOST_THREAD
+	select BR2_PACKAGE_BOOST_ATOMIC
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_MINIZIP_ZLIB
+	select BR2_PACKAGE_TBB
+	select BR2_PACKAGE_LIBSQUISH
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_SDL2_TTF
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBX11
+	help
+	  VCMI: motor livre do Heroes of Might and Magic III (precisa dos dados do jogo original:
+	  Shadow of Death ou Complete). Sem launcher/editor Qt, sem vídeos, sem Lua/ERM.
+	  https://vcmi.eu

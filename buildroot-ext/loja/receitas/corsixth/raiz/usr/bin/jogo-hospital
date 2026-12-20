@@ -1,0 +1,89 @@
+#!/bin/sh
+# jogo-hospital: Theme Hospital pelo CorsixTH (motor livre) no tablet (19/12/2026).
+#   jogo-hospital            procura os arquivos do jogo original; achou → abre em tela cheia;
+#                            não achou → cria a pasta e mostra a tela "faltam os arquivos" (hospital-dados)
+#   jogo-hospital --procura  só escreve o caminho achado (nada se não achar); usado pelo hospital-dados
+# Onde procura (nessa ordem): /mnt/cartao/Jogos, Início (/root/Jogos), /mnt/sd/Jogos; em cada um a pasta
+# "ThemeHospital" (ou "Theme Hospital") com DATA, LEVELS e QDATA (maiúsculas ou minúsculas), ou uma pasta
+# abaixo dela (ex.: o "HOSP" do CD), ou uma imagem .iso do CD.
+ok() {
+  for n in "$1"/[Dd][Aa][Tt][Aa] "$1"/[Ll][Ee][Vv][Ee][Ll][Ss] "$1"/[Qq][Dd][Aa][Tt][Aa]; do
+    [ -d "$n" ] || return 1
+  done
+}
+procura() {
+  for b in /mnt/cartao/Jogos /root/Jogos /mnt/sd/Jogos; do
+    for d in "$b/ThemeHospital" "$b/Theme Hospital"; do
+      [ -d "$d" ] || continue
+      ok "$d" && { echo "$d"; return 0; }
+      for s in "$d"/*/; do s=${s%/}; [ -d "$s" ] && ok "$s" && { echo "$s"; return 0; }; done
+      for i in "$d"/*.[Ii][Ss][Oo]; do [ -f "$i" ] && { echo "$i"; return 0; }; done
+    done
+  done
+  return 1
+}
+case "$1" in --procura) procura; exit 0 ;; esac
+
+D=$(procura)
+if [ -z "$D" ]; then
+  # sem os arquivos: cria a pasta onde copiar (no cartão, se houver) e explica (tela nativa, não o diálogo
+  # de mouse do CorsixTH)
+  P=/root/Jogos/ThemeHospital
+  while read -r _ m _; do [ "$m" = /mnt/cartao ] && P=/mnt/cartao/Jogos/ThemeHospital; done < /proc/mounts
+  mkdir -p "$P" 2>/dev/null
+  exec hospital-dados "$P"
+fi
+
+# configuração para o tablet: escrita na 1ª vez (marca .brisa-N); o CorsixTH reescreve o config.txt e mantém as
+# chaves. A pasta do jogo e o idioma são atualizados a cada abertura.
+C="${XDG_CONFIG_HOME:-$HOME/.config}/CorsixTH"
+I=pt_br
+while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) I=en ;; *) I=pt_br ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
+if [ ! -f "$C/.brisa-1" ]; then
+  mkdir -p "$C"
+  cat > "$C/config.txt" <<FIM
+-- Brisa OS: configuração inicial para o tablet (800x480, toque, leve). jogo-hospital
+fullscreen = true
+width = 800
+height = 480
+ui_scale = 1
+language = [[$I]]
+audio = true
+play_sounds = true
+sound_volume = 0.6
+play_announcements = true
+announcement_volume = 0.6
+play_music = false
+music_volume = 0.4
+prevent_edge_scrolling = true
+capture_mouse = false
+right_mouse_scrolling = false
+scrolling_momentum = 0.8
+twentyfour_hour_clock = true
+movies = false
+play_intro = false
+play_demo = false
+check_for_updates = false
+audio_frequency = 22050
+audio_channels = 2
+audio_buffer_size = 2048
+autosave_frequency = 1
+track_fps = false
+theme_hospital_install = [[$D]]
+unicode_font = [[/usr/share/fonts/dejavu/DejaVuSans.ttf]]
+FIM
+  : > "$C/.brisa-1"
+else
+  sed -i -e "s|^theme_hospital_install = .*|theme_hospital_install = [[$D]]|" \
+         -e "s|^language = .*|language = [[$I]]|" "$C/config.txt"
+fi
+
+teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
+# o jogo é de paisagem (mínimo 640x480): em retrato, vira a tela durante o jogo e volta depois
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+export SDL_VIDEO_X11_WMCLASS=corsix-th   # classe da janela: o "unico" da Loja e o toque longo (botão direito)
+corsix-th "$@"
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

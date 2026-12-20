@@ -1,0 +1,18 @@
+#!/bin/sh
+# jogo-freeciv: Freeciv (estratégia por turnos estilo Civilization, livre) no tablet (19/12/2026).
+# Cliente SDL2 em tela cheia; o servidor local (freeciv-server) é iniciado pelo próprio cliente em
+# "Começar novo jogo". Os dados são livres e vêm no pacote da Loja.
+teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
+# o jogo é de paisagem: em retrato, vira a tela durante o jogo e volta depois
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+# idioma do sistema (estacao.conf): português do Brasil ou inglês. A imagem só gera o locale C.UTF-8;
+# o gettext do glibc aceita o LANGUAGE com ele (não é o "C" puro).
+L=pt_BR
+while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) L=en ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
+export LC_ALL=C.UTF-8 LANGUAGE=$L
+export SDL_VIDEO_X11_WMCLASS=freeciv   # classe da janela: o "unico" da Loja
+freeciv-sdl2 "$@" -- --fullscreen
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

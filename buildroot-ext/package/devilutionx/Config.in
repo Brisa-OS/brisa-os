@@ -1,0 +1,19 @@
+config BR2_PACKAGE_DEVILUTIONX
+	bool "devilutionx"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_FMT
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_BZIP2
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBX11
+	help
+	  DevilutionX: motor do Diablo (Blizzard, 1996) e do Hellfire, reconstruído a partir do jogo
+	  original (licença Sustainable Use). Precisa dos arquivos do jogo (DIABDAT.MPQ; não incluídos).
+	  Com controle virtual de toque nativo e a tela "faltam os arquivos" (diablo-dados).
+
+	  https://github.com/diasurgical/DevilutionX

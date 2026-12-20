@@ -1,0 +1,17 @@
+--- a/meson.build
++++ b/meson.build
+@@ -245,9 +245,12 @@
+ endif
+ 
+ if meson.is_cross_build()
++  # Brisa OS (Buildroot): o arquivo de cross do Buildroot não define cross_inc_path/cross_lib_path; uma lista
++  # com '' quebra o find_library ("Search directory . is not an absolute path")
+   cross_inc_str = meson.get_external_property('cross_inc_path', '')
+-  cross_inc_path = [cross_inc_str]
+-  cross_lib_path = [meson.get_external_property('cross_lib_path', '')]
++  cross_inc_path = cross_inc_str != '' ? [cross_inc_str] : []
++  cross_lib_str = meson.get_external_property('cross_lib_path', '')
++  cross_lib_path = cross_lib_str != '' ? [cross_lib_str] : []
+   crosser = meson.get_external_property('crosser', false)
+ else
+   cross_inc_str = ''

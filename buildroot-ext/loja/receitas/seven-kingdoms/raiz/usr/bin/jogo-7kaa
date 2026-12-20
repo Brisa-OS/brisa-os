@@ -1,0 +1,31 @@
+#!/bin/sh
+# jogo-7kaa: Seven Kingdoms: Ancient Adversaries no tablet (19/12/2026). Código e dados livres, tudo no pacote.
+# Toque (patch 0001, SK_TOQUE=1): tocar = clique; arrastar = caixa de seleção; segurar parado ~0,5 s = botão
+# direito (mover, atacar, construir); dois dedos = rolar o mapa. Tela 800x600 do jogo escalada (640x480 centrado).
+C="${XDG_CONFIG_HOME:-$HOME/.config}/7kaa"
+mkdir -p "$C"
+if [ ! -f "$C/.brisa-1" ]; then
+  # config.txt avançado do 7kaa: tela cheia sem trocar o modo, proporção mantida, pausa ao sair do foco
+  cat > "$C/config.txt" <<FIM
+vga_full_screen = true
+vga_full_screen_desktop = true
+vga_keep_aspect_ratio = true
+vga_pause_on_focus_loss = true
+FIM
+  : > "$C/.brisa-1"
+fi
+teclado fechar 2>/dev/null
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+# idioma do sistema (estacao.conf): português do Brasil (tradução do 7kfans, ~1/3 dos textos; o resto fica em
+# inglês) ou inglês. A imagem só tem o locale C.UTF-8 e o gettext ignora o LANGUAGE com ele: o pacote traz os seus
+# (C.UTF-8 + LC_MESSAGES do pt_BR.UTF-8) em /usr/share/7kaa/locales (LOCPATH). Números e datas seguem em C.
+M=pt_BR.UTF-8
+while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) M=C.UTF-8 ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
+unset LC_ALL
+export LOCPATH=/usr/share/7kaa/locales LANG=C.UTF-8 LC_MESSAGES=$M LANGUAGE=${M%%.*} SKLOCALE=/usr/share/7kaa/locale
+export SK_TOQUE=1 SKCONFIG="$C" SDL_VIDEO_X11_WMCLASS=7kaa
+7kaa "$@"
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

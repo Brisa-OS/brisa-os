@@ -1,0 +1,12 @@
+# hospital (tela "faltam os arquivos" do Theme Hospital) — catálogo "en" (texto em português<TAB>tradução).
+Cartão microSD	microSD card
+Início	Home
+Faltam os arquivos do jogo	The game files are missing
+O Theme Hospital roda pelo CorsixTH, um motor livre. Os gráficos, os sons e as fases são do jogo original de 1997 e não vêm na Loja: copie os seus arquivos para o tablet.	Theme Hospital runs on CorsixTH, a free engine. The graphics, sounds and levels belong to the original 1997 game and do not come from the Store: copy your own files to the tablet.
+Onde copiar	Where to copy
+O que copiar	What to copy
+A pasta inteira do jogo (versão GOG ou CD original): a que tem as pastas DATA, LEVELS e QDATA. Uma imagem .iso do CD também serve.	The whole game folder (GOG version or original CD): the one with the DATA, LEVELS and QDATA folders. A .iso image of the CD also works.
+Ainda não encontrei. Confira se DATA, LEVELS e QDATA estão direto dentro da pasta (ou uma pasta abaixo).	Still not found. Check that DATA, LEVELS and QDATA are right inside the folder (or one folder below).
+Procurar de novo	Search again
+Abrir o Arquivos	Open Files
+Fechar	Close

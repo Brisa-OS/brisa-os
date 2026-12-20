@@ -115,8 +115,7 @@ static void caixa(double x, double y, double w, double h, int i) {
     if (i == 2 && !est_ver_senha) { size_t n = strlen(campo_v[2]);   /* senha mascarada (o código 2FA aparece) */ mostra[0] = 0; for (size_t k = 0; k < n && k < 40; k++) strcat(mostra, "•"); }
     else snprintf(mostra, sizeof mostra, "%s", campo_v[i]);
     if (!mostra[0] && foco != i) { est_cor(cr, T.texto2, 0.7); est_texto(cr, i == 0 ? "ex.: https://vpn.exemplo.com:8443" : i == 1 ? "seu usuário" : i == 2 ? "a senha não é gravada" : "opcional (FortiToken)", x + 14, y + h / 2 + 6, 15, 0, 0, w - 28); }
-    else { if (foco == i && est_mt.tudo) { cairo_text_extents_t te; cairo_set_font_size(cr, 17 * EST_FONTE); cairo_text_extents(cr, mostra, &te);
-               est_mt_realce(cr, x + 12, y + 10, te.x_advance + 4 < w - 36 ? te.x_advance + 4 : w - 36, h - 20); }
+    else { if (foco == i) est_mt_campo(cr, mostra, NULL, x + 14, y + h / 2 + 6, 17, w - 40, y + 10, h - 20);   /* seleção (Selecionar 2.1) */
            est_cor(cr, T.texto, 1); double lw = est_texto(cr, mostra, x + 14, y + h / 2 + 6, 17, 0, 0, w - 40);
            if (foco == i) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, x + 16 + lw, y + 12, 2, h - 24); cairo_fill(cr); } }
     zona(x, y, w, h, 10 + i);
@@ -167,7 +166,7 @@ static void desenha(void) {
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
 static void toque(int z) {
-    if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, campo_v[foco], sizeof campo_v[0]); est_mt.aberto = 0; return; }
+    if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, campo_v[foco], sizeof campo_v[0]); else est_mt.aberto = 0; return; }
     if (z == 50) { est_ver_senha = !est_ver_senha; return; }
     if (z >= 10 && z < 10 + NC) { if (foco != z - 10) est_mt.tudo = 0; foca(z - 10); return; }
     switch (z) {
@@ -189,7 +188,7 @@ int main(void) {
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("VPN Fortinet"), "vpn-fortinet");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask | KeyPressMask);
-    XMapRaised(d, win);
+    XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     carrega_conf(); atualiza_estado();
     int alvo = -1, tique = 0; XEvent e;
@@ -216,11 +215,11 @@ int main(void) {
             if (k == XK_Escape) { foca(-1); }
             else if (foco >= 0) {
                 char *v = campo_v[foco]; size_t l = strlen(v);
-                if (est_tecla_colar(&e.xkey)) { est_mt_substitui(v); est_cola(d, win, v, sizeof campo_v[0]); }   /* tecla "Colar" */
+                if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, v, sizeof campo_v[0]);   /* tecla "Colar" */
                 else if (k == XK_BackSpace && est_mt_substitui(v)) { }   /* tudo selecionado: ⌫ apaga tudo */
                 else if (k == XK_BackSpace) { while (l && (v[l - 1] & 0xC0) == 0x80) v[--l] = 0; if (l) v[--l] = 0; }
                 else if (k == XK_Return || k == XK_KP_Enter || k == XK_Tab) { if (foco < NC - 1) foca(foco + 1); else conectar(); }
-                else if (n > 0 && (unsigned char)b[0] >= 32 && l + n < sizeof campo_v[0] - 1) { if (est_mt_substitui(v)) l = 0; memcpy(v + l, b, n); v[l + n] = 0; }
+                else if (n > 0 && (unsigned char)b[0] >= 32 && l + n < sizeof campo_v[0] - 1) { if (est_mt_substitui(v)) l = strlen(v); memcpy(v + l, b, n); v[l + n] = 0; }
             }
             desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 3) {   /* segurar o dedo num campo: Copiar/Colar/Selecionar tudo */
@@ -228,6 +227,7 @@ int main(void) {
             if (!est_mt.aberto && z >= 10 && z < 10 + NC) { if (foco != z - 10) { est_mt.tudo = 0; foca(z - 10); desenha(); }
                 est_mt_abre(e.xbutton.x, e.xbutton.y, foco == 2); desenha(); alvo = -2; }
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }   /* arrastou uma alça da seleção */
             alvo = zona_em(e.xbutton.x, e.xbutton.y); est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d);
         } else if (e.type == ButtonRelease && e.xbutton.button == 1) {
             int z = zona_em(e.xbutton.x, e.xbutton.y);

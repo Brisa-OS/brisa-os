@@ -1,0 +1,107 @@
+--- a/src/video/sdl.cpp
++++ b/src/video/sdl.cpp
+@@ -48,6 +48,7 @@
+ #include "widgets.h"
+ 
+ #include <climits>
++#include <cstdlib>
+ #include <cmath>
+ #include <map>
+ #include <sstream>
+@@ -557,6 +558,36 @@
+ 	NumRects = 1;
+ }
+ 
++/*
++** Brisa OS (tablet com tela de toque, 19/12/2026): segurar o dedo parado = botão direito.
++** No X o toque chega como botão 1 (esquerdo). O aperto fica guardado; se o dedo andar mais que
++** TOQUE_TOL pixels antes de TOQUE_MS, vira um aperto normal (caixa de seleção); se soltar antes,
++** vira um clique; se ficar parado TOQUE_MS, vira um clique do botão direito (mover/atacar) e o
++** soltar é ignorado. Desligar: BRISA_TOQUE_LONGO=0.
++*/
++static const unsigned TOQUE_MS = 450;
++static const int TOQUE_TOL = 12;
++static struct { int ligado = -1; bool pendente = false, direito = false; unsigned t = 0; int x = 0, y = 0; } Toque;
++
++static bool ToqueLigado()
++{
++	if (Toque.ligado < 0) {
++		const char *v = getenv("BRISA_TOQUE_LONGO");
++		Toque.ligado = !(v && v[0] == '0');
++	}
++	return Toque.ligado;
++}
++
++static void ToqueTempo(const EventCallback &callbacks, unsigned ticks)
++{
++	if (Toque.pendente && ticks - Toque.t >= TOQUE_MS) {
++		Toque.pendente = false;
++		Toque.direito = true;
++		InputMouseButtonPress(callbacks, ticks, SDL_BUTTON_RIGHT);
++		InputMouseButtonRelease(callbacks, ticks, SDL_BUTTON_RIGHT);
++	}
++}
++
+ static bool isTextInput(int key) {
+ 	return key >= 32 && key <= 128 && !(KeyModifiers & (ModifierAlt | ModifierControl | ModifierSuper));
+ }
+@@ -574,16 +605,43 @@
+ 	switch (event.type) {
+ 		case SDL_MOUSEBUTTONDOWN:
+ 			event.button.y = static_cast<int>(std::floor(event.button.y / Video.VerticalPixelSize + 0.5));
++			if (event.button.button == SDL_BUTTON_LEFT && ToqueLigado()) {
++				Toque.pendente = true;
++				Toque.direito = false;
++				Toque.t = SDL_GetTicks();
++				Toque.x = event.button.x;
++				Toque.y = event.button.y;
++				break;
++			}
+ 			InputMouseButtonPress(callbacks, SDL_GetTicks(), event.button.button);
+ 			break;
+ 
+ 		case SDL_MOUSEBUTTONUP:
+ 			event.button.y = static_cast<int>(std::floor(event.button.y / Video.VerticalPixelSize + 0.5));
++			if (event.button.button == SDL_BUTTON_LEFT && ToqueLigado()) {
++				if (Toque.direito) {   // já virou botão direito: o soltar não vale
++					Toque.direito = false;
++					break;
++				}
++				if (Toque.pendente) {  // toque curto e parado: clique
++					Toque.pendente = false;
++					InputMouseButtonPress(callbacks, SDL_GetTicks(), SDL_BUTTON_LEFT);
++				}
++			}
+ 			InputMouseButtonRelease(callbacks, SDL_GetTicks(), event.button.button);
+ 			break;
+ 
+ 		case SDL_MOUSEMOTION:
+ 			event.motion.y = static_cast<int>(std::floor(event.button.y / Video.VerticalPixelSize + 0.5));
++			if (Toque.pendente && (std::abs(event.motion.x - Toque.x) > TOQUE_TOL
++			                       || std::abs(event.motion.y - Toque.y) > TOQUE_TOL)) {
++				// arrastou: aperta no ponto inicial (o cursor ainda está lá) e segue arrastando
++				Toque.pendente = false;
++				InputMouseButtonPress(callbacks, SDL_GetTicks(), SDL_BUTTON_LEFT);
++			}
++			if (Toque.direito) {   // depois do botão direito, o arrasto até soltar não vale
++				break;
++			}
+ 			InputMouseMove(callbacks, SDL_GetTicks(), event.motion.x, event.motion.y);
+ 			break;
+ 
+@@ -752,6 +810,7 @@
+ 
+ 	InputMouseTimeout(*GetCallbacks(), ticks);
+ 	InputKeyTimeout(*GetCallbacks(), ticks);
++	ToqueTempo(*GetCallbacks(), ticks);
+ 	CursorAnimate(ticks);
+ 
+ 	int interrupts = Parameters::Instance.benchmark;
+@@ -768,6 +827,7 @@
+ 			NextFrameTicks += FrameTicks;
+ 		}
+ 
++		ToqueTempo(*GetCallbacks(), ticks);
+ 		SDL_Event event[1];
+ 		const int i = SDL_PollEvent(event);
+ 		if (i) { // Handle SDL event

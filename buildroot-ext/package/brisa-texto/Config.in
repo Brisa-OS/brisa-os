@@ -5,6 +5,7 @@ config BR2_PACKAGE_BRISA_TEXTO
 	select BR2_PACKAGE_XLIB_LIBXFIXES
 	select BR2_PACKAGE_XLIB_LIBXTST
 	select BR2_PACKAGE_XLIB_LIBXEXT
+	select BR2_PACKAGE_XLIB_LIBXI
 	select BR2_PACKAGE_CAIRO
 	help
 	  Área de transferência única e gesto de toque longo (barra Copiar/Colar/Selecionar) do Brisa OS.

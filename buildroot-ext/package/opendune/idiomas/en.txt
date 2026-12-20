@@ -1,0 +1,12 @@
+# dune2 (tela "faltam os arquivos" do Dune II) — catálogo "en" (texto em português<TAB>tradução).
+Cartão microSD	microSD card
+Início	Home
+Faltam os arquivos do jogo	The game files are missing
+Onde copiar	Where to copy
+O que copiar	What to copy
+Procurar de novo	Search again
+Abrir o Arquivos	Open Files
+Fechar	Close
+O Dune II roda pelo OpenDUNE, um motor livre. Os gráficos, os sons e as missões são do jogo original de 1992 e não vêm na Loja: copie os seus arquivos para o tablet.	Dune II runs on OpenDUNE, a free engine. The graphics, sounds and missions belong to the original 1992 game and do not come from the Store: copy your own files to the tablet.
+Os arquivos da versão 1.07 em DOS (CD ou disquetes instalados): DUNE2.EXE e os .PAK (DUNE, ENGLISH, SCENARIO, ATRE, HARK, ORDOS, SOUND, VOC e os demais).	The files of the DOS version 1.07 (CD or installed floppies): DUNE2.EXE and the .PAK files (DUNE, ENGLISH, SCENARIO, ATRE, HARK, ORDOS, SOUND, VOC and the others).
+Ainda não encontrei. Confira se DUNE2.EXE, DUNE.PAK e SCENARIO.PAK estão direto dentro da pasta (ou uma pasta abaixo).	Still not found. Check that DUNE2.EXE, DUNE.PAK and SCENARIO.PAK are right inside the folder (or one folder below).

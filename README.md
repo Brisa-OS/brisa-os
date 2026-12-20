@@ -1,37 +1,108 @@
 🇧🇷 Português · [🇺🇸 English](README.en.md)
 
+<p align="center"><img src="docs/imagens/banner.png" alt="Brisa OS: um tablet de 2012 virou um PDA moderno" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/Brisa-OS/brisa-os/releases/latest"><img alt="versão estável" src="https://img.shields.io/github/v/release/Brisa-OS/brisa-os?label=est%C3%A1vel&color=2ea44f"></a>
+  <a href="https://github.com/Brisa-OS/brisa-os/releases/tag/instavel"><img alt="instável" src="https://img.shields.io/badge/inst%C3%A1vel-a%20cada%20build-orange"></a>
+  <img alt="sistema" src="https://img.shields.io/badge/sistema-~35%20MB-1f6feb">
+  <img alt="CPU em repouso" src="https://img.shields.io/badge/CPU%20em%20repouso-3%25-1f6feb">
+  <img alt="loja" src="https://img.shields.io/badge/loja-95%20apps-8250df">
+  <img alt="kernel" src="https://img.shields.io/badge/Linux-6.12-555">
+  <img alt="licença" src="https://img.shields.io/badge/licen%C3%A7a-GPL-555">
+</p>
+
 # Brisa OS
 
 **Um sistema Linux leve, feito para o dedo, para dar vida nova a tablets parados na gaveta.**
 
-O Brisa transforma um tablet Android antigo num "PDA moderno": arquivos, música, vídeo, calendário, relógio,
-navegador, leitor de PDF, terminal, SSH, área remota e jogos leves, com o processamento pesado num servidor de casa.
-Nasceu num **Ainol Novo 7 Rainbow** de 2012 (Allwinner A13, 1 núcleo, 512 MB de RAM), que o Android já não
-aguentava, e hoje fica com 3% de CPU em repouso e se atualiza sozinho pela rede.
+O Brisa transforma um tablet Android antigo num "PDA moderno": arquivos, música, vídeo, YouTube, calendário,
+relógio, navegador, leitor de PDF, terminal, SSH, área remota e jogos, com o processamento pesado num servidor de
+casa. Nasceu num **Ainol Novo 7 Rainbow** de 2012 (Allwinner A13, **1 núcleo a 1 GHz, 512 MB de RAM**), que o
+Android já não aguentava. Hoje ele liga sozinho pela memória interna, fica com **3% de CPU em repouso** e se
+atualiza pela rede, **inclusive o kernel**, sem cabo.
 
-<!-- capturas: docs/imagens/ (tiradas no tablet com o comando "captura") -->
-| Tela inicial | Aplicativos |
+## Em números
+
+| | |
 |---|---|
-| ![Tela inicial](docs/imagens/inicio.png) | ![Aplicativos](docs/imagens/menu.png) |
-| **Loja** | **Jogos com controle virtual** |
-| ![Loja](docs/imagens/loja.png) | ![DOOM com o controle virtual](docs/imagens/jogos.png) |
-| **Emuladores com botões na tela (multitoque)** | **Backup no NAS** |
+| 🪶 **~35 MB** | o sistema inteiro (Xorg + interface + apps essenciais) |
+| 💤 **3%** | de CPU com o tablet parado (eram 8–10%) |
+| 🛍️ **95 apps** | na loja, fora da imagem: 40 jogos, 9 emuladores, internet, escritório, diagnóstico… |
+| 🎬 **720p** | vídeo H.264 pelo decodificador de hardware (VPU), 24 quadros/s com som |
+| 🔁 **A/B** | atualização pela rede com volta automática; kernel novo por `kexec`, sem cabo |
+| 👆 **9,2 → 5,6 px** | erro médio do toque depois da correção das bordas (feita no driver) |
+| 🌐 **pt + en** | interface em português e inglês |
+
+## Galeria
+
+| Tela inicial | Aplicativos | Loja |
+|---|---|---|
+| ![Tela inicial com papel de parede](docs/imagens/inicio.png) | ![Menu de aplicativos por categoria](docs/imagens/menu.png) | ![Loja de aplicativos](docs/imagens/loja-3.png) |
+| **Configurações** | **Tela Remota (navegador no servidor)** | **Jogos com controle virtual** |
+| ![Configurações](docs/imagens/configuracoes.png) | ![Wikipedia pela Tela Remota](docs/imagens/tela-remota.png) | ![DOOM com o controle virtual](docs/imagens/jogos.png) |
+
+<details>
+<summary><b>Mais telas:</b> retrato, teclados, emuladores, backup</summary>
+
+**Em retrato** (gira pela cortina de cima; o toque acompanha)
+
+![Tela inicial, menu e loja em retrato](docs/imagens/retrato.png)
+
+**Brisa Teclados:** três modelos, com zona morta entre as teclas e a tecla presa no ponto do aperto
+
+![Teclados completo, só letras e numérico](docs/imagens/teclados.png)
+
+| Emuladores com botões na tela (multitoque) | Backup no NAS |
+|---|---|
 | ![µCity (Game Boy) com os botões na tela](docs/imagens/emuladores.png) | ![Backup no NAS](docs/imagens/backup.png) |
+
+</details>
 
 ## Por que o Brisa
 
-- **Leve de verdade:** o sistema inteiro roda da RAM (~33 MB). Cada escolha começa pela opção mais leve.
-- **Feito para toque:** alvos grandes, apps em tela cheia, teclado virtual próprio, toque longo para
-  copiar e colar. Nada depende de mouse.
-- **Não quebra:** atualização A/B pela rede, com volta automática se a versão nova não subir; vigias para o Wi-Fi, a
-  tela e a área de boot; guarda da bateria.
-- **Loja de aplicativos própria:** 60+ apps compilados junto com o sistema, mas fora da imagem: você instala
-  só o que usa. E qualquer um pode [criar a sua loja](https://github.com/Brisa-OS/brisa-loja).
-- **Jogos leves de verdade:** emuladores (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine) e jogos como
-  Quake, Wolfenstein 3D e Cave Story com botões desenhados pela GPU e multitoque; um controle virtual próprio, com
-  joystick e sensibilidade, para os jogos que não têm controle de toque.
-- **Seus dados seguros:** backup no NAS (SMB, SFTP ou WebDAV) escolhendo o que copiar, com os últimos 5 guardados.
-- **Aberto:** todo o código, o diário de cada problema resolvido e as imagens prontas estão aqui.
+- 🪶 **Leve de verdade:** cada escolha começa pela opção mais leve. Interface em C + cairo, sem toolkit: cada
+  app tem poucas centenas de KB.
+- 👆 **Feito para toque:** alvos grandes, apps em tela cheia, três teclados próprios, retrato e paisagem, correção
+  das bordas do touch e "trava no ponto do aperto" no próprio driver. Segurar o dedo abre copiar e colar em
+  qualquer app. Nada depende de mouse.
+- 🛡️ **Não quebra:** atualização A/B pela rede, com volta automática se a versão nova não subir; vigias para o
+  Wi-Fi, a tela e a área de boot; guarda da bateria; tela de carga com o tablet desligado.
+- 🛍️ **Loja própria:** os apps são compilados junto com o sistema, mas ficam fora da imagem: você instala só o que
+  usa. Qualquer um pode [criar a sua loja](https://github.com/Brisa-OS/brisa-loja).
+- 🏠 **O pesado fica em casa:** YouTube, navegador moderno e área remota rodam num servidor seu; o tablet só mostra.
+- 🎮 **Jogos que rodam mesmo:** emuladores (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine), DOOM, Quake,
+  jogos de DOS com perfil de controle por jogo e um controle virtual próprio.
+- 📖 **Aberto:** todo o código, o diário de cada problema resolvido e as imagens prontas estão aqui.
+
+## Novidades (19–20/12/2026)
+
+- 🚀 **Kernel pela rede:** o sistema traz o próprio kernel e o tablet troca de kernel por `kexec`, sem cabo e sem
+  modo FEL. Se o kernel novo não subir, volta sozinho para o anterior.
+- ⌨️ **Brisa Teclados:** completo, só letras (com `?123`) e numérico.
+- 🔄 **Retrato:** a tela gira pela cortina de cima, e toque, calibração e apps acompanham.
+- 👆 **Teste de toque 2.0** com correção das bordas e trava no ponto do aperto, por região da tela.
+- 🛍️ **Loja 3.2:** página de detalhes de cada app e ícone em todos os programas.
+- 📊 **Brisa Monitor** (vigia as máquinas da casa direto do tablet) e **Sobre 2.0**.
+- ✂️ **Copiar, Colar e Selecionar 2.0:** um único serviço leve para o sistema todo.
+- 📺 **Brisa YT:** YouTube com o trabalho pesado no servidor, inclusive transmissões ao vivo.
+
+## Jogos clássicos com motores livres (em teste)
+
+Sete clássicos chegam à loja rodando em motores de código aberto. Os arquivos originais do jogo são seus (CD, GOG
+ou Steam): o Brisa traz só o motor e um passo a passo de onde copiar cada arquivo.
+
+| Jogo | Motor livre | Dados |
+|---|---|---|
+| Theme Hospital | CorsixTH | do jogo original |
+| Diablo + Hellfire | DevilutionX | do jogo original |
+| Heroes of Might and Magic III | VCMI | do jogo original ([GOG](https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition)) |
+| Dune II | OpenDUNE | do jogo original |
+| StarCraft | Stratagus + Stargus | do jogo original |
+| Seven Kingdoms | 7kaa | livres, já vêm no app |
+| Freeciv | Freeciv | livres, já vêm no app |
+
+Guias de cada jogo: repositório `brisa-jogos` (em breve).
 
 ## Funciona no meu tablet?
 

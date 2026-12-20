@@ -1,0 +1,20 @@
+config BR2_PACKAGE_CORSIXTH
+	bool "corsixth"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	select BR2_PACKAGE_LUA
+	select BR2_PACKAGE_LPEG
+	select BR2_PACKAGE_LUAFILESYSTEM
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_LIBPNG
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_XLIB_LIBX11
+	help
+	  CorsixTH: motor livre (MIT) do Theme Hospital (Bullfrog, 1997). Precisa dos arquivos do jogo
+	  original (não incluídos). Com a tela "faltam os arquivos" (hospital-dados) e arrastar o mapa
+	  com um dedo (patch 0001).
+
+	  https://corsixth.com

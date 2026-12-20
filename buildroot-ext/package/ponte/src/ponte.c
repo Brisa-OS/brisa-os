@@ -97,7 +97,7 @@ static void campo(double x, double y, double w, double h, int i) {
     if (i == PORTA && !v[0]) snprintf(v, sizeof v, "%s", ed.rdp ? "3389" : "22");
     if (!v[0]) { est_cor(cr, T.texto2, 0.7); est_texto(cr, DICA[i][0] ? _(DICA[i]) : "", x + 12, y + h / 2 + 6, 14, 0, 0, w - 60); }
     else {
-        if (foco == i && est_mt.tudo) est_mt_realce(cr, x + 10, y + 8, w - 70, h - 16);
+        if (foco == i) est_mt_campo(cr, v, NULL, x + 12, y + h / 2 + 6, 16, w - 60, y + 8, h - 16);   /* seleção (Selecionar 2.1) */
         est_cor(cr, T.texto, 1); double lw = est_texto(cr, v, x + 12, y + h / 2 + 6, 16, 0, 0, w - 60);
         if (foco == i) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, x + 14 + lw, y + 10, 2, h - 20); cairo_fill(cr); }
     }
@@ -177,7 +177,7 @@ static void salvar(void) {
     snprintf(msg, sizeof msg, "%s", _("Servidor salvo"));
 }
 static void toque(int z) {
-    if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, ed.v[foco], sizeof ed.v[0]); est_mt.aberto = 0; return; }
+    if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, ed.v[foco], sizeof ed.v[0]); else est_mt.aberto = 0; return; }
     if (editando) {
         if (z == 150) { est_ver_senha = !est_ver_senha; return; }
         if (z >= 100 && z < 100 + NCAMPOS) { foca(z - 100); return; }
@@ -209,7 +209,7 @@ int main(void) {
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("Ponte"), "ponte");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
-    XMapRaised(d, win);
+    XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     carrega();
     int alvo = -1, px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0; XEvent e;
@@ -224,11 +224,11 @@ int main(void) {
             if (k == XK_Escape) { if (editando && foco >= 0) foca(-1); else if (editando) { editando = 0; } else break; }
             else if (editando && foco >= 0) {
                 char *v = ed.v[foco]; size_t l = strlen(v);
-                if (est_tecla_colar(&e.xkey)) { est_mt_substitui(v); est_cola(d, win, v, sizeof ed.v[0]); }
+                if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, v, sizeof ed.v[0]);
                 else if (k == XK_BackSpace && est_mt_substitui(v)) { }
                 else if (k == XK_BackSpace) { while (l && (v[l - 1] & 0xC0) == 0x80) v[--l] = 0; if (l) v[--l] = 0; }
                 else if (k == XK_Return || k == XK_KP_Enter || k == XK_Tab) foca(foco < NCAMPOS - 1 ? foco + 1 : -1);
-                else if (n > 0 && (unsigned char)b[0] >= 32 && l + n < sizeof ed.v[0] - 1) { if (est_mt_substitui(v)) l = 0; memcpy(v + l, b, n); v[l + n] = 0; }
+                else if (n > 0 && (unsigned char)b[0] >= 32 && l + n < sizeof ed.v[0] - 1) { if (est_mt_substitui(v)) l = strlen(v); memcpy(v + l, b, n); v[l + n] = 0; }
             }
             desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 3) {   /* segurar o dedo num campo */
@@ -240,6 +240,7 @@ int main(void) {
         } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
             rolagem += e.xbutton.button == 4 ? -60 : 60; if (rolagem < 0) rolagem = 0; if (rolagem > rol_max) rolagem = rol_max; desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }   /* arrastou uma alça da seleção */
             px = e.xbutton.x; py = e.xbutton.y; rol0 = rolagem; arrastou = 0; apertado = 1; alvo = zona_em(px, py);
             est_realca(cr, sup, px, py); XFlush(d);
         } else if (e.type == MotionNotify && apertado && !editando) {

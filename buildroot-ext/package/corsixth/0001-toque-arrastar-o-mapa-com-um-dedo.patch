@@ -1,0 +1,110 @@
+toque: arrastar o mapa com um dedo (Brisa OS, 19/12/2026)
+
+No tablet o toque é o botão esquerdo. Um toque que começa no mapa (fora das janelas e sem as
+ferramentas de construir sala, pôr objeto ou contratar abertas) vira arrasto do mapa depois de
+14 px, com a mesma inércia do arrasto pelo botão do meio; o soltar desse arrasto não clica no que
+está embaixo do dedo. Dois dedos (pinça/arrasto do próprio CorsixTH) cancelam o arrasto de um dedo.
+
+--- a/CorsixTH/Lua/game_ui.lua	2026-12-19 22:07:26.095690030 -0300
++++ b/CorsixTH/Lua/game_ui.lua	2026-12-19 22:07:32.880296547 -0300
+@@ -45,6 +45,9 @@
+ -- This scroll speed is further adjusted by the configured scroll_speed
+ local key_scroll_speed = 10
+ 
++-- Brisa (tablet): deslocamento mínimo (px) para um toque virar arrasto do mapa (patch 0001)
++local arrasto_toque_limiar = 14
++
+ --! Game UI constructor.
+ --!param app (Application) Application object.
+ --!param local_hospital Hospital to display
+@@ -600,6 +603,26 @@
+     repaint = true
+   end
+ 
++  -- Brisa (tablet): arrastar com um dedo rola o mapa (patch 0001). Só começa depois de LIMIAR px,
++  -- para o toque simples continuar sendo clique.
++  local arr = self.arrasto_toque
++  if arr and not arr.ativo and not arr.cancelado and self.buttons_down.mouse_left and not self.drag_mouse_move then
++    if math.abs(x - arr.x) + math.abs(y - arr.y) > arrasto_toque_limiar then
++      arr.ativo = true
++      self.current_momentum.x, self.current_momentum.y, self.current_momentum.z = 0, 0, 0
++    end
++  end
++  if arr and arr.ativo then
++    local zoom = self.zoom_factor
++    self.current_momentum.x = self.current_momentum.x - dx/zoom
++    self.current_momentum.y = self.current_momentum.y - dy/zoom
++    local mx, my = math.round(self.current_momentum.x), math.round(self.current_momentum.y)
++    self:scrollMap(mx, my)
++    self.current_momentum.x = self.current_momentum.x - mx
++    self.current_momentum.y = self.current_momentum.y - my
++    return true
++  end
++
+   if self.drag_mouse_move then
+     self.drag_mouse_move(x, y)
+     return true
+@@ -668,7 +691,42 @@
+   return repaint
+ end
+ 
++--! Brisa (tablet, patch 0001): o toque que começa no mapa (fora das janelas, sem ferramenta de construção
++-- ou de contratação aberta) pode virar arrasto do mapa; ver onMouseMove/onMouseUp.
++function GameUI:onMouseDown(code, x, y)
++  self.arrasto_toque = nil
++  if self.button_codes[code] == "left" and not self.app.moviePlayer.playing and not self.edit_room
++      and not self.drag_mouse_move and not self:getWindow(UIPlaceObjects) and not self:getWindow(UIPlaceStaff) then
++    local na_janela = false
++    if self.windows then
++      for _, window in ipairs(self.windows) do
++        local wx, wy = window:getRealXY()
++        if window:hitTest(x - wx, y - wy) then
++          na_janela = true
++          break
++        end
++      end
++    end
++    if not na_janela then
++      self.arrasto_toque = {x = x, y = y, ativo = false}
++    end
++  end
++  return UI.onMouseDown(self, code, x, y)
++end
++
+ function GameUI:onMouseUp(code, x, y)
++  local arr = self.arrasto_toque
++  if arr and self.button_codes[code] == "left" then
++    self.arrasto_toque = nil
++    if arr.ativo then
++      -- foi arrasto: solta o botão sem clicar no que estiver embaixo do dedo
++      local entidade = self.cursor_entity
++      self.cursor_entity = nil
++      local r = UI.onMouseUp(self, code, x, y)
++      self.cursor_entity = entidade
++      return r
++    end
++  end
+   if self.app.moviePlayer.playing then
+     return UI.onMouseUp(self, code, x, y)
+   end
+@@ -752,6 +810,10 @@
+ function GameUI:onMultiGesture(numfingers, dTheta, dDist, x, y)
+   -- only deal with 2 finger events for now
+   if numfingers == 2 then
++    if self.arrasto_toque then
++      self.arrasto_toque.ativo = false
++      self.arrasto_toque.cancelado = true   -- não volta a valer até soltar
++    end
+     -- calculate magnitude of pinch
+     local mag = math.abs(dDist)
+     if mag > multigesture_pinch_sensitivity_factor then
+@@ -834,6 +896,9 @@
+   else
+     mouse_scroll_button_down = self.buttons_down.mouse_middle
+   end
++  if self.arrasto_toque and self.arrasto_toque.ativo then
++    mouse_scroll_button_down = true
++  end
+   return mouse_scroll_button_down
+ end
+ 

@@ -1,0 +1,19 @@
+config BR2_PACKAGE_FREECIV
+	bool "freeciv"
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	depends on BR2_USE_WCHAR
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_SDL2_IMAGE
+	select BR2_PACKAGE_SDL2_TTF
+	select BR2_PACKAGE_SDL2_MIXER
+	select BR2_PACKAGE_FREETYPE
+	select BR2_PACKAGE_ZLIB
+	select BR2_PACKAGE_LIBCURL
+	select BR2_PACKAGE_SQLITE
+	help
+	  Freeciv: estratégia por turnos no estilo Civilization, livre (GPL-2), com os dados livres.
+	  Só o cliente SDL2 (bom para toque) e o servidor local, sem GTK/Qt; Lua embutido; sem ICU
+	  (patch 0001: a libicudata tem ~30 MB e só servia para comparar texto sem maiúsculas).
+
+	  https://www.freeciv.org

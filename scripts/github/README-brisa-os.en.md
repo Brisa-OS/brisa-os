@@ -1,39 +1,109 @@
 [🇧🇷 Português](README.md) · 🇺🇸 English
 
+<p align="center"><img src="docs/imagens/banner.en.png" alt="Brisa OS: a 2012 tablet turned into a modern PDA" width="100%"></p>
+
+<p align="center">
+  <a href="https://github.com/Brisa-OS/brisa-os/releases/latest"><img alt="stable release" src="https://img.shields.io/github/v/release/Brisa-OS/brisa-os?label=stable&color=2ea44f"></a>
+  <a href="https://github.com/Brisa-OS/brisa-os/releases/tag/instavel"><img alt="unstable" src="https://img.shields.io/badge/unstable-every%20build-orange"></a>
+  <img alt="system size" src="https://img.shields.io/badge/system-~35%20MB-1f6feb">
+  <img alt="idle CPU" src="https://img.shields.io/badge/idle%20CPU-3%25-1f6feb">
+  <img alt="store" src="https://img.shields.io/badge/store-95%20apps-8250df">
+  <img alt="kernel" src="https://img.shields.io/badge/Linux-6.12-555">
+  <img alt="license" src="https://img.shields.io/badge/license-GPL-555">
+</p>
+
 # Brisa OS
 
 **A lightweight, finger-first Linux system to bring forgotten tablets back to life.**
 
-Brisa ("breeze" in Portuguese) turns an old Android tablet into a "modern PDA": files, music, video, calendar,
-clock, web browser, PDF reader, terminal, SSH, remote desktop and light games, with the heavy lifting done by a
-home server. It was born on a 2012 **Ainol Novo 7 Rainbow** (Allwinner A13, single core, 512 MB of RAM) that Android
-could no longer handle; today it idles at 3% CPU and updates itself over the network.
+Brisa ("breeze" in Portuguese) turns an old Android tablet into a "modern PDA": files, music, video, YouTube,
+calendar, clock, web browser, PDF reader, terminal, SSH, remote desktop and games, with the heavy lifting done by a
+home server. It was born on a 2012 **Ainol Novo 7 Rainbow** (Allwinner A13, **single core at 1 GHz, 512 MB of
+RAM**) that Android could no longer handle. Today it boots on its own from internal storage, idles at **3% CPU**
+and updates itself over the network, **kernel included**, with no cable.
 
-<!-- screenshots: docs/imagens/ (taken on the tablet with the "captura" command) -->
-| Home screen | Apps |
+## By the numbers
+
+| | |
 |---|---|
-| ![Home screen](docs/imagens/inicio.png) | ![Apps](docs/imagens/menu.png) |
-| **Store** | **Games with the on-screen game pad** |
-| ![Store](docs/imagens/loja.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
-| **Emulators with on-screen buttons (multi-touch)** | **Backup to the NAS** |
+| 🪶 **~35 MB** | the whole system (Xorg + interface + essential apps) |
+| 💤 **3%** | CPU while idle (it used to be 8–10%) |
+| 🛍️ **95 apps** | in the store, kept out of the image: 40 games, 9 emulators, internet, office, diagnostics… |
+| 🎬 **720p** | H.264 video on the hardware decoder (VPU), 24 fps with sound |
+| 🔁 **A/B** | network updates with automatic rollback; new kernels through `kexec`, no cable |
+| 👆 **9.2 → 5.6 px** | average touch error after the edge correction (done in the driver) |
+| 🌐 **pt + en** | interface in Portuguese and English |
+
+## Gallery
+
+| Home screen | Apps | Store |
+|---|---|---|
+| ![Home screen with wallpaper](docs/imagens/inicio.png) | ![App menu by category](docs/imagens/menu.png) | ![App store](docs/imagens/loja-3.png) |
+| **Settings** | **Remote Screen (browser on the server)** | **Games with the on-screen game pad** |
+| ![Settings](docs/imagens/configuracoes.png) | ![Wikipedia through Remote Screen](docs/imagens/tela-remota.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
+
+<details>
+<summary><b>More screens:</b> portrait, keyboards, emulators, backup</summary>
+
+**Portrait** (rotate from the top pull-down panel; touch follows)
+
+![Home, menu and store in portrait](docs/imagens/retrato.png)
+
+**Brisa Keyboards:** three layouts, with a dead zone between keys and the key locked where you pressed
+
+![Full, letters-only and numeric keyboards](docs/imagens/teclados.en.png)
+
+| Emulators with on-screen buttons (multi-touch) | Backup to the NAS |
+|---|---|
 | ![µCity (Game Boy) with on-screen buttons](docs/imagens/emuladores.png) | ![Backup to the NAS](docs/imagens/backup.png) |
 
-The interface is in Brazilian Portuguese for now; translating it is on the roadmap.
+</details>
 
 ## Why Brisa
 
-- **Truly light:** the whole system runs from RAM (~33 MB). Every choice starts with the lightest option.
-- **Made for touch:** large targets, full-screen apps, its own on-screen keyboard, long press to copy and paste.
-  Nothing needs a mouse.
-- **Hard to break:** A/B updates over the network with automatic rollback if the new version fails to boot;
-  watchdogs for Wi-Fi, the display and the boot area; battery guard.
-- **Its own app store:** 60+ apps built together with the system but kept out of the image: you install only what
-  you use. And anyone can [create their own store](https://github.com/Brisa-OS/brisa-loja).
-- **Games that really run:** emulators (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine) and games like
-  Quake, Wolfenstein 3D and Cave Story with GPU-drawn on-screen buttons and multi-touch; our own on-screen game pad,
-  with joystick and adjustable sensitivity, for games without touch controls.
-- **Your data, safe:** backup to the NAS (SMB, SFTP or WebDAV), choosing what to copy and keeping the last 5.
-- **Open:** all the code, the diary of every problem we solved and ready-made images are here.
+- 🪶 **Truly light:** every choice starts with the lightest option. The interface is C + cairo with no toolkit:
+  each app is a few hundred KB.
+- 👆 **Made for touch:** large targets, full-screen apps, three on-screen keyboards of our own, portrait and
+  landscape, touch-edge correction and "lock at the press point" in the driver itself. Long press brings copy and paste
+  to any app. Nothing needs a mouse.
+- 🛡️ **Hard to break:** A/B updates over the network with automatic rollback if the new version fails to boot;
+  watchdogs for Wi-Fi, the display and the boot area; battery guard; charging screen while powered off.
+- 🛍️ **Its own app store:** apps are built with the system but kept out of the image: you install only what you
+  use. Anyone can [create their own store](https://github.com/Brisa-OS/brisa-loja).
+- 🏠 **Heavy work stays at home:** YouTube, a modern browser and remote desktop run on your own server; the tablet
+  just shows them.
+- 🎮 **Games that really run:** emulators (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine), DOOM, Quake,
+  DOS games with per-game controller profiles and our own on-screen game pad.
+- 📖 **Open:** all the code, the diary of every problem we solved and ready-made images are here.
+
+## What's new (Dec 19–20, 2026)
+
+- 🚀 **Kernel over the network:** each system ships its own kernel and the tablet switches to it with `kexec`, no
+  cable and no FEL mode. If the new kernel fails, it falls back on its own.
+- ⌨️ **Brisa Keyboards:** full, letters-only (with `?123`) and numeric.
+- 🔄 **Portrait:** rotate from the top panel; touch, calibration and apps follow.
+- 👆 **Touch Test 2.0** with edge correction and lock-at-press-point, per screen region.
+- 🛍️ **Store 3.2:** a details page for every app and an icon for every program.
+- 📊 **Brisa Monitor** (watches the home machines straight from the tablet) and **About 2.0**.
+- ✂️ **Copy, Paste and Select 2.0:** one lightweight service for the whole system.
+- 📺 **Brisa YT:** YouTube with the heavy lifting on the server, live streams included.
+
+## Classic games on free engines (in testing)
+
+Seven classics are coming to the store on open-source engines. The original game files are yours (CD, GOG or
+Steam): Brisa ships only the engine and a step-by-step guide to which files to copy.
+
+| Game | Free engine | Data |
+|---|---|---|
+| Theme Hospital | CorsixTH | from the original game |
+| Diablo + Hellfire | DevilutionX | from the original game |
+| Heroes of Might and Magic III | VCMI | from the original game ([GOG](https://www.gog.com/en/game/heroes_of_might_and_magic_3_complete_edition)) |
+| Dune II | OpenDUNE | from the original game |
+| StarCraft | Stratagus + Stargus | from the original game |
+| Seven Kingdoms | 7kaa | free, bundled with the app |
+| Freeciv | Freeciv | free, bundled with the app |
+
+Per-game guides: `brisa-jogos` repository (coming soon).
 
 ## Will it run on my tablet?
 

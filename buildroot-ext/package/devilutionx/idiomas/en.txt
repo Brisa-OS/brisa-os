@@ -1,0 +1,12 @@
+# diablo (tela "faltam os arquivos" do Diablo) — catálogo "en" (texto em português<TAB>tradução).
+Cartão microSD	microSD card
+Início	Home
+Faltam os arquivos do jogo	The game files are missing
+O Diablo roda pelo DevilutionX. Os gráficos, os sons e as masmorras são do jogo original de 1996 e não vêm na Loja: copie os seus arquivos para o tablet.	Diablo runs on DevilutionX. The graphics, sounds and dungeons belong to the original 1996 game and do not come from the Store: copy your own files to the tablet.
+Onde copiar	Where to copy
+O que copiar	What to copy
+O arquivo DIABDAT.MPQ do CD ou da versão GOG. Para o Hellfire, também hellfire.mpq, hfmonk.mpq, hfmusic.mpq e hfvoice.mpq.	The DIABDAT.MPQ file from the CD or the GOG version. For Hellfire, also hellfire.mpq, hfmonk.mpq, hfmusic.mpq and hfvoice.mpq.
+Ainda não encontrei. Confira se o DIABDAT.MPQ está direto dentro da pasta.	Still not found. Check that DIABDAT.MPQ is right inside the folder.
+Procurar de novo	Search again
+Abrir o Arquivos	Open Files
+Fechar	Close

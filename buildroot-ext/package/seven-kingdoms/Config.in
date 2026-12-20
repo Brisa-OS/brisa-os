@@ -1,0 +1,12 @@
+config BR2_PACKAGE_SEVEN_KINGDOMS
+	bool "seven-kingdoms"
+	depends on BR2_INSTALL_LIBSTDCPP
+	depends on BR2_TOOLCHAIN_HAS_THREADS
+	depends on !BR2_STATIC_LIBS
+	select BR2_PACKAGE_SDL2
+	select BR2_PACKAGE_OPENAL
+	help
+	  Seven Kingdoms: Ancient Adversaries (7kaa): estratégia em tempo real de 1997, código e dados
+	  livres (GPL-2.0). Toque: segurar = botão direito (patch 0001).
+
+	  https://7kfans.com

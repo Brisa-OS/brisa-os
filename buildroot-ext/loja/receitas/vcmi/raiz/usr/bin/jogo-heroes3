@@ -1,0 +1,84 @@
+#!/bin/sh
+# jogo-heroes3: Heroes of Might and Magic III pelo VCMI (motor livre) no tablet (19/12/2026).
+#   jogo-heroes3            procura os arquivos do jogo original; achou → abre em tela cheia;
+#                           não achou → cria a pasta e mostra a tela "faltam os arquivos" (heroes3-dados)
+#   jogo-heroes3 --procura  só escreve o caminho achado (nada se não achar); usado pelo heroes3-dados
+# Onde procura (nessa ordem): /mnt/cartao/Jogos, Início (/root/Jogos), /mnt/sd/Jogos; em cada um a pasta
+# "Heroes3" (ou "Heroes 3", "Heroes III") com Data, Maps e Mp3, ou uma pasta abaixo dela. O VCMI exige o
+# Shadow of Death ou o Complete: a Data tem de ter o H3ab_bmp.lod (a HD Edition não tem).
+tem() {   # tem PASTA NOME: há um item NOME (sem diferenciar maiúsculas) dentro de PASTA?
+  for x in "$1"/*; do
+    b=${x##*/}
+    [ "$(printf %s "$b" | tr A-Z a-z)" = "$2" ] && { echo "$x"; return 0; }
+  done
+  return 1
+}
+ok() {
+  dd=$(tem "$1" data) || return 1
+  tem "$1" maps >/dev/null || return 1
+  tem "$dd" h3ab_bmp.lod >/dev/null || return 1
+}
+procura() {
+  for b in /mnt/cartao/Jogos /root/Jogos /mnt/sd/Jogos; do
+    for d in "$b/Heroes3" "$b/Heroes 3" "$b/Heroes III"; do
+      [ -d "$d" ] || continue
+      ok "$d" && { echo "$d"; return 0; }
+      for s in "$d"/*/; do s=${s%/}; [ -d "$s" ] && ok "$s" && { echo "$s"; return 0; }; done
+    done
+  done
+  return 1
+}
+case "$1" in --procura) procura; exit 0 ;; esac
+
+D=$(procura)
+if [ -z "$D" ]; then
+  # sem os arquivos: cria a pasta onde copiar (no cartão, se houver) e explica (tela nativa)
+  P=/root/Jogos/Heroes3
+  while read -r _ m _; do [ "$m" = /mnt/cartao ] && P=/mnt/cartao/Jogos/Heroes3; done < /proc/mounts
+  mkdir -p "$P" 2>/dev/null
+  exec heroes3-dados "$P"
+fi
+
+# O VCMI procura os dados em $XDG_DATA_HOME/vcmi (Data, Maps, Mp3) e grava ali os jogos salvos e os mods:
+# uma pasta escondida ao lado dos arquivos do jogo (no cartão, onde há espaço), com links para eles.
+B="$D/.vcmi"
+mkdir -p "$B/vcmi" "$B/cache" 2>/dev/null
+for n in data:Data maps:Maps mp3:Mp3; do
+  o=$(tem "$D" "${n%%:*}") || continue
+  [ -e "$B/vcmi/${n#*:}" ] || ln -s "$o" "$B/vcmi/${n#*:}"
+done
+export XDG_DATA_HOME="$B" XDG_CACHE_HOME="$B/cache"
+
+# configuração para o tablet, escrita na 1ª vez (marca .brisa-1); o VCMI completa o resto com os padrões
+C="${XDG_CONFIG_HOME:-$HOME/.config}/vcmi"
+L=portuguese
+while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) L=english ;; *) L=portuguese ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
+if [ ! -f "$C/.brisa-1" ]; then
+  mkdir -p "$C"
+  cat > "$C/settings.json" <<FIM
+{
+	"general" : { "language" : "$L", "music" : 30, "sound" : 60, "notifications" : false, "saveFrequency" : 1,
+		"longTouchTimeMilliseconds" : 600, "hapticFeedback" : false, "enableUiEnhancements" : true },
+	"video" : { "resolution" : { "width" : 800, "height" : 480, "scaling" : 0 }, "fullscreen" : true,
+		"realFullscreen" : false, "showIntro" : false, "spellbookAnimation" : false, "driver" : "opengles2",
+		"targetfps" : 30, "vsync" : false, "upscalingFilter" : "none", "downscalingFilter" : "linear",
+		"asyncUpscaling" : false, "useHdTextures" : false },
+	"input" : { "enableTouch" : true, "enableMouse" : true, "enableController" : false, "touchToleranceDistance" : 24 },
+	"adventure" : { "heroMoveTime" : 100, "enemyMoveTime" : 0, "terrainAnimation" : false, "objectAnimation" : false,
+		"leftButtonDrag" : true, "smoothDragging" : false }
+}
+FIM
+  : > "$C/.brisa-1"
+else
+  sed -i "s/\"language\" : \"[a-z]*\"/\"language\" : \"$L\"/" "$C/settings.json"
+fi
+
+teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
+# o jogo é de paisagem: em retrato, vira a tela durante o jogo e volta depois
+A=$(gira-tela atual 2>/dev/null)
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
+export SDL_VIDEO_X11_WMCLASS=vcmiclient   # classe da janela: o "unico" da Loja acha o jogo e a tela de dados
+vcmiclient "$@"
+r=$?
+[ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"
+exit $r

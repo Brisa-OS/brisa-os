@@ -1,0 +1,12 @@
+# heroes3 (tela "faltam os arquivos" do Heroes III / VCMI) — catálogo "en" (texto em português<TAB>tradução).
+Cartão microSD	microSD card
+Início	Home
+Faltam os arquivos do jogo	The game files are missing
+O Heroes III roda pelo VCMI, um motor livre. Os gráficos, os sons e os mapas são do jogo original de 1999 e não vêm na Loja: copie os seus arquivos para o tablet.	Heroes III runs on VCMI, a free engine. The graphics, sounds and maps belong to the original 1999 game and do not come from the Store: copy your own files to the tablet.
+Onde copiar	Where to copy
+O que copiar	What to copy
+As pastas Data, Maps e Mp3 do Heroes III Complete ou Shadow of Death (GOG ou CD instalado no PC). A HD Edition (Steam) não serve: falta a parte do Armageddon's Blade.	The Data, Maps and Mp3 folders of Heroes III Complete or Shadow of Death (GOG or CD installed on a PC). The HD Edition (Steam) does not work: it lacks the Armageddon's Blade part.
+Ainda não encontrei. Confira se Data, Maps e Mp3 estão direto dentro da pasta e se a Data tem o H3ab_bmp.lod.	Still not found. Check that Data, Maps and Mp3 are right inside the folder and that Data has H3ab_bmp.lod.
+Procurar de novo	Search again
+Abrir o Arquivos	Open Files
+Fechar	Close

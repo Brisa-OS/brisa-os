@@ -1,0 +1,12 @@
+# starcraft (tela "faltam os arquivos" do StarCraft/Stargus) — catálogo "en" (texto em português<TAB>tradução).
+Cartão microSD	microSD card
+Início	Home
+Faltam os arquivos do jogo	The game files are missing
+O StarCraft roda pelo Stratagus, um motor livre. Os gráficos, os sons e os mapas são do jogo original de 1998 e não vêm na Loja: eles são extraídos do seu CD num computador e copiados para o tablet.	StarCraft runs on Stratagus, a free engine. The graphics, sounds and maps belong to the original 1998 game and do not come from the Store: they are extracted from your CD on a computer and copied to the tablet.
+Onde copiar	Where to copy
+O que copiar	What to copy
+A pasta que o startool cria no computador a partir do CD (ou da instalação) do StarCraft: a que tem o arquivo extracted e as pastas graphics, sounds e maps. Passo a passo no LEIA-ME do brisa-jogos.	The folder that startool creates on a computer from your StarCraft CD (or installation): the one with the extracted file and the graphics, sounds and maps folders. Step by step in the brisa-jogos README.
+Ainda não encontrei. Confira se o arquivo extracted e as pastas graphics e sounds estão direto dentro da pasta.	Still not found. Check that the extracted file and the graphics and sounds folders are right inside the folder.
+Procurar de novo	Search again
+Abrir o Arquivos	Open Files
+Fechar	Close
