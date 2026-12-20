@@ -34,6 +34,9 @@ fi
 # configuração (reescrita a cada abertura: o OpenDUNE não grava no .ini; os jogos salvos ficam em save/)
 C="${XDG_CONFIG_HOME:-$HOME/.config}/opendune"
 mkdir -p "$C/save"
+# 20/12: como no jogo original, a 1ª abertura obriga a ver a introdução inteira (~3 min, sem pular) até gravar o
+# ONETIME.DAT; criado de antemão, um toque pula a introdução já na 1ª vez (teste automatizado: jogos-teste)
+[ -f "$C/save/ONETIME.DAT" ] || : > "$C/save/ONETIME.DAT"
 cat > "$C/opendune.ini" <<FIM
 [opendune]
 datadir=$D

@@ -612,6 +612,25 @@ int main(int argc, char **argv) {
     GERENTE = XInternAtom(d, "_BRISA_TEXTO", False); BOTOES_ATOM = XInternAtom(d, "_BRISA_TEXTO_BOTOES", False);
     SEL_ATOM = XInternAtom(d, "_BRISA_TESTE_LE", False); INFO_ATOM = XInternAtom(d, "_BRISA_TESTE_INFO", False);
     if (argc > 1 && !strcmp(argv[1], "--janela")) return modo_janela();
+    if (argc > 6 && !strcmp(argv[1], "--arrasta")) {   /* diagnóstico: arrasto pelo toque virtual (daemon não ouve, salvo BRISA_OUVE=1) */
+        rel = stderr; w_eu = XCreateSimpleWindow(d, raiz, -10, -10, 1, 1, 0, 0, 0);
+        signal(SIGINT, ao_sair); signal(SIGTERM, ao_sair);
+        if (!cria_toque() || !espera_x()) return 1;
+        if (getenv("BRISA_OUVE")) {
+            XChangeProperty(d, raiz, TOQUE_ATOM, XA_STRING, 8, PropModeReplace, (unsigned char *)evpath, strlen(evpath));
+            Window g = XGetSelectionOwner(d, GERENTE); XEvent e; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = g; e.xclient.format = 32; e.xclient.message_type = REABRE_MSG; XSendEvent(d, g, False, NoEventMask, &e); XSync(d, False); ms(800);
+        }
+        if (argc > 7 && !strcmp(argv[7], "toque")) { toque(atoi(argv[2]), atoi(argv[3])); ms(700); }
+        else if (argc > 7 && !strcmp(argv[7], "L10")) {   /* igual ao L10 */
+            int x0 = atoi(argv[2]), y0 = atoi(argv[3]), x1 = atoi(argv[4]);
+            t_baixa(x0, y0); ms(atoi(argv[6]));
+            for (int i = 1; i <= 30; i++) { t_move(x0 + (x1 - x0) * i / 30, y0); ms(20); }
+            ms(250); t_sobe(); ms(1400);
+        }
+        else { arrasto(atoi(argv[2]), atoi(argv[3]), atoi(argv[4]), atoi(argv[5]), 600, atoi(argv[6])); ms(1500); }
+        if (getenv("BRISA_OUVE")) solta_brisa();
+        ioctl(ui, UI_DEV_DESTROY); close(ui); return 0;
+    }
     const char *qual = argc > 1 ? argv[1] : "tudo";
     mkdir(DIRT, 0755);
     rel = fopen("/tmp/brisa-texto-teste.txt", "w"); if (!rel) return 1;

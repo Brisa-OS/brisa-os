@@ -2014,3 +2014,248 @@ Pedido do Alan (teste do Copiar/Colar 2.0): copiar e colar funcionaram, mas "o s
 - **20/12 ~02h — frentes de jogos concluídas (build):** Theme Hospital (corsixth 0.70.3), Diablo/Hellfire (devilutionx 1.5.5), Heroes 3 (vcmi 1.7.5; faltam dados GOG Complete), Dune II (opendune), Seven Kingdoms (7kaa 2.15.5, dados livres), StarCraft (stratagus+stargus), Freeciv 3.2.7. Dados preparados (proprietários, fora do projeto) em `~/build/ainol-a13/dados-jogos/` (Diablo 661 MB, Dune2 7 MB, StarCraft 130 MB) para copiar a /mnt/cartao/Jogos/ quando a rede notebook→tablet voltar (cabo do notebook desligado desde ~23h).
 - **20/12 07:26 — rede notebook→tablet de volta.** Não era cabo (o notebook usa a Wi-Fi "MinhaRede", mesma rede em 2,4/5 GHz): o ARP do notebook para o tablet tinha ficado FAILED desde a reconexão das 23:04; o tablet via o MAC do notebook. Voltou depois de um ping do tablet para o notebook (pelo console USB) — se repetir, pingar o notebook a partir do tablet pelo /dev/ttyACM0.
 - **20/12 ~07:45 — Heroes 3: dados GOG do Alan** (`Jogos/1. Windows/Heroes of Might and Magic 3: Complete/`, setup 4.0 (3.2) 77075): extraídos com innoextract avulso (sem instalar) → `~/build/ainol-a13/dados-jogos/Heroes3` (Data 260 MB, Maps 5 MB, Mp3 76 MB; vídeos descartados — VCMI sem vídeo). CD do Mac reconferido: Play Disc só tem Heroes3.snd/heroes3.vid; o Install Disc guarda tudo num Installer VISE (SVCT) sem extrator livre → inviável. Link GOG no LEIA-ME do vcmi.
+- **20/12 — página inicial repaginada (GitHub):** banner próprio (`docs/imagens/banner.png`/.en/.svg, gerado com pycairo por `$CLAUDE_JOB_DIR/tmp/pagina/banner.py`), selos, "Em números", galeria 3×2 + telas extras (retrato, teclados), "Novidades 19–20/12" e tabela dos 7 jogos com motores livres no README do brisa-os (pt/en, `scripts/github/README-brisa-os*.md`) e no perfil da organização (`scripts/github/README-perfil-org.md`, repositórios .github e .github-private). Publicado: brisa-os 4fbdd4f, .github d01ce12, .github-private e2ec2e6.
+- **20/12 — DIRETRIZ BÁSICA nova (Alan): testes automatizados antes do teste humano** (≥ 90% passando, sem travar, retrato e paisagem). CLAUDE.md (Regras), docs/10 §5b, memória.
+- **20/12 — Brisa Impérios:** documento de projeto `docs/29` (RTS original, arte do 0 A.D. renderizada, toque, metas de desempenho, testes automatizados, fases); Alan propôs servidor próprio (§12).
+- **20/12 — Brisa Impérios: decisões do Alan:** nome mantido, código GPL-3, Atenienses e Romanos na fase 1, sem multijogador na v1.
+- **20/12 08:20 — candidata BETA 0.8 no tablet (build `20261220-0807`)** + 7 jogos instalados pela loja e dados copiados. Loja: 37/130 pacotes do NAS com SHA ≠ catálogo (bib-sdl2, bib-flac, ffmpeg…) → apagados e reempacotados; `scripts/verifica-loja.py` criado; o tablet precisou de `lojactl atualizar`. Brisa Monitor 0.2 aberto (NetBox como inventário, 4 grupos, WOL, modo painel).
+- **20/12 08:45 — Brisa Impérios Fase 0 (linha de arte) concluída:**
+  - **Servidor:** Blender 4.5.18 LTS e 0 A.D. 0.28.0 no servidor do projeto, com hash conferido.
+  - **Leitor próprio do 0 A.D.:** `.pmd`/`.psa`/actors, porque o pacote não traz `.dae`.
+  - **Renders:** aldeã, hoplita, casa (fundação, 50% e pronta), 2 árvores e 6 terrenos; 8 direções e máscara da cor do jogador.
+  - **Atlas e cena de prova:** atlas 1×/2×, cena de 800×480 e GIF da aldeã.
+  - **Conferências:** 67/67 OK.
+  - **Projeção por civilização:** ~3.100 quadros, ~20 min de render, ~4,5 MB.
+  - **Onde está:** `projetos/brisa-imperios/`; detalhes no `docs/29` §13.
+
+### 20/12 — Brisa Monitor 0.2 (NetBox, 4 grupos, Proxmox, painel) — teste automático 38/38
+- **Pedido do Alan:**
+  - usar o inventário NetBox;
+  - separar físicos, rede, Linux e Windows;
+  - acompanhar a saúde e detectar quedas;
+  - WOL nos físicos;
+  - painel em tela cheia que não apaga no carregador;
+  - agente só se não houver outro jeito.
+- **Feito:**
+  - importação pela API do NetBox (4 consultas, com paginação);
+  - leitor de JSON próprio (`json-mini.h`, sem biblioteca nova);
+  - classificação por papel, plataforma, etiqueta, nome e portas;
+  - saúde pela API do Proxmox (`cluster/resources`, 1 chamada/host/60 s; VM parada = "desligada", sem alarme);
+  - "atenção" por limites; problemas sempre no começo;
+  - WOL com MAC da interface do IP principal e broadcast dirigido calculado do prefixo;
+  - modo painel (tela cheia, escuro, páginas girando, SIGUSR1 ao `standby-tela` só com carregador).
+  - Detalhes no `docs/26` §9.
+- **Sem agente:** o Proxmox cobre CPU/RAM/estado das VMs Linux e Windows; disco por dentro só no Linux (SSH).
+- **Segredos:** tokens em `/mnt/sd/monitor/{netbox,proxmox}.conf` (root 600), passados ao curl por `-K` com arquivo
+  temporário apagado. O `.env` do projeto de inventário **não foi lido**.
+- **Rede (medido 20/12):**
+  - o notebook alcança o NetBox (`192.168.10.61`, API 4.6) e o pve1:8006;
+  - o tablet não alcança nenhum dos dois, e o ping a 192.168.10.x falha.
+  - Regras propostas no `docs/26` §9.7 (decisão do Alan).
+- **Teste automático `monitor-teste`:**
+  - 38/38 (100%) no tablet, binário em `/tmp`, ~30 s;
+  - 1º erro achado pelo próprio teste: a área de teste em `/tmp/monitor-teste` apagava o script com o mesmo nome →
+    `/tmp/monitor-teste.d`.
+  - App real aberto pela RAM com dados de teste: abas, contadores e cartões ok; Painel 800×480 sem a barra; Sair volta
+    a 792×414.
+- **Pacote:**
+  - `brisa-monitor` 0.2 instala `monitor` + `monitor-teste`;
+  - receita REV 3 com descrição nova;
+  - prévias em `docs/imagens/monitor-0.2*.png`.
+  - Falta: os passos do Alan (tokens + FortiGate) para o MO8–MO15.
+- **Build (20/12, 09:04):** `03` com flock OK (sem estouro de tamanho). Pacote `brisa-monitor-0.2-3.tar.gz` (46 KB, `monitor` + `monitor-teste`) em `loja/`; `verifica-loja.py` 0 ruins de 130. **Não publicado** no GitHub nem instalado no tablet pela loja (o tablet só rodou o binário em /tmp).
+- **20/12 09:10 — Theme Hospital no tablet:** 1ª abertura quebrou (CorsixTH `app.lua:589 findMusicDir → lfs.dir('')`, depois cascata 'ui' nil); 2ª abertura chegou ao menu em PT com aviso de arquivos corrompidos (SMK de 1 kB na cópia DOS do NAS; vídeos desligados → cosmético). Aberta a frente de **testes automatizados dos 7 jogos** (`jogos-teste`: 1º e 2º início, tempo, captura, toque virtual, RAM/CPU, sem core). Monitor 0.2 compilado (38/38 no teste automático).
+- **20/12 — Brisa Impérios:** Alan aprovou a Fase 0 (32 px no 1× + zoom 2×); **Fase 1 (protótipo jogável) aberta**. Testes no tablet entre frentes coordenados por `flock /tmp/tablet-teste.lock`.
+- **20/12 — ideia guardada (Alan): Quake** (docs/28).
+- **20/12 (manhã) — teste automatizado dos 7 jogos (`jogos-teste`).** Ferramentas em `scripts/testes/jogos/` (`toque-virtual.c`:
+  dedo pelo uinput com conferência do ponteiro e releitura da calibração do udev; `tela-foto.c`: foto pelo X **sem o flash** do
+  `captura`, com % de cor dominante e diferença para uma foto de referência; `jogos-teste`: roteiro BusyBox) e executor
+  `scripts/jogos-teste.sh` (compila, copia para `/tmp/jogos-teste-bin`, `SOBREPOE=` para lançadores/binários de teste no PATH,
+  roda sob `flock /tmp/tablet-teste.lock`, traz `logs/jogos-teste-*/`). Achados:
+  - **Theme Hospital:** o erro do Alan só aparece com o diretório atual `/` (o do lançador); rodado do SSH (`/root`) passava. Causa:
+    `findMusicDir(lfs.currentdir())` → `"/"` sem a barra final = `lfs.dir("")`. Correção: `cd "$C"` no `jogo-hospital`. Patch
+    `corsixth/0002`: com `movies = false` não acusa os `.SMK` de 1 kB das cópias sem vídeo. Sem `Sound-0.dat` na cópia do NAS: aviso conhecido.
+  - **Dune II:** 1ª abertura com introdução obrigatória (~3 min) até existir o `ONETIME.DAT` no `savedir` → o lançador cria.
+  - **Seven Kingdoms:** menu parado a 83% de CPU (laços sem pausa) → patch `0002` (flip a 30 q/s + `SDL_Delay(2)`): 45%.
+  - **Freeciv:** não abria ("executar como superusuário") → `FREECIV_CFLAGS += -DALWAYS_ROOT`; 1º início em janela decorada
+    (a migração das opções do cliente sdl desfazia o `--fullscreen`) → patch `0003`.
+  - **StarCraft:** `gcn::Exception` / tela preta: o menu do Stargus usa `videos/mainmenu/*.gif`, e a extração de 19/12 foi sem
+    `--video`. Refeita no notebook (startool + ffmpeg baixado sem sudo em `$JOB/tmp/ff` + `convert-ffmpeg` no lugar do
+    ImageMagick, sem os `.ogv`): 12 MB copiados para `/mnt/cartao/Jogos/StarCraft`. Lançador e tela de dados exigem `videos/`.
+  - **Heroes III:** ok; sem música (SDL2_mixer do Buildroot com `--disable-music-mp3`) — pendente de decisão (dr_mp3 embutido, ~60 KB).
+  - CPU no menu (medido 10 s): CorsixTH 85%, DevilutionX 85%, VCMI 87%, Stratagus 92% (99% de quadros lentos), Freeciv 37%,
+    7kaa 45%, OpenDUNE 10%. RAM: 16–65 MB; memória disponível nunca abaixo de 280 MB.
+  - Resultado: 6 jogos 18/18 ao vivo; StarCraft 14/18 só por critério do teste (menu animado, mensagens benignas), ajustado.
+
+- **20/12 — Brisa Impérios, Fase 1 (protótipo) no tablet, de /tmp:**
+  - Resultados: simulação 31/31, toque 24/24 (100%) e bench 60 s.
+  - Medidas: 41–62 q/s jogando, 36 q/s com a câmera sempre andando, RSS 16 MB, 40 MB de texturas, CPU 70%.
+  - Achados:
+    - o awk do BusyBox não tem `^` ("Math support is not compiled in");
+    - um `cat binário | ssh` encadeado depois de outro `ssh` chegou vazio: conferir md5 no tablet;
+    - o terreno desenhado a cada quadro custava 49 ms; com textura cache caiu para 14 ms.
+  - Detalhes: `docs/29` §14.
+- **20/12 10:18 — build com as correções dos jogos** (`03` sob flock, dirclean de seven-kingdoms/freeciv/corsixth/stargus,
+  sem estouro de tamanho); receitas REV 2 (corsixth, opendune, seven-kingdoms, freeciv, starcraft); `verifica-loja.py` 0 ruins
+  de 130; tablet: `lojactl atualizar && atualizar-todos` = 6 apps (os 5 jogos + Brisa Monitor 0.2, que já estava no catálogo).
+  **Reteste com os pacotes instalados** (`logs/jogos-teste-20261220-1039`): 6 jogos 18/18, Theme Hospital 17/18 (o toque de
+  90 ms em "Próxima dica" não pegou 1 vez; com 250 ms 18/18 → conhecido, JT8 para o Alan). **Renderizador** (pedido do Alan,
+  `/proc/<pid>/maps`): **todos os 7 pela GPU** (lima via sun4i-drm); a CPU alta de CorsixTH/DevilutionX/VCMI/Stratagus no menu
+  é do próprio laço dos jogos, não de desenho em software.
+- **20/12 ~11h — retorno do Alan (dedo):** Diablo ✅ perfeito (só controle virtual sobre o painel: Missões/Personagem inacessíveis); Theme Hospital ❌ zoom afastado deixa o jogo a 92% CPU ("trava"), objeto preso ao dedo e arrasto vira zoom (soltar perdido → dedo-fantasma); Heroes 3 ❌ fechou ao carregar o mapa (SIGABRT na thread runNetwork, core 1220-110005); Dune II ✅ perfeito, com som. Ideia do Alan: VCMI cliente-servidor com o vcmiserver no SERVIDOR-CASA.
+- **20/12 11:07 — Brisa Impérios, Fase 2 (jogo mínimo) no tablet, de /tmp** (`roda.sh` sob `flock /tmp/tablet-teste.lock`):
+  - 1ª rodada:
+    - simulação 46/46;
+    - toque 30/34 (88%);
+    - 27,6 q/s no início e 20 q/s sem tocar, com 27% de CPU (na Fase 1 eram 72%);
+    - RSS 26 MB;
+    - bench 24,4 q/s; com 100 unidades lutando, 21,0 q/s;
+    - 110 unidades: 0,37 ms por passo de simulação.
+  - Achados:
+    - **CPU de 94% em pausa** vinha da thread de áudio, que fazia underrun no ALSA com buffer de 1024; com 2048, o jogo pausado
+      fica em ~1% de CPU, com ou sem som;
+    - a arte 2× leva 6,6 s para carregar (síncrono) e ocupava 110 MB de texturas, porque as faixas por animação deixavam
+      50% de vazio. O reempacotamento em prateleiras (`exporta.py`) desceu o 2× de 20,9 para 14,9 Mpx;
+    - o lock do tablet ficou preso duas vezes por processos que herdaram o fd do `flock`: primeiro o `jogo-diablo`/`devilutionx`
+      da outra frente; depois, duas instâncias `imperios.n --pausa` da minha medição, que **não fecharam com SIGTERM em pausa**
+      (mortas com `kill -9`). Regra: medição avulsa termina com `kill`, espera 1 s e `kill -9`; jogo aberto sob `flock` fecha o fd
+      antes (`exec 3>&-`). Pendente: o Impérios pausado precisa sair com SIGTERM;
+    - tablet no escritório (Wi-Fi fraco): rodada no tablet desacoplada do SSH (`setsid nohup sh -c "flock … roda.sh > log; echo FIM > .fim"`),
+      e o relatório é lido depois;
+    - a IA × IA fechava só 3 de 12 partidas em 30 min. Com ondas maiores, aríetes direto no centro, até 4 quartéis,
+      rebalanceamento de aldeãs a cada 5 s e "vai com tudo" com 1,5× de vantagem, fecha 8 de 12 (Atenas 9 × Roma 3).
+      O teste voltou a exigir conquista (≥ 8 de 12).
+  - Atalho do Alan: `sh /tmp/imperios/jogar` (Terminal), Fase 2. Detalhes em `docs/29` §15.
+- **20/12 11h–12h — Theme Hospital (zoom e toque), Heroes III (aborto), MP3, Diablo (controle):**
+  - **TH, zoom afastado:** medido no tablet com o hospital cheio (nível 1, 60 s em velocidade máxima; gancho
+    `scripts/testes/jogos/corsix-mede.lua`), em passos por segundo do laço do jogo: 13,6 com zoom 1,75; 7–8 com 0,6; 5,1 com 0,5.
+    Nenhum zoom chega a 15 passos/s, e afastar derruba tudo (o mapa inteiro fica em ~0,21). Patch **0003**: o zoom não
+    afasta além de 1.
+  - **TH, "objeto preso" e "arrastar dá zoom":** o SDL faz o mouse do toque seguindo um único dedo. Se o soltar desse dedo se
+    perde, o botão fica apertado para sempre: o objeto, que só é posto no mouseUp, fica no cursor, e nenhum toque clica.
+    O dedo-fantasma transforma todo arrasto em pinça, e o limiar do CorsixTH é 0,002 (~1,6 px).
+    Patch **0004**:
+    - o toque vira mouse no C (`SDL_HINT_TOUCH_MOUSE_EVENTS=0`); um dedo parado há mais de 1,5 s, que desceu há mais de
+      3 s, é descartado quando outro desce;
+    - a pinça só vale com 2 dedos reais e ~30 px de abertura;
+    - o soltar depois de 2 dedos não clica;
+    - **dois dedos tocados e soltos logo = cancelar** (tira o objeto ou o funcionário do cursor; sem nada pendente, Esc);
+    - sem zoom pela pinça ao pôr objeto ou funcionário ou ao construir sala.
+    Teste dentro do jogo: `corsixth-dentro.sh`, com o gancho `corsix-toque.lua` e `toque-virtual` com vários dedos
+    (`D/M/U slot`, `F` = 2 dedos). Passos: zoom_minimo, pinca, deriva de 20 px, fantasma, cancelar e por_objeto.
+  - **Heroes III fechava ao terminar de carregar o mapa** (core `runNetwork` SIGABRT, 10:21 e 11:00): o VCMI 1.7 tem o
+    **Nullkiller2** como IA de aventura padrão, mas o pacote sai com `ENABLE_NULLKILLER2_AI=OFF`, então vinha
+    "Cannot open dynamic library libNullkiller2.so" e depois "Disaster happened". Correções:
+    - `vcmi.mk` troca o padrão do schema para Nullkiller (o build falha se sobrar Nullkiller2);
+    - o `jogo-heroes3` corrige configs antigas;
+    - vcmi REV 2.
+    As IAs (aventura e batalha) rodam no processo do cliente (`client/Client.cpp`); o servidor é uma thread `runServer`
+    no próprio vcmiclient. Rede: TCP 3030. Teste novo: `vcmi-dentro.sh` (`--testmap "MAPS/good to go"`, com 3 turnos de
+    IA, IAs carregadas, música RUNNING e sem core).
+  - **SDL2_mixer com MP3** (dr_mp3 embutido, sem libmad/mpg123): `external.mk` acrescenta
+    `--enable-music-mp3 --enable-music-mp3-drmp3`. A lib foi de 223 para 256 KB, só na bib da Loja; a imagem ficou em 33,34 MiB.
+  - **Trava do tablet presa:** um jogo lançado em segundo plano dentro do `flock` herda o fd e segura a trava enquanto roda
+    (aconteceu com o meu Diablo e com o `imperios.n`). O `jogos-teste` e os `*-dentro.sh` lançam com `3>&- … 9>&-`.
+  - **Diablo, controle sobre o painel:** print `logs/diablo-controle/d6.png`. Já existe um painel do controle virtual no
+    canto superior direito (Personagem/Missões/Inventário/Mapa). Proposta: direcional e botões acima do painel (640×128),
+    um pouco menores; patch só como proposta (`projetos/brisa-jogos/devilutionx/proposta-controle-acima-do-painel.patch`),
+    binário de teste rodado de /tmp e print `logs/diablo-controle/d-proposta.png`. Aguarda o Alan.
+  - Build 11:20 OK, `verifica-loja` com 0 ruins de 130.
+  - Wi-Fi do escritório mais fraco: o `jogos-teste.sh` agora faz retentativas e confere o md5 das cópias.
+- **20/12 12:14:45 — GPU do tablet travada (lima pp0)**:
+  - **Sintoma:** o dmesg mostra `pp0 job timeout` / `pp0 bus stop timeout` a cada 10 s (320 vezes até 13:09), começando em
+    uptime 14058 s, com outra frente sob a trava de testes.
+  - **Efeito:**
+    - a rodada 3 do Impérios (12:16) abriu o jogo, mas o 1º `Present` nunca voltou: o jogo não publicou o estado;
+    - a `captura` ficou presa em `do_sys_poll` (`XGetImage`), porque o X/glamor também esperava a GPU;
+    - o teste de toque, sem prazo, seguiu às cegas e segurou a fila por 35 min, até o coordenador matar os processos.
+      O shell `teste-toque.sh` e a `captura` sobraram e foram mortos depois.
+  - **Lições:**
+    - todo passo de teste no tablet tem prazo: `flock … timeout 2700 sh roda.sh`, `timeout` por passo e captura com 15 s;
+    - teste que não vê o estado do jogo em 20 s aborta e anota o `wchan` das threads;
+    - antes de cada rodada, conferir a GPU: a contagem de `job timeout` no dmesg não pode subir em 12 s (o `roda.sh` do
+      Impérios aborta com código 4).
+  - O lima não se recuperou sozinho. Recuperar (reboot) é decisão do Alan e do coordenador.
+- **20/12 12:14 — GPU lima travou** (pp0 job timeout) no fim da rodada jogos-teste (Freeciv); X congelado, fila parada ~50 min. Premissa nova do Alan: >15 min avisa, >30 min reinicia + análise; `scripts/vigia-frentes.sh`, `docs/30-aprendizado.md`.
+- **20/12 12:24–14:00 — Diablo (patch 0001), Loja, reteste e GPU:**
+  - O Alan aprovou a proposta do controle: `devilutionx/0001-controle-acima-do-painel.patch`, REV 2. Build 12:24 OK,
+    verifica-loja com 0 ruins de 130, Loja atualizada no tablet (FIM 0). O save do Alan (`~/.local/share/diasurgical/devilution/single_0.sv`,
+    herói Cathan) está intacto, com cópia em `/mnt/sd/backup-diablo-20261220`.
+  - Rodada `jogos-teste-20261220-1154` (válida, terminou às 12:11):
+    - Heroes dentro do mapa: 23/23 (mapa, 3 turnos de IA, música RUNNING, sem core);
+    - Diablo, Dune, 7K, StarCraft e Freeciv: 18/18;
+    - TH dentro do jogo falhou: o script abria o jogo com o diretório atual "/", com a mesma queda do lançador antigo.
+      Corrigido; falta retestar.
+  - GPU travou às 12:14 (fim dessa rodada) e às 13:52 (teste de telas do Impérios). Ver `docs/30`. Mudanças no
+    `jogos-teste`:
+    - GPU conferida antes e depois de cada jogo;
+    - fechamento pela janela → SIGTERM → SIGKILL; o Freeciv fecha por SIGTERM, porque pela janela sai com X BadWindow;
+    - tela acesa e frequência da CPU registrada.
+  - Freeciv com 4 abrir/fechar controlados (`jogos-teste-20261220-1347`, 13:47–13:49): nenhum erro da lima.
+  - O reteste de TH, Heroes e Diablo das 13:58 foi inválido (depois do travamento) e foi interrompido. Refazer depois
+    do reboot.
+
+### 20/12 13:47–13:58 — Brisa Impérios, rodada 5 (CPU a 1008 MHz) e GPU travada às 13:52:48
+- **Resultados:**
+  - simulação 52/52: 0,19 ms/passo; 110 unidades lutando a 0,33 ms; 8 de 12 partidas IA×IA fechadas por conquista;
+  - abertura: 7614 ms, RAM +1,3 MB, CPU 69%, pulada com um toque em 1,9 s; 22 quadros gravados → `projetos/brisa-imperios/midia/abertura.gif`.
+- **Toque, 29/35:**
+  - o 1º q/s deu 19,9 (limite);
+  - o "Menu" se perdeu porque o menu de ordens ficou aberto (o toque fora dele só fechava o menu);
+  - a aldeã tocada era vizinha de um hoplita: o toque caiu no hoplita.
+- **Correções:**
+  - toque fora do menu de ordens executa o botão da barra;
+  - o teste escolhe uma aldeã isolada. Achado lateral: awk com contador não inicializado (`docs/30`).
+- **GPU:** travou às 13:52:48 com `ppmmu0 page fault … read` e depois job timeouts. Foi no segundo em que a tela de nome abriu
+  o teclado do sistema (dock → resize da janela GL em tela cheia). Os benches foram abortados (rc 137).
+- **Correção:** o Impérios ganhou teclado próprio na tela de nome (sem janela externa nem resize). O teste digita
+  "José Conceição" tocando as teclas do jogo.
+- **Pendências:**
+  - o tablet precisa de reboot (pedido ao coordenador);
+  - depois, a rodada 6.
+
+### 20/12 14:30–15:30 — Brisa Impérios: causa dos travamentos da GPU e rodadas 6–8
+- **GPU (lima, ppmmu page fault):** reproduzida isolada pelo `estresse-gpu.sh` (abre, 2–5 s, SIGTERM).
+  - modo antigo: travou na 2ª volta e, no controle, na 7ª;
+  - com a saída GL em ordem (glFinish, liberar texturas, renderizador e janela, `_exit` com `alarm`) e a fila de lixo de
+    texturas: 30/30 sem travar.
+  - Causa: o `_exit` direto depois de desenhar, que entrou na rodada 4. Detalhes e regra em `docs/30`.
+- **Rodadas 6–8:** nenhum travamento. A rodada 8 deu simulação 53/53, toque 35/35 e telas 24/25 (a falha é de tempo do
+  teste, já corrigida). Bench 25,0 e 21,1 q/s. Números completos no `docs/29` §16.
+- **Também:**
+  - pontuação nova (vitória vazia 200 em vez de 1099);
+  - teclado próprio na tela de nome;
+  - `--teste` numa passada só, e `ranking_dir()` sem cache;
+  - testes com `IMPERIOS_PERFIL` em `/tmp`; o ranking real do tablet está vazio.
+
+### 20/12 15:00–16:00 — reteste dentro dos jogos: windowclose, TH congelado (REV 3), config do TH
+- **Reteste 15:03** (`logs/jogos-teste-20261220-1516`), válido (sem erro de GPU, CPU a 1008 MHz):
+  - **Heroes 3 no mapa:** 5/5 (mapa "good to go", 3 turnos de IA em 34 s, IAs NK1, música RUNNING, sem core).
+  - **TH-dentro:** 0/8.
+  - **Diablo-dentro:** ficou na tela de dificuldade; o OK não pegou (o teste agora repete o OK até 2x).
+  - **Falhas "log" em todos:** "X Error BadWindow", causado pelo nosso fechamento com `xdotool windowclose` (= XDestroyWindow).
+    Trocado por `windowquit` (WM_DELETE). Lição no docs/30.
+- **TH-dentro, causas encontradas:**
+  1. **Bug do patch 0004 (REV 3, já na loja):**
+     - `SDL_RegisterEvents(1)` devolve SDL_USEREVENT, que é o mesmo número do `SDL_USEREVENT_TICK` do jogo;
+     - o filtro do "toque com 2 dedos" engolia todos os ticks: o menu funciona, mas dentro da partida o mundo não anda;
+     - correção: reservar antes os SDL_USEREVENT+0..4 fixos; receita REV 4;
+     - sem o teste dentro do jogo, só o Alan teria percebido.
+  2. **Config do jogo ausente:** o 1º início do jogos-teste apaga a config; o corsix-th aberto direto (sem o jogo-hospital) cria uma
+     com `X:\ThemeHospital` ("Palette Pref01V.pal not found"). O `corsixth-dentro.sh` agora garante a pasta do jogo
+     (`jogo-hospital --procura`) e só devolve o backup se ele existir.
+  3. Erro meu: subi os scripts para `/tmp/jogos-teste` (relatórios) em vez de `/tmp/jogos-teste-bin`.
+- **Alternador/est_unico** (correção do coordenador: WM_DELETE → 1 s → SIGTERM → 5 s → XKillClient):
+  - entra na imagem do build 15:22;
+  - teste novo `scripts/testes/jogos/alternador-fecha.sh`: abre o TH, toca o ✕ do alternador, confere status 143/0 e a lima sem erro.
+- **16:14–16:55: build `20261220-1618`** (TH REV 4 + alternador/est_unico): verifica-loja 0/130, 16 e 18 OK (5 apps atualizados).
+  **Reteste 16:46** (`logs/jogos-teste-20261220-1646`, CPU a 1008 MHz, sem erro de GPU, nenhum SIGKILL, nenhum BadWindow):
+  | Jogo | Total | Dentro do jogo |
+  |---|---|---|
+  | TH | 25/26 (96%) | 8/8: nível em 8 s, zoom mínimo 1,0, pinça 1→4, deriva de 20 px e dedo-fantasma sem zoom e com botão solto, planta cancelada com 2 dedos, objeto posto |
+  | Heroes 3 | 22/23 (95%) | mapa com 3 turnos de IA em 31 s, música RUNNING, sem core |
+  | Diablo | 24/24 (100%) | Personagem/Missões/Inventário/Feitiços abrem e fecham pelo painel |
+  Falhas conhecidas (só no 1º início): toque em "Próxima dica" do TH sem efeito (0%) e Heroes ainda com a tela preta aos 20 s.
+- **alternador-fecha.sh:** 4/5. Abre por cima do jogo, X limpo, lima sem erro. O passo "fecha" **não dá para testar pela
+  máquina**: com um jogo SDL em tela cheia segurando o ponteiro, o alternador lê o toque direto do `/dev/input` do touch
+  real ("silead") e ignora o dispositivo virtual. O ✕ sobre um jogo fica para o dedo do Alan (caderno).

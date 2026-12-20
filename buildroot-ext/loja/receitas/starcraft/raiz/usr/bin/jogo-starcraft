@@ -6,9 +6,11 @@
 # Os dados vêm do CD/instalação do StarCraft, convertidos num PC pelo startool (o tablet não tem fôlego para
 # isso; passo a passo no LEIA-ME do brisa-jogos). Onde procura (nessa ordem): /mnt/cartao/Jogos, Início
 # (/root/Jogos), /mnt/sd/Jogos; em cada um a pasta "StarCraft" (ou uma pasta abaixo dela) com o arquivo
-# "extracted" e as pastas graphics e sounds.
+# "extracted", as pastas graphics e sounds e os vídeos do menu (videos/mainmenu).
 S=/usr/share/games/stratagus/stargus   # scripts do Stargus (vêm na Loja, casam com o Stratagus instalado)
-ok() { [ -f "$1/extracted" ] && [ -d "$1/graphics" ] && [ -d "$1/sounds" ]; }
+# 20/12: o menu do Stargus usa os vídeos convertidos (videos/mainmenu/*.gif); sem eles o stratagus aborta com tela
+# preta (gcn::Exception) → dados extraídos sem "--video" contam como incompletos (teste automatizado: jogos-teste)
+ok() { [ -f "$1/extracted" ] && [ -d "$1/graphics" ] && [ -d "$1/sounds" ] && [ -f "$1/videos/mainmenu/single.gif" ]; }
 procura() {
   for b in /mnt/cartao/Jogos /root/Jogos /mnt/sd/Jogos; do
     d="$b/StarCraft"

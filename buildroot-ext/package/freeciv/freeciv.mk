@@ -36,6 +36,9 @@ FREECIV_PRE_CONFIGURE_HOOKS += FREECIV_TOLUA_HOST
 FREECIV_CONF_ENV = PATH=$(@D)/host-tolua:$(BR_PATH)
 
 # traduções fora de /usr/share/locale (o BR2_ENABLE_LOCALE_PURGE apagaria o pt_BR): localeprefix
+# 20/12: no tablet tudo roda como root, e o freeciv recusa ("Erro fatal: você está tentando me executar como
+# superusuário!"); ALWAYS_ROOT é o que o próprio freeciv usa no Windows/Haiku (teste automatizado: jogos-teste)
+FREECIV_CFLAGS = $(TARGET_CFLAGS) -DALWAYS_ROOT
 FREECIV_CONF_OPTS = -Dclients=sdl2 -Dfcmp=[] -Dtools=[] -Dserver=enabled -Daudio=sdl2 \
 	-Dnls=true -Dlocaleprefix=/usr/share/freeciv -Dreadline=false -Dmwand=false -Dsyslua=false \
 	-Djson-protocol=false -Dsvgflags=false -Dgitrev=false -Dappimage=false

@@ -72,6 +72,9 @@ FIM
 else
   sed -i "s/\"language\" : \"[a-z]*\"/\"language\" : \"$L\"/" "$C/settings.json"
 fi
+# sem o Nullkiller2 na Loja (mais pesado): uma config que o peça (escolhida no menu ou de outra versão) volta ao
+# Nullkiller; sem isso o jogo aborta ao terminar de carregar o mapa (20/12)
+grep -q 'Nullkiller2' "$C/settings.json" 2>/dev/null && sed -i 's/"Nullkiller2"/"Nullkiller"/g' "$C/settings.json"
 
 teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
 # o jogo é de paisagem: em retrato, vira a tela durante o jogo e volta depois

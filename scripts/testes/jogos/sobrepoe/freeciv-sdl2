@@ -1,0 +1,5 @@
+#!/bin/sh
+# teste ao vivo: freeciv-sdl2 e libfreeciv.so de /tmp/jogos-teste-bin (ALWAYS_ROOT + patch 0003 da tela cheia)
+mkdir -p /tmp/fcbin && cp /tmp/jogos-teste-bin/freeciv-sdl2.bin /tmp/fcbin/freeciv-sdl2
+export LD_LIBRARY_PATH=/tmp/jogos-teste-bin
+exec /tmp/fcbin/freeciv-sdl2 "$@"

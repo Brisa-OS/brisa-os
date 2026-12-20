@@ -7,5 +7,5 @@ DESCRICAO_en="Real-time strategy (Westwood, 1992), StarCraft's grandfather, with
 CATEGORIA="Jogos"
 EXEC="jogo-dune2"
 ICONE="opendune/icone.png"
-REV="1"
+REV="2"
 JANELA="opendune"

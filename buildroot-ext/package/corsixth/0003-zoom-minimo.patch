@@ -1,0 +1,32 @@
+zoom: limite mínimo (Brisa OS, 20/12/2026)
+
+Afastar o zoom faz o CorsixTH desenhar uma área cada vez maior do hospital a cada passo do jogo. No
+A13 (1 núcleo, 1 GHz), com o hospital cheio, os passos por segundo do laço do jogo caem de 13,6 (zoom
+1,75) para 7–8 (0,6) e 5 (0,5), e o jogo inteiro fica mais lento (velocidade, toque). Com o mapa
+inteiro (~0,21) o Alan viu o jogo "travado" a 92% de CPU. O zoom não fica abaixo de 1 (o normal).
+
+--- a/CorsixTH/Lua/game_ui.lua	2026-12-20 11:00:15.451129731 -0300
++++ b/CorsixTH/Lua/game_ui.lua	2026-12-20 11:00:30.230467428 -0300
+@@ -45,6 +45,9 @@
+ -- This scroll speed is further adjusted by the configured scroll_speed
+ local key_scroll_speed = 10
+ 
++-- Brisa (tablet, patch 0003): menor zoom permitido (1 = o zoom normal do jogo; menor = afastado)
++local zoom_minimo = 1
++
+ -- Brisa (tablet): deslocamento mínimo (px) para um toque virar arrasto do mapa (patch 0001)
+ local arrasto_toque_limiar = 14
+ 
+@@ -224,6 +227,12 @@
+   if not factor or math.abs(factor - 1) < 0.001 then
+     factor = 1
+   end
++  -- Brisa (tablet, patch 0003): não afasta além do zoom mínimo. No A13, com o hospital cheio, o laço do jogo cai
++  -- de 13,6 passos/s (zoom 1,75) para 7–8 (0,6) e 5 (0,5): a velocidade do jogo e o toque afundam junto, e no
++  -- mapa inteiro (~0,21) o tablet "travava" a 92% de CPU.
++  if factor < zoom_minimo then
++    factor = zoom_minimo
++  end
+ 
+   local scr_w = self.app.config.width
+   local scr_h = self.app.config.height

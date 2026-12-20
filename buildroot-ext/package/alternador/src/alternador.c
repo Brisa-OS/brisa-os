@@ -124,14 +124,29 @@ static int existe(Window w) {
     if (l) XFree(l);
     return r;
 }
-/* fecha "por bem" (✕ do gerenciador) e, se o app não sair em ~1 s (travado, jogo em tela cheia), à força */
-static void fecha_garantido(Window *ws, int n) {
-    for (int i = 0; i < n; i++) fecha(ws[i]);
-    for (int t = 0; t < 10; t++) {
+/* espera as janelas saírem da lista do gerenciador por até 'ds' décimos de segundo */
+static int espera_sair(Window *ws, int n, int ds) {
+    for (int t = 0; t < ds; t++) {
         usleep(100000); int resta = 0;
         for (int i = 0; i < n; i++) if (ws[i] && existe(ws[i])) resta = 1; else ws[i] = 0;
-        if (!resta) return;
+        if (!resta) return 0;
     }
+    return 1;
+}
+/* fecha "por bem" (✕ do gerenciador); se o app não sair em ~1 s (travado, jogo em tela cheia, ou
+   perguntando "sair?"), manda SIGTERM ao processo (_NET_WM_PID) e espera até 5 s; só então à força.
+   20/12: matar um app GL de uma vez (XKillClient) deixa a GPU lima com trabalho órfão e o PRÓXIMO
+   cliente GL (ou o próprio X) trava a GPU (docs/30). */
+static void fecha_garantido(Window *ws, int n) {
+    for (int i = 0; i < n; i++) fecha(ws[i]);
+    if (!espera_sair(ws, n, 10)) return;
+    Atom a_pid = XInternAtom(d, "_NET_WM_PID", False);
+    for (int i = 0; i < n; i++) if (ws[i]) {
+        unsigned long np = 0; unsigned char *p = prop(ws[i], a_pid, XA_CARDINAL, &np);
+        if (p && np) { pid_t pid = (pid_t)*(unsigned long *)p; if (pid > 1) kill(pid, SIGTERM); }
+        if (p) XFree(p);
+    }
+    if (!espera_sair(ws, n, 50)) return;
     for (int i = 0; i < n; i++) if (ws[i]) XKillClient(d, ws[i]);
     XSync(d, False);
 }

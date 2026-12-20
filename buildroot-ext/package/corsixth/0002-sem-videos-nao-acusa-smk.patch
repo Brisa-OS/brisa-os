@@ -1,0 +1,13 @@
+Brisa OS: com movies = false não acusar os vídeos (.SMK/.SM4) como corrompidos (cópias sem vídeo).
+
+--- a/CorsixTH/Lua/app.lua	2026-12-20 09:10:01.245849885 -0300
++++ b/CorsixTH/Lua/app.lua	2026-12-20 09:10:01.279915270 -0300
+@@ -1523,7 +1523,7 @@
+     check_corrupt("ANIMS" .. pathsep .. "WINLEVEL.SMK", 243188, true)
+     check_corrupt("LEVELS" .. pathsep .. "LEVEL.L1", 163948)
+     check_corrupt("DATA" .. pathsep .. "BUTTON01.DAT", 252811)
+-  else
++  elseif self.config.movies ~= false then -- Brisa OS: vídeos desligados → não acusa os .SMK/.SM4 (cópias sem vídeo)
+     check_corrupt("ANIMS" .. pathsep .. "AREA01V.SMK", 251572, true)
+     check_corrupt("ANIMS" .. pathsep .. "WINGAME.SMK", 2066656, true)
+     check_corrupt("ANIMS" .. pathsep .. "WINLEVEL.SMK", 335220, true)

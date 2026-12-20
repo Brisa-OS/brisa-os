@@ -7,5 +7,5 @@ DESCRICAO_en="Run a hospital (Bullfrog, 1997) with CorsixTH, the game's free eng
 CATEGORIA="Jogos"
 EXEC="jogo-hospital"
 ICONE="corsixth/icone.png"
-REV="1"
+REV="4"
 JANELA="corsix-th"

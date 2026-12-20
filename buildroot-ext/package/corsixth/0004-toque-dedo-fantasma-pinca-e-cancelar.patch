@@ -1,0 +1,354 @@
+toque: dedo-fantasma, pinça com limiar e dois dedos = cancelar (Brisa OS, 20/12/2026)
+
+Relato do Alan: ao pôr um objeto ele "ficava preso" ao cursor, e arrastar ou tocar dava zoom. O SDL faz
+o mouse do toque seguindo um único dedo. Se o soltar desse dedo se perde (o GSL1680 às vezes perde), o
+botão esquerdo fica apertado para sempre (nenhum toque clica mais e o objeto, que só é posto ao soltar,
+fica no cursor), e o dedo-fantasma transforma qualquer arrasto numa pinça de 2 dedos. O limiar da pinça
+do CorsixTH é 0,002 (~1,6 px), por isso qualquer arrasto vira zoom.
+
+- C (sdl_core.cpp): o toque vira mouse aqui (SDL_HINT_TOUCH_MOUSE_EVENTS=0). Quando outro dedo desce,
+  um dedo parado há mais de 1,5 s, que desceu há mais de 3 s, é descartado e o botão é solto sem clique.
+  O multigesto só passa com 2 dedos reais, e a pinça só vale depois de ~30 px de abertura acumulada
+  (abaixo disso, 2 dedos só rolam o mapa).
+- Soltar depois de um gesto de 2 dedos não clica (não põe objeto nem aperta botão).
+- Dois dedos tocados juntos e soltos logo (< 0,6 s, sem arrastar) = cancelar:
+  - tira o funcionário ou o objeto do cursor;
+  - sem nada pendente, Esc.
+- Lua: um aperto novo com o botão ainda "apertado" zera o estado. Sem zoom pela pinça enquanto se põe
+  objeto ou funcionário ou se constrói sala.
+
+--- a/CorsixTH/Src/sdl_core.cpp	2026-12-20 11:00:15.449085196 -0300
++++ b/CorsixTH/Src/sdl_core.cpp	2026-12-20 11:01:06.500508791 -0300
+@@ -66,6 +66,178 @@
+   return 1;
+ }
+ 
++
++// ---- Brisa OS (tablet, patch 0004): o toque vira mouse aqui, e não no SDL ----
++// O SDL faz o "mouse do toque" seguindo um único dedo: se o soltar desse dedo se perde (o GSL1680 do
++// tablet às vezes perde), o botão esquerdo fica apertado para sempre (objeto preso ao cursor, nenhum toque
++// clica mais) e o dedo-fantasma faz de todo arrasto uma "pinça" (zoom). Aqui: dedo parado há mais de 1,5 s
++// que desceu há mais de 3 s, quando outro dedo desce, é descartado; o soltar do botão é garantido; a pinça
++// só vale com 2 dedos reais e depois de ~30 px de abertura; dois dedos tocados juntos e soltos logo
++// (sem arrastar) = "toque2" (cancelar, como o botão direito/Esc no jogo original).
++constexpr Sint64 brisa_mouse_id = 0x0B715A;   // marca dos eventos de mouse gerados aqui
++constexpr int brisa_max_dedos = 10;
++struct brisa_dedo {
++  SDL_FingerID id;
++  Uint32 t_desceu, t_ultimo;
++  float x0, y0;
++};
++struct brisa_toque_t {
++  brisa_dedo dedos[brisa_max_dedos];
++  int n = 0;
++  bool tem_primario = false;
++  SDL_FingerID primario = 0;
++  bool multi = false;       // houve 2+ dedos reais durante o aperto atual
++  Uint32 t_multi = 0;       // quando o 2º dedo desceu
++  float mov_max = 0;        // maior deslocamento (px) de um dedo no gesto de 2 dedos
++  float pinca_acum = 0;     // abertura acumulada da pinça (normalizada)
++  bool pinca = false;
++  int ultimo_x = 0, ultimo_y = 0;
++} brisa_toque;
++Uint32 brisa_evento_toque2 = 0;
++
++void brisa_px(const SDL_TouchFingerEvent& f, int* x, int* y) {
++  int w = 800, h = 480;
++  SDL_Window* win = SDL_GetWindowFromID(f.windowID);
++  if (!win) win = SDL_GetMouseFocus();
++  if (win) SDL_GetWindowSize(win, &w, &h);
++  *x = static_cast<int>(f.x * w);
++  *y = static_cast<int>(f.y * h);
++  if (*x < 0) *x = 0;
++  if (*y < 0) *y = 0;
++  if (*x >= w) *x = w - 1;
++  if (*y >= h) *y = h - 1;
++}
++
++void brisa_empurra_mouse(Uint32 tipo, int x, int y, Uint32 janela, bool multi) {
++  SDL_Event m;
++  SDL_zero(m);
++  m.type = tipo;
++  if (tipo == SDL_MOUSEMOTION) {
++    m.motion.which = static_cast<Uint32>(brisa_mouse_id);
++    m.motion.windowID = janela;
++    m.motion.x = x;
++    m.motion.y = y;
++    m.motion.xrel = x - brisa_toque.ultimo_x;
++    m.motion.yrel = y - brisa_toque.ultimo_y;
++    m.motion.state = tipo == SDL_MOUSEMOTION && brisa_toque.tem_primario ? SDL_BUTTON_LMASK : 0;
++    brisa_toque.ultimo_x = x;
++    brisa_toque.ultimo_y = y;
++  } else {
++    m.button.which = static_cast<Uint32>(brisa_mouse_id);
++    m.button.windowID = janela;
++    m.button.button = SDL_BUTTON_LEFT;
++    m.button.state = tipo == SDL_MOUSEBUTTONDOWN ? SDL_PRESSED : SDL_RELEASED;
++    m.button.clicks = 1;
++    m.button.padding1 = multi ? 1 : 0;   // 1 = soltar sem clicar (houve 2 dedos ou dedo-fantasma)
++    m.button.x = x;
++    m.button.y = y;
++  }
++  SDL_PushEvent(&m);
++}
++
++int brisa_acha(SDL_FingerID id) {
++  for (int i = 0; i < brisa_toque.n; ++i)
++    if (brisa_toque.dedos[i].id == id) return i;
++  return -1;
++}
++
++void brisa_tira(int i) {
++  brisa_toque.dedos[i] = brisa_toque.dedos[--brisa_toque.n];
++}
++
++// Devolve true se o evento deve seguir para o Lua (multigesto); dedos viram eventos de mouse empurrados.
++bool brisa_trata_toque(SDL_Event& e) {
++  brisa_toque_t& t = brisa_toque;
++  if (e.type == SDL_FINGERDOWN) {
++    Uint32 agora = e.tfinger.timestamp;
++    for (int i = t.n - 1; i >= 0; --i) {
++      brisa_dedo& d = t.dedos[i];
++      if (agora - d.t_ultimo > 1500 && agora - d.t_desceu > 3000) {
++        std::fprintf(stderr, "Brisa: dedo-fantasma descartado (soltar perdido)\n");
++        if (t.tem_primario && t.primario == d.id) {
++          brisa_empurra_mouse(SDL_MOUSEBUTTONUP, t.ultimo_x, t.ultimo_y, e.tfinger.windowID, true);
++          t.tem_primario = false;
++        }
++        brisa_tira(i);
++      }
++    }
++    if (brisa_acha(e.tfinger.fingerId) < 0 && t.n < brisa_max_dedos) {
++      brisa_dedo& d = t.dedos[t.n++];
++      d.id = e.tfinger.fingerId;
++      d.t_desceu = d.t_ultimo = agora;
++      d.x0 = e.tfinger.x;
++      d.y0 = e.tfinger.y;
++    }
++    if (t.n == 1 && !t.tem_primario) {
++      int x, y;
++      brisa_px(e.tfinger, &x, &y);
++      t.tem_primario = true;
++      t.primario = e.tfinger.fingerId;
++      t.multi = false;
++      t.mov_max = 0;
++      t.pinca_acum = 0;
++      t.pinca = false;
++      brisa_empurra_mouse(SDL_MOUSEMOTION, x, y, e.tfinger.windowID, false);
++      brisa_empurra_mouse(SDL_MOUSEBUTTONDOWN, x, y, e.tfinger.windowID, false);
++    } else if (t.n >= 2 && !t.multi) {
++      t.multi = true;
++      t.t_multi = agora;
++    }
++    return false;
++  }
++  if (e.type == SDL_FINGERMOTION) {
++    int i = brisa_acha(e.tfinger.fingerId);
++    if (i < 0) return false;
++    brisa_dedo& d = t.dedos[i];
++    d.t_ultimo = e.tfinger.timestamp;
++    float mx = (e.tfinger.x - d.x0) * 800, my = (e.tfinger.y - d.y0) * 480;
++    float mov = mx * mx + my * my;
++    if (mov > t.mov_max) t.mov_max = mov;
++    if (t.tem_primario && t.primario == d.id) {
++      int x, y;
++      brisa_px(e.tfinger, &x, &y);
++      brisa_empurra_mouse(SDL_MOUSEMOTION, x, y, e.tfinger.windowID, false);
++    }
++    return false;
++  }
++  if (e.type == SDL_FINGERUP) {
++    int i = brisa_acha(e.tfinger.fingerId);
++    if (i >= 0) brisa_tira(i);
++    if (t.tem_primario && t.primario == e.tfinger.fingerId) {
++      int x, y;
++      brisa_px(e.tfinger, &x, &y);
++      brisa_empurra_mouse(SDL_MOUSEBUTTONUP, x, y, e.tfinger.windowID, t.multi);
++      t.tem_primario = false;
++    }
++    if (t.n == 0 && t.multi) {
++      // dois dedos tocados e soltos logo, sem arrastar nem abrir a pinça: cancelar
++      if (e.tfinger.timestamp - t.t_multi < 600 && t.mov_max < 25 * 25 && !t.pinca &&
++          brisa_evento_toque2 != 0) {
++        SDL_Event c;
++        SDL_zero(c);
++        c.type = brisa_evento_toque2;
++        SDL_PushEvent(&c);
++      }
++      t.multi = false;
++    }
++    return false;
++  }
++  if (e.type == SDL_MULTIGESTURE) {
++    // conta só os dedos reais (um dedo parado há muito, que desceu há muito, é fantasma)
++    Uint32 agora = SDL_GetTicks();
++    int reais = 0;
++    for (int i = 0; i < t.n; ++i)
++      if (!(agora - t.dedos[i].t_ultimo > 1500 && agora - t.dedos[i].t_desceu > 3000)) ++reais;
++    if (reais < 2 || e.mgesture.numFingers != 2) return false;
++    t.pinca_acum += e.mgesture.dDist;
++    if (!t.pinca && (t.pinca_acum > 0.04f || t.pinca_acum < -0.04f)) t.pinca = true;
++    if (!t.pinca) e.mgesture.dDist = 0;   // abaixo do limiar: só rola o mapa com os 2 dedos
++    return true;
++  }
++  return true;
++}
++// ---- fim Brisa ----
++
+ Uint32 timer_frame_callback(Uint32 interval, void* param) {
+   SDL_Event e;
+   e.type = SDL_USEREVENT_TICK;
+@@ -266,6 +438,7 @@
+ constexpr std::string_view dispatch_callback("callback");
+ constexpr std::string_view dispatch_window_resize("window_resize");
+ constexpr std::string_view dispatch_frame("frame");
++constexpr std::string_view dispatch_toque2("toque2");  // Brisa (patch 0004)
+ 
+ void mainloop(lua_State* L) {
+   SDL_TimerID timer =
+@@ -285,11 +458,31 @@
+   std::string_view last_dispatch;
+   int wait_error = 0;
+ 
++  // Brisa (patch 0004): o toque vira mouse em brisa_trata_toque, não no SDL
++  SDL_SetHint(SDL_HINT_TOUCH_MOUSE_EVENTS, "0");
++  SDL_RegisterEvents(SDL_USEREVENT_SOUND_OVER - SDL_USEREVENT + 1); brisa_evento_toque2 = SDL_RegisterEvents(1);  // reserva os SDL_USEREVENT+0..4 fixos do jogo (o 1º registrado seria o TICK: o jogo congelava)
++  if (brisa_evento_toque2 == static_cast<Uint32>(-1)) brisa_evento_toque2 = 0;
++
+   while ((wait_error = SDL_WaitEvent(&e)) != 0) {
+     bool do_frame = false;
+     bool do_timer = false;
+     do {
+       int nargs;
++      if ((e.type == SDL_FINGERDOWN || e.type == SDL_FINGERMOTION || e.type == SDL_FINGERUP ||
++           e.type == SDL_MULTIGESTURE) && !brisa_trata_toque(e)) {
++        continue;
++      }
++      if ((e.type == SDL_MOUSEBUTTONDOWN || e.type == SDL_MOUSEBUTTONUP) && e.button.which == SDL_TOUCH_MOUSEID) {
++        continue;   // mouse do toque feito pelo SDL (não deveria vir com o hint desligado)
++      }
++      if (e.type == SDL_MOUSEMOTION && e.motion.which == SDL_TOUCH_MOUSEID) {
++        continue;
++      }
++      if (brisa_evento_toque2 != 0 && e.type == brisa_evento_toque2) {
++        last_dispatch = dispatch_toque2;
++        push_app_dispatch(L, last_dispatch);
++        nargs = 1;
++      } else
+       switch (e.type) {
+         case SDL_QUIT:
+           goto leave_loop;
+@@ -336,7 +529,9 @@
+           lua_pushinteger(L, e.button.button);
+           lua_pushinteger(L, e.button.x);
+           lua_pushinteger(L, e.button.y);
+-          nargs = 4;
++          // Brisa (patch 0004): true = soltar sem clicar (2 dedos ou dedo-fantasma)
++          lua_pushboolean(L, e.button.which == static_cast<Uint32>(brisa_mouse_id) && e.button.padding1 == 1);
++          nargs = 5;
+           break;
+         case SDL_MOUSEWHEEL:
+           last_dispatch = dispatch_mousewheel;
+--- a/CorsixTH/Lua/app.lua	2026-12-20 11:00:15.451018656 -0300
++++ b/CorsixTH/Lua/app.lua	2026-12-20 11:01:30.608268400 -0300
+@@ -61,7 +61,8 @@
+     music_over = self.onMusicOver,
+     movie_over = self.onMovieOver,
+     sound_over = self.onSoundOver,
+-    multigesture = self.onMultiGesture
++    multigesture = self.onMultiGesture,
++    toque2 = self.onToqueDoisDedos -- Brisa (patch 0004): dois dedos tocados e soltos logo
+   }
+   self.strings = {}
+   self.savegame_version = SAVEGAME_VERSION
+@@ -1396,6 +1397,14 @@
+   return self.ui:onMultiGesture(...)
+ end
+ 
++--! Brisa (tablet, patch 0004): toque com dois dedos = cancelar (o que o botão direito/Esc faz no jogo).
++function App:onToqueDoisDedos()
++  if self.ui.onToqueDoisDedos then
++    return self.ui:onToqueDoisDedos()
++  end
++  return false
++end
++
+ function App:isThemeHospitalPath(path)
+   local ngot = 0
+   for obj, _ in lfs.dir(path) do
+--- a/CorsixTH/Lua/game_ui.lua	2026-12-20 11:01:46.591672054 -0300
++++ b/CorsixTH/Lua/game_ui.lua	2026-12-20 11:01:30.609268405 -0300
+@@ -704,6 +704,12 @@
+ -- ou de contratação aberta) pode virar arrasto do mapa; ver onMouseMove/onMouseUp.
+ function GameUI:onMouseDown(code, x, y)
+   self.arrasto_toque = nil
++  -- Brisa (patch 0004): um novo aperto com o botão esquerdo ainda "apertado" = o soltar anterior se perdeu.
++  -- Zera o estado sem clicar, para o toque novo valer.
++  if self.button_codes[code] == "left" and self.buttons_down.mouse_left then
++    self.buttons_down.mouse_left = nil
++    self.down_count = 0
++  end
+   if self.button_codes[code] == "left" and not self.app.moviePlayer.playing and not self.edit_room
+       and not self.drag_mouse_move and not self:getWindow(UIPlaceObjects) and not self:getWindow(UIPlaceStaff) then
+     local na_janela = false
+@@ -723,7 +729,22 @@
+   return UI.onMouseDown(self, code, x, y)
+ end
+ 
+-function GameUI:onMouseUp(code, x, y)
++function GameUI:onMouseUp(code, x, y, sem_clique)
++  -- Brisa (patch 0004): soltar depois de um gesto de 2 dedos (ou de um dedo-fantasma descartado): solta o
++  -- botão sem clicar, sem pôr objeto/funcionário e sem apertar botão de janela.
++  if sem_clique and self.button_codes[code] == "left" then
++    self.arrasto_toque = nil
++    local entidade = self.cursor_entity
++    local world = self.app.world
++    local permitido = world and world.user_actions_allowed
++    self.cursor_entity = nil
++    if world then world.user_actions_allowed = false end
++    local r = UI.onMouseUp(self, code, -10000, -10000)
++    if world then world.user_actions_allowed = permitido end
++    self.cursor_entity = entidade
++    self.buttons_down.mouse_left = nil
++    return r
++  end
+   local arr = self.arrasto_toque
+   if arr and self.button_codes[code] == "left" then
+     self.arrasto_toque = nil
+@@ -825,6 +846,10 @@
+     end
+     -- calculate magnitude of pinch
+     local mag = math.abs(dDist)
++    -- Brisa (patch 0004): sem zoom pela pinça enquanto se põe objeto/funcionário ou se constrói sala
++    if self:getWindow(UIPlaceObjects) or self:getWindow(UIPlaceStaff) or self.edit_room then
++      mag = 0
++    end
+     if mag > multigesture_pinch_sensitivity_factor then
+       -- pinch action - constant needs to be tweaked
+       self.current_momentum.z = self.current_momentum.z + dDist * multigesture_pinch_amplification_factor
+@@ -851,6 +876,25 @@
+   return false
+ end
+ 
++--! Brisa (tablet, patch 0004): dois dedos tocados juntos e soltos logo = cancelar, como o botão direito /
++-- Esc do jogo original: tira o funcionário ou o objeto que está no cursor; sem nada pendente, fecha a janela
++-- de cima (Esc).
++function GameUI:onToqueDoisDedos()
++  local w = self:getWindow(UIPlaceStaff)
++  if w then
++    w:close()
++    return true
++  end
++  w = self:getWindow(UIPlaceObjects)
++  if w and w.place_objects then
++    w:undo()
++    return true
++  end
++  self:onKeyDown("Escape", {})
++  self:onKeyUp("Escape", {})
++  return true
++end
++
+ function GameUI:onMouseWheel(x, y)
+   local inside_window = false
+   if self.windows then

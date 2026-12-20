@@ -103,7 +103,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   contêiner `brisa-yt-login` (`scripts/yt-login.sh` no notebook); `/mnt/sd/yt.conf` aponta para :8097. Tela Remota: sites em versão
   celular por padrão (`TELA_UA=desktop` volta), janelas extras do Firefox fechadas. Pendentes: VN2 (cliente VNC), YT13 (velocidade e
   legenda, em desenvolvimento). Notebook com 16 GB livres; sudo sem senha só para limpeza (`/etc/sudoers.d/claude-limpeza`).
-- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261219-1513` (caderno único no `docs/13`): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
+- **19/12 — frentes em paralelo (`docs/28`):** tablet no build `20261220-1618` (candidata BETA 0.8; jogos com testes dentro do jogo, alternador sem matar app GL; caderno único no `docs/13`): **Brisa Teclados** 0.1 (completo/numérico/só letras, loja +
   Configurações → Toque e teclado), **girar a tela** (`gira-tela`, Configurações → Tela → Orientação), **kernel pela rede** (seletor com
   kexec instalado; **T1 ✅ 19/12: kernel #2 entrou pela rede**; kernel novo = build → 16 → 18, sem cabo; `docs/20` §7), **Brisa Monitor** 0.1 (sem servidor) e **Sobre 2.0**.
   Testes TC1–TC9, GT1–GT6, MO1–MO7, SB1–SB2 no `docs/13`. Builds: só com `flock ~/build/ainol-a13/build.lock scripts/03…`.
@@ -212,6 +212,21 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   gravar; apagar arquivos temporários), chaves. Repositório público (GitHub) só com conteúdo
   revisado.
 - Firmwares de terceiros: conferir hash e tamanho e usar só imagens **A13 / sun5i**.
+- **DIRETRIZ BÁSICA — testes automatizados antes do teste humano (Alan, 20/12):** todo desenvolvimento novo ou melhoria
+  vem com **teste automatizado** e só vai para o caderno do Alan depois de uma **maturidade mínima**:
+  - o teste roda no próprio tablet (programa ou script nosso que vai na imagem/pacote), por SSH, sem ninguém tocando:
+    toque virtual pelo `uinput` (base: `brisa-texto-teste`), `xdotool`, `captura`, leitura de estado (seleção, arquivos,
+    `/tmp/*-estado`, logs), CPU/RAM/forks em repouso; relatório PASSOU/FALHOU por passo em `/tmp/<app>-teste.txt`;
+  - **maturidade mínima** para chamar o Alan: ≥ 90% dos passos passando, nenhum travamento/core, custo em repouso dentro
+    do esperado, retrato e paisagem quando a tela for afetada; o que falhar vai listado no caderno como "conhecido";
+  - iterar ao vivo (Fluxo 1: binário em `/tmp`), imagem só quando passar; o caderno (`docs/13`) cita o teste e o
+    resultado; o teste humano fica para o que a máquina não mede (sensação do toque, legibilidade, gosto).
+- **PREMISSA — nada parado sem aviso (Alan, 20/12):** frente/teste/build parado **> 15 min → avisar o Alan**; **> 30 min →
+  reiniciar o processo e avaliar os logs** (causa, correção, regra nova em `docs/30-aprendizado.md`, processo de melhoria contínua).
+  Ferramenta: `scripts/vigia-frentes.sh` em segundo plano (trava `/tmp/tablet-teste.lock`, build, GPU lima); logs em `logs/travamentos/`.
+  **Reinício automático (Alan, 20/12):** problema claro (ex.: GPU lima travada, X congelado) → o Claude/vigia reinicia o tablet
+  sozinho, salva os logs e segue, sem esperar o Alan. Agilidade: nenhuma frente fica parada esperando confirmação para isso.
+  Todo teste no tablet com prazo (`timeout`), fecha os fds da trava (`3>&- 9>&-`), confere a janela antes de tocar e a GPU antes de começar.
 - **DIRETRIZ BÁSICA — imagem limpa (Alan, 15/12):** jogo, app da loja ou qualquer programa não essencial **nunca pode
   vazar para dentro da imagem do sistema**. O `make <pkg>-dirclean` à mão deixa no target os arquivos antigos do pacote
   sem dono, a loja não os leva e eles entram na imagem (08/12: 64 MB; 15/12: Flare +13,8 MB; X-Moto 33 → 45 MB).
@@ -303,6 +318,10 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 - **VPN:** "Connected to gateway" sem "Authenticated" nem erro = autenticação pendurada no servidor
   (FortiToken push ou AD); o app espera 90 s.
 - **Wi-Fi isolado (07/12):** app nenhum chama `iw`/`ip`/`getifaddrs` direto para mostrar o estado: com o MT7601 travado (`-110` na USB) eles ficam presos no kernel (estado D) e levam junto quem espera. Use `est_wifi()`/`est_wifi_livre()` (`/tmp/wifi-estado`, publicado pelo `vigia-wifi`) e `est_le_cmd()` (comando com prazo). O `vigia-wifi` reinicia só o módulo (unbind/bind do `ehci-platform 1c14000.usb` = LDO3 desligado e religado); a associação fica no `wifi-sobe`. O X volta sozinho se cair (`S99estacao`).
+- **GPU lima — sair desmontando o GL (20/12):** app GL que sai sem desmontar (`_exit`/`kill -9` logo após desenhar) faz o PRÓXIMO app GL
+  ter `ppmmu0 page fault` → GPU travada (só reinício). Todo app nosso: `RenderFlush`+`glFinish`, liberar texturas, `DestroyRenderer`,
+  `DestroyWindow` antes de sair; nunca destruir textura no meio do quadro. Testes fecham com SIGTERM e esperam; `kill -9` só em último caso
+  (reproduzido 2/7 voltas no modo antigo, 30/30 sem travar corrigido; `docs/30`).
 - **Tema antes de desenhar (08/12):** `tema_carrega()` logo após o `XOpenDisplay` em todo app: desenhar antes (ex.: timer da barra antes do 1º `Expose`, comum no boot) usava `T` nulo e dava SIGSEGV (tela preta sem ícones). Crash de qualquer programa: core em `/mnt/sd/logs/cores/` (`salva-core`) → `arm-linux-gdb -ex "set sysroot $O/staging" $O/build/<pkg>/<bin> core`.
 - **NAND — área de boot (07/12):** nunca deixar bloco MLC incompleto: a última página gravada sai com ~30/40 bits corrigidos e fica ilegível em dias (o U-Boot "matou" o tablet). O `14` preenche cada parte até o fim dos blocos de 2 MiB com dados aleatórios. A partição `uboot`/`kernel` é somente leitura no Linux; `spl` é gravável.
 - **NAND (28/11):**

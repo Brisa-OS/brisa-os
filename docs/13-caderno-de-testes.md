@@ -612,3 +612,63 @@ Não precisa de arquivos: dados livres no pacote da Loja.
 | FC4 | Toque: selecionar unidade, mover pelo painel de ordens, fundar cidade, abrir a cidade e trocar a produção; tocar no minimapa move a vista | |
 | FC5 | Jogar ~20 turnos: tempo do turno da IA, CPU e RSS de `freeciv-sdl2` + `freeciv-server` no Monitor | |
 | FC6 | Salvar/carregar; sair volta ao sistema (o `freeciv-server` não fica rodando); tocar no ícone com o jogo aberto só traz para a frente; retrato → paisagem e volta | |
+
+## Rodada 20/12 — teste automatizado dos jogos (JT, máquina; para o Alan conferir depois)
+
+`scripts/jogos-teste.sh [jogo…]` (notebook) → `jogos-teste` no tablet, de `/tmp`, com trava `/tmp/tablet-teste.lock`.
+Por jogo, 2 aberturas (1º início sem estado + 2º), 9 passos cada: janela, tela estável, vivo após 20 s, tela não lisa,
+tela cheia 800×480, toque virtual (uinput) muda a tela, volta ao lançador, sem core, log sem erro; mede RAM, CPU no menu
+(10 s) e o renderizador (`/proc/<pid>/maps`: lima/sun4i-drm = GPU). Relatórios e fotos em `logs/jogos-teste-*/`.
+**Resultado final com os pacotes da Loja instalados** (build de 20/12 10:18, `logs/jogos-teste-20261220-1039`):
+
+| # | Jogo | Antes | Final | Abre em | RAM | CPU menu | Render | Corrigido |
+|---|---|---|---|---|---|---|---|---|
+| JT1 | Theme Hospital | 12/18 (tela preta, `app.lua:589`) | 17/18 → 18/18* | 1,2 s | 35 MB | 86% | GPU | `cd` no lançador; patch `0002` (aviso dos vídeos) |
+| JT2 | Diablo/Hellfire | 16/18 | 18/18 | 1,2 s | 19–21 MB | 42–86% | GPU | — |
+| JT3 | Heroes III | 12/18 | 18/18 | 2,3–3,5 s | 56–57 MB | 87% | GPU | — |
+| JT4 | Dune II | 15/18 (intro de 3 min sem pular) | 18/18 | 1,2 s | 16 MB | 9% | GPU | `ONETIME.DAT` no lançador |
+| JT5 | Seven Kingdoms | 16/18 | 18/18 | 1,2 s | 23 MB | 42–48% (era 83%) | GPU | patch `0002` (30 q/s + pausa) |
+| JT6 | Freeciv | 8/18 (recusava root) | 18/18 | 3,7–4,7 s | 35–36 MB | 36% | GPU | `ALWAYS_ROOT`; patch `0003` (tela cheia) |
+| JT7 | StarCraft | 10/18 (tela preta, sem vídeos) | 18/18 | 3,6–5,0 s | 65 MB | 90–94% | GPU | vídeos convertidos; lançador exige `videos/` |
+
+\* Theme Hospital: o toque de 90 ms em "Próxima dica" não pegou em 1 de 4 vezes; com 250 ms, 18/18. **Conhecidos:**
+Theme Hospital sem efeitos sonoros com a cópia do NAS (sem `SOUND/DATA/Sound-0.dat`); Heroes III sem música (SDL2_mixer sem MP3)
+e o VCMI não fecha com SIGTERM (sair pelo menu); StarCraft lento (o Stratagus acusa 99% de quadros atrasados);
+CorsixTH, DevilutionX, VCMI e Stratagus desenham sem parar (~85–94% de CPU com o menu parado, mesmo pela GPU).
+
+| # | Para o Alan (o que a máquina não mede) | Resultado |
+|---|---|---|
+| JT8 | Theme Hospital: toques rápidos nos botões pegam? (se não, segurar um pouco mais) | |
+| JT9 | Cada jogo: jogar 5 min e dizer se a sensação do toque e a velocidade são aceitáveis | |
+
+## Rodada 20/12 — Brisa Monitor 0.2 (MO)
+
+> **Teste automático primeiro (diretriz de 20/12):** `monitor-teste` 38/38 (100%) no tablet, com o binário em /tmp. O app
+> real abriu pela RAM; o Painel em tela cheia e o Sair foram acionados pelo xdotool. **Antes de testar:** fazer os
+> passos 1–3 do `docs/26` §9.7 (tokens do NetBox e do Proxmox, regra do FortiGate).
+
+| # | Teste | Resultado |
+|---|---|---|
+| MO8 | **Mais… → Importar do NetBox**: aviso "NetBox: N máquinas (x físicos, y rede, z Linux, w Windows)" e as máquinas aparecem | |
+| MO9 | Abas **Físicos / Rede / Linux / Windows**: cada máquina no grupo certo (anotar as que caíram no grupo errado) | |
+| MO10 | Com o Proxmox configurado: as VMs mostram "CPU · RAM · ligada N d"; uma VM parada no Proxmox fica cinza "desligada", sem faixa vermelha | |
+| MO11 | Máquina com CPU/RAM/disco alto: amarelo "atenção: …" e vai para o começo da lista | |
+| MO12 | Físico: **Acordar (WOL)** liga a máquina (depende do FortiGate, §9.7) | |
+| MO13 | **Painel**: tela cheia escura, relógio, resumo por grupo, páginas girando; no carregador a tela não apaga em 5 min; **Sair** volta | |
+| MO14 | Uma máquina cai com o painel aberto: faixa vermelha, cartão vermelho no começo (com `@som=1`, toca o alarme) | |
+| MO15 | `@painel=1` no `monitor.conf`: o Monitor já abre no painel | |
+
+
+## Rodada 20/12 (tarde) — TH, Diablo, Heroes e o ✕ do alternador (build `20261220-1618`)
+Máquina: `logs/jogos-teste-20261220-1646` (TH 96%, Heroes 95%, Diablo 100%; dentro do jogo 8/8, 5/5 e 5/5) e
+`scripts/testes/jogos/alternador-fecha.sh` (4/5; o "fecha" precisa do dedo de verdade).
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| TH1 | Pôr um objeto no chão sem o "mouse travar" | Comprar uma planta, tocar no chão | |
+| TH2 | Arrastar e tocar não dão zoom; zoom só com a pinça | Arrastar o mapa com 1 dedo; pinça com 2 | |
+| TH3 | Cancelar a colocação | Com o objeto no cursor, tocar com 2 dedos ao mesmo tempo | |
+| TH4 | O tempo anda dentro da partida (REV 4) | Pacientes chegam, o relógio avança | |
+| DI1 | Controle acima do painel; botões do painel acessíveis | Jogar na cidade; tocar Personagem/Inventário | |
+| HE1 | Iniciar um mapa sem o jogo fechar; música toca | Novo jogo, mapa pequeno | |
+| AL1 | ✕ do alternador fecha um jogo aberto (sem travar a tela) | Com o TH aberto, segurar Home → ✕ no cartão; o TH pergunta "sair?" e fecha sozinho em ~1–6 s | |
+Conhecido: no 1º início do TH o toque em "Próxima dica" às vezes não pega; o Heroes demora mais de 20 s na 1ª abertura.

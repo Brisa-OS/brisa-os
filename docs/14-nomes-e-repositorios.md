@@ -65,6 +65,7 @@ repositório. O Brisa OS só consome o cliente (pacote da loja, compilado a part
 | `projetos/brisa-yt` (pacote `yt`) | Brisa YT | `brisa-yt` (18/12, privado) | YouTube leve: servidor com yt-dlp + ffmpeg (contêiner no SERVIDOR-CASA, `/yt/` na porta do Tela), app de toque, toca pelo Vídeos (VPU) |
 | `projetos/brisa-vnc` (pacotes `vnc`, `vnc-servidor`) | Brisa VNC / Brisa VNC Servidor | `brisa-vnc` (18/12, privado) | Cliente VNC de toque (libvncclient) e servidor x11vnc com senha nova a cada vez |
 | `projetos/brisa-jogos/<id>` (corsixth, devilutionx, vcmi, opendune, 7kaa, stargus, freeciv) | Brisa Jogos | `brisa-jogos` (a criar, privado) | Jogos com motor livre: receita, pacote, patches, lançador e LEIA-ME passo a passo (dados originais nunca no repositório) + impressões de desempenho no A13 |
+| `projetos/brisa-imperios` | Brisa Impérios | `brisa-imperios` (a criar, privado; código GPL-3, arte CC BY-SA 3.0 do 0 A.D.) | Estratégia histórica em tempo real, original, feita para toque (docs/29) |
 | `projetos/brisa-monitor` (futuro) | Brisa Monitor | `brisa-monitor` | Coletor no homelab + painel no tablet: recursos, alertas de inatividade, Wake-on-LAN (`docs/26`) |
 
 ## Fora (terceiros, só empacotados)

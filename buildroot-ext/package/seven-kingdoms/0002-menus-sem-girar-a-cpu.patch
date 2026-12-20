@@ -1,0 +1,26 @@
+Brisa OS: Vga::flip a 30 q/s (era 58) e dorme 2 ms quando ainda não é hora do quadro (menus a 83% de CPU no A13).
+
+--- a/src/OVGA.cpp	2026-12-20 09:31:42.222101160 -0300
++++ b/src/OVGA.cpp	2026-12-20 09:51:44.811414984 -0300
+@@ -866,7 +866,7 @@
+       return;
+ 
+    cur_ticks = SDL_GetTicks();
+-   if (cur_ticks > ticks + 17 || cur_ticks < ticks) {
++   if (cur_ticks > ticks + 33 || cur_ticks < ticks) { // Brisa OS: 30 q/s (era 58)
+       ticks = cur_ticks;
+       SDL_BlitSurface(vga_front.surface, NULL, target, NULL);
+       SDL_UpdateTexture(texture, NULL, target->pixels, target->pitch);
+@@ -874,6 +874,12 @@
+       SDL_RenderCopy(renderer, texture, NULL, NULL);
+       SDL_RenderPresent(renderer);
+    }
++   else
++   {
++      // Brisa OS: os laços dos menus giram sem parar entre um quadro e outro (83% de CPU com o menu parado
++      // num A13); uma pausa curta quando ainda não é hora do quadro devolve a CPU sem mudar o ritmo do jogo
++      SDL_Delay(2);
++   }
+ }
+ //-------- End of function Vga::flip ----------//
+ 

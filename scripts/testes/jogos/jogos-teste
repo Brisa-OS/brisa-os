@@ -1,0 +1,225 @@
+#!/bin/sh
+# jogos-teste (20/12/2026) — teste automatizado dos jogos da Loja no tablet (roda NO tablet, de /tmp).
+#   jogos-teste [jogo ...]      (padrão: todos)   jogos: corsixth devilutionx vcmi opendune seven-kingdoms starcraft freeciv
+# Para cada jogo, duas aberturas: a 1ª sem o estado do 1º início (guardado em /tmp/bkp/<jogo> e devolvido no fim)
+# e a 2ª com o estado que a 1ª criou. Em cada abertura (mesmo comando do Exec do .desktop, DISPLAY=:0):
+#   janela      a janela da classe do jogo aparece (tempo)
+#   estavel     a tela para de mudar (2 fotos seguidas com < 0,5% de diferença; tempo)
+#   vivo20      o processo do jogo está vivo 20 s depois de abrir
+#   tela        a tela não é lisa (preta/branca/uma cor ≥ 98%)
+#   cheia       janela 800x480 em 0,0
+#   gesto       um toque virtual (uinput) muda a tela e o jogo sobrevive
+#   core        nenhum core novo em /mnt/sd/logs/cores
+#   log         nenhuma mensagem de erro na saída do jogo nem no /tmp/lancador.log
+#   volta       fechado o jogo, a tela volta ao lançador
+# Mede RAM (VmRSS) e CPU no menu. Relatório: /tmp/jogos-teste.txt; fotos e saídas em /tmp/jogos-teste/<jogo>/.
+# Ferramentas ao lado deste script: tela-foto (foto sem flash + medidas) e toque-virtual (dedo pelo uinput).
+B=$(cd "$(dirname "$0")" && pwd)
+export DISPLAY=:0 PATH="$B:$PATH"
+DIR=/tmp/jogos-teste; REL=/tmp/jogos-teste.txt; BK=/tmp/bkp
+mkdir -p "$DIR" "$BK"
+H=/root
+
+# definição de cada jogo: EXEC (do .desktop), CLASSE (WM_CLASS), PROC (processo), ESTADO (pastas do 1º início),
+# GESTO (comandos do toque-virtual), IGNORA (regex de mensagens benignas)
+def() {
+  IGNORA='^$'; GESTO='t 400 240'; ANIMADO=0; FECHA=janela
+  _g=$(eval echo "\${GESTO_$(echo "$1" | tr - _)}")   # GESTO_<jogo>=... no ambiente troca o gesto (experimentos)
+  case "$1" in
+    corsixth) EXEC="unico 'corsix-th' jogo-hospital"; CLASSE=corsix-th; PROC=corsix-th
+      ESTADO="$H/.config/CorsixTH"; GESTO='s 655 439 250'   # Próxima dica; toque de 90 ms falhou 1 de 4 (conhecido)
+      IGNORA="if an error occurs|Sound-0.dat" ;;   # conhecido: cópia do jogo sem SOUND/DATA (LEIA-ME)
+    devilutionx) EXEC="unico 'devilutionx' jogo-diablo"; CLASSE=devilutionx; PROC=devilutionx
+      ESTADO="$H/.local/share/diasurgical"; GESTO="t 400 262" ;;   # "Entrar no Hellfire"
+    vcmi) EXEC="unico 'vcmiclient' jogo-heroes3"; CLASSE=vcmiclient; PROC=vcmiclient
+      ESTADO="$H/.config/vcmi /root/Jogos/Heroes3/.vcmi /mnt/cartao/Jogos/Heroes3/.vcmi"
+      # conhecidos: vídeos (.vid) não copiados para poupar espaço (a música não é mais ignorada: MP3 na SDL2_mixer, 20/12)
+      IGNORA='Video file .*was not found|Failed to set locale'; GESTO='t 595 62' ;;   # NEW GAME
+    opendune) EXEC="unico 'opendune' jogo-dune2"; CLASSE=opendune; PROC=opendune
+      ESTADO="$H/.config/opendune" ;;
+    seven-kingdoms) EXEC="unico '7kaa' jogo-7kaa"; CLASSE=7kaa; PROC=7kaa
+      ESTADO="$H/.config/7kaa"; GESTO="t 400 185" ;;   # SINGLE PLAYER
+    starcraft) EXEC="unico 'stratagus' jogo-starcraft"; CLASSE=stratagus; PROC=stratagus
+      ESTADO="$H/.stratagus"; GESTO='t 140 433'; ANIMADO=1   # Options; o menu é feito de vídeos (gira sempre)
+      IGNORA="preferences.lua|luagen/tests/" ;;   # 1º início sem preferências (o jogo cria); teste de desenvolvimento
+    freeciv) EXEC="unico 'freeciv' jogo-freeciv"; CLASSE=freeciv; PROC=freeciv-sdl2
+      ESTADO="$H/.freeciv $H/.config/freeciv $H/.local/share/freeciv"; GESTO='t 617 326'
+      FECHA=sigterm ;;   # fechar pela janela: o cliente SDL2 sai com "X Error BadWindow" (XI2 na janela já destruída); SIGTERM fecha limpo   # Iniciar Novo Jogo
+    *) return 1 ;;
+  esac
+  [ -n "$_g" ] && GESTO=$_g
+  return 0
+}
+
+cs() { read u _ < /proc/uptime; u=${u%.*}${u#*.}; echo "$u"; }          # centésimos desde o boot
+toques() { grep gsl1680 /proc/interrupts | tr -s ' ' | cut -d' ' -f3; }
+cores() { ls /mnt/sd/logs/cores 2>/dev/null | grep -c '^core'; }
+pid_de() { pidof "$1" 2>/dev/null | cut -d' ' -f1; }
+nota() { echo "$*" >> "$REL"; echo "$*"; }
+# GPU (lima): erros no dmesg ("job timeout", "page fault"). Crescer = GPU em apuros: a rodada para (20/12: um
+# fechamento deixou o pp0 em "job timeout" e o X congelou ~50 min)
+gpu_erros() { dmesg 2>/dev/null | grep -cE 'lima.*(page fault|job timeout|bus stop timeout)|lima_sched_timedout_job'; }
+GPU_ABORTA=
+confere_gpu() { # confere_gpu ONDE
+  g=$(gpu_erros)
+  if [ "$g" -gt "${GPU0:-0}" ]; then
+    nota "  !! GPU: erros da lima no dmesg subiram de $GPU0 para $g depois de: $1 — rodada interrompida, nada mais é aberto"
+    dmesg | grep -E 'lima|lima_sched' | tail -6 | while read -r l; do nota "     $l"; done
+    GPU_ABORTA=1; GPU0=$g; return 1
+  fi
+  return 0
+}
+passo() { # passo NOME ok|falha DETALHE
+  if [ "$2" = ok ]; then P=$((P + 1)); nota "  PASSOU $1 $3"; else F=$((F + 1)); nota "  FALHOU $1 $3"; fi
+}
+num() { v=${1#*$2=}; echo "${v%% *}"; }   # num "linha" chave
+
+# espera o Alan largar o tablet: nenhum toque em 5 s (senão espera 2 min e confere de novo)
+# e nenhum app aberto por cima do lançador (janela ativa = Lancador; 20/12: a Loja aberta pelo Alan)
+espera_livre() {
+  while :; do
+    a=$(toques); sleep 5; b=$(toques)
+    w=$(xdotool getactivewindow getwindowname 2>/dev/null)
+    case "$w" in ""|Lancador|Barra) [ "$a" = "$b" ] && return 0 ;; esac
+    nota "  (tablet em uso: toque ou janela \"$w\" aberta; espero 2 min)"; sleep 120
+  done
+}
+
+abre() { # abre JOGO RODADA
+  j=$1; r=$2; D=$DIR/$j; mkdir -p "$D"
+  espera_livre
+  tela-foto -o "$D/lancador-$r.png" > /dev/null
+  L0=$(wc -c < /tmp/lancador.log 2>/dev/null || echo 0); C0=$(cores)
+  t0=$(cs)
+  cd /   # como o lançador (diretório atual "/")
+  # 3>&- … 9>&-: o jogo não herda o fd do flock /tmp/tablet-teste.lock (senão segura a trava enquanto roda, 20/12)
+  setsid sh -c "$EXEC" > "$D/saida-$r.log" 2>&1 < /dev/null 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
+  # janela
+  W=; while [ $(( $(cs) - t0 )) -lt 9000 ]; do
+    W=$(xdotool search --onlyvisible --class "^$CLASSE\$" 2>/dev/null | tail -1); [ -n "$W" ] && break
+    [ -n "$(pid_de "$PROC")" ] || [ $(( $(cs) - t0 )) -lt 1500 ] || break
+    sleep 1
+  done
+  tj=$(( $(cs) - t0 ))
+  if [ -n "$W" ]; then passo janela ok "$((tj / 100)).$((tj % 100 / 10)) s"; else passo janela falha "sem janela em $((tj / 100)) s"; fi
+  # tela estável
+  tela-foto -o "$D/f.png" > /dev/null; te=
+  while [ $(( $(cs) - t0 )) -lt 9000 ]; do
+    sleep 1; l=$(tela-foto -o "$D/g.png" -r "$D/f.png"); mv "$D/g.png" "$D/f.png"
+    d=$(num "$l" dif); [ "${d%.*}" -lt 1 ] 2>/dev/null && { te=$(( $(cs) - t0 )); break; }
+  done
+  if [ -n "$te" ]; then passo estavel ok "$((te / 100)).$((te % 100 / 10)) s"
+  elif [ "$ANIMADO" = 1 ]; then passo estavel ok "menu animado (não para de mudar; esperado)"
+  else passo estavel falha "tela mudando até 90 s (animação?)"; fi
+  # 20 s depois de abrir
+  while [ $(( $(cs) - t0 )) -lt 2000 ]; do sleep 1; done
+  p=$(pid_de "$PROC")
+  if [ -n "$p" ]; then passo vivo20 ok "pid $p"; else passo vivo20 falha "o processo $PROC morreu"; fi
+  l=$(tela-foto -o "$D/abertura-$r.png"); dm=$(num "$l" dominante)
+  if [ "${dm%.*}" -lt 98 ]; then passo tela ok "cor dominante ${dm}%, luminância $(num "$l" lum)"; else passo tela falha "tela lisa (${dm}% de uma cor, luminância $(num "$l" lum))"; fi
+  W2=$(xdotool search --onlyvisible --class "^$CLASSE\$" 2>/dev/null | tail -1); [ -n "$W2" ] && W=$W2   # a janela pode ter sido recriada
+  g=; [ -n "$W" ] && g=$(xdotool getwindowgeometry --shell "$W" 2>/dev/null | tr '\n' ' ')
+  case "$g" in *X=0\ Y=0\ WIDTH=800\ HEIGHT=480*) passo cheia ok "800x480" ;; *) passo cheia falha "${g:-sem janela}" ;; esac
+  # RAM e CPU no menu (10 s)
+  if [ -n "$p" ]; then
+    set -- $(cat /proc/$p/stat 2>/dev/null); c1=$((${14:-0} + ${15:-0})); a1=$(cs); sleep 10
+    set -- $(cat /proc/$p/stat 2>/dev/null); c2=$((${14:-0} + ${15:-0})); a2=$(cs)
+    rss=$(grep VmRSS /proc/$p/status 2>/dev/null | tr -s ' ' | cut -d' ' -f2)
+    cpu=$(( (c2 - c1) * 100 / (a2 - a1 + 1) ))   # tiques de 10 ms em centésimos
+    livre=$(grep MemAvailable /proc/meminfo | tr -s ' ' | cut -d' ' -f2)
+    # renderizador: o que o processo tem carregado (lima = GPU Mali-400 pelo Mesa; swrast/llvmpipe = GL em software;
+    # sem GL = SDL com renderizador de software)
+    m=$(cat /proc/$p/maps 2>/dev/null)
+    case "$m" in
+      *lima_dri*|*sun4i-drm_dri*) rd=GPU ;;   # kmsro: o sun4i-drm desenha pela lima
+      *swrast_dri*|*kms_swrast*|*llvmpipe*|*softpipe*) rd=software-GL ;;
+      *libGLESv2*|*libEGL*|*libGL.so*) rd=GL? ;;
+      *) rd=software ;;
+    esac
+    fq=$(freq); ok_f=""; [ $((fq * 1000)) -lt "$FMAX" ] && ok_f=" (DESCARTAR: CPU abaixo da frequência normal de $((FMAX / 1000)) MHz)"
+    nota "  MEDIDA ram=$((${rss:-0} / 1024)) MB cpu_menu=${cpu}% render=$rd mem_disponivel=$((livre / 1024)) MB cpu_mhz=$fq$ok_f"
+    echo "$j $r ram=$((${rss:-0} / 1024)) cpu=$cpu render=$rd janela=$tj estavel=${te:--}" >> "$DIR/medidas.txt"
+  fi
+  # gesto
+  tela-foto -o "$D/antes-gesto-$r.png" > /dev/null
+  # só toca se a janela ativa for a do jogo (senão o toque cairia em outro app)
+  wa=$(xdotool getactivewindow 2>/dev/null); wj=$(xdotool search --onlyvisible --class "^$CLASSE\$" 2>/dev/null | tr '\n' ' ')
+  case " $wj" in *" $wa "*) printf '%s\n' "$GESTO" | toque-virtual > /dev/null 2>"$D/toque-$r.log" ;;
+    *) nota "  (janela ativa '$(xdotool getwindowname "$wa" 2>/dev/null)' não é do jogo: gesto não enviado)" ;; esac
+  sleep 3
+  l=$(tela-foto -o "$D/depois-gesto-$r.png" -r "$D/antes-gesto-$r.png"); d=$(num "$l" dif)
+  p2=$(pid_de "$PROC")
+  if [ -n "$p2" ] && [ "${d%.*}" -ge 1 ] 2>/dev/null; then passo gesto ok "tela mudou ${d}%"; else passo gesto falha "mudou ${d}%, processo $( [ -n "$p2" ] && echo vivo || echo morto)"; fi
+  # fecha: primeiro pela janela (windowquit = WM_DELETE, como o X do app; NUNCA windowclose, que DESTRÓI a janela debaixo do cliente GL — BadWindow e suspeita de page fault na lima, 20/12), depois SIGTERM, e só então SIGKILL. Matar no meio
+  # de um trabalho da GPU pode deixar a lima em "page fault/job timeout" (20/12)
+  como=janela
+  if [ "$FECHA" = janela ]; then
+    for w in $(xdotool search --onlyvisible --class "^$CLASSE\$" 2>/dev/null); do xdotool windowquit "$w" 2>/dev/null; done
+    i=0; while [ -n "$(pid_de "$PROC")" ] && [ $i -lt 6 ]; do sleep 1; i=$((i + 1)); done
+    # jogo que pergunta "sair?" (VCMI): confirma com Enter na janela dele
+    w=$(xdotool search --onlyvisible --class "^$CLASSE\$" 2>/dev/null | tail -1)
+    [ -n "$(pid_de "$PROC")" ] && [ -n "$w" ] && { xdotool key --window "$w" Return 2>/dev/null; i=0; while [ -n "$(pid_de "$PROC")" ] && [ $i -lt 8 ]; do sleep 1; i=$((i + 1)); done; }
+  fi
+  p=$(pid_de "$PROC"); if [ -n "$p" ]; then como=SIGTERM; kill "$p" 2>/dev/null
+    i=0; while [ -n "$(pid_de "$PROC")" ] && [ $i -lt 15 ]; do sleep 1; i=$((i + 1)); done; fi
+  # SIGKILL só em último caso: um cliente GL que morre sem desmontar o GL faz o PRÓXIMO app GL dar page fault na lima
+  # (achado do Impérios, 20/12); depois de um KILL, espera mais antes de abrir outra coisa
+  p=$(pid_de "$PROC"); [ -n "$p" ] && { como=SIGKILL; kill -9 "$p" 2>/dev/null; nota "  !! precisou de SIGKILL (risco para a GPU no próximo app GL)"; sleep 5; }
+  nota "  fechado por: $como"
+  sleep 3; confere_gpu "fechar $j (abertura $r, $como)"
+  pidof freeciv-server > /dev/null 2>&1 && killall freeciv-server 2>/dev/null
+  # volta: espera até 12 s o lançador se redesenhar (tempo medido a partir do fim do processo)
+  tv=$(cs)
+  while :; do
+    sleep 1; l=$(tela-foto -o "$D/volta-$r.png" -r "$D/lancador-$r.png"); d=$(num "$l" dif)
+    [ "${d%.*}" -lt 10 ] 2>/dev/null && break
+    [ $(( $(cs) - tv )) -ge 1200 ] && break
+  done
+  tv=$(( $(cs) - tv ))
+  if [ "${d%.*}" -lt 10 ] 2>/dev/null; then passo volta ok "lançador em $((tv / 100)) s (diferença ${d}%)"; else passo volta falha "tela ${d}% diferente do lançador após 12 s"; fi
+  # core e log
+  C1=$(cores); if [ "$C1" -eq "$C0" ]; then passo core ok ""; else passo core falha "$(ls -t /mnt/sd/logs/cores | head -1)"; fi
+  { tail -c +$((L0 + 1)) /tmp/lancador.log 2>/dev/null; cat "$D/saida-$r.log"; } > "$D/log-$r.txt"
+  e=$(grep -iE 'error|erro[^r]|fail|falh|segmentation|abort|assert|traceback|cannot|attempt to|not found|fatal|panic|no such file|crash|corrupt' "$D/log-$r.txt" | grep -vE "$IGNORA" | head -3 | tr '\n' '|')
+  if [ -z "$e" ]; then passo log ok ""; else passo log falha "$e"; fi
+}
+
+[ $# -eq 0 ] && set -- corsixth devilutionx vcmi opendune seven-kingdoms starcraft freeciv
+: > "$REL"; : > "$DIR/medidas.txt"
+GPU0=$(gpu_erros)
+# tela acesa durante a rodada: com a tela apagada a "energia apagada" põe a CPU em 432 MHz (o toque virtual não conta
+# para o standby) e as medidas saem ~2x piores. SIGUSR2 acende, SIGUSR1 a cada 10 s mantém acesa.
+kill -USR2 $(pidof standby-tela) 2>/dev/null
+( while :; do kill -USR1 $(pidof standby-tela) 2>/dev/null; sleep 10; done ) &
+ACENDE=$!
+trap 'kill $ACENDE 2>/dev/null' EXIT
+FMAX=$(cat /sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq 2>/dev/null || echo 0)
+freq() { echo $(( $(cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq 2>/dev/null || echo 0) / 1000 )); }
+nota "jogos-teste $(date '+%d/%m/%Y %H:%M') — build $(cat /etc/brisa-build 2>/dev/null || cat /etc/build 2>/dev/null)"
+RESUMO=
+for j in "$@"; do
+  def "$j" || { nota "?? jogo desconhecido: $j"; continue; }
+  confere_gpu "antes de $j" || true
+  [ -n "$GPU_ABORTA" ] && { nota "== $j: NÃO aberto (GPU com erro)"; RESUMO="${RESUMO}$j não testado (GPU)\n"; continue; }
+  nota ""; nota "== $j (CPU a $(freq) MHz)"
+  P=0; F=0
+  # guarda e limpa o estado do 1º início
+  rm -rf "$BK/$j"; mkdir -p "$BK/$j"; n=0
+  for e in $ESTADO; do n=$((n + 1)); [ -e "$e" ] && { mkdir -p "$BK/$j/$n"; mv "$e" "$BK/$j/$n/"; echo "$e" > "$BK/$j/$n.caminho"; }; done
+  for r in 1 2; do [ -n "$GPU_ABORTA" ] && break; nota " -- abertura $r$( [ $r = 1 ] && echo ' (1º início)')"; abre "$j" "$r"; done
+  # passos dentro do jogo (script próprio do jogo, se houver): <jogo>-dentro.sh na mesma pasta, linhas PASSOU/FALHOU
+  X=$(dirname "$0")/$j-dentro.sh
+  if [ -x "$X" ] && [ -z "$GPU_ABORTA" ]; then
+    nota " -- dentro do jogo ($(basename "$X"))"; espera_livre
+    "$X" > "$DIR/$j-dentro.txt" 2>&1
+    while read -r a b c; do case "$a" in PASSOU) passo "$b" ok "$c" ;; FALHOU) passo "$b" falha "$c" ;; esac; done < "$DIR/$j-dentro.txt"
+    confere_gpu "$j-dentro.sh" || true
+  fi
+  # devolve o estado de antes
+  n=0
+  for e in $ESTADO; do n=$((n + 1)); rm -rf "$e"; [ -f "$BK/$j/$n.caminho" ] && mv "$BK/$j/$n/"* "$(dirname "$e")/"; done
+  t=$((P + F)); pc=$(( P * 100 / (t ? t : 1) ))
+  nota " RESULTADO $j: $P/$t ($pc%) $( [ $pc -ge 90 ] && echo PASSOU || echo FALHOU) (CPU no fim: $(freq) MHz)"
+  RESUMO="$RESUMO$j $P/$t $pc%\n"
+done
+nota ""; nota "RESUMO"; printf '%b' "$RESUMO" | while read -r l; do nota "  $l"; done

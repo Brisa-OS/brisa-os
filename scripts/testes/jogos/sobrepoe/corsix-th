@@ -1,0 +1,3 @@
+#!/bin/sh
+# teste ao vivo: CorsixTH com os scripts Lua de /tmp/corsix-lua (cópia com os patches em teste)
+exec /usr/bin/corsix-th --interpreter=/tmp/corsix-lua/CorsixTH.lua "$@"

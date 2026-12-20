@@ -1,0 +1,17 @@
+Brisa OS: --fullscreen da linha de comando não é desfeito pela migração das opções do cliente sdl (1º início em janela).
+
+--- a/client/gui-sdl2/gui_main.c	2026-12-20 09:51:17.866071107 -0300
++++ b/client/gui-sdl2/gui_main.c	2026-12-20 09:51:17.898482383 -0300
+@@ -1023,7 +1023,11 @@
+ #define MIGRATE_OPTION(opt) gui_options.gui_sdl2_##opt = gui_options.gui_sdl_##opt;
+ 
+   /* Default theme name is never migrated */
+-  MIGRATE_OPTION(fullscreen);
++  /* Brisa OS: "--fullscreen" da linha de comando vale mais que o valor herdado do cliente sdl (sempre FALSE
++   * num sistema novo); sem isso o 1º início abre numa janela comum com barra de título */
++  if (!gui_options.gui_sdl2_fullscreen) {
++    MIGRATE_OPTION(fullscreen);
++  }
+   MIGRATE_OPTION(screen);
+   MIGRATE_OPTION(do_cursor_animation);
+   MIGRATE_OPTION(use_color_cursors);

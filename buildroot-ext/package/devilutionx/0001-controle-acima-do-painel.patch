@@ -1,0 +1,50 @@
+controle virtual acima do painel do Diablo (Brisa OS, 20/12/2026; aprovado pelo Alan)
+
+No tablet (800x480) o direcional e os botões do controle virtual cobriam Personagem/Missões (à esquerda do
+painel) e Inventário/Feitiços (à direita). Eles passam para cima do painel (640x128), um pouco menores e colados
+às bordas; o botão "parar" fica à direita do direcional.
+
+--- a/Source/controls/touch/gamepad.cpp	2026-12-20 11:10:12.386629154 -0300
++++ b/Source/controls/touch/gamepad.cpp	2026-12-20 11:10:16.004259027 -0300
+@@ -77,6 +77,15 @@
+ 		padButtonSpacing = round(0.1 * dpi);
+ 	}
+ 
++	// Brisa OS (tablet 800x480, proposta 20/12): o controle fica ACIMA do painel do Diablo (640x128, centrado
++	// embaixo), para não cobrir Personagem/Missões/Mapa/Menu à esquerda nem Inventário/Magias à direita;
++	// direcional e botões um pouco menores e colados às bordas.
++	int bottomEdge = gnScreenHeight - 128 - 6;
++	inputMargin = 8;
++	directionPadSize = screenPixels * 5 / 24;
++	padButtonSize = screenPixels / 10;
++	padButtonSpacing = 10;
++
+ 	int menuPanelTopMargin = 30;
+ 	int menuPanelButtonSpacing = 4;
+ 	Size menuPanelButtonSize = { 64, 62 };
+@@ -89,7 +98,7 @@
+ 
+ 	int padButtonRight = gnScreenWidth - inputMargin - padButtonSize / 2;
+ 	int padButtonLeft = padButtonRight - padButtonAreaWidth;
+-	int padButtonBottom = gnScreenHeight - inputMargin - padButtonSize / 2;
++	int padButtonBottom = bottomEdge - padButtonSize / 2;
+ 	int padButtonTop = padButtonBottom - padButtonAreaWidth;
+ 
+ 	Rectangle &charButtonArea = VirtualGamepadState.menuPanel.charButton.area;
+@@ -125,14 +134,14 @@
+ 	VirtualDirectionPad &directionPad = VirtualGamepadState.directionPad;
+ 	Circle &directionPadArea = directionPad.area;
+ 	directionPadArea.position.x = inputMargin + directionPadSize / 2;
+-	directionPadArea.position.y = gnScreenHeight - inputMargin - directionPadSize / 2;
++	directionPadArea.position.y = bottomEdge - padButtonSize - directionPadSize / 2;
+ 	directionPadArea.radius = directionPadSize / 2;
+ 	directionPad.position = directionPadArea.position;
+ 
+ 	int standButtonDiagonalOffset = directionPadArea.radius + padButtonSpacing / 2 + padButtonSize / 2;
+ 	int standButtonOffset = round(standButtonDiagonalOffset / std::sqrt(2));
+ 	Circle &standButtonArea = VirtualGamepadState.standButton.area;
+-	standButtonArea.position.x = directionPadArea.position.x - standButtonOffset;
++	standButtonArea.position.x = directionPadArea.position.x + standButtonOffset;   // Brisa: à direita (à esquerda sairia da tela)
+ 	standButtonArea.position.y = directionPadArea.position.y + standButtonOffset;
+ 	standButtonArea.radius = padButtonSize / 2;
+ 

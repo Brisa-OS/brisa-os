@@ -312,6 +312,7 @@ static __attribute__((unused)) void est_pilula(cairo_t *c, double x, double y, d
 #ifdef _X11_XLIB_H_
 #include <X11/Xutil.h>
 #include <X11/Xatom.h>
+#include <signal.h>
 /* ---- janelas ----
  * App normal: o Matchbox maximiza ABAIXO da barra de status, com a barra de título (nome + ✕).
  * O ✕ manda WM_DELETE_WINDOW: est_pediu_fechar() reconhece. Tela cheia só para telas de sistema. */
@@ -343,6 +344,15 @@ static __attribute__((unused)) int est_unico(Display *dp, const char *classe, in
     e.xclient.format = 32; e.xclient.data.l[0] = del; e.xclient.data.l[1] = CurrentTime;
     XSendEvent(dp, w, False, NoEventMask, &e); XSync(dp, False);
     for (int i = 0; i < 20 && est_acha_janela(dp, classe); i++) usleep(50000);
+    if (est_acha_janela(dp, classe)) {
+        /* 20/12: SIGTERM antes do XKillClient (matar app GL de uma vez trava a GPU lima; docs/30) */
+        Atom a_pid = XInternAtom(dp, "_NET_WM_PID", False), t; int f; unsigned long n, r; unsigned char *p = NULL;
+        if (XGetWindowProperty(dp, w, a_pid, 0, 1, False, XA_CARDINAL, &t, &f, &n, &r, &p) == Success && p && n) {
+            pid_t pid = (pid_t)*(unsigned long *)p; if (pid > 1) kill(pid, SIGTERM);
+        }
+        if (p) XFree(p);
+        for (int i = 0; i < 50 && est_acha_janela(dp, classe); i++) usleep(100000);
+    }
     if (est_acha_janela(dp, classe)) { XKillClient(dp, w); XSync(dp, False); usleep(100000); }
     return 0;
 }

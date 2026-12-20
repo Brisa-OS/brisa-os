@@ -46,6 +46,11 @@ define VCMI_INSTALA_EXTRAS
 	# o libvcmi mora em usr/lib/vcmi (RPATH do binário); o link em usr/lib deixa o ld.so e o "loja.py verificar"
 	# acharem a biblioteca pelo caminho padrão
 	ln -sf vcmi/libvcmi.so $(TARGET_DIR)/usr/lib/libvcmi.so
+	# sem o Nullkiller2 (ENABLE_NULLKILLER2_AI=OFF, mais pesado): a IA de aventura padrão passa a ser o Nullkiller.
+	# Com o padrão do VCMI 1.7 (Nullkiller2) o jogo abortava ao terminar de carregar o mapa (Alan, 20/12:
+	# "Cannot open dynamic library libNullkiller2.so", SIGABRT na thread runNetwork)
+	sed -i 's/"default" : "Nullkiller2"/"default" : "Nullkiller"/' $(TARGET_DIR)/usr/share/vcmi/config/schemas/settings.json
+	! grep -q '"default" : "Nullkiller2"' $(TARGET_DIR)/usr/share/vcmi/config/schemas/settings.json
 endef
 VCMI_POST_INSTALL_TARGET_HOOKS += VCMI_INSTALA_EXTRAS
 

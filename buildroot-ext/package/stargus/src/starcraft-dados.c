@@ -75,10 +75,10 @@ static void desenha(void) {
     est_cor(cr, T.texto, 1); est_texto(cr, _("O que copiar"), x, ty, 15, 1, 0, tw); ty += 24;
     est_cor(cr, T.texto2, 1);
     ty = paragrafo(_("A pasta que o startool cria no computador a partir do CD (ou da instalação) do StarCraft: a que tem o "
-                     "arquivo extracted e as pastas graphics, sounds e maps. Passo a passo no LEIA-ME do brisa-jogos."), x + 14, ty, tw - 14, 14, 0, 21);
+                     "arquivo extracted e as pastas graphics, sounds, maps e videos (startool com --video). Passo a passo no LEIA-ME do brisa-jogos."), x + 14, ty, tw - 14, 14, 0, 21);
     if (aviso) {
         ty += 4; est_cor(cr, T.perigo, 1);
-        paragrafo(_("Ainda não encontrei. Confira se o arquivo extracted e as pastas graphics e sounds estão direto dentro da pasta."),
+        paragrafo(_("Ainda não encontrei. Confira se o arquivo extracted e as pastas graphics, sounds e videos estão direto dentro da pasta."),
                   x, ty, tw, 14, 1, 21);
     }
     /* botões: paisagem lado a lado; retrato um embaixo do outro */

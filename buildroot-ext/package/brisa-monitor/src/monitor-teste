@@ -1,0 +1,144 @@
+#!/bin/sh
+# monitor-teste — teste automático do Brisa Monitor 0.2 (20/12/2026), sem X e sem mexer no sistema.
+# Tudo numa área isolada em /tmp/monitor-teste.d: HOME falso, segredos falsos, respostas de API gravadas (fixtures)
+# com alvos reais do próprio tablet (127.0.0.1 responde ping e SSH; 192.0.2.x, rede de documentação, nunca responde).
+# Confere: importação do NetBox (paginação, filtros, 4 grupos, MAC e broadcast do WOL), lista manual vencendo e
+# "ignorar", ping/porta/HTTP de verdade, saúde pelo Proxmox (atenção, VM parada = desligada), WOL (pacote conferido
+# byte a byte em 127.0.0.1), erro de rede tratado, prévias PNG. Relatório: /tmp/monitor-teste.txt
+# Uso: monitor-teste            (MONITOR_BIN=/tmp/monitor para testar um binário fora da imagem)
+BIN=${MONITOR_BIN:-monitor}
+A=/tmp/monitor-teste.d; R=/tmp/monitor-teste.txt
+rm -rf "$A"; mkdir -p "$A/home/.estacao" "$A/dados" "$A/fx" "$A/png"; chmod 700 "$A/dados"
+ok=0; falha=0
+passo() {   # passo "descrição" condição-em-texto
+    if eval "$2" >/dev/null 2>&1; then ok=$((ok + 1)); echo "PASSOU  $1" >> "$R"
+    else falha=$((falha + 1)); echo "FALHOU  $1   [$2]" >> "$R"; fi
+}
+echo "Brisa Monitor — teste automático $(date '+%d/%m/%Y %H:%M')" > "$R"
+
+# ---- respostas gravadas (formato do NetBox 4.x e do Proxmox VE 8) ----
+cat > "$A/fx/netbox-dispositivos.json" <<'EOF'
+{"count":4,"next":null,"previous":null,"results":[
+ {"id":1,"name":"pve-teste","role":{"id":2,"name":"Hypervisor","slug":"hypervisor"},"platform":null,
+  "primary_ip4":{"id":11,"address":"127.0.0.1/8"},"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":2,"name":"sw-core","role":{"id":3,"name":"Switch","slug":"switch"},"platform":null,
+  "primary_ip4":{"id":12,"address":"192.0.2.10/24"},"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":3,"name":"caixa-sem-ip","role":{"id":4,"name":"Server","slug":"server"},"platform":null,
+  "primary_ip4":null,"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":4,"name":"desktop-win","role":{"id":4,"name":"Server","slug":"server"},"platform":{"id":1,"name":"Windows 11","slug":"windows-11"},
+  "primary_ip4":{"id":14,"address":"192.0.2.40/24"},"status":{"value":"active","label":"Active"},"tags":[{"id":1,"name":"WOL","slug":"wol"}]}
+]}
+EOF
+cat > "$A/fx/netbox-vms.json" <<'EOF'
+{"count":6,"next":"http://netbox/api/virtualization/virtual-machines/?limit=5&offset=5","previous":null,"results":[
+ {"id":101,"name":"srv-linux-01","role":null,"platform":{"id":2,"name":"Ubuntu 24.04","slug":"ubuntu"},
+  "primary_ip4":{"id":21,"address":"127.0.0.1/8"},"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":102,"name":"srv-win-01","role":null,"platform":{"id":3,"name":"Windows Server 2022","slug":"windows-server"},
+  "primary_ip4":{"id":22,"address":"192.0.2.20/24"},"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":103,"name":"app-sem-pista","role":null,"platform":null,
+  "primary_ip4":{"id":23,"address":"127.0.0.1/8"},"status":{"value":"active","label":"Active"},"tags":[]},
+ {"id":104,"name":"vm-planejada","role":null,"platform":null,
+  "primary_ip4":{"id":24,"address":"192.0.2.50/24"},"status":{"value":"planned","label":"Planned"},"tags":[]},
+ {"id":105,"name":"vm-offline","role":null,"platform":null,
+  "primary_ip4":{"id":25,"address":"192.0.2.30/24"},"status":{"value":"offline","label":"Offline"},"tags":[]}
+]}
+EOF
+cat > "$A/fx/netbox-vms-2.json" <<'EOF'
+{"count":6,"next":null,"previous":"x","results":[
+ {"id":106,"name":"sem-pista-ssh","role":null,"platform":null,
+  "primary_ip4":{"id":26,"address":"127.0.0.1/8"},"status":{"value":"active","label":"Active"},"tags":[{"id":2,"name":"Produção é","slug":"producao"}]}
+]}
+EOF
+cat > "$A/fx/netbox-interfaces.json" <<'EOF'
+{"count":4,"next":null,"previous":null,"results":[
+ {"id":501,"device":{"id":1,"name":"pve-teste"},"name":"ipmi","mgmt_only":true,"mac_address":"AA:BB:CC:00:00:09","primary_mac_address":{"id":9,"mac_address":"AA:BB:CC:00:00:09"}},
+ {"id":502,"device":{"id":1,"name":"pve-teste"},"name":"eno1","mgmt_only":false,"primary_mac_address":{"id":1,"mac_address":"AA:BB:CC:00:00:01"}},
+ {"id":503,"device":{"id":2,"name":"sw-core"},"name":"vlan1","mgmt_only":false,"mac_address":null,"primary_mac_address":null},
+ {"id":504,"device":{"id":4,"name":"desktop-win"},"name":"Ethernet","mgmt_only":false,"mac_address":"aa-bb-cc-00-00-04"}
+]}
+EOF
+cat > "$A/fx/netbox-ips.json" <<'EOF'
+{"count":2,"next":null,"previous":null,"results":[
+ {"address":"127.0.0.1/8","assigned_object_type":"dcim.interface","assigned_object_id":502},
+ {"address":"192.0.2.40/24","assigned_object_type":"dcim.interface","assigned_object_id":504}
+]}
+EOF
+cat > "$A/fx/pve-1.json" <<'EOF'
+{"data":[
+ {"id":"node/pve-teste","type":"node","node":"pve-teste","status":"online","cpu":0.12,"maxcpu":8,"mem":8589934592,"maxmem":34359738368,"disk":10,"maxdisk":100,"uptime":864000},
+ {"id":"storage/pve-teste/local-lvm","type":"storage","node":"pve-teste","storage":"local-lvm","status":"available","disk":95,"maxdisk":100},
+ {"id":"qemu/101","type":"qemu","vmid":101,"name":"srv-linux-01","node":"pve-teste","status":"running","cpu":0.953,"maxcpu":2,"mem":1073741824,"maxmem":4294967296,"disk":0,"maxdisk":34359738368,"uptime":259200},
+ {"id":"qemu/102","type":"qemu","vmid":102,"name":"srv-win-01","node":"pve-teste","status":"stopped","cpu":0,"maxcpu":4,"mem":0,"maxmem":8589934592,"disk":0,"maxdisk":68719476736,"uptime":0}
+]}
+EOF
+# ---- segredos falsos e lista manual ----
+printf 'url=http://netbox.exemplo\ntoken=nbt_abc.123\n' > "$A/dados/netbox.conf"
+printf 'https://pve.exemplo:8006 | monitor@pve!brisa=00000000-0000\n' > "$A/dados/proxmox.conf"
+chmod 600 "$A/dados/"*.conf
+NAS=${MONITOR_TESTE_HTTP:-192.168.10.30:8088}
+cat > "$A/home/.estacao/monitor.conf" <<EOF
+@wol_porta=40009
+NAS-teste     | ${NAS%%:*} | http:${NAS##*:} |  |
+app-sem-pista | -          |                 |  | ignorar=1
+vm-offline    | 192.0.2.30 | ping            |  | grupo=windows desligada_ok=1
+EOF
+
+export HOME="$A/home" MONITOR_DADOS="$A/dados" MONITOR_FIXTURES="$A/fx" MONITOR_SEM_WIFI_CHECK=1
+SAI="$A/saida.txt"
+T0=$(cut -d' ' -f1 /proc/uptime)
+"$BIN" --teste --importa --wol pve-teste > "$SAI" 2>&1
+T1=$(cut -d' ' -f1 /proc/uptime)
+echo "--- saída ---" >> "$R"; cat "$SAI" >> "$R"; echo "--- passos ---" >> "$R"
+L="$HOME/.estacao/monitor-netbox.conf"
+linha() { grep "^MAQ $1|" "$SAI"; }
+
+passo "importação: contagem certa (3 dispositivos + 5 VMs, com a página 2)"  "grep -q '^IMPORTA 8 ' $SAI"
+passo "importação: arquivo monitor-netbox.conf gravado"                     "test -s $L"
+passo "importação: sem IPv4 principal fica de fora"                         "! grep -q caixa-sem-ip $L"
+passo "importação: VM 'planned' fica de fora"                               "! grep -q vm-planejada $L"
+passo "importação: paginação (next) lida"                                   "grep -q sem-pista-ssh $L"
+passo "importação: token não vai para o arquivo"                            "! grep -q nbt_ $L"
+passo "grupo: hypervisor → físico"                                          "linha pve-teste | grep -q '|fisico|'"
+passo "grupo: switch → rede"                                                "linha sw-core | grep -q '|rede|'"
+passo "grupo: plataforma Ubuntu → linux"                                    "linha srv-linux-01 | grep -q '|linux|'"
+passo "grupo: plataforma Windows → windows"                                 "linha srv-win-01 | grep -q '|windows|'"
+passo "grupo: sem pistas, porta 22 aberta → linux"                          "linha sem-pista-ssh | grep -q '|linux|'"
+passo "grupo: físico com Windows continua físico (WOL)"                     "linha desktop-win | grep -q '|fisico|'"
+passo "físico Windows vigia a porta 3389"                                   "grep desktop-win $L | grep -q 'porta:3389'"
+passo "hypervisor vigia a porta 8006"                                       "grep pve-teste $L | grep -q 'porta:8006'"
+passo "lista manual vence a do NetBox (vm-offline → windows)"               "linha vm-offline | grep -q '|windows|'"
+passo "ignorar=1 tira a máquina da tela"                                    "! grep -q '^MAQ app-sem-pista|' $SAI"
+passo "MAC da interface do IP principal (não a de gerência)"                "linha pve-teste | grep -q 'aa:bb:cc:00:00:01'"
+passo "MAC com hífen e maiúsculas normalizado"                              "linha desktop-win | grep -q 'aa-bb-cc-00-00-04'"
+passo "broadcast dirigido calculado do prefixo (/24)"                        "linha desktop-win | grep -q '192.0.2.255'"
+passo "ping real: 127.0.0.1 responde"                                       "linha srv-linux-01 | grep -q 'ping [0-9]* ms'"
+passo "porta real: 22 aberta em 127.0.0.1"                                  "linha sem-pista-ssh | grep -q '22 ✓'"
+passo "máquina que não responde → FORA DO AR"                               "linha sw-core | grep -q 'FORA DO AR'"
+passo "HTTP real no NAS (${NAS})"                                           "linha NAS-teste | grep -q 'no ar'"
+passo "Proxmox lido (1 host)"                                               "grep -q '^PROXMOX Proxmox: 1 host ok' $SAI"
+passo "Proxmox: VM parada → desligada (sem alarme)"                         "linha srv-win-01 | grep -q '|desligada|'"
+passo "Proxmox: CPU 95% → atenção"                                          "linha srv-linux-01 | grep -q 'atenção: CPU em 95%'"
+passo "Proxmox: storage 95% do nó → atenção no físico"                      "linha pve-teste | grep -q 'atenção: disco em 95%'"
+passo "Proxmox: saúde em texto (CPU · RAM · dias)"                          "linha srv-linux-01 | grep -q 'CPU 95% · RAM 25%'"
+passo "NetBox offline + sem resposta → desligada"                           "linha vm-offline | grep -q '|desligada|'"
+passo "WOL: pacote mágico conferido byte a byte"                            "grep -q '^WOL pve-teste ok' $SAI"
+passo "tempo total < 60 s"                                                  "awk -v a=$T0 -v b=$T1 'BEGIN{exit !(b-a<60)}'"
+
+# ---- erro de rede tratado (sem fixtures: curl de verdade para uma porta fechada) ----
+printf 'url=http://127.0.0.1:1\ntoken=0123456789abcdef\n' > "$A/dados/netbox.conf"; rm -f "$A/dados/proxmox.conf"
+MONITOR_FIXTURES= "$BIN" --teste --importa --rodadas 0 > "$A/saida-erro.txt" 2>&1
+passo "NetBox fora do ar: erro claro, lista anterior mantida"                "grep -q '^IMPORTA -1 NetBox: sem resposta' $A/saida-erro.txt && test -s $L"
+passo "token não aparece em /tmp depois do curl"                            "! grep -rl 0123456789abcdef /tmp/monitor-curl.* 2>/dev/null | grep -q ."
+
+# ---- prévias (sem X) ----
+for v in "normal:" "aba-linux:MONITOR_ABA=3" "detalhe:MONITOR_DETALHE=1" "mais:MONITOR_MAIS=1" "painel:MONITOR_PAINEL=1"; do
+    n=${v%%:*}; e=${v#*:}
+    env $e MONITOR_PNG="$A/png/$n.png" "$BIN" >/dev/null 2>&1
+    passo "prévia $n.png" "test -s $A/png/$n.png"
+done
+
+tot=$((ok + falha))
+echo "--- resultado: $ok de $tot passos ($((ok * 100 / tot))%) ---" >> "$R"
+cat "$R" | grep -E "^(FALHOU|---)"
+echo "$ok/$tot"
+[ "$falha" -eq 0 ]

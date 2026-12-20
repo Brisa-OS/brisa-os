@@ -7,5 +7,5 @@ DESCRICAO_en="Heroes of Might and Magic III (1999), turn-based strategy, with VC
 CATEGORIA="Jogos"
 EXEC="jogo-heroes3"
 ICONE="vcmi/icone.png"
-REV="1"
+REV="2"
 JANELA="vcmiclient"

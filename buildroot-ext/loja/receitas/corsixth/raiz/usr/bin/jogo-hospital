@@ -83,6 +83,10 @@ teclado fechar 2>/dev/null   # o teclado virtual encolheria a tela do jogo
 A=$(gira-tela atual 2>/dev/null)
 [ -n "$A" ] && [ "$A" != normal ] && gira-tela normal
 export SDL_VIDEO_X11_WMCLASS=corsix-th   # classe da janela: o "unico" da Loja e o toque longo (botão direito)
+# 20/12: aberto pelo lançador o diretório atual é "/"; o CorsixTH procura música em lfs.currentdir() e, com "/",
+# tira a barra e chama lfs.dir("") → erro no 1º início ("cannot open : No such file or directory"). Roda na pasta
+# de configuração.
+cd "$C" 2>/dev/null || cd /usr/share/corsix-th
 corsix-th "$@"
 r=$?
 [ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"

@@ -7,5 +7,5 @@ DESCRICAO_en="Turn-based strategy in the style of Civilization: found cities, re
 CATEGORIA="Jogos"
 EXEC="jogo-freeciv"
 ICONE="freeciv/icone.png"
-REV="1"
+REV="2"
 JANELA="freeciv"

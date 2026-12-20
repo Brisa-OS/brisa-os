@@ -99,3 +99,12 @@ Entre um item e outro: **diário (`docs/03`), caderno (`docs/13`), CLAUDE.md e G
 | Freeciv | Freeciv 3.2.7 (cliente SDL2 + servidor local; código e dados livres) | não precisa (vem no pacote) | em desenvolvimento (build) |
 | RollerCoaster Tycoon 2 | OpenRCT2 | não há no NAS (Steam do Alan) | experimento futuro, provavelmente pesado |
 | Age of Empires | — | — | inviável (sem motor livre jogável leve) |
+
+### Brisa Impérios (20/12) — `docs/29`
+RTS histórico original, arte do 0 A.D. (CC BY-SA) renderizada em 2D. Fase 0 (linha de arte) → 1 (protótipo) → 2 (jogo mínimo) → 3 (v1 na loja). Proposta: servidor próprio (VM no Proxmox) para arte e builds. Decidido (20/12): nome Brisa Impérios, GPL-3, Atenienses e Romanos, sem multijogador na v1; servidor = SERVIDOR-CASA. **Fase 0 ✅** (arte 67/67). **Fase 1 ✅ 20/12** (protótipo no tablet de /tmp: simulação 31/31, toque 24/24, 41–62 q/s, RSS 16 MB; §14). Próximo: Fase 2 (jogo mínimo: 4 recursos, 2 eras, 6 unidades, 8 prédios, romanos).
+
+### Ideia guardada (Alan, 20/12): Quake
+- Motor livre (código GPL desde 1999). Caminhos: (a) **núcleo TyrQuake do RetroArch** (já temos RetroArch + overlays de toque; renderização por software, leve), (b) TyrQuake/QuakeSpasm nativo com SDL2 (QuakeSpasm exige OpenGL de PC; no Mali-400 só com port GLES2).
+- Dados: o **episódio shareware** (`pak0.pak`) pode ser distribuído livremente → dá para pôr na loja; o jogo completo (`pak1.pak`) vem da GOG/Steam (Quake da id Software) e segue a regra dos jogos com dados originais (brisa-jogos, LEIA-ME passo a passo). Alternativa livre: **LibreQuake** (dados BSD).
+- Expectativa no A13: o Quake rodava em Pentium 75–100 em software a 320×200; o Cortex-A8 de 1 GHz deve dar ~20–30 q/s em 320×240/400×240. Controle: controle virtual (2 analógicos ou analógico + mira por arrasto).
+- Com teste automático desde o início (diretriz de 20/12).

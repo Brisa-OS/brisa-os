@@ -125,6 +125,15 @@ REV="1"                                     # suba a cada mudança da receita/ra
    - este guia, se surgir regra nova.
 7. **Primeiro o geral, depois cada app:** a revisão fina de cada app vem depois que a base está estável.
 
+## 5b. Teste automatizado (diretriz do Alan, 20/12)
+
+Todo app novo ou melhoria tem um **teste automatizado** que roda no tablet antes de qualquer teste humano:
+- programa/script nosso (`<app>-teste`), no mesmo pacote, executado por SSH (`scripts/ssh-tablet.sh 'DISPLAY=:0 <app>-teste'`);
+- gestos por toque virtual (`uinput`, como o `brisa-texto-teste`), `xdotool`, `captura` e leitura do estado real;
+- relatório `/tmp/<app>-teste.txt` com PASSOU/FALHOU por passo + capturas; mede também CPU/forks em repouso;
+- **maturidade mínima para o caderno do Alan:** ≥ 90% passando, sem travar nem gerar core, retrato e paisagem;
+- o caderno (`docs/13`) cita o teste e lista o que ainda falha como "conhecido".
+
 ## 6. Checklist antes de publicar
 
 - [ ] Alvos ≥ 44 px; nada essencial pequeno na faixa de baixo; ação no soltar, com realce no apertar.
@@ -144,3 +153,6 @@ REV="1"                                     # suba a cada mudança da receita/ra
   `scripts/gera-overlay.py`, com `input_driver = "udev"` no `.cfg` do jogo), **nunca** o nosso controle (`jogar`).
 - O **Brisa Controle** (`jogar`) fica só para jogos nativos sem outra opção (DOOM/prboom, Flare, DOSBox, ScummVM...).
 - Antes de empacotar um jogo novo, procurar primeiro um núcleo libretro dele.
+
+## Regra de GPU (20/12)
+App que desenha pela GPU (SDL_Renderer/GLES) **sai desmontando o GL**: `SDL_RenderFlush` + `glFinish`, liberar texturas, `SDL_DestroyRenderer`, `SDL_DestroyWindow`, só então sair. Nunca destruir textura no meio do quadro (fila liberada após o present). Sair "seco" (`_exit`, `kill -9`) trava a GPU (lima) no próximo app GL. Detalhes: `docs/30-aprendizado.md`.
