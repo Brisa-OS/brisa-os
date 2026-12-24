@@ -13,6 +13,9 @@
  *       dedos = cortina · S20 puxar a barra = cortina (≥ 30 q/s) · S21 repouso depois das animações · S22 SIGTERM < 1 s
  *   0.2 S23 hora/data da barra → Relógio/Calendário · S24 busca da gaveta: foco, filtra ao digitar, ⌫ e limpar ·
  *       S25 a gaveta reabre sem a busca (e o S5 inclui a data do relógio grande → Calendário)
+ *   24/12 S26 ⌨ da barra segue o teclado de verdade (abre pelo ⌨ → teclado=1; fechado por fora, "teclado fechar"
+ *       como o ✕ do svkbd → teclado=0 sozinho, sem toque) · S27 "Abrir com dois toques" na gaveta (1º toque marca e não
+ *       abre, 2º abre; com dois_toques=0 abre no 1º) · o S7 toca duas vezes quando a opção está ligada
  */
 #include "teste-toque.h"
 #include <sys/types.h>
@@ -106,6 +109,15 @@ static void dois_dedos(int x0, int y0, int x1, int y1) {
 }
 static void longo(int x, int y) { tt_baixa(x, y); tt_ms(1100); tt_sobe(); tt_ms(400); }
 static int cmd_linha(const char *c, char *o, int n) { FILE *f = popen(c, "r"); o[0] = 0; if (!f) return 0; if (!fgets(o, n, f)) o[0] = 0; pclose(f); o[strcspn(o, "\n")] = 0; return 1; }
+/* troca chave=valor no estacao.conf (valor NULL = tira a linha); devolve o valor antigo ("" = não havia) */
+static const char *conf_troca(const char *k, const char *v) {
+    static char velho[128]; char arq[300], tmp[320], l[400]; size_t n = strlen(k); velho[0] = 0;
+    snprintf(arq, sizeof arq, "%s", access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/estacao.conf" : "/tmp/estacao.conf");
+    snprintf(tmp, sizeof tmp, "%s.teste", arq); FILE *f = fopen(arq, "r"), *o = fopen(tmp, "w"); if (!o) { if (f) fclose(f); return velho; }
+    if (f) { while (fgets(l, sizeof l, f)) { if (!strncmp(l, k, n) && l[n] == '=') { snprintf(velho, sizeof velho, "%s", l + n + 1); velho[strcspn(velho, "\n")] = 0; } else fputs(l, o); } fclose(f); }
+    if (v) fprintf(o, "%s=%s\n", k, v);
+    fclose(o); rename(tmp, arq); return velho;
+}
 static void fecha_tudo(void) {   /* volta à tela inicial: sem gaveta, editor ou cortina */
     tt_est_le_bruto();
     if (!strcmp(tt_est("cortina"), "1")) { tt_toque(tt_W / 2, tt_H - 6); espera("cortina", "0", 2000); }
@@ -167,7 +179,9 @@ int main(void) {
         toca_zona("cat", "Todos"); espera("categoria", "Todos", 2000);
         int s0 = le_int("scroll"); tt_arrasta(tt_W / 2, tt_H - 30, tt_W / 2, tt_H - 200, 300); tt_ms(300); oks = le_int("scroll") > s0 || le_int("menu_apps") <= 12;
         tt_est_le(); char app[64] = ""; for (const char *l = tt_est_buf; l && *l; ) { int a, b, c, d; if (sscanf(l, "mapp=%63s %d %d %d %d", app, &a, &b, &c, &d) == 5 && d > 60) break; app[0] = 0; l = strchr(l, '\n'); if (l) l++; }
-        if (app[0] && zona("mapp", app, &x, &y, NULL, NULL)) { tt_toque(x, y); oka = espera("modo", "inicio", 2000) && !strcmp(tt_est("ultimo_app"), app); }
+        if (app[0] && zona("mapp", app, &x, &y, NULL, NULL)) { tt_toque(x, y);
+            if (le_int("dois_toques")) { espera("marcado", app, 1500); tt_ms(250); tt_toque(x, y); }   /* 24/12: 1º toque marca, 2º abre */
+            oka = espera("modo", "inicio", 2000) && !strcmp(tt_est("ultimo_app"), app); }
         ok7 = okc && oks && oka; snprintf(det7, sizeof det7, "categoria %s=%d, rolou=%d (scroll %d), abriu «%s»=%d", cat ? cat : "?", okc, oks, le_int("scroll"), app, oka);
     }
     tt_passo("S7", "gaveta: trocar categoria, rolar e abrir um app (fecha a gaveta)", ok7, "%s", det7);
@@ -286,6 +300,35 @@ int main(void) {
         int ok = !strcmp(b1, "n") && !tt_est("busca")[0] && le_int("busca_foco") == 0;
         tt_passo("S25", "fechar a gaveta com busca e reabrir: lista inteira, sem foco", ok, "antes «%s» (%d apps); depois «%s», foco=%s, %s apps", b1, n0, tt_est("busca"), tt_est("busca_foco"), tt_est("menu_apps"));
         fecha_tudo();
+    }
+    /* ------------------------------------------------ 24/12: ⌨ segue o teclado; dois toques na gaveta */
+    {   /* S26 */
+        system("teclado fechar 2>/dev/null"); tt_ms(1500); tt_est_le_bruto(); int t0 = le_int("teclado"), ab = 0, fe = 0; double ms = -1;
+        if (toca_zona("zona", "teclado")) ab = espera("teclado", "1", 4000);
+        tt_png("teclado-aberto");
+        if (ab) { tt_ms(800); double t1 = tt_agora(); system("teclado fechar 2>/dev/null"); fe = espera("teclado", "0", 3000); ms = (tt_agora() - t1) * 1000; }
+        tt_png("teclado-fechado");
+        tt_passo("S26", "⌨ da barra segue o teclado: verde ao abrir, volta sozinho quando o teclado é fechado por fora", ab && fe && t0 == 0,
+                 "antes=%d, abriu=%d, fechado por fora → 0 em %.0f ms (%d)", t0, ab, ms, fe);
+        system("teclado fechar 2>/dev/null"); tt_ms(500);
+    }
+    {   /* S27 */
+        char velho[128]; snprintf(velho, sizeof velho, "%s", conf_troca("dois_toques", "1")); kill(casca, SIGHUP); tt_ms(700);
+        fecha_tudo(); tt_toque(30, 20); espera("modo", "menu", 3000); tt_ms(300); tt_est_le();
+        char app[64] = ""; int x = 0, y = 0, m1 = 0, a1 = 0, a2 = 0, a3 = 0, t0;
+        for (const char *l = tt_est_buf; l && *l; ) { int a, b, c, d; if (sscanf(l, "mapp=%63s %d %d %d %d", app, &a, &b, &c, &d) == 5 && d > 60 && b > 120) break; app[0] = 0; l = strchr(l, '\n'); if (l) l++; }
+        if (app[0] && zona("mapp", app, &x, &y, NULL, NULL)) {
+            t0 = le_int("toques"); tt_toque(x, y); m1 = espera("marcado", app, 1500); tt_ms(300); tt_est_le_bruto();
+            a1 = !strcmp(tt_est("modo"), "menu") && le_int("toques") == t0;   /* não abriu */
+            tt_png("dois-toques-marcado");
+            tt_toque(x, y); a2 = espera("modo", "inicio", 2000) && !strcmp(tt_est("ultimo_app"), app);
+            conf_troca("dois_toques", "0"); kill(casca, SIGHUP); tt_ms(700);
+            tt_toque(30, 20); espera("modo", "menu", 3000); tt_ms(300); tt_est_le_bruto();
+            if (zona("mapp", app, &x, &y, NULL, NULL)) { tt_toque(x, y); a3 = espera("modo", "inicio", 2000) && !strcmp(tt_est("ultimo_app"), app); }
+        }
+        conf_troca("dois_toques", velho[0] ? velho : NULL); kill(casca, SIGHUP); tt_ms(500); fecha_tudo();
+        tt_passo("S27", "dois toques na gaveta: 1º toque marca (não abre), 2º abre; com a opção desligada abre no 1º", m1 && a1 && a2 && a3,
+                 "app %s: marcou=%d, não abriu=%d, 2º abriu=%d, desligada abriu=%d", app, m1, a1, a2, a3);
     }
     /* ------------------------------------------------ F6 gestos e animações */
     int gm = le_int("gesto_menu"), na = le_int("animacoes");

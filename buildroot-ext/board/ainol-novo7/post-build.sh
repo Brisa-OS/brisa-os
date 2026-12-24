@@ -30,6 +30,16 @@ rm -f "$1/usr/share/applications/inputmethods/matchbox-keyboard.desktop"
 # ALFA 0.7: calculadora própria substitui o xcalc (o pacote saiu da loja; arquivos velhos ficavam no target)
 rm -f "$1/usr/bin/xcalc" "$1/usr/share/X11/app-defaults/XCalc" "$1/usr/share/X11/app-defaults/XCalc-color"
 # botões flutuantes saíram da tela inicial (o botoes-tela continua para a barra da Música)
+# 24/12 (docs/34 §13): o Xlib não aceitava o LANG=C.UTF-8 ("Locale not supported by C library or Xlib", no IceWM):
+# a limpeza de idiomas do Buildroot (BR2_ENABLE_LOCALE_WHITELIST="C en_US") apaga /usr/share/X11/locale/en_US.UTF-8 e o
+# locale.alias, e o IceWM caía no locale C: todo título com acento era cortado no 1º acento ("Código QR" → "C",
+# "Relógio" → "Rel"). Só o mapa do UTF-8 (XLC_LOCALE + XI18N_OBJS, ~4 KB; sem a tabela Compose de 450 KB).
+XL="$1/usr/share/X11/locale"; XS=$(ls -d "$BUILD_DIR"/xlib_libX11-[0-9]*/nls/en_US.UTF-8 2>/dev/null | head -1)
+if [ -d "$XL" ] && [ -n "$XS" ]; then
+  mkdir -p "$XL/en_US.UTF-8"; install -m 0644 "$XS/XLC_LOCALE" "$XS/XI18N_OBJS" "$XL/en_US.UTF-8/"
+  printf 'C/XLC_LOCALE: C\nen_US.UTF-8/XLC_LOCALE: en_US.UTF-8\nen_US.UTF-8/XLC_LOCALE: C.UTF-8\n' > "$XL/locale.dir"
+  printf 'C.UTF-8: en_US.UTF-8\nC.utf8: en_US.UTF-8\nen_US.utf8: en_US.UTF-8\n' > "$XL/locale.alias"
+fi
 # identidade do build para a atualização pela rede (29/11): id do build e kernel exigido (o sistema só
 # é aceito por um tablet com o mesmo kernel; kernel novo ainda vai pelo cabo)
 date +%Y%m%d-%H%M > "$1/etc/estacao-build"

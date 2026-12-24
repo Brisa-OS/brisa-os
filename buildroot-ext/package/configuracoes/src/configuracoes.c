@@ -37,16 +37,16 @@
 #define ESQ (W < 600 ? EST_M.lateral_ret : EST_M.lateral)   /* C98 23/12: medidas do tema (padrão 66/200). Retrato (480 px, A3 19/12): coluna lateral só com ícones */
 #define CAT_H (W < 600 ? 62 : ((H - 12) / NSEC < EST_M.item_lat ? (H - 12) / NSEC : EST_M.item_lat))   /* 23/12: 10 seções; paisagem (418 px) → 40 px cada, zona contínua */   /* retrato (19/12): mais espaço entre os ícones (toque impreciso). 9 seções (com Atualizações, 29/11): 9 × 44 + 8 = 404 px ≤ ~414 da janela; 44 = alvo mínimo de toque */
 /* N_: chaves em português (também servem de argumento: "configuracoes Sistema"); traduzidas no desenho com _() */
-static const char *SECOES[] = {N_("Tela"), N_("Energia e bateria"), N_("Som"), N_("Wi-Fi"), N_("Toque e teclado"), N_("Data e hora"), N_("Apps padrão"), N_("Jogos"), N_("Sistema"), N_("Atualizações")};
-static const char *SEC_ICO[] = {"sol", "energia", "som", "wifi", "mao", "relogio", "grade", "controle", "chip", "setas"};
-static const char *SEC_COR[] = {"#e0a32e", "#3fa34d", "#d94f8a", "#2d6cdf", "#16a394", "#8b5cf6", "#e07a2e", "#4f9a2f", "#5b7894", "#2e9e5b"};
+static const char *SECOES[] = {N_("Tela"), N_("Energia e bateria"), N_("Som"), N_("Wi-Fi"), N_("Toque e teclado"), N_("Data e hora"), N_("Apps padrão"), N_("Jogos"), N_("Sistema"), N_("Atualizações"), N_("USB")};
+static const char *SEC_ICO[] = {"sol", "energia", "som", "wifi", "mao", "relogio", "grade", "controle", "chip", "setas", "pendrive"};
+static const char *SEC_COR[] = {"#e0a32e", "#3fa34d", "#d94f8a", "#2d6cdf", "#16a394", "#8b5cf6", "#e07a2e", "#4f9a2f", "#5b7894", "#2e9e5b", "#0f8b8d"};
 static const char *SEC_DESC[] = {N_("Tema, texto, idioma, papel de parede e orientação"), N_("Bateria, brilho, tela apagada, economia e desligar"),
                                  N_("Volume e teste do alto-falante"), N_("Redes sem fio e conexão"),
                                  N_("Calibração, teclado virtual e toque longo"), N_("Relógio, fuso horário e sincronização"),
                                  N_("Navegador e \"Sempre abrir com\""), N_("Controle virtual na tela, por jogo"),
-                                 N_("Informações e preferências"), N_("Sistema pela rede, com volta segura")};
-#define NSEC 10
-enum { S_TELA, S_ENERGIA, S_SOM, S_WIFI, S_TOQUE, S_HORA, S_PADRAO, S_JOGOS, S_SISTEMA, S_ATU };
+                                 N_("Informações e preferências"), N_("Sistema pela rede, com volta segura"), N_("Carregar, arquivos, rede ou teclado pelo cabo")};
+#define NSEC 11   /* 24/12: + USB (A14, modos de conexão) */
+enum { S_TELA, S_ENERGIA, S_SOM, S_WIFI, S_TOQUE, S_HORA, S_PADRAO, S_JOGOS, S_SISTEMA, S_ATU, S_USB };
 static int rol, rol_max;   /* rolagem do conteúdo (arrastar o dedo) */
 static int sec;
 static Display *d; static Window win; static int W = 800, H = 480, scr;
@@ -1035,13 +1035,45 @@ static void secao_atualizacao(void) {
                        X0() + 6, Y + 8, CW() - 12, 12.5, 6);
     Y += 12; if (Y > FIM) FIM = Y;
 }
+/* ---- USB (24/12, A14 "modos de conexão USB", como no Android): usb-modo carga|arquivos|rede|hid ---- */
+static const char *USB_M[4] = {"carga", "arquivos", "rede", "hid"};
+static const char *USB_R[4] = {N_("Carregar"), N_("Arquivos"), N_("Rede"), N_("Teclado e touchpad")};
+static const char *USB_S[4] = {N_("só carrega; o console de emergência continua"),
+                               N_("MTP: pasta pessoal e cartão, sem desmontar nada (sem a rede do cabo)"),
+                               N_("console + rede 192.168.7.2 (SSH e atualizações pelo cabo)"),
+                               N_("o tablet vira o teclado e o touchpad do computador")};
+static char usb_modo[24]; static int usb_con;
+static void usb_le(void) {   /* sem processos: arquivos do usb-modo e do UDC */
+    usb_modo[0] = 0; usb_con = 0; char s[32]; FILE *f = fopen("/tmp/usb-modo", "r");
+    if (f) { if (fgets(usb_modo, sizeof usb_modo, f)) usb_modo[strcspn(usb_modo, "\n")] = 0; fclose(f); }
+    if ((f = fopen("/sys/class/udc/musb-hdrc.1.auto/state", "r"))) { if (fgets(s, sizeof s, f)) usb_con = !strncmp(s, "configured", 10); fclose(f); }
+}
+static void secao_usb(void) {
+    usb_le(); int k = -1; for (int i = 0; i < 4; i++) if (!strcmp(usb_modo, USB_M[i])) k = i;
+    grupo_lh(_("AGORA"), 2, LHI);
+    info(_("Modo"), k >= 0 ? _(USB_R[k]) : _("desligado"));
+    info(_("Computador"), usb_con ? _("conectado") : _("não conectado (ou só o carregador)"));
+    grupo(_("USAR O CABO PARA"), 4);
+    for (int i = 0; i < 4; i++)
+        botao_dir(linha(_(USB_R[i]), _(USB_S[i])), i == k ? _("Em uso") : _("Usar"), i == k ? T.ok : T.destaque, 180 + i);
+    grupo(_("OPÇÕES"), 3);
+    chave_lig(linha(_("Avisar ao conectar no computador"), _("pergunta o modo; a escolha vira o padrão")), conf_le_int("usb_avisar", 1), 184);
+    chave_lig(linha(_("Internet do computador pelo cabo"), _("reserva quando não há Wi-Fi (o PC precisa compartilhar a conexão)")), conf_le_int("usb_internet", 0), 185);
+    botao_dir(linha(_("Teclado e touchpad"), _("app para controlar o computador")), _("Abrir"), T.destaque, 186);
+    est_cor(cr, T.texto2, 1);
+    Y += 4 + paragrafo(_("O modo escolhido fica como padrão e volta sozinho quando o cabo é ligado num computador. O tablet sempre liga no modo Rede; o console de emergência (ttyACM0 no PC) fica em todos os modos."),
+                       X0() + 6, Y + 8, CW() - 12, 12.5, 4);
+    Y += 12; if (Y > FIM) FIM = Y;
+}
 /* estado para o teste automático (só com CONF_ESTADO; texto-util.h): seção, rolagem, bateria e as zonas */
+static int sec_redesenhos;   /* 24/12: desenhos pelo ciclo de 2 s (estado do teste SA_*) */
 static void publica(void) {
     if (!tu_estado_abre("CONF_ESTADO")) return;
     int ox = 0, oy = 0; Window filho;
     if (d && win) XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &filho);
     fprintf(tu_est_f, "sec=%s\nsec_n=%d\nrol=%d\nrol_max=%d\nW=%d\nH=%d\norigem=%d %d\naviso=%s\nconfirma=%d\n",
             SECOES[sec], sec, rol, rol_max, W, H, ox, oy, aviso, confirma);
+    fprintf(tu_est_f, "redesenhos_ciclo=%d\n", sec_redesenhos);
     if (sec == S_ENERGIA)
         fprintf(tu_est_f, "bat_ok=%d\nbat_real=%d\nbat_carr=%d\nbat_tomada=%d\nest_fonte=%d\nest_txt=%s\nnpontos=%d\nnreg=%ld\n",
                 bat.ok, bat.real, bat.carr, bat.tomada, bat_est_fonte, bat_est_txt, nbp, bat_nreg);
@@ -1053,8 +1085,47 @@ static long energia_assinatura(void) {
     return bat.axp * 1000L + bat.carr * 100 + bat.cheia * 10 + bat.tomada + (access("/tmp/nao-hibernar", F_OK) == 0) * 7 + brilho_pct(0) * 100000L;
 }
 static long en_ult; static time_t en_t_ult;   /* o que a seção Energia mostrou por último (redesenho só se mudar) */
+/* 24/12: assinatura barata (sem processo) do que as OUTRAS seções mostram e muda sozinho. Antes o ciclo de 2 s redesenhava
+   a tela toda em Sistema, Wi-Fi, Toque, Hora, Apps padrão, Jogos e Atualizações (16–21 tiques a cada 10 s no A13, medição
+   de 23/12); agora redesenha só quando muda: Sistema = minuto do "Ligado há" (RAM livre e MHz da CPU ficam os do último
+   desenho, relidos a cada minuto: o MHz sobe com o próprio desenho e a RAM oscila); Hora = minuto; Wi-Fi = o /tmp/wifi-estado;
+   Atualizações = log/fim da instalação; as demais não mudam sozinhas (0). Testes: SA_* do energia-teste. */
+static unsigned long sec_ult; static int sec_ult_n = -1;
+static unsigned long sec_assinatura(void) {
+    unsigned long h = 5381; FILE *f;
+    switch (sec) {
+    case S_SISTEMA: {   /* só o minuto do "Ligado há": memória e MHz são relidos junto (a RAM em faixas ainda oscilava, 24/12) */
+        double up = 0;
+        if ((f = fopen("/proc/uptime", "r"))) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
+        return (unsigned long)(up / 60); }
+    case S_HORA: return (unsigned long)(time(NULL) / 60);
+    case S_WIFI: {   /* o vigia-wifi regrava sinal/vel a cada 10 s: vale estado, rede, IP e a FAIXA do sinal (excelente/bom/
+                        fraco/muito fraco); o número em dBm é relido uma vez por minuto */
+        char b[256] = ""; size_t n = 0;
+        if ((f = fopen("/tmp/wifi-estado", "r"))) { n = fread(b, 1, sizeof b - 1, f); fclose(f); } b[n] = 0;
+        for (char *l = b; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
+            if (!strncmp(l, "sinal=", 6)) { int dbm = atoi(l + 6); h = h * 33 + (dbm > -55 ? 1 : dbm > -65 ? 2 : dbm > -75 ? 3 : 4); continue; }
+            if (!strncmp(l, "vel=", 4)) continue;
+            for (char *c = l; *c && *c != '\n'; c++) h = h * 33 + (unsigned char)*c;
+        }
+        return h * 31 + (unsigned long)(time(NULL) / 60); }
+    case S_ATU: {
+        struct stat st; if (!atu_rodando) return 1;
+        h = stat("/tmp/atualiza-sistema.log", &st) == 0 ? (unsigned long)st.st_size * 31 + (unsigned long)st.st_mtime : 0;
+        return h * 2 + (access("/tmp/atualiza-sistema.fim", F_OK) == 0); }
+    case S_USB: {   /* modo e cabo (o vigia/aviso pode trocar com a tela aberta) */
+        char m[24] = "", st[32] = ""; FILE *u;
+        if ((u = fopen("/tmp/usb-modo", "r"))) { if (!fgets(m, sizeof m, u)) m[0] = 0; fclose(u); }
+        if ((u = fopen("/sys/class/udc/musb-hdrc.1.auto/state", "r"))) { if (!fgets(st, sizeof st, u)) st[0] = 0; fclose(u); }
+        for (char *c = m; *c; c++) h = h * 33 + (unsigned char)*c;
+        for (char *c = st; *c; c++) h = h * 33 + (unsigned char)*c;
+        return h; }
+    default: return 0;
+    }
+}
 static void desenha(void) {
     if (sec == S_ENERGIA) { en_ult = energia_assinatura(); en_t_ult = time(NULL); }
+    else { sec_ult = sec_assinatura(); sec_ult_n = sec; }
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     if (idioma_confere() && d) est_janela_app(d, win, _("Configurações"), "configuracoes");   /* idioma trocado: título novo */
     est_fundo(cr, W, H);
@@ -1062,7 +1133,7 @@ static void desenha(void) {
     cabecalho_secao();
     switch (sec) { case S_TELA: secao_tela(); break; case S_ENERGIA: secao_energia(); break; case S_SOM: secao_som(); break;
                    case S_WIFI: secao_wifi(); break; case S_TOQUE: secao_toque(); break; case S_HORA: secao_hora(); break;
-                   case S_PADRAO: secao_padrao(); break; case S_JOGOS: secao_jogos(); break; case S_ATU: secao_atualizacao(); break;
+                   case S_PADRAO: secao_padrao(); break; case S_JOGOS: secao_jogos(); break; case S_ATU: secao_atualizacao(); break; case S_USB: secao_usb(); break;
                    default: secao_sistema(); }
     pend_desenha();
     if (Y > FIM) FIM = Y;
@@ -1102,6 +1173,16 @@ static int toque(int z) {   /* devolve 1 para sair */
     if (z != 60 && z != 61 && z != 66) confirma = 0;
     if (z == 1) return 1;
     if (z >= 1000) { sec = z - 1000; aviso[0] = 0; rol = 0; atu_cache = 0; if (sec == S_WIFI) carrega_salvas(); if (sec == S_ENERGIA) bat_curva(1); return 0; }
+    if (z >= 180 && z <= 186) {   /* USB (24/12): troca ao vivo; a escolha vira o padrão */
+        char c[200];
+        if (z <= 183) { snprintf(c, sizeof c, "usb-modo %s > /tmp/usb-modo-conf.log 2>&1; usb-modo padrao %s", USB_M[z - 180], USB_M[z - 180]);
+                        snprintf(aviso, sizeof aviso, _("Cabo USB: %s"), _(USB_R[z - 180])); est_sistema(c);
+                        if (z == 183) est_executa("touchpad-pc"); }
+        else if (z == 184) conf_grava("usb_avisar", conf_le_int("usb_avisar", 1) ? "0" : "1");
+        else if (z == 185) { snprintf(c, sizeof c, "usb-modo internet %d", conf_le_int("usb_internet", 0) ? 0 : 1); est_sistema(c); }
+        else est_executa("touchpad-pc");
+        return 0;
+    }
     if (z == 175) { sec = S_ENERGIA; aviso[0] = 0; rol = 0; bat_curva(1); return 0; }   /* atalhos de Tela, Wi-Fi e Sistema */
     int s = conf_le_int("standby", 30), k = 0; while (k < 5 && STANDBY[k] != s) k++;
     switch (z) {
@@ -1201,7 +1282,7 @@ static int toque(int z) {   /* devolve 1 para sair */
     case 40: est_executa("calibra-toque"); return 1;
     case 41: est_executa("teclado"); return 1;
     case 120: conf_grava("teclado_modelo", TEC_ID[(tec_atual() + 1) % 4]); est_executa("teclado fechar"); break;   /* o próximo abre no modelo novo */
-    case 43: conf_grava("dois_toques", conf_le_int("dois_toques", 1) ? "0" : "1"); est_executa("killall -q -HUP menu-iniciar"); break;   /* a Loja sai no SIGHUP: lê ao abrir */
+    case 43: conf_grava("dois_toques", conf_le_int("dois_toques", 1) ? "0" : "1"); est_executa("killall -q -HUP menu-iniciar lancador"); break;   /* a Loja sai no SIGHUP: lê ao abrir; 24/12: o lançador relê no SIGHUP, a Clássica pelo mtime do estacao.conf (≤ 10 s) */
     case 42: conf_grava("clique_longo", conf_le_int("clique_longo", 1) ? "0" : "1"); est_executa("killall -HUP brisa-texto"); break;
     case 50: snprintf(aviso, sizeof aviso, "%s", _("Sincronizando a hora...")); est_executa("hora-internet"); break;
     case 52: { int f = fuso_atual(); if (f > 0) aplica_fuso(f - 1); break; }
@@ -1264,8 +1345,11 @@ int main(int argc, char **argv) {
                 static int vez; if (++vez % 5) continue;   /* a cada 10 s: ler o AXP é I2C (custa CPU de sistema) */
                 long a = energia_assinatura(); time_t ag = time(NULL);
                 if (a == en_ult && ag - en_t_ult < 60) continue;
+            } else {   /* 24/12: só redesenha se o que a seção mostra mudou (conferido a cada 10 s, como a Energia) */
+                static int vez2; if (++vez2 % 5) continue;
+                if (sec_ult_n == sec && sec_assinatura() == sec_ult) continue;
             }
-            desenha();
+            sec_redesenhos++; desenha();
         }
         XNextEvent(d, &e);
         if (est_pediu_fechar(&e)) break;

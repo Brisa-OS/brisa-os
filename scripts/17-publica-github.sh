@@ -9,9 +9,9 @@
 #   scripts/17-publica-github.sh fontes                código-fonte e licenças de terceiros (make legal-info)
 #   scripts/17-publica-github.sh vitrine [repo...]     só a vitrine: descrição em inglês, tópicos e página (sem enviar código)
 #
-# Idioma (24/12): README.md é o inglês (o que o GitHub mostra) e README.pt-BR.md o português; os modelos continuam
-# escritos como README*.md (pt) + README*.en.md (en) e a troca é feita aqui, no fim do leia_me. Descrição e tópicos
-# em inglês vêm de scripts/github/repos-en.conf.
+# Idioma (24/12, correção do Alan): português é a língua principal e o inglês a opção, em todas as páginas:
+# README.md = português, README.en.md = inglês, seletor "🇧🇷 Português · 🇺🇸 English" no topo dos dois (leia_me).
+# Descrição no GitHub = "português · inglês" (até 350; inglês e tópicos de scripts/github/repos-en.conf).
 #
 # Segurança: a exportação copia só os caminhos do repos.conf, nunca leva root/.ssh/authorized_keys, aplica as
 # trocas de privado/github-sanitiza.sed (rede de casa, MAC, nomes) e BARRA o envio se algum padrão de
@@ -74,18 +74,26 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.en.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.en.md" -e "d}" "$5/README.en.md"
   sed -i "s|@DONO@|$DONO|g" "$5/README.en.md"
   cp "$MOD/autores.md" "$5/AUTORES.md"
-  # 24/12: inglês primeiro (o GitHub mostra o README.md): README.md = inglês, README.pt-BR.md = português.
-  # Os links de idioma dos dois arquivos são reapontados (README.md → README.pt-BR.md, README.en.md → README.md).
-  mv "$5/README.md" "$5/README.pt-BR.md"; mv "$5/README.en.md" "$5/README.md"
-  sed -i -e 's|(README\.md)|(README.pt-BR.md)|g' -e 's|(README\.en\.md)|(README.md)|g' "$5/README.md" "$5/README.pt-BR.md"
-  # README próprio de projeto sem a linha de idioma: ganha uma no topo (inglês sempre primeiro)
-  grep -q '(README\.pt-BR\.md)' "$5/README.md" || sed -i '1i 🇺🇸 English · [🇧🇷 Português](README.pt-BR.md)\n' "$5/README.md"
-  grep -q '(README\.md)' "$5/README.pt-BR.md" || sed -i '1i [🇺🇸 English](README.md) · 🇧🇷 Português\n' "$5/README.pt-BR.md"
+  # 24/12 (correção do Alan): PORTUGUÊS é a língua principal, o inglês é opção em todas as páginas.
+  # README.md = português, README.en.md = inglês; no topo dos dois, o mesmo seletor "🇧🇷 Português · 🇺🇸 English"
+  # (o idioma da página sem link, o outro com link). Qualquer seletor antigo (das linhas do topo) é trocado por este.
+  seletor "$5/README.md" '🇧🇷 Português · [🇺🇸 English](README.en.md)'
+  seletor "$5/README.en.md" '[🇧🇷 Português](README.md) · 🇺🇸 English'
+  sed -i -e 's|(README\.pt-BR\.md)|(README.md)|g' "$5/README.md" "$5/README.en.md"
+}
+
+seletor() {   # $1 arquivo, $2 linha do seletor: tira o seletor antigo (até a 3ª linha) e põe o novo na 1ª
+  local f=$1 t; t=$(mktemp)
+  awk 'NR <= 3 && /🇺🇸/ && /🇧🇷/ {pula = 1; next} pula && /^[[:space:]]*$/ {pula = 0; next} {pula = 0; print}' "$f" > "$t"
+  { printf '%s\n\n' "$2"; cat "$t"; } > "$f"; rm -f "$t"
 }
 
 vitrine() {   # $1 repo, $2 descrição em português (reserva): descrição em inglês, página e tópicos no GitHub
-  local en topx desc pag t n=0; en=$(en_campo "$1" 2); topx=$(en_campo "$1" 3)
-  desc=${en:-$2}; [ "$1" = brisa-os ] || desc="$desc · part of Brisa OS, Linux for the Ainol Novo 7 tablet (Allwinner A13)"
+  # 24/12 (correção do Alan): descrição = português · inglês (campo único, até 350); português curto do repos-en.conf
+  # (5º campo) quando o longo não cabe; se ainda assim não couber, fica só o português
+  local en topx desc pag t n=0 ptc; en=$(en_campo "$1" 2); topx=$(en_campo "$1" 3); ptc=$(en_campo "$1" 5)
+  desc="$2${en:+ · $en}"; [ ${#desc} -gt 350 ] && [ -n "$ptc" ] && desc="$ptc${en:+ · $en}"
+  [ ${#desc} -gt 350 ] && desc="${ptc:-$2}"
   pag="https://github.com/$DONO/brisa-os"; [ "$1" = brisa-os ] && pag="https://github.com/$DONO/brisa-os/releases/latest"
   gh repo edit "$DONO/$1" --description "${desc:0:350}" --homepage "$pag" >/dev/null || { echo "   (vitrine: falhou a descrição)"; return 0; }
   local args=()   # tópicos: os comuns + os do repositório, sem repetir, no máximo 20 (limite do GitHub)
@@ -114,12 +122,19 @@ exporta() {   # linha do repos.conf
   local D="$W/$repo"
   find "$D" -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
   for par in $caminhos; do
+    case "$par" in '!'*) continue ;; esac   # exclusões: aplicadas depois da cópia (abaixo)
     o=${par%%=>*}; d=${par#*=>}
     o=${o/#@P/buildroot-ext/package}; o=${o/#@O/buildroot-ext/board/ainol-novo7/rootfs_overlay}
     [ -e "$P/$o" ] || { echo "   (falta $o, pulado)"; continue; }
     if [ -d "$P/$o" ]; then mkdir -p "$D/$d"; rsync -a --exclude authorized_keys --exclude __pycache__ \
          --exclude '*.pyc' --exclude '*.o' --exclude '*.swp' --exclude .claude "$P/$o/" "$D/$d/"
     else mkdir -p "$(dirname "$D/$d")"; cp -a "$P/$o" "$D/$d"; fi
+  done
+  # 24/12: "!caminho" no repos.conf = caminho (no destino) que NÃO vai para o GitHub (ex.: diário de uma instância
+  # real, com a rede de casa). O arquivo continua no projeto; só sai da exportação.
+  for par in $caminhos; do
+    case "$par" in '!'*) x=${par#!}; case "$x" in ''|/*|*..*) echo "   (exclusão inválida: $par)"; continue ;; esac
+      [ -e "$D/$x" ] && rm -rf "${D:?}/$x" && echo "   fora do export: $x" ;; esac
   done
   leia_me "$repo" "$nome" "$desc" "$lic" "$D"; licenca "$lic" "$D"
   [ -z "${ENSAIO:-}" ] && vitrine "$repo" "$desc"   # mesma vitrine em todos (24/12: em inglês, repos-en.conf)

@@ -21,7 +21,7 @@ endef
 define BRISA_INTERFACES_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/brisa-classica $(TARGET_DIR)/usr/bin/brisa-classica
 	$(INSTALL) -D -m 0755 $(@D)/menu-classico $(TARGET_DIR)/usr/bin/menu-classico
-	for s in brisa-sessao brisa-interface brisa-retro-wm interface-teste; do \
+	for s in brisa-sessao brisa-interface brisa-retro-wm interface-teste retro-teste; do \
 		$(INSTALL) -D -m 0755 $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-interfaces/scripts/$$s $(TARGET_DIR)/usr/bin/$$s || exit 1; \
 	done
 	for a in classica menu-classico; do \

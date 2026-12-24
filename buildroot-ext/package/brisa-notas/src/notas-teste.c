@@ -23,6 +23,7 @@ static int toca_item(const char *titulo) {   /* "item <zona> <título>" */
     }
     return 0;
 }
+static void volta_lista(void) { toca(10); tt_espera("tela", "lista", 2000); }   /* ‹ Notas */
 static char *arq(const char *nome) { static char p[600]; snprintf(p, sizeof p, "%s/%s", DADOS, nome); return p; }
 static int conteudo(const char *nome, const char *esperado) {
     char *b = tt_le_arq(arq(nome)); int ok = b && !strcmp(b, esperado); free(b); return ok;
@@ -113,6 +114,7 @@ static void roda(void) {
     }
     toca(4); tt_ms(300); tt_est_le();
     tt_passo("N10", "✕ limpa a busca", tt_est("busca")[0] == 0 && tt_est_int("visiveis") == 2, "visiveis=%s", tt_est("visiveis"));
+    tt_passo_fantasma("N10b", "uma nota", 100, 200, "tela", "lista", volta_lista, 1);   /* 23/12 (NO6): est_toque_eh_clique na lista */
     /* N11 abrir pela lista e pôr o cursor pelo toque */
     toca_item("Lista do mercado"); tt_espera("tela", "edita", 2000);
     tt_passo("N11", "tocar na nota abre o editor", !strcmp(tt_est("tela"), "edita") && strstr(tt_est("arquivo"), "Lista do mercado.txt") != NULL, "arquivo=%s", tt_est("arquivo"));

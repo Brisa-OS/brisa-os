@@ -2,7 +2,7 @@
  * conversor-teste — teste automático do Brisa Conversor (21/12/2026; DIRETRIZ BÁSICA de 20/12).
  * No tablet, por SSH, sem ninguém tocar:   DISPLAY=:0 conversor-teste      (no PC: Xvfb + matchbox, TOQUE=xtest)
  * Confere as contas de verdade (5 ft → 1,524 m; 100 °F → 37,7778 °C; 1 alqueire paulista → 2,42 ha...), o teclado na tela,
- * a troca ⇅, a escolha de unidades e o câmbio do servidor (/mnt/sd/info.conf). As escolhas do Alan (conv_*) são guardadas
+ * a troca ⇅, a escolha de unidades e o câmbio do servidor (/mnt/sd/info.conf). As escolhas do usuário (conv_*) são guardadas
  * e devolvidas no fim. Relatório: /tmp/conversor-teste.txt e capturas em /tmp/conversor-teste/. Variáveis: CONVERSOR_BIN.
  */
 #pragma GCC diagnostic ignored "-Wunused-function"
@@ -129,7 +129,7 @@ static void retrato(void) {
     tt_encerra(app); app = 0;
     char c[80]; snprintf(c, sizeof c, "gira-tela %s >/dev/null 2>&1", antes); tt_roda_limpo(c); tt_ms(3000);
 }
-/* devolve as escolhas do Alan (conv_cat e conv_<categoria>) */
+/* devolve as escolhas do usuário (conv_cat e conv_<categoria>) */
 static const char *CH[] = {"conv_cat", "conv_moedas", "conv_comprimento", "conv_massa", "conv_temperatura", "conv_volume", "conv_area", "conv_velocidade", "conv_dados"};
 static char antes[9][32];
 static void devolve(void) { for (int i = 0; i < 9; i++) conf_grava(CH[i], antes[i]); }

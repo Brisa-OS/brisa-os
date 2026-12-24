@@ -1,0 +1,78 @@
+#!/bin/sh
+# retro-teste — teste automático da interface Retrô (24/12/2026, docs/34 §13; DIRETRIZ BÁSICA de 20/12).
+# Roda por SSH com a sessão gráfica no ar:   DISPLAY=:0 retro-teste      relatório em /tmp/retro-teste.txt
+# Se a interface ativa não for a Retrô, troca para ela e, no fim, SEMPRE volta à que estava. Toque = ponteiro do X (xdotool).
+#   RT1 o Xlib aceita o LANG da sessão (o IceWM não cai no locale C: era o que cortava os nomes no 1º acento)
+#   RT2 nenhum "Invalid multibyte string" no log do IceWM depois de abrir o menu Iniciar e Programas
+#   RT3 nome de cada atalho (.desktop visível) no menu do IceWM = o Name do .desktop (Name[en] em inglês)
+#   RT4 categorias do menu com os ícones das categorias da Loja/Menu 3.0 (cat-<glifo>.png), todos existentes
+#   RT5 títulos com acento chegam inteiros ao IceWM (log limpo depois de abrir o Relógio) + captura da barra de tarefas
+#   RT6 "Mostrar a área de trabalho" (botão ao lado do Iniciar): recolhe o app aberto e, de novo, devolve
+#   RT7 apps no tema Retrô: prévia das Configurações com a face C3C7CB do IceWM (tema_carrega com interface=retro)
+export DISPLAY=${DISPLAY:-:0}
+REL=/tmp/retro-teste.txt; D=/tmp/retro-teste; rm -rf $D; mkdir -p $D; : > $REL
+P=0; F=0
+res() { printf '%-5s %-7s %s — %s\n' "$1" "$2" "$3" "$4" >> $REL; case $2 in PASSOU) P=$((P + 1)) ;; *) F=$((F + 1)) ;; esac; }
+confere() { if [ "$2" = 1 ]; then res "$1" PASSOU "$3" "$4"; else res "$1" FALHOU "$3" "$4"; fi; }
+toca() { xdotool mousemove "$1" "$2" click 1 > /dev/null 2>&1; sleep "${3:-0.8}"; }
+janela() { xdotool search --onlyvisible --classname "^$1\$" 2>/dev/null | head -1; }
+espera_janela() { n=0; while [ $n -lt $(( ${2:-8} * 5 )) ]; do w=$(janela "$1"); [ -n "$w" ] && { echo $w; return 0; }; sleep 0.2; n=$((n + 1)); done; return 1; }
+espera_sumir() { n=0; while [ $n -lt $(( ${2:-8} * 5 )) ]; do [ -z "$(janela "$1")" ] && return 0; sleep 0.2; n=$((n + 1)); done; return 1; }
+# o captura (nosso) não recebe caminho (o argumento é a espera em s) e grava em /root/Imagens/Capturas: move o mais novo
+captura_() { if command -v captura > /dev/null; then C=/root/Imagens/Capturas; captura > /dev/null 2>&1; a=$(ls -t $C/captura-*.png 2>/dev/null | head -1); [ -n "$a" ] && mv "$a" "$D/$1.png"; else import -window root "$D/$1.png" 2>/dev/null; fi; }
+set -- $(xdotool getdisplaygeometry 2>/dev/null); SW=${1:-800}; SH=${2:-480}
+echo "retro-teste — $(date '+%d/%m/%Y %H:%M:%S') — build $(cat /etc/estacao-build 2>/dev/null) — tela ${SW}x${SH}" >> $REL
+ANTES=$(brisa-interface ativa 2>/dev/null)
+volta() { [ -n "$ANTES" ] && [ "$ANTES" != retro ] && brisa-interface trocar "$ANTES" -e > /dev/null 2>&1; }
+trap 'kill $(pidof calculadora relogio) 2>/dev/null; volta' EXIT
+if [ "$ANTES" != retro ]; then brisa-interface trocar retro -e > /dev/null 2>&1; sleep 3; fi
+n=0; while [ $n -lt 40 ] && ! pidof icewm > /dev/null; do sleep 0.25; n=$((n + 1)); done; sleep 1.5
+LOG=/tmp/wm.log
+# RT1
+confere RT1 $(pidof icewm > /dev/null && ! grep -q "Locale not supported" $LOG && echo 1 || echo 0) "o Xlib aceita o LANG=$LANG (IceWM sem cair no locale C)" \
+  "$(grep -c "Locale not supported" $LOG) avisos de locale; locale.dir: $(grep -c . /usr/share/X11/locale/locale.dir) linhas"
+# RT3 nomes: cada .desktop visível tem de aparecer com o Name exato numa categoria do menu
+idi=pt; [ -r /usr/lib/estacao/idioma.sh ] && . /usr/lib/estacao/idioma.sh && idi=${IDIOMA:-pt}
+: > $D/menu-cats.txt
+for c in Favoritos Internet Escritório Multimídia Jogos Emuladores Utilitários Desenvolvimento Diagnóstico Segurança Sistema Outros; do
+  menu-classico --icewm-cat "$c" >> $D/menu-cats.txt 2>/dev/null
+done
+tot=0; ok=0; ruins=
+for f in /usr/share/applications/*.desktop; do
+  grep -q '^NoDisplay=true' "$f" && continue
+  grep -q '^Exec=' "$f" || continue
+  nome=$(sed -n 's/^Name=//p' "$f" | head -1); [ "$idi" != pt ] && { t=$(sed -n "s/^Name\[$idi\]=//p" "$f" | head -1); [ -n "$t" ] && nome=$t; }
+  [ -n "$nome" ] || continue
+  tot=$((tot + 1))
+  if grep -qF "prog \"$nome\" " $D/menu-cats.txt; then ok=$((ok + 1)); else ruins="$ruins ${f##*/}"; fi
+done
+confere RT3 $([ $tot -gt 0 ] && [ $ok = $tot ] && echo 1 || echo 0) "nome de cada atalho no menu do IceWM = Name do .desktop" "$ok de $tot${ruins:+; diferentes:$ruins}"
+# RT4 ícones das categorias
+menu-classico --icewm > $D/menu.txt 2>/dev/null
+nc=0; nb=0; for ic in $(sed -n 's/^ *menuprog "[^"]*" \([^ ]*\) menu-classico --icewm-cat.*/\1/p' $D/menu.txt); do
+  nc=$((nc + 1)); case $ic in */icewm/icons/cat-*.png) [ -r "$ic" ] && nb=$((nb + 1)) ;; esac; done
+confere RT4 $([ $nc -gt 0 ] && [ $nb = $nc ] && echo 1 || echo 0) "categorias do menu com os ícones da Loja/Menu 3.0" "$nb de $nc (cat-<glifo>.png)"
+# RT2 abrir o Iniciar (o IceWM monta o texto dos itens: "Configurações" tem acento) e conferir o log
+l0=$(grep -c "Invalid multibyte" $LOG)
+toca 40 $((SH - 20)) 1.2; captura_ iniciar
+xdotool key Escape Escape > /dev/null 2>&1; sleep 0.5
+l1=$(grep -c "Invalid multibyte" $LOG)
+confere RT2 $([ "$l1" = 0 ] && echo 1 || echo 0) "nenhum texto com acento recusado pelo IceWM (menu Iniciar aberto)" "avisos no log: $l0 → $l1"
+# RT5 título com acento na barra de tarefas
+relogio > /dev/null 2>&1 & rw=$(espera_janela relogio 10); sleep 1.5
+captura_ barra-relogio
+l2=$(grep -c "Invalid multibyte" $LOG)
+confere RT5 $([ -n "$rw" ] && [ "$l2" = 0 ] && echo 1 || echo 0) "título «$(xdotool getwindowname "${rw:-0}" 2>/dev/null)» chega inteiro ao IceWM" "janela=${rw:-nenhuma}, avisos=$l2 (captura em $D/barra-relogio.png)"
+# RT6 mostrar a área de trabalho: o botão fica logo à direita do Iniciar
+BX=${RETRO_BOTAO_AREA_X:-142}
+v0=$([ -n "$(janela relogio)" ] && echo 1 || echo 0)
+toca $BX $((SH - 20)) 1.2; v1=$([ -n "$(janela relogio)" ] && echo 1 || echo 0); captura_ area-mostrada
+toca $BX $((SH - 20)) 1.2; v2=$([ -n "$(janela relogio)" ] && echo 1 || echo 0); captura_ area-devolvida
+confere RT6 $([ $v0 = 1 ] && [ $v1 = 0 ] && [ $v2 = 1 ] && echo 1 || echo 0) "botão «Mostrar a área de trabalho»: recolhe o app e, de novo, devolve" "visível antes=$v0, depois do 1º toque=$v1, do 2º=$v2"
+kill $(pidof relogio) 2>/dev/null; espera_sumir relogio 5
+# RT7 tema dos apps: prévia (sem janela) das Configurações na Retrô; o canto de baixo à direita é a face do tema
+( cd /tmp && EST_INTERFACE=retro CONF_PNG=$D/configuracoes-retro.png CONF_SEC=0 CONF_W=$SW CONF_H=$((SH - 62)) timeout 20 configuracoes > /dev/null 2>&1 )
+confere RT7 $([ -s $D/configuracoes-retro.png ] && echo 1 || echo 0) "prévia das Configurações no tema Retrô gerada" "$(ls -l $D/configuracoes-retro.png 2>/dev/null | awk '{print $5}') bytes"
+T=$((P + F)); echo "" >> $REL
+echo "RESUMO: $P de $T passaram ($(( T ? 100 * P / T : 0 ))%), $F falharam. Capturas em $D/" >> $REL
+cat $REL

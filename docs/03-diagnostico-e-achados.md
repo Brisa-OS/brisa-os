@@ -3544,3 +3544,89 @@ reiniciado** (o Alan estava testando o build `1451`; no momento do teste o table
   - tablet: Completa igual no ARM.
   - Não publicado.
 - **24/12:** Alan pausou os testes (C98 e Navegador NV/NP ficam para a próxima rodada); tablet liberado para as frentes publicarem.
+- **Monitor painel (Alan, 24/12):** não usar como padrão; virar opção "Abrir no painel" nas configurações do Monitor (desligada).
+
+## 24/12 — GitHub: vitrine em inglês na organização Brisa-OS (pedido do Alan)
+
+- **O que mudou** (tudo pelo `scripts/17` e `scripts/github/`, nada à mão; detalhes no `docs/14`):
+  - `README.md` em inglês + `README.pt-BR.md` em português nos 37 repositórios (troca feita no `leia_me` do 17, links
+    de idioma reapontados; README próprio sem linha de idioma ganha uma). README em inglês novos para os projetos à parte
+    (tela, yt, info, heroes-remoto, vnc, jogos) e PT novo para o `brisa-jogos` (o modelo genérico dizia "src/ C + cairo").
+  - Descrição em inglês, tópicos (12 comuns + os do repo, até 20, pela API) e página vindos do `repos-en.conf`
+    (formato novo com tópicos e nome de exibição). Modo novo `scripts/17-publica-github.sh vitrine [repo...]`.
+  - README do brisa-os: 100+ apps, 42 jogos, 4 interfaces, "Navegador Brisa" no lugar de "Tela Remota", novidades 21–24/12.
+  - Perfil: `README-perfil-org.md` reescrito (inglês primeiro, PT em `<details>`), publicado no `.github` e no
+    `.github-private`; organização com nome "Brisa OS", descrição em inglês, blog = brisa-os, local "Brazil" (sem e-mail).
+  - Logo novo (três rajadas de vento com a ponta enrolada, cores do banner): `scripts/github/gera-logo.py` →
+    `privado/github/logo-org-500.png` e `privado/github/social/<repo>.png`. Upload no navegador: com o Alan.
+- **Segurança:** ensaio (`ENSAIO=1 GH_TRABALHO=/tmp/gh-ensaio`) barrou o brisa-os 2× → corrigido na origem:
+  `docs/30` e `docs/32` citavam o caminho da pasta pessoal do notebook e o cabeçalho PEM de chave privada (texto, não
+  segredo; reescritos); `docs/03` (Monitor, 21/12) listava nomes de máquinas do homelab (generalizado). Novos padrões em
+  `privado/github-proibidos.txt`: três padrões novos (nomes de máquinas e de empresa; a lista fica só na pasta privada). Varredura extra (tokens, PSK, chaves, IPs 10.10,
+  MAC, e-mails, servidor, `fundos`, dados de jogos) limpa; MACs restantes são fictícios/locais. Publicação real:
+  37/37 enviados, visibilidade intacta (29 públicos com o `.github`, 10 privados com o `.github-private`).
+  Logs: `logs/17-ensaio-20261224.log`, `logs/17-codigo-20261224.log`, `logs/perfil-org-20261224.log`.
+
+## 24/12 — Retrô 1.1 (nomes, ícones, área de trabalho, tema dos apps) e Sob Medida (⌨, dois toques) — retorno do Alan
+
+- **Nomes cortados na Retrô:** causa = o Xlib da imagem não aceitava `C.UTF-8` (a limpeza de idiomas do Buildroot apagava
+  `/usr/share/X11/locale/en_US.UTF-8` e o `locale.alias`); o IceWM caía no locale C e cortava no 1º acento ("Configura",
+  "Rel" na captura do tablet, `logs/retro-teste-tablet-antes/`). Provado no tablet com `XSupportsLocale()` (0 → 1 com
+  `XLOCALEDIR=/tmp/rt/xloc-bom`). Correção no `post-build.sh` (só `XLC_LOCALE` + `XI18N_OBJS` do UTF-8, ~4 KB, e
+  `locale.dir`/`locale.alias`). Detalhes: `docs/34` §13.1, regra no `docs/30`.
+- **Ícones das categorias do Iniciar** = os da Loja/Menu 3.0 (`scripts/gera-icones-categorias.sh` → `icewm/icones/cat-*.png`);
+  antes era o ícone do 1º app da categoria.
+- **Botão "monitor" ao lado do Iniciar** = Mostrar a área de trabalho do IceWM: funciona no tablet (recolhe e devolve, medido),
+  ganhou desenho novo (área de trabalho + janela descendo). Sem app aberto ele não muda nada (o que o Alan viu).
+- **Tema Retrô dos apps** no `estacao.h` (mecanismo do C98, `EST_98`, paleta do IceWM, `EST_MET_RETRO`): Completa, Sob Medida
+  e Clássica 264/264 prévias idênticas; Retrô 80/88 mudaram (`scripts/teste-tema-retro-pc.sh`, `previas/tema-retro/`).
+- **Sob Medida:** ícone novo do teclado; ⌨ verde preso corrigido (SubstructureNotify no root + reconferência em 0,15/0,5/1,2 s);
+  gaveta com "Abrir com dois toques" (`est_toque_abre`). `sobmedida-teste` 25/25 no servidor (S26, S27 novos).
+- **Testes novos:** `retro-teste` (na imagem, RT1–RT7) e `scripts/teste-retro-pc.sh` (sessão Retrô no Xvfb do servidor, 7/7).
+  Tablet, imagem antiga `20261223-1957`: 3/7 (as falhas do retorno).
+- **Achado de passagem:** `captura <arg>` trata o argumento como espera e grava em `/root/Imagens/Capturas`; o
+  `interface-teste` (e o 1º `retro-teste`) deixavam capturas de teste na pasta do usuário. Os dois movem o arquivo agora;
+  4 capturas desta rodada foram tiradas de lá.
+- Durante o teste, outra frente usava a trava para trocar o modo do USB (`usb-modo`), e o SSH pelo cabo caiu uma vez.
+  O `flock -w` (que o BusyBox não tem) fez o 1º teste não rodar; ver `docs/30`.
+- Builds: `20261224-0743` (conferência) e o 2º com as correções do `captura` nos testes.
+
+## 24/12 — dois toques na tela inicial, Configurações paradas e Monitor quiosque
+
+- **Lançador 3.5 (Completa) e `brisa-classica` 1.3 (Clássica e área de trabalho da Retrô):** respeitam "Abrir com dois
+  toques" (`est_toque_abre`/`EstMarca` do `estacao.h`, chave `dois_toques`, padrão ligada).
+  - 1º toque num ícone: realce (Completa: célula de vidro com moldura branca; Clássica: contorno azul; Retrô: contorno
+    pontilhado) e balão "toque de novo para abrir"; 2º toque no mesmo ícone abre; outro ícone troca a marca; toque fora desmarca.
+  - A marca some sozinha no ciclo que já existia (10 s; marca ≥ 8 s): sem timer novo (`docs/30`).
+  - Toque × rolagem (NO6, `est_gesto_*`/`est_toque_eh_clique`) em tudo da área de trabalho, inclusive hora/data,
+    temperatura e "N atualizações" (esses continuam com um toque). O lançador ignorava o botão: o botão 3 do toque longo
+    reabria o app; agora só o botão 1.
+  - Opção trocada nas Configurações (id 43): `killall -HUP menu-iniciar lancador`; a Clássica relê pelo mtime do estacao.conf
+    (≤ 10 s).
+  - Teste: `LANCADOR_ABRE_LOG`/`CLASSICA_ABRE_LOG` (anota em vez de abrir), `LANCADOR_APPS`/`LANCADOR_INICIO` e
+    `CLASSICA_APPS`/`CLASSICA_INICIO` (atalhos de mentira); estado com `dois_toques=`, `marcado=`, `aberturas=`, `z 100+i`.
+    `casca-toque-teste` novo (pacote lancador, na imagem), passos X1–X10 (prefixo L/K/R): abre, gestos do NO6 não abrem nem
+    marcam, 1º toque marca, 2º abre, troca, toque fora, marca esquecida, repouso, opção desligada (estacao.conf trocado e
+    devolvido), SIGTERM.
+  - Resultados: servidor lançador, Clássica e Retrô **10/10 em paisagem e em retrato**; tablet (de /tmp, trava, casca da
+    imagem congelada com SIGSTOP no laço do `brisa-sessao`) **Clássica 10/10**, **lançador 9/10**: X9 repouso 5 tiques em 20 s
+    (a barra da Completa já custava 8 em 30 s no L12): limite do lançador passou a 6.
+- **Configurações → Sistema (16–21 tiques/10 s, medição de 23/12):** causa = o ciclo de 2 s redesenhava a tela toda em toda
+  seção fora Tela/Som/Energia (Sistema, Wi-Fi, Toque, Hora, Apps padrão, Jogos, Atualizações), sem conferir se algo mudou
+  (um desenho completo = 3–9 tiques no A13). Correção: `sec_assinatura()` sem processo, conferida a cada 10 s:
+  Sistema = minuto do "Ligado há" (RAM e MHz relidos junto; o MHz sobe com o próprio desenho e a RAM em faixas de 8 MB ainda
+  oscilava 4×/10 s no servidor); Hora = minuto; Wi-Fi = estado/rede/IP + faixa do sinal + minuto (o vigia regrava sinal e vel
+  a cada 10 s); Atualizações = log/fim da instalação; demais = nada. Estado com `redesenhos_ciclo=`.
+  - Teste: `energia-teste` E19 (as 10 seções, 30 s cada, ≤ 6 tiques = média ≤ 2/10 s). Servidor 19/19 em paisagem e retrato.
+    Tablet, 1ª versão (só minuto+RAM no Sistema, Wi-Fi pelo arquivo inteiro, janela de 10 s): Wi-Fi 5 (redesenho a cada 10 s
+    pelo sinal), Sistema 3 (virada do minuto), demais 0–1; E14 Energia 0 tique. **Versão final, tablet 19/19:** E19 em 30 s
+    Tela 1, Energia 1, Som 1, Wi-Fi 5 (1 redesenho, virada do minuto), Toque 0, Hora 0, Padrão 0, Jogos 1, **Sistema 3**
+    (era 16–21 a cada 10 s, ~50–60 em 30 s), Atualizações 1. A hora da seção Data e hora pode virar com até 10 s de atraso.
+- **Brisa Monitor:** ⋯ → "Abrir no painel (modo quiosque)" (interruptor, desligado por padrão): grava `@painel=1|0` no
+  `~/.estacao/monitor.conf` por `conf_opcao()` (mesmo caminho do Editar: `.novo` + rename; ativos, comentários e as outras
+  opções ficam), relê a conf e mostra aviso. `monitor-teste` M27 (padrão desligado, liga, grava, reabre no painel, desliga):
+  servidor **27/27 em paisagem e retrato**.
+- **Passos NO6 próprios** (subagente; só os `<app>-teste.c`): Notas N10b, Tarefas T15b, Avisos A7b, Gravador G6b, Copiados C8b,
+  QR Q13b, Tempo T7b; servidor 100% em paisagem e retrato (27, 25, 16, 13, 21, 29, 18 passos). Achados (não corrigidos):
+  no QR a emenda toque × rolagem só protege a lista (um aperto logo após rolar, sobre a aba Texto, troca o modo);
+  `scripts/teste-c-lote2-pc.sh` sem `-lcrypto` para o QR; `copiados-teste.c:126` `return tt_resumo()` dentro de função void.

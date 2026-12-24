@@ -13,6 +13,26 @@ system for old tablets:
 
 Both are Brisa store apps (recipes in `loja/`).
 
+## Contents
+
+| Folder | What |
+|---|---|
+| `cliente/` | `vnc.c` + `Makefile` (client) |
+| `compartilhar/` | `vnc-servidor.c` + `Makefile` (server) |
+| `loja/` | Brisa store recipes and icons |
+
+## Build
+
+Inside `brisa-os` the packages are built by Buildroot (`scripts/03-build-linux.sh`). Outside it, on Linux with X11,
+libvncclient and cairo, using the `estacao.h` header from [brisa-base](https://github.com/@DONO@/brisa-base):
+
+```bash
+make -C cliente ESTACAO=<path to brisa-base>
+make -C compartilhar ESTACAO=<path to brisa-base>
+```
+
+The server needs `x11vnc` installed.
+
 @HARDWARE@
 
 @AUTORES@

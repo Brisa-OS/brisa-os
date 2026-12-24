@@ -1,7 +1,7 @@
 /*
  * radio-teste — teste automático do Brisa Rádio e podcasts (21/12/2026; DIRETRIZ BÁSICA de 20/12).
  * No tablet, por SSH, sem ninguém tocar:   DISPLAY=:0 radio-teste      (no PC: Xvfb + matchbox, TOQUE=xtest)
- * Toca de verdade (rádio e episódio) com o volume em 25% (pedido do Alan: som baixo); usa o servidor de /mnt/sd/info.conf.
+ * Toca de verdade (rádio e episódio) com o volume em 25% (som baixo durante o teste); usa o servidor de /mnt/sd/info.conf.
  * Cache e posições numa pasta do teste. Seguir/deixar de seguir só mexe num podcast que ainda não era seguido.
  * Relatório: /tmp/radio-teste.txt e capturas em /tmp/radio-teste/. Variáveis: RADIO_BIN (padrão "radio"), RETRATO=0.
  */
@@ -175,7 +175,7 @@ static void roda(void) {
         int ficou = conta_itens('p');
         if (ficou != npod) { char c[300]; snprintf(c, sizeof c, "%s", "o teste não conseguiu deixar de seguir: tire o podcast novo à mão"); tt_anota(c); tt_anota("\n"); }
         tt_passo("R19", "Deixar de seguir tira da lista", ficou == npod, "podcasts=%d (esperado %d)", ficou, npod);
-    } else tt_pula("R19", "Deixar de seguir", "o podcast já era seguido (não mexo na lista do Alan)");
+    } else tt_pula("R19", "Deixar de seguir", "o podcast já era seguido (não mexo na lista do usuário)");
     /* repouso parado */
     tt_ms(1500);
     long a1 = tt_cpu_ticks(app), f1 = tt_forks(); tt_ms(10000); long a2 = tt_cpu_ticks(app), f2 = tt_forks(); long rss = tt_rss_kb(app);
@@ -217,7 +217,7 @@ int main(void) {
     signal(SIGINT, ao_sair); signal(SIGTERM, ao_sair); signal(SIGHUP, ao_sair);
     Window ja[4];
     if (tt_janelas_classe("radio", ja, 4)) { tt_anota("ERRO: o Rádio já está aberto; feche antes do teste.\n"); return 1; }
-    if (!access("/usr/bin/amixer", X_OK)) tt_roda_limpo("amixer -q sset 'Power Amplifier' 25% 2>/dev/null");   /* som baixo (Alan) */
+    if (!access("/usr/bin/amixer", X_OK)) tt_roda_limpo("amixer -q sset 'Power Amplifier' 25% 2>/dev/null");   /* som baixo */
     conf_grava("radio_aba", "0");
     roda();
     retrato();

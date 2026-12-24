@@ -21,6 +21,7 @@ static int le_cmd_int(const char *args) {
     tt_roda_limpo(c); char p[400]; snprintf(p, sizeof p, "%s/saida", tt_dir);
     char *b = tt_le_arq(p); int v = b ? atoi(b) : -1; free(b); return v;
 }
+static void recolhe(void) { tt_est_le(); int a = tt_est_int("aberto"); if (a >= 0) toca(100 + a); }   /* tocar de novo recolhe */
 static int linhas(void) { char *b = tt_le_arq(ARQ); int n = 0; for (char *p = b; p && *p; p++) n += *p == '\n'; free(b); return n; }
 static pid_t abre(const char *idioma) {
     char e1[400], e2[400], e3[64] = "ESTACAO_IDIOMA=pt", e4[400];
@@ -80,6 +81,7 @@ static void roda(void) {
     toca(101); tt_ms(200); tt_est_le(); int ab = tt_est_int("aberto");
     toca(101); tt_ms(200); tt_est_le();
     tt_passo("A7", "tocar num aviso mostra o texto inteiro; tocar de novo recolhe", ab == 1 && tt_est_int("aberto") == -1, "aberto=%d depois=%s", ab, tt_est("aberto"));
+    tt_passo_fantasma("A7b", "um aviso", 100, 400, "aberto", "-1", recolhe, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     /* A8 balão */
     roda_aviso("-o monitor 'Servidor SRV fora do ar'");
     int vis = balao_visivel(4000); tt_png("balao");

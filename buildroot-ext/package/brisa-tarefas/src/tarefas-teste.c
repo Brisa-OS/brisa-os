@@ -16,6 +16,7 @@ enum { Z_NOVA_LISTA = 1, Z_VOLTAR, Z_LIMPAR, Z_CAMPO_NOVO, Z_ADD, Z_DESFAZ, Z_F_
 static char DADOS[300], BIN[300], HOJE[11];
 static pid_t app;
 static int toca(int id) { int x, y; tt_est_le(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
+static void volta_listas(void) { toca(Z_VOLTAR); tt_espera("tela", "listas", 2000); }   /* ‹ Listas */
 static char *arq(const char *nome) { static char p[600]; snprintf(p, sizeof p, "%s/%s", DADOS, nome); return p; }
 static int conteudo(const char *nome, const char *esperado) { char *b = tt_le_arq(arq(nome)); int ok = b && !strcmp(b, esperado); free(b); return ok; }
 /* "a|b|c" = textos dos itens na ordem, com * nos feitos */
@@ -130,6 +131,7 @@ static void roda(void) {
     /* T15 segunda lista; renomear */
     nova_lista("Casa"); tt_tecla_ks(XK_Escape, 0); toca(Z_VOLTAR); tt_espera("tela", "listas", 2000);
     tt_passo("T15", "segunda lista, em ordem alfabética", tt_est_int("listas") == 2 && strstr(tt_est_buf, "lista 0 0 0 Casa"), "listas=%s", tt_est("listas"));
+    tt_passo_fantasma("T15b", "uma lista", Z_LISTA, Z_OPC, "tela", "listas", volta_listas, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     toca(Z_OPC + 0); tt_espera("opc", "0", 1500); tt_png("menu-lista"); toca(Z_O_RENOMEAR); tt_espera("form", "2", 1500);
     apaga_campo(4); tt_digita("Casa e jardim"); toca(Z_F_SALVAR); tt_ms(300); tt_est_le();
     tt_passo("T16", "⋯ → Renomear troca o nome do arquivo", tt_existe(arq("Casa e jardim.txt")) && !tt_existe(arq("Casa.txt")) && strstr(tt_est_buf, "Casa e jardim"), "%s", "");

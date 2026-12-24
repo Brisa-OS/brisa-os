@@ -657,3 +657,70 @@ cabo/servidor é normal. Antes de culpar o NAS, comparar uma porta sem serviço 
 - Com "dois toques" ligado, todo passo de teste que tocava uma vez para abrir passou a só marcar. Correção: um helper
   `toca_abre()` (toca; se o estado publica `marcado=` e não abriu, toca de novo) e passos próprios com `EST_DOIS_TOQUES=0|1`
   no ambiente do app. O teste escolhe o modo, em vez de depender do `estacao.conf` da máquina.
+
+### 24/12 — Texto cortado no 1º acento = locale do Xlib, não do app
+- Sintoma: na Retrô "Código QR" → "C", "Relógio" → "Rel", mas "Backup no NAS" inteiro. O `.desktop` e o menu gerado estavam
+  certos; o `wm.log` do IceWM dizia `Locale not supported by C library or Xlib`. A glibc tinha o `C.UTF-8`; o Xlib não
+  (o `BR2_ENABLE_LOCALE_PURGE` apaga `/usr/share/X11/locale/en_US.UTF-8` e o `locale.alias`, porque a lista branca tem
+  `en_US`, não `en_US.UTF-8`). Programa do Xlib que faz `setlocale` cai no locale C e para no 1º byte não ASCII.
+- Regra: texto cortado exatamente antes de um acento → olhar o log do programa e testar `XSupportsLocale()` no tablet (com
+  `XLOCALEDIR=/tmp/...` dá para provar a correção sem mexer em `/usr`). Correção no `post-build.sh` (só o mapa UTF-8, ~4 KB).
+- O servidor (Ubuntu, Xlib completo) não reproduz: o teste que pega isso é o `retro-teste` no tablet (RT1/RT2/RT5).
+
+### 24/12 — Estado na barra que depende de outro programa: ouvir o X, não só o toque
+- O ⌨ da Sob Medida relia o teclado só quando a casca era tocada; fechado pelo ✕ do svkbd ou pelo "teclado esconder", ficava
+  verde. Correção barata: `SubstructureNotify` no root e reconferir em 0,15/0,5/1,2 s a cada map/unmap/destroy de janela
+  alheia (o `killall` leva um instante para o processo sumir). Sem eventos, sem trabalho: repouso continua 0 tiques.
+- O teste tem de fechar o teclado **por fora** (`teclado fechar`) e esperar o estado mudar sozinho (S26).
+
+### 24/12 — `captura` não recebe caminho
+- `captura <arg>` = espera `<arg>` segundos e grava em `/root/Imagens/Capturas/captura-<data>.png`. Teste que chama
+  `captura $D/x.png` não falha: grava na pasta de imagens do usuário. Nos testes: `captura` e mover o mais novo dessa pasta
+  para o diretório do teste (corrigido no `retro-teste` e no `interface-teste`).
+
+### 24/12 — IceWM do PC tem o próprio LIBDIR
+- O IceWM compilado para o PC (prefixo `/srv/build/brisa-interfaces/pc`) acha `taskbar/desktop.xpm` no LIBDIR dele antes do
+  `desktop.png` do tema; no tablet o LIBDIR é `/usr/share/icewm` e só existe o tema. Para o PC espelhar o tablet, o
+  `teste-retro-pc.sh` monta o mesmo diretório nos dois lugares.
+
+### 24/12 — BusyBox `flock` sem `-w` (de novo) e trava ocupada por outra frente
+- `flock -w 30 …` no tablet só imprime o uso; o teste "não rodou" em silêncio. Sempre `timeout N flock arquivo cmd`.
+- A outra frente trocava o modo do USB (`usb-modo arquivos`) com a trava: o SSH pelo cabo some no meio. Teste no tablet:
+  esperar a trava (é para isso que ela existe) e, se o SSH cair, reler o relatório depois.
+
+### 24/12 — redesenho por relógio, não por mudança (Configurações → Sistema, 16–21 tiques/10 s)
+- O ciclo de 2 s das Configurações redesenhava a tela toda em toda seção que não fosse Tela/Som/Energia, mudasse algo ou não.
+  No A13 um desenho completo custa 5–9 tiques. Regra: **todo timer de app compara uma assinatura barata (sem processo) do
+  que a tela mostra e só redesenha se mudou** (`sec_assinatura()`: minuto, `/tmp/wifi-estado`, log da atualização).
+- Não pôr na assinatura valor que o próprio desenho altera (MHz da CPU sobe ao desenhar → laço) nem que oscila sem
+  significado (RAM livre, mesmo em faixas de 8 MB, mudava 4×/10 s no servidor). Esses valores são relidos junto com o que
+  muda de verdade (o minuto).
+- Teste: `energia-teste` E19 percorre as 10 seções e mede tiques e redesenhos do ciclo (`redesenhos_ciclo` no estado).
+
+### 24/12 — casca da tela inicial: testar sem derrubar a sessão
+- Para rodar um lançador/Clássica de teste no tablet: `kill -STOP` no laço da casca do `brisa-sessao` (pai do
+  `/tmp/brisa-casca.pid`), encerrar a casca, testar, `kill -CONT` (o laço sobe a da imagem em ~2 s). Duas cascas juntas brigam
+  pelo `XGrabKey` (o lançador sai com BadAccess). Base: `scripts/testes/casca-toque/casca-toque-tablet.sh`.
+- Marca de "dois toques" numa tela que fica sempre atrás (lançador): sem prazo, a marca sobrevivia até a volta à tela
+  inicial e o 1º toque abria direto. Apagar no ciclo que já existe (10 s, marca ≥ 8 s), sem timer novo.
+
+### 24/12 — MTP abria a sessão e parava: o kernel jogava fora o 2º comando (A14)
+- **Achado:** com o `umtprd` (FunctionFS), o PC mandava OpenSession (chegava, resposta enviada) e depois GetDeviceInfo, que
+  **nunca** chegava ao daemon; a libmtp esperava 20 s e o gvfs dizia "Unable to open MTP device". Instrumentando o `umtprd`
+  (read/write com retorno no log): o `read()` seguinte era enfileirado **depois** que o PC já tinha mandado o pacote.
+- **Causa:** o `musb_ep_restart()` do 6.12 (commit "usb: musb: Fix hardware lockup on first Rx endpoint request", nov/2024)
+  dá FLUSHFIFO no endpoint OUT quando o 1º pedido chega à fila vazia: o pacote que esperava no FIFO some. A rede (ECM) e o
+  console (ACM) não sentem porque mantêm vários pedidos na fila; daemon síncrono (MTP, um `read()` por vez) perde todo
+  comando que chega logo depois da resposta.
+- **Correção:** `patches/linux/0006-usb-musb-rx-pacote-antes-do-pedido.patch`: com RxPktRdy e endpoint ligado, o pacote
+  fica e é lido por um work item (`musb_g_rx` fora do `usb_ep_queue`, que era o motivo do flush); sem pacote, o flush de antes.
+- **Regra:** "funciona com ECM/ACM" não prova o caminho OUT de um gadget novo: testar com um daemon síncrono. Para depurar
+  FunctionFS sem tracing no kernel: compilar o daemon com log em cada `read`/`write` e comparar com o `LIBMTP_DEBUG` do PC.
+
+### 24/12 — configfs: cada `printf` é um write, e o atributo guarda só o último
+- O `report_desc` do HID, escrito com vários `printf` seguidos, ficou só com o último pedaço ("collection stack underflow"
+  no PC). Atributo binário do configfs = **uma escrita só** (um `printf` com o descritor inteiro, ou `cat` de um arquivo).
+
+### 24/12 — `timeout N flock … timeout M cmd`: o N vale para tudo
+- `timeout 30 flock trava timeout 120 sh -c '…'` corta em 30 s (o `flock` roda o comando como filho). N = espera pela
+  trava + M. E um teste que derruba a rede do cabo roda no tablet com `setsid` (o SSH pode cair no meio).

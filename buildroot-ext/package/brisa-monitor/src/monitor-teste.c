@@ -112,6 +112,7 @@ static void prepara(void) {
     snprintf(p, sizeof p, "%s/aviso-falso", tt_dir);
     snprintf(c, sizeof c, "#!/bin/sh\necho \"$*\" >> %s\n", AVLOG); escreve(p, c); chmod(p, 0755);
 }
+static const char *abre_tela = "lista";   /* tela esperada ao abrir (M27: "painel") */
 static pid_t abre(const char *idioma, int rapido) {
     static char e[12][400];
     snprintf(e[0], 400, "HOME=%s", HOMED); snprintf(e[1], 400, "MONITOR_DADOS=%s", DADOS); snprintf(e[2], 400, "MONITOR_FIXTURES=%s", FX);
@@ -122,7 +123,7 @@ static pid_t abre(const char *idioma, int rapido) {
     char *env[] = {e[0], e[1], e[2], e[3], e[4], e[5], e[6], e[7], e[8], e[9], NULL}; char *argv[] = {BIN, NULL};
     unlink(tt_estado);
     pid_t p = tt_lanca(argv, env); tt_app = p; tt_classe = "monitor";
-    if (tt_espera("tela", "lista", 10000)) tt_ms(700);
+    if (tt_espera("tela", abre_tela, 10000)) tt_ms(700);
     return p;
 }
 static int alvos_pequenos(char *det, size_t n) {
@@ -362,6 +363,29 @@ static void retrato(void) {
     tt_encerra(app); app = 0;
     char c[80]; snprintf(c, sizeof c, "gira-tela %s >/dev/null 2>&1", antes); tt_roda_limpo(c); tt_ms(3000);
 }
+/* M27 (24/12): "Abrir no painel (modo quiosque)" no menu ⋯: desligada por padrão; ligar grava @painel=1 (o resto do
+   monitor.conf fica) e o próximo abrir já entra no painel; desligar grava @painel=0 */
+static int conta_ativos_conf(void) { char *c = tt_le_arq(CONF); int n = 0; for (char *l = c; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) if (*l != '#' && *l != '@' && *l != '\n' && strchr(l, '|') && (!strchr(l, '\n') || strchr(l, '|') < strchr(l, '\n'))) n++; free(c); return n; }
+static int conf_tem(const char *t) { char *c = tt_le_arq(CONF); int r = c && strstr(c, t); free(c); return r; }
+static void quiosque(void) {
+    int n0 = conta_ativos_conf();
+    app = abre(NULL, 1); tt_est_le();
+    int padrao = tt_est_int("op_painel") == 0 && !strcmp(tt_est("tela"), "lista");
+    toca(3); tt_espera("menu", "1", 3000); tt_png("menu-quiosque");
+    int tem = 0, x, y; tt_est_le(); tem = tt_zona(35, &x, &y);
+    toca(35); int lig = tt_espera("op_painel", "1", 3000); tt_est_le(); int menu = tt_est_int("menu");
+    int grav1 = conf_tem("@painel=1") && conf_tem("@painel_giro=2") && conf_tem("# teste") && conta_ativos_conf() == n0;
+    tt_encerra(app); app = 0;
+    abre_tela = "painel"; app = abre(NULL, 1); abre_tela = "lista";
+    int no_painel = tt_espera("painel", "1", 3000);
+    tt_toque(tt_W / 2, tt_H / 2); tt_espera("painel", "0", 3000); tt_ms(300);
+    toca(3); tt_espera("menu", "1", 3000); toca(35); int desl = tt_espera("op_painel", "0", 3000);
+    int grav0 = conf_tem("@painel=0") && !conf_tem("@painel=1") && conta_ativos_conf() == n0;
+    tt_encerra(app); app = 0;
+    tt_passo("M27", "⋯ → \"Abrir no painel (modo quiosque)\": desligada por padrão, grava @painel=1/0 e o próximo abrir entra no painel",
+             padrao && tem && lig && menu && grav1 && no_painel && desl && grav0,
+             "padrão=%d item=%d ligou=%d menu=%d grava1=%d abriu_no_painel=%d desligou=%d grava0=%d ativos=%d", padrao, tem, lig, menu, grav1, no_painel, desl, grav0, n0);
+}
 static void ao_sair(int s) { (void)s; if (app > 0) tt_encerra(app); fecha_tcp(&lp1); fecha_tcp(&lp2); tt_fim_toque(); _exit(2); }
 int main(void) {
     /* o app roda com HOME isolado: sem isto o Xlib procura o cookie em $HOME/.Xauthority e o X do tablet (startx com -auth)
@@ -378,7 +402,8 @@ int main(void) {
     rede();
     prepara();
     roda();
-    if (app > 0) tt_encerra(app);
+    if (app > 0) { tt_encerra(app); app = 0; }
+    quiosque();
     fecha_tcp(&lp1);
     retrato();
     fecha_tcp(&lp2);

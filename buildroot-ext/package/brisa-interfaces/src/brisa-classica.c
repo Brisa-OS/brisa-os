@@ -24,6 +24,12 @@
  * :00/:10/…, sem acordar mais vezes); "Mostrar a hora na barra" (classica_hora_barra, padrão 1; Configurações → Tela).
  * --toque-relogio: chamado pelo IceWM da Retrô (ClockCommand) — data ou hora, conforme onde o dedo está no relógio.
  *
+ * 1.3 (24/12): "Abrir com dois toques" (estacao.h, chave dois_toques, padrão ligada) nos atalhos da dock, da grade e da área de
+ * trabalho da Retrô: o 1º toque realça e mostra "toque de novo para abrir", o 2º abre; a marca some no ciclo de 10 s (≥ 8 s
+ * parada) ou com um toque fora; a opção é relida com o estacao.conf (mtime). Toque × rolagem (NO6, est_toque_eh_clique) em
+ * tudo da área de trabalho. Teste: CLASSICA_ABRE_LOG=<arq> anota em vez de abrir; CLASSICA_APPS/CLASSICA_INICIO trocam a
+ * pasta de atalhos e a lista da tela inicial (casca-toque-teste, do pacote lancador).
+ *
  * Modo Retrô (--retro): só a área de trabalho, no espírito dos anos 90 (fundo verde-azulado, ícones com o nome
  * embaixo); a barra de tarefas e o menu Iniciar são do IceWM (brisa-retro-wm).
  *
@@ -60,7 +66,8 @@
 #ifndef RAIZ
 #define RAIZ ""
 #endif
-#define APPS_DIR RAIZ "/usr/share/applications"
+static const char *apps_dir(void) { const char *e = getenv("CLASSICA_APPS"); return e && *e ? e : RAIZ "/usr/share/applications"; }
+#define APPS_DIR apps_dir()
 #define ICONES RAIZ "/usr/share/estacao/icones"
 #define MAXAPPS 48
 #define BARRA_L 20
@@ -70,6 +77,8 @@
 #define TECLA_X1 215
 typedef struct { char nome[64], cmd[1024], base[64]; cairo_surface_t *ico; int x, y, w, h; } App;
 static App apps[MAXAPPS]; static int napps;
+static EstMarca mc = EST_MARCA_VAZIA; static time_t mc_t;   /* 1.3: atalho marcado pelo 1º toque (índice em apps[]) */
+static EstGesto gest; static int aberturas;                 /* 1.3: gesto do toque; quantos apps a área de trabalho abriu */
 static Display *d; static Window win; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
 static cairo_surface_t *fundo; static volatile sig_atomic_t recarregar = 1;
@@ -92,6 +101,12 @@ static void log_hora(const char *quem, const struct tm *tm) {
     fprintf(f, "%s %02d:%02d %ld.%03ld\n", quem, tm->tm_hour, tm->tm_min, (long)tv.tv_sec, (long)tv.tv_usec / 1000); fclose(f);
 }
 static void publica_estado(void);
+/* 1.3: abre um atalho (teste: CLASSICA_ABRE_LOG anota em vez de abrir) */
+static void abre_cmd(const char *cmd) {
+    const char *lg = getenv("CLASSICA_ABRE_LOG"); aberturas++;
+    if (lg && *lg) { FILE *f = fopen(lg, "a"); if (f) { fprintf(f, "%s\n", cmd); fclose(f); } publica_estado(); }
+    else executa(cmd);
+}
 static void abre_hora_data(int data) {
     int seco = access("/tmp/classica-seco", F_OK) == 0, rel = seco || tem_cmd("relogio"), cal = seco || tem_cmd("calendario");
     const char *c = data ? (cal ? "calendario" : rel ? "relogio" : NULL) : (rel ? "relogio" : cal ? "calendario" : NULL);
@@ -135,7 +150,7 @@ static cairo_surface_t *carrega_ico(const char *base) {
 }
 static char inicio_lista[24][64]; static int n_inicio = -1;
 static void le_tela_inicial(void) {
-    FILE *f = fopen(RAIZ "/usr/share/estacao/tela-inicial", "r"); char l[128]; n_inicio = -1;
+    const char *ti = getenv("CLASSICA_INICIO"); FILE *f = fopen(ti && *ti ? ti : RAIZ "/usr/share/estacao/tela-inicial", "r"); char l[128]; n_inicio = -1;
     if (!f) return;
     n_inicio = 0;
     while (n_inicio < 24 && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n #")] = 0; if (l[0]) snprintf(inicio_lista[n_inicio++], 64, "%s", l); }
@@ -151,7 +166,7 @@ static void le_apps(void) {
     char kn[16] = ""; if (strcmp(idioma_atual(), "pt")) snprintf(kn, sizeof kn, "Name[%s]", idioma_atual());
     while ((e = readdir(dir)) && napps < MAXAPPS) {
         char *ext = strstr(e->d_name, ".desktop"); if (!ext || ext[8]) continue;
-        snprintf(p, sizeof p, APPS_DIR "/%s", e->d_name);
+        snprintf(p, sizeof p, "%s/%s", APPS_DIR, e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
         App a; memset(&a, 0, sizeof a); char nome_tr[64] = ""; int esconder = 0, secao = 0; char *v;
         while (fgets(l, sizeof l, f)) {
@@ -531,7 +546,7 @@ static void barra_atualiza(int forca) {
 
 /* ---------------------------------------------------------------- área de trabalho */
 static void desenha_app(int i, int apertado) {
-    App *a = &apps[i];
+    App *a = &apps[i]; if (est_marcado(&mc, i)) apertado = 2;   /* 1.3: marcado = realce de apertado + contorno */
     if (retro) {   /* ícone 48 px com o nome embaixo (fundo do nome realçado ao tocar) */
         if (a->ico) est_desenha_icone(cr, a->ico, a->x + (a->w - 48) / 2.0, a->y + 6, 48);
         cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); double tam = 13 * EST_FONTE; cairo_set_font_size(cr, tam);
@@ -539,17 +554,21 @@ static void desenha_app(int i, int apertado) {
         while (te.x_advance > a->w - 6 && tam > 9) { tam -= 0.5; cairo_set_font_size(cr, tam); cairo_text_extents(cr, a->nome, &te); }
         double tx = a->x + (a->w - te.x_advance) / 2, ty = a->y + 76;
         if (apertado) { hex("#0a3d6b", 1); cairo_rectangle(cr, tx - 3, ty - tam - 1, te.x_advance + 6, tam + 7); cairo_fill(cr); }
+        if (apertado == 2) { hex("#ffffff", 0.9); cairo_set_line_width(cr, 1); cairo_set_dash(cr, (double[]){2, 2}, 2, 0);
+                             cairo_rectangle(cr, a->x + 2.5, a->y + 1.5, a->w - 5, a->h - 3); cairo_stroke(cr); cairo_set_dash(cr, NULL, 0, 0); }
         else { hex("#000000", 0.55); cairo_move_to(cr, tx + 1, ty + 1); cairo_show_text(cr, a->nome); }
         hex("#ffffff", 1); cairo_move_to(cr, tx, ty); cairo_show_text(cr, a->nome);
         return;
     }
     if (dock_w) {   /* na dock: ícone 56 px e o nome em branco; apertado = realce claro atrás */
         if (apertado) est_relevo3d(cr, a->x + 3, a->y + 2, a->w - 6, a->h - 4, 1);   /* C98: afunda sob o dedo */
+        if (apertado == 2) { hex(T.destaque, 1); cairo_set_line_width(cr, 2); cairo_rectangle(cr, a->x + 2, a->y + 1, a->w - 4, a->h - 2); cairo_stroke(cr); }
         if (a->ico) est_desenha_icone(cr, a->ico, a->x + (a->w - 56) / 2.0, a->y + 10, 56);
         hex(T.texto, 1); texto(a->nome, a->x + a->w / 2.0, a->y + a->h - 14, 13, 1, 1, a->w - 8);
         return;
     }
     est_cartao(cr, a->x, a->y, a->w, a->h, apertado);
+    if (apertado == 2) { hex(T.destaque, 1); cairo_set_line_width(cr, 2.5); cairo_rectangle(cr, a->x + 1.25, a->y + 1.25, a->w - 2.5, a->h - 2.5); cairo_stroke(cr); }
     if (a->ico) est_desenha_icone(cr, a->ico, a->x + (a->w - 64) / 2.0, a->y + 12, 64);
     est_cor(cr, T.texto, 1); texto(a->nome, a->x + a->w / 2.0, a->y + a->h - 14, 14, 1, 1, a->w - 10);
 }
@@ -583,7 +602,7 @@ static void publica_estado(void) {
     char tmp[300]; snprintf(tmp, sizeof tmp, "%s.novo", arq);
     FILE *f = fopen(tmp, "w"); if (!f) return;
     fprintf(f, "hora_barra=%d\nzona_hora=%d %d\nzona_data=%d %d\ntoque_relogio=%s\n", hora_barra, hora_x0, hora_x1, data_x0, data_x1, toque_rel);
-    fprintf(f, "modo=%s\nW=%d\nH=%d\nbarra=%d\npainel=%d\napps=%d\nversao=1.2\nfundo=%s\n", retro ? "retro" : "classica", W, H, retro ? 0 : BARRA, painel, napps,
+    fprintf(f, "modo=%s\nW=%d\nH=%d\nbarra=%d\npainel=%d\napps=%d\nversao=1.3\nfundo=%s\n", retro ? "retro" : "classica", W, H, retro ? 0 : BARRA, painel, napps,
             fundo ? origem_fundo() : "");
     if (dock_w) { area_relogio(); fprintf(f, "dock=%d %d %d %d\nrelogio=%d %d %d %d\nrelogio_min=%d\n", dock_x, dock_y, dock_w, dock_h, rel_x, rel_y, rel_w, rel_h, ult_min); }
     if (!retro) {
@@ -591,11 +610,13 @@ static void publica_estado(void) {
         fprintf(f, "zona=teclado %d 0 %d %d\n", (int)(TECLA_X0 * ESC_B), (int)((TECLA_X1 - TECLA_X0) * ESC_B), BARRA);
     }
     for (int i = 0; i < napps; i++) fprintf(f, "app=%s %d %d %d %d\n", apps[i].base, apps[i].x, apps[i].y, apps[i].w, apps[i].h);
+    fprintf(f, "dois_toques=%d\nmarcado=%d\naberturas=%d\n", est_dois_toques(), mc.item, aberturas);   /* 1.3 */
+    for (int i = 0; i < napps; i++) fprintf(f, "z %d %d %d %d %d\n", 100 + i, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2, apps[i].w, apps[i].h);
     fclose(f); rename(tmp, arq);
 }
 /* rx/ry/rw/rh > 0: redesenha só essa área (relógio a cada minuto); 0 = tela toda */
 static void desenha_area(int apertado, int rx, int ry, int rw, int rh) {
-    if (recarregar) { recarregar = 0; tema_carrega(); idioma_confere(); carrega_fundo(); recarrega_apps(); rw = 0; hora_barra = conf_le_int("classica_hora_barra", 1) != 0; }
+    if (recarregar) { recarregar = 0; tema_carrega(); idioma_confere(); carrega_fundo(); est_marca_limpa(&mc); est_dois_toques_rele(); recarrega_apps(); rw = 0; hora_barra = conf_le_int("classica_hora_barra", 1) != 0; }
     else tema_carrega();   /* tema (e interface) sempre atual: barato, uma leitura do estacao.conf */
     cairo_save(cr);
     if (rw > 0) { cairo_rectangle(cr, rx, ry, rw, rh); cairo_clip(cr); }
@@ -605,6 +626,17 @@ static void desenha_area(int apertado, int rx, int ry, int rw, int rh) {
     else est_fundo(cr, W, H);
     if (!retro) { desenha_relogio(); desenha_dock(); }
     for (int i = 0; i < napps; i++) desenha_app(i, i == apertado);
+    if (mc.item >= 0 && mc.item < napps && est_dois_toques()) {   /* 1.3: dica acima do atalho marcado */
+        App *a = &apps[mc.item]; const char *t = _("toque de novo para abrir");
+        cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
+        cairo_text_extents_t te; cairo_text_extents(cr, t, &te);
+        double pw = te.x_advance + 24, ph = 28, px = a->x + a->w / 2.0 - pw / 2, py = (dock_w ? dock_y : a->y) - ph - 6;
+        if (retro || py < BARRA + 4) py = a->y + a->h + 4;   /* sem espaço em cima (Retrô, 1ª fileira): embaixo */
+        if (px > W - 6 - pw) px = W - 6 - pw;
+        if (px < 6) px = 6;
+        hex(retro ? "#000080" : T.destaque, 1); cairo_rectangle(cr, px, py, pw, ph); cairo_fill(cr);
+        hex("#ffffff", 1); cairo_move_to(cr, px + 12, py + ph / 2 + te.height / 2 - 1); cairo_show_text(cr, t);
+    }
     cairo_pop_group_to_source(cr); cairo_paint(cr);
     cairo_restore(cr);
     cairo_surface_flush(sup); if (d) XFlush(d);
@@ -789,7 +821,7 @@ int main(int argc, char **argv) {
             if (kdn) XGrabKey(d, kdn, mods[m], RootWindow(d, scr), True, GrabModeAsync, GrabModeAsync);
         }
     }
-    int sel = -1, barra_x = -1, barra_y = 0, p_y0 = 0, p_x0 = 0, p_arrastou = 0, p_tile = -1, p_slider = -1, p_dentro = 0; XEvent e;
+    int sel = -1, barra_x = -1, barra_y = 0, p_y0 = 0, p_x0 = 0, p_arrastou = 0, p_tile = -1, p_slider = -1, p_dentro = 0, sel_rolou = 0; XEvent e;
     while (!sair) {
         while (!XPending(d) && !sair) {
             fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs);
@@ -809,6 +841,7 @@ int main(int argc, char **argv) {
             if (select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv) == 0) {
                 if (!retro) { relogio_atualiza(); barra_atualiza(0); }
                 if (mudou_fora()) recarregar = 1;
+                else if (mc.item >= 0 && time(NULL) - mc_t >= 8) { est_marca_limpa(&mc); desenha(-1); }   /* 1.3: marca esquecida */
                 if (painel && arraste_slider < 0) { atualiza_estados(); desenha_painel(); }
             }
             if (recarregar) { desenha(-1); if (!retro) barra_atualiza(1); if (painel) desenha_painel(); }
@@ -904,7 +937,7 @@ int main(int argc, char **argv) {
             barra_x = -1; continue;
         }
         if (e.type == ButtonPress && e.xbutton.button == 1) {
-            sel = -1;
+            sel = -1; sel_rolou = 0; est_gesto_aperta(&gest, &e.xbutton);
             if (dock_w) {   /* 1.2: relógio grande — hora (em cima) → Relógio, data (embaixo) → Calendário */
                 area_relogio(); int tam = W > H ? 84 : 92, x = e.xbutton.x, y = e.xbutton.y;
                 if (x >= rel_x && x < rel_x + rel_w && y >= rel_y - 6 && y < rel_y + rel_h + 6) sel = y < rel_y + tam + 10 ? 1003 : 1001;
@@ -912,10 +945,18 @@ int main(int argc, char **argv) {
             for (int i = 0; i < napps && sel < 0; i++)
                 if (e.xbutton.x >= apps[i].x && e.xbutton.x < apps[i].x + apps[i].w &&
                     e.xbutton.y >= apps[i].y && e.xbutton.y < apps[i].y + apps[i].h) { sel = i; desenha(i); }
-        } else if (e.type == ButtonRelease && e.xbutton.button == 1 && sel >= 1001) {
-            abre_hora_data(sel == 1001); sel = -1;
+            if (sel < 0 && mc.item >= 0) { est_marca_limpa(&mc); desenha(-1); }   /* 1.3: toque fora desmarca */
+        } else if (e.type == MotionNotify && e.xany.window == win && sel >= 0) {
+            while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
+            est_gesto_move(&gest, e.xmotion.x, e.xmotion.y);
+            if (sel < 1000 && !sel_rolou && est_gesto_rolou(&gest)) { sel_rolou = 1; desenha(-1); }   /* virou arrasto: solta o realce */
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && sel >= 0) {
-            desenha(-1); executa(apps[sel].cmd); sel = -1;
+            int s = sel; sel = -1;
+            /* 1.3 (NO6): só o toque curto e parado abre; arrastar, deslizar ou segurar não abre nada */
+            if (!est_gesto_clique(&gest, &e.xbutton)) { if (s < 1000) desenha(-1); continue; }
+            if (s >= 1001) abre_hora_data(s == 1001);
+            else if (est_toque_abre(&mc, s)) { desenha(-1); abre_cmd(apps[s].cmd); }   /* dois toques: o 2º no mesmo atalho abre */
+            else { mc_t = time(NULL); desenha(-1); }                                    /* 1º toque: só marca */
         }
     }
     /* SIGTERM (troca de interface): sai limpo, sem deixar janela nem ponteiro preso */

@@ -62,10 +62,20 @@ def iniciar(pasta, rotulo, arq, h=40):
     s.write_to_png(os.path.join(pasta, "taskbar", arq))
 
 def area_de_trabalho(pasta, t=32):
+    """24/12 (retorno do Alan: "monitor que não faz nada"): botão "Mostrar a área de trabalho" do IceWM (minimiza tudo;
+    de novo, volta). Desenho novo: a área de trabalho verde-azulada com dois ícones e uma janela descendo (seta), para não
+    parecer um monitor."""
     s = cairo.ImageSurface(cairo.FORMAT_ARGB32, t, t); c = cairo.Context(s)
-    c.set_source_rgb(0.12, 0.48, 0.48); c.rectangle(3, 5, t - 6, t - 12); c.fill()
-    c.set_source_rgb(*ESCURO); c.set_line_width(2); c.rectangle(3, 5, t - 6, t - 12); c.stroke()
-    c.rectangle(t / 2 - 5, t - 7, 10, 4); c.fill()
+    c.set_source_rgb(0.12, 0.48, 0.48); c.rectangle(2, 3, t - 4, t - 6); c.fill()
+    c.set_source_rgb(*ESCURO); c.set_line_width(2); c.rectangle(2, 3, t - 4, t - 6); c.stroke()
+    for (x, y) in ((6, 7), (6, 16)):   # dois ícones da área de trabalho
+        c.set_source_rgb(1, 1, 1); c.rectangle(x, y, 6, 6); c.fill()
+    # janela (título azul) sendo recolhida, com a seta para baixo
+    c.set_source_rgb(*FACE); c.rectangle(15, 6, 13, 10); c.fill()
+    c.set_source_rgb(*AZUL); c.rectangle(15, 6, 13, 3); c.fill()
+    c.set_source_rgb(*ESCURO); c.set_line_width(1); c.rectangle(15.5, 6.5, 12, 9); c.stroke()
+    c.set_source_rgb(1, 1, 1); c.set_line_width(2.4); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_line_join(cairo.LINE_JOIN_ROUND)
+    c.move_to(21.5, 18); c.line_to(21.5, 25); c.stroke(); c.move_to(18, 22); c.line_to(21.5, 25.5); c.line_to(25, 22); c.stroke()
     s.write_to_png(os.path.join(pasta, "taskbar", "desktop.png"))
 
 if __name__ == "__main__":

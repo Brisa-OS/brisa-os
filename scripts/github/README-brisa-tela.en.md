@@ -9,27 +9,39 @@ touches and keys. Formerly known as *Brisa Tela Remota* (Remote Screen).
 Part of **[Brisa OS](https://github.com/@DONO@/brisa-os)**, a lightweight, touch-first Linux system for old tablets.
 The design works for any weak device: another tablet, a Raspberry Pi, an old laptop.
 
-## How it works
+## How it works (version 0.8)
 
 | Mode | What the tablet receives |
 |---|---|
-| **Page mode** (default) | the page rendered as an image that you scroll locally, smooth even on a 1 GHz core |
-| **Reader mode** | just the text of the article, drawn by the tablet |
-| **Local text field** | typing happens on the tablet's own keyboard, then the text is sent in one go |
-| **Hand-off** | videos and documents open in the tablet's own apps (Videos with the hardware decoder, PDF reader) |
-| **Live mode** | when needed, the screen as live H.264 video + Opus sound (protocol BTL1) |
+| **Page mode** (default) | the whole page as palette PNG tiles plus a map of links and fields; scrolling is local, with no network traffic, and an idle page costs zero CPU and network. Tapping a link is a real click in Firefox |
+| **Reader mode** | just the article text (Readability on the server), laid out by the tablet itself, with adjustable font size |
+| **Local text field** | tapping a field on the page opens a tablet-side field exactly on top of it, with the Brisa keyboard; text is sent word by word |
+| **Hand-off** | videos (YouTube or direct files) and documents (PDF, EPUB, CBZ…) open in the tablet's own apps (Videos with the hardware decoder, Books, PDF reader) |
+| **Live mode** | when the page plays video with sound (or via the ▶ button): the screen as live H.264 video + Opus sound (protocol BTL1). With nobody watching, the server pauses capture and idles at ~1–3% CPU |
+
+Also: a toolbar that fits portrait mode (⋮ = more options), mobile versions of sites by default (lighter), an ad
+blocker (uBlock Origin) in the server's Firefox, single instance (`tela URL` opens an address) and, with no server, an
+offer to open the link in a local browser.
 
 ## Parts
 
 | Folder | Contents |
 |---|---|
-| `servidor/` | Docker container (Xvfb + Firefox ESR + PulseAudio + GStreamer/x264/Opus + `tela-servidor.py`), installer for an Ubuntu 24.04 VM, Docker firewall rules |
-| `cliente/` | native client in C: network (BTL1), decoding (A13 VPU or libavcodec), GLES2 drawing, ALSA sound, Brisa touch interface; automatic test `tela-teste` |
-| `docs/` | step-by-step install, network and ports, the BTL1 protocol, multi-architecture client (in Portuguese) |
+| `servidor/` | Debian container (Xvfb + Firefox ESR with its own extension + PulseAudio + GStreamer/x264/Opus + `tela-servidor.py`), installer for Ubuntu 24.04, Docker firewall rules |
+| `cliente/` | native client in C: network (BTL1 and page mode), decoding (A13 VPU or libavcodec), GLES2 drawing, ALSA sound, Brisa touch interface; automatic test `tela-teste` |
+| `docs/` | step-by-step install, network and ports (direct access or through nginx), the BTL1 protocol, multi-architecture client, roadmap (in Portuguese) |
+
+## Documentation (in Portuguese)
+
+1. [`docs/instalacao-ubuntu-24.04.md`](docs/instalacao-ubuntu-24.04.md): VM, Ubuntu, installer, optional nginx, tests and operation.
+2. [`docs/rede-e-portas.md`](docs/rede-e-portas.md): roles, network flows and what to allow in each firewall.
+3. [`docs/protocolo-btl1.md`](docs/protocolo-btl1.md): stream format and input commands, with the compatibility policy.
+4. [`docs/cliente-multiarquitetura.md`](docs/cliente-multiarquitetura.md): how the client builds for several architectures.
 
 ## Principles
 
 - **The server does the heavy work; the client only decodes and draws.** No HTML, JavaScript or TLS on the tablet.
+- **No UDP and nothing exposed to the Internet:** plain HTTP inside your network (away from home, use a VPN).
 - **Isolation:** the remote browser is a proxy to the Internet, never to your LAN.
 - **Backward compatible protocol:** new features arrive as optional fields.
 - **Secrets stay out of the repository:** the access token lives only on the server and on the tablet's SD card.

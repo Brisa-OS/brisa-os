@@ -131,3 +131,7 @@ Não consegui gravar: %s	Could not save: %s
 Alerta de %s reconhecido	Alert for %s acknowledged
 Verificando todos…	Checking all…
 Verificando…	Checking…
+Abrir no painel (modo quiosque)	Open in the dashboard (kiosk mode)
+Vai abrir no painel	Will open in the dashboard
+Vai abrir na lista	Will open in the list
+Não consegui gravar a opção	Could not save the option

@@ -60,6 +60,8 @@ static pid_t abre(const char *idioma, int fica) {
     tt_ms(700); tt_est_le();
     return p;
 }
+/* C8b: escolher um texto não tem "voltar" (o painel fica com escolhido=N): reabre o painel, que nasce com escolhido=-1 */
+static void reabre(void) { if (app > 0) tt_encerra(app); app = abre(NULL, 1); }
 static int alvos_pequenos(char *det, size_t n) {
     int ruins = 0; det[0] = 0;
     for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) {
@@ -125,6 +127,7 @@ static void roda(void) {
     tt_png("painel");
     int r = alvos_pequenos(det, sizeof det);
     tt_passo("C8", "alvos de toque ≥ 44 px e dentro da tela", r == 0, "%s", det);
+    tt_passo_fantasma("C8b", "um texto (não vai para o Colar)", 100, 200, "escolhido", "-1", reabre, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     /* C9 tocar no 3º */
     le_hist(); char esperado[256]; snprintf(esperado, sizeof esperado, "%s", nh > 2 ? H[2] : "");
     toca(102); tt_ms(600); le_hist(); tt_le_clip(cl, sizeof cl);

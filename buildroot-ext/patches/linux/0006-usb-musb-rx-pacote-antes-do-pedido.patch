@@ -1,0 +1,59 @@
+From: Brisa OS <brisa@localhost>
+Date: Thu, 24 Dec 2026 08:00:00 -0300
+Subject: [PATCH] usb: musb: gadget: keep an Rx packet that arrived before the request
+
+The flush in musb_ep_restart() (upstream "usb: musb: Fix hardware lockup on first Rx endpoint request") drops the
+packet that the host sent while the OUT queue was empty. Synchronous FunctionFS daemons (umtprd, MTP) always
+queue the next read() after the response was already read by the host, so the next command (GetDeviceInfo after
+OpenSession) is lost and the MTP session never opens. Keep the packet and run musb_g_rx() from a work item: the
+completion still never runs inside usb_ep_queue().
+
+Brisa A14 (docs/28, docs/03 24/12): "modos USB", arquivos por MTP.
+---
+--- a/drivers/usb/musb/musb_gadget.c	2026-12-24 07:50:39.780488588 -0300
++++ b/drivers/usb/musb/musb_gadget.c	2026-12-24 07:50:53.543304450 -0300
+@@ -1159,6 +1159,31 @@
+ /*
+  * Context: controller locked, IRQs blocked.
+  */
++/*
++ * Brisa (24/12/2026): a packet that arrived while the OUT queue was empty used to be flushed here (commit "Fix
++ * hardware lockup on first Rx endpoint request"). That loses the next command of synchronous FunctionFS users such
++ * as umtprd (MTP): the host sends GetDeviceInfo right after reading the OpenSession response, before the daemon
++ * queues its next read(), and the session hangs. Keep the packet and read it from a work item instead, so the
++ * completion still never runs inside usb_ep_queue() (the reason for the flush).
++ */
++static struct musb *musb_rx_pend_musb;
++static unsigned long musb_rx_pend_mask;
++static void musb_rx_pend_fn(struct work_struct *w)
++{
++	struct musb *musb = READ_ONCE(musb_rx_pend_musb);
++	unsigned long flags;
++	int ep;
++
++	if (!musb)
++		return;
++	spin_lock_irqsave(&musb->lock, flags);
++	for (ep = 1; ep < MUSB_C_NUM_EPS; ep++)
++		if (test_and_clear_bit(ep, &musb_rx_pend_mask))
++			musb_g_rx(musb, ep);
++	spin_unlock_irqrestore(&musb->lock, flags);
++}
++static DECLARE_WORK(musb_rx_pend_work, musb_rx_pend_fn);
++
+ void musb_ep_restart(struct musb *musb, struct musb_request *req)
+ {
+ 	u16 csr;
+@@ -1170,6 +1195,12 @@
+ 		txstate(musb, req);
+ 	} else {
+ 		csr = musb_readw(epio, MUSB_RXCSR);
++		if ((csr & MUSB_RXCSR_RXPKTRDY) && req->ep->desc) {
++			WRITE_ONCE(musb_rx_pend_musb, musb);
++			set_bit(req->epnum, &musb_rx_pend_mask);
++			schedule_work(&musb_rx_pend_work);
++			return;
++		}
+ 		csr |= MUSB_RXCSR_FLUSHFIFO | MUSB_RXCSR_P_WZC_BITS;
+ 		musb_writew(epio, MUSB_RXCSR, csr);
+ 		musb_writew(epio, MUSB_RXCSR, csr);

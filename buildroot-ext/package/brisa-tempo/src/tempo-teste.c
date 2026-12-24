@@ -65,6 +65,12 @@ static void mt_teste(const char *px, int zid, int (*resultados)(void)) {
     tt_passo(id2, "Selecionar tudo + Apagar + Colar pela barra (a busca refaz sozinha)", vazio && ab2 && !strcmp(tt_est("busca"), "Curitiba") && resultados() >= 1,
              "apagou=%d barra=%d busca=«%s» resultados=%d", vazio, ab2, tt_est("busca"), resultados());
 }
+/* T7b: escolher a cidade volta à tela principal (e grava): reabre a busca e digita de novo, como antes dos gestos */
+static void rebusca(void) {
+    toca(1); tt_espera("tela", "cidade", 3000); tt_digita("Florianopolis");
+    double fim = tt_agora() + 15; do { tt_ms(300); tt_est_le_bruto(); } while (tt_est_int("resultados") < 1 && tt_agora() < fim);
+    tt_est_le();
+}
 static void roda(void) {
     char det[400]; int x, y;
     app = abre(NULL, NULL);
@@ -91,6 +97,7 @@ static void roda(void) {
     tt_png("busca-cidade");
     r = alvos_pequenos(det, sizeof det);
     tt_passo("T7", "alvos ≥ 44 px na busca (com o teclado aberto)", r == 0, "%s", det);
+    tt_passo_fantasma("T7b", "uma cidade da busca", 100, 200, "tela", "cidade", rebusca, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     if (tt_zona(100, &x, &y)) tt_toque(x, y);
     tt_espera("tela", "principal", 3000); ok = espera_dados(20000);
     tt_passo("T8", "escolher a cidade mostra a previsão dela", ok && strstr(tt_est("cidade"), "Florian") != NULL && tt_est_int("teclado") == 0,

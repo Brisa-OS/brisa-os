@@ -602,3 +602,72 @@ janela; `logs/teste-tema98-tablet-20261223-1914/`):
     (dois toques no `estacao.h`, na Loja e nas Configurações);
   - Completa, Sob Medida e Retrô (com a casca `--retro`): **256/256 idênticas**; Clássica 96/96 mudaram;
   - tablet: Completa antes × novo igual no ARM; prévias da casca, da cortina e das Notas em `previas/tema-classico-98/tablet/`.
+
+## 13. Retrô 1.1 e Sob Medida 0.2-b (24/12, retorno do Alan)
+
+### 13.1 Nomes cortados na Retrô ("Código QR" → "C", "Relógio" → "Rel")
+
+- **Causa:** o `wm.log` do tablet dizia `IceWM: Warning: Locale not supported by C library or Xlib. Falling back to 'C' locale`
+  e `Invalid multibyte string "Configurações"`. A glibc tem o `C.UTF-8` (locale-archive), mas o **Xlib** não: a limpeza de
+  idiomas do Buildroot (`BR2_ENABLE_LOCALE_WHITELIST="C en_US"`) apagou `/usr/share/X11/locale/en_US.UTF-8` e o
+  `locale.alias`, e o `locale.dir` ficou só com o `C`. O IceWM caía no locale C e cortava cada texto no 1º byte não ASCII:
+  "Código QR" → "C", "Relógio" → "Rel", "Configurações" → "Configura"; "Backup no NAS" (sem acento) saía inteiro.
+  O menu (`menu-classico --icewm`) sempre gerou o nome certo; quem cortava era o IceWM ao desenhar (menu, barra de
+  tarefas, título).
+- **Prova no tablet:** um programa de 5 linhas (`setlocale` + `XSupportsLocale`) dá `0` com o `/usr/share/X11/locale` da
+  imagem e `1` com `XLOCALEDIR` apontando para o mapa do UTF-8 (`/tmp/rt/xloc-bom`).
+- **Correção (geral, vale para qualquer programa do Xlib):** `board/ainol-novo7/post-build.sh` copia do libX11 compilado só
+  `en_US.UTF-8/XLC_LOCALE` e `XI18N_OBJS` (~4 KB; sem a tabela Compose de 450 KB) e grava `locale.dir`
+  (`C`, `en_US.UTF-8`, `C.UTF-8`) e `locale.alias` (`C.UTF-8`/`C.utf8`/`en_US.utf8` → `en_US.UTF-8`). Os nossos apps não
+  chamam `setlocale` e não mudam; xterm e afins passam a ter o Xlib em UTF-8 de verdade.
+
+### 13.2 Ícones das categorias e o botão ao lado do Iniciar
+
+- **Categorias:** o `menu-classico --icewm` usava o ícone do 1º app de cada categoria (Jogos = Brisa Impérios, Internet =
+  VNC, Favoritos = o ícone padrão). Agora usa o da Loja 3.0/Menu 3.0 (`est_categoria`: glifo + cor), em PNG de 32 px
+  (o `MenuIconSize` do tema) gerado por `scripts/gera-icones-categorias.sh` → `package/icewm/icones/cat-<glifo>.png`
+  (13 arquivos, instalados em `/usr/share/icewm/icons`). "Programas" usa o `cat-grade` (Todos).
+- **"Monitor que não faz nada":** é o botão **Mostrar a área de trabalho** do IceWM (`TaskBarShowShowDesktopButton`). Ele
+  funciona (medido no tablet, RT6: recolhe o app e, no 2º toque, devolve), mas sem app aberto não muda nada e o desenho
+  (monitor verde) não dizia o que fazia. Mantido, com desenho novo em `gera-tema-retro.py` (`area_de_trabalho`): a área
+  verde-azulada com dois ícones e uma janela descendo com uma seta.
+
+### 13.3 Tema Retrô dos apps (`estacao.h`)
+
+- Mesmo mecanismo do C98 (§12), com outra paleta e outras medidas: `EST_98` (= Clássica ou Retrô) troca os
+  `EST_ESTILO == 1` das funções comuns (`est_fundo`, `est_cartao`, `est_botao`, `est_pilula`, `est_cabecalho`,
+  `est_faixa`, `est_campo`, `est_interruptor`, `est_ajuste`, `est_lateral`, `est_placa`, `est_realca`); o relevo de 1 px
+  antigo da Retrô saiu.
+- Cores do tema "brisa-retro" do IceWM: face `#C3C7CB`, título/seleção `#0A3D6B` **liso** (o `est_barra98` não faz degradê
+  na Retrô, como o IceWM), luz `#FFFFFF`/`#DDE0E3`, sombra `#737880`/`#1A1C21` (as do `gera-tema-retro.py`), campos brancos;
+  escuro `#2B3036`/`#3A4047` com relevo próprio. Cantos retos (`EST_RAIO` 0,01).
+- Medidas `EST_MET_RETRO` (meio-termo entre o padrão e a Clássica): coluna 184, linha 48, botão 34 (× 0,85), cabeçalho 46,
+  fontes 16/11/13,5. Zonas de toque ≥ 44 px como na Clássica.
+- **Comparação pixel a pixel** (`scripts/teste-tema-retro-pc.sh`, servidor, "antes" = as fontes atuais com o `estacao.h` de
+  antes): **Completa, Sob Medida e Clássica 264/264 idênticas** (15 apps × claro/escuro × paisagem/retrato);
+  Retrô 80/88 mudaram (as 8 iguais: `avisos` e `retro-casca`, que não usam controles do tema). Prévias em
+  `previas/tema-retro/` (`retro/`, `retro-retrato/`, `retro-escuro/`, `retro-antes/`, `icewm/`, `compara.txt`).
+
+### 13.4 Sob Medida: ⌨ da barra e "Abrir com dois toques" na gaveta
+
+- **Ícone novo do teclado** (`ico_teclado`): corpo com contorno, fileira de 6 teclas, fileira de 5 deslocada e a de baixo
+  com duas teclas e a barra de espaço; 32 × 20 na barra (30 × 19 no ladrilho da cortina). Prévia:
+  `previas/tema-retro/sobmedida/17-teclado-*.png`.
+- **Bug do ⌨ verde preso:** o estado só era relido quando a casca era tocada ou virava o minuto; o teclado fechado pelo
+  próprio ✕ do svkbd, pelo "teclado esconder" (1,2 s depois) ou por outro app deixava o ⌨ verde. Agora a casca ouve o
+  `SubstructureNotify` do root: a cada janela que aparece, some ou é destruída (que não seja dela), reconfere o processo do
+  teclado (o mesmo sinal da Clássica) em 0,15 / 0,5 / 1,2 s e só redesenha se mudou. Repouso continua 0 tiques.
+- **Dois toques na gaveta** (`est_toque_abre`/`est_marcado`, chave `dois_toques`, padrão ligado): 1º toque marca (realce
+  forte), 2º no mesmo app abre; categoria, busca ou fechar a gaveta desmarcam; SIGHUP relê a opção. Estado:
+  `teclado=`, `dois_toques=`, `marcado=` no `/tmp/sobmedida-estado`.
+- **Testes:** `sobmedida-teste` ganhou o S26 (⌨ segue o teclado fechado por fora) e o S27 (dois toques; com a opção
+  desligada abre no 1º), e o S7 toca duas vezes com a opção ligada. Servidor: **25/25** (2 pulados: retrato e dois dedos).
+
+### 13.5 Teste da Retrô (`retro-teste`, na imagem)
+
+RT1 Xlib aceita o `LANG` · RT2 nenhum "Invalid multibyte" com o Iniciar aberto · RT3 nome no menu = `Name` de cada
+`.desktop` · RT4 ícones das categorias · RT5 título com acento chega inteiro · RT6 Mostrar a área de trabalho · RT7 prévia
+das Configurações no tema Retrô. Troca para a Retrô se preciso e volta sempre à interface de antes.
+- servidor (`scripts/teste-retro-pc.sh`, sessão Retrô completa no Xvfb): **7/7**;
+- tablet com a imagem antiga (`20261223-1957`, script de `/tmp`): **3/7**, exatamente as falhas do retorno (RT1, RT2, RT4,
+  RT5); capturas em `logs/retro-teste-tablet-antes/` ("Configura", "Rel").

@@ -154,6 +154,20 @@ static void roda(void) {
     { char esp[8]; snprintf(esp, sizeof esp, "%d", est_bateria_real(64));
       bateria(64, "Discharging", 0, -300000); tt_espera("bat_real", esp, 14000); tt_est_le(); }   /* a seção confere a cada 10 s */
     tt_passo("E15", "a % muda sozinha quando a bateria muda (≤ 12 s)", tt_est_int("bat_real") == est_bateria_real(64), "real=%s (esperado %d)", tt_est("bat_real"), est_bateria_real(64));
+    /* E19 (24/12): repouso em TODAS as seções (Sistema gastava 16–21 tiques a cada 10 s: redesenho da tela toda a cada 2 s).
+       Meta ≤ 2 tiques a cada 10 s por seção, em média: 30 s parado (≤ 6), depois de 3 s para assentar (um redesenho legítimo
+       — virada do minuto em Sistema/Hora/Wi-Fi — custa 3–5 tiques no A13 e cai em qualquer janela de 10 s); redesenhos no detalhe */
+    { static const char *NOME[] = {"Tela", "Energia", "Som", "Wi-Fi", "Toque", "Hora", "Padrão", "Jogos", "Sistema", "Atualizações"};
+      char d2[600] = ""; int ruins = 0, medidas = 0; long pior = 0;
+      for (int i = 0; i < 10; i++) {
+          if (!toca(1000 + i)) continue;
+          tt_quieto(3000); tt_ms(3000); tt_est_le_bruto(); int r0 = tt_est_int("redesenhos_ciclo");
+          long a0 = tt_cpu_ticks(app); tt_ms(30000); long a1 = tt_cpu_ticks(app); tt_est_le_bruto(); int r1 = tt_est_int("redesenhos_ciclo");
+          long t = a1 - a0; medidas++; if (t > pior) pior = t; if (t > 6) ruins++;
+          size_t k = strlen(d2); snprintf(d2 + k, sizeof d2 - k, "%s%s %ld(%d)", k ? ", " : "", NOME[i], t, r1 - r0);
+      }
+      tt_passo("E19", "repouso em cada seção: ≤ 6 tiques em 30 s (≤ 2 a cada 10 s; tiques e redesenhos do ciclo)", medidas == 10 && ruins == 0, "%d seções, pior %ld: %s", medidas, pior, d2);
+      toca(S_ENERGIA_Z); tt_espera("sec", "Energia e bateria", 3000); }
     int ms = tt_encerra(app); app = 0;
     tt_passo("E16", "SIGTERM: sai rápido", ms >= 0 && ms < 1500, "%d ms", ms);
     /* E17: guarda-bateria lê o limite do aviso (bateria de mentira, avisos trocados por stubs) */

@@ -768,3 +768,8 @@ Investigar no próximo boot (`grep -i volume /tmp/messages`, ordem S96audio × t
 ### Retorno do Alan (24/12) — Sob Medida e Retrô
 - **Sob Medida:** ícone do teclado ao lado do relógio não parece teclado; e o realce verde dele **fica preso** depois de fechar o teclado (estado não acompanha).
 - **Retrô:** nomes de apps cortados de forma incoerente (QR Code → "C", Relógio → "REL", mas "Backup no NAS" inteiro): o nome tem que ser o nome real do app; rever ícones do menu (Jogos, Internet, Favoritos ruins/sem relação); ícone de **monitor ao lado do Iniciar** que não faz nada (mostrar área de trabalho? remover ou dar função); **apps continuam destoando da Retrô** → tema Retrô no estilo do C98 (relevo, cores do IceWM) aplicado a todos os apps.
+- **Status (24/12, manhã) — feito e testado** (`docs/34` §13, `docs/03`, caderno RT11–RT17/SM17–SM19 no `docs/13`):
+  - Retrô: nomes inteiros (Xlib com o locale UTF-8: era o que cortava no 1º acento); ícones das categorias da Loja/Menu 3.0;
+    botão Mostrar a área de trabalho mantido (funciona) com desenho novo; tema Retrô nos apps (`estacao.h`, mecanismo C98);
+  - Sob Medida: ícone de teclado novo, ⌨ segue o teclado de verdade, gaveta com "Abrir com dois toques".
+  - **Pendente:** Arquivos seguir a opção global de dois toques; `interface-teste` com o `captura` corrigido entra no build novo.

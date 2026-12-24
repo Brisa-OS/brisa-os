@@ -5,7 +5,7 @@
 Classic PC games on a 2012 tablet (Allwinner A13, single core at 1 GHz, 512 MB of RAM) through **free engines**,
 packaged for **[Brisa OS](https://github.com/@DONO@/brisa-os)** with touch controls.
 
-| Folder | Game | Free engine | Data |
+| Folder | Game | Engine | Data |
 |---|---|---|---|
 | `corsixth/` | Theme Hospital | CorsixTH | from the original game |
 | `devilutionx/` | Diablo + Hellfire | DevilutionX | from the original game |
@@ -27,4 +27,8 @@ game (CD, GOG or Steam), plus performance notes on the A13.
 
 ## License
 
-Our recipes, launchers and patches: GPL-2.0 or later (like most of the engines). Each engine keeps its own license.
+Our recipes, launchers, tests and guides: GPL-2.0 or later. Each engine keeps its own license, and the patches in each
+folder follow the license of the engine they change (DevilutionX is source-available under the *Sustainable Use
+License*, not free software). Origin and license of the engines and icons: [`CREDITOS.md`](CREDITOS.md).
+
+Game names are trademarks of their owners; this project is not affiliated with them.

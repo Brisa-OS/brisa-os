@@ -88,13 +88,23 @@ static const EstMetricas EST_MET_PADRAO = {200, 66, 44, 26, 13.5, 58, 74, 40, 38
 static const EstMetricas EST_MET_CLASSICO = {176, 60, 44, 20, 12, 44, 62, 30, 30, 0.78, 10, 10, 10, 40, 28, 6,
                                              15, 10.5, 12.5, 10.5, 11, 18};
 static EstMetricas EST_M;
-static const Tema TEMA_RETRO = {"#c3c7cb", "#c3c7cb", "#dde0e3", "#b3b8bd", "#101214", "#3e454c",
-                                "#0a3d6b", "#ffffff", "#b9bec3", "#0a3d6b", "#a33a35", "#2b7a3d", "#000000", 0};
+/* 24/12 (retorno do Alan, docs/34 §13): a Retrô usa o mesmo mecanismo do C98 (relevo de 2 px, botões, campos e caixas de
+   marcar em relevo, métricas próprias) com as cores do tema "brisa-retro" do IceWM: face C3C7CB, título azul 0A3D6B
+   liso (o IceWM não tem degradê), luz FFFFFF/DDE0E3, sombra 737880/1A1C21 (as do gera-tema-retro.py). */
+static const Tema TEMA_RETRO = {"#c3c7cb", "#c3c7cb", "#c3c7cb", "#b3b8bd", "#101214", "#3e454c",
+                                "#0a3d6b", "#ffffff", "#ffffff", "#0a3d6b", "#a33a35", "#1f7a3a", "#000000", 0};
 static const Tema TEMA_RETRO_ESCURO = {"#2b3036", "#2b3036", "#3a4047", "#4a5159", "#e8eaec", "#aab1b8",
-                                       "#0a3d6b", "#ffffff", "#33393f", "#2f6aa3", "#c4524c", "#3c9a52", "#000000", 1};
+                                       "#0a3d6b", "#ffffff", "#262a2f", "#2f6aa3", "#ff7a70", "#5fd47a", "#000000", 1};
+static const EstRelevo EST_REL_RETRO = {"#ffffff", "#dde0e3", "#737880", "#1a1c21", "#ffffff"};
+static const EstRelevo EST_REL_RETRO_ESCURO = {"#6a727b", "#4a5159", "#1e2226", "#0a0b0d", "#1b1e22"};
+/* métricas da Retrô: um meio-termo entre o padrão e a Clássica (fontes do IceWM: 13–15) */
+static const EstMetricas EST_MET_RETRO = {184, 62, 44, 22, 13, 48, 64, 34, 34, 0.85, 12, 12, 12, 46, 30, 8,
+                                          16, 11, 13.5, 11, 11.5, 20};
 static Tema T;
 /* estilo do desenho: 0 moderno (Completa), 1 clássico, 2 retrô. EST_RAIO multiplica todos os cantos (est_ret) */
 static int EST_ESTILO; static double EST_RAIO = 1.0;
+/* estilos com relevo 3D (C98): Clássica (1) e Retrô (2); o que muda entre elas está no tema, no EST_REL e no EST_M */
+#define EST_98 (EST_ESTILO == 1 || EST_ESTILO == 2)
 /* tamanho do texto global (Configurações → Tela; chave fonte=90|100|115|125, em %): aplicado no
    est_texto, então vale para todos os nossos apps, ao vivo (o tema é relido a cada redesenho) */
 static double EST_FONTE = 1.0;
@@ -115,7 +125,8 @@ static __attribute__((unused)) void tema_carrega(void) {
     int escuro = !strcmp(tema, "escuro");
     EST_M = EST_MET_PADRAO; EST_REL = escuro ? EST_REL_ESCURO : EST_REL_CLARO;
     if (!strcmp(itf, "classica")) { T = escuro ? TEMA_CLASSICO_ESCURO : TEMA_CLASSICO; EST_ESTILO = 1; EST_RAIO = 0.01; EST_M = EST_MET_CLASSICO; }
-    else if (!strcmp(itf, "retro")) { T = escuro ? TEMA_RETRO_ESCURO : TEMA_RETRO; EST_ESTILO = 2; EST_RAIO = 0.2; }
+    else if (!strcmp(itf, "retro")) { T = escuro ? TEMA_RETRO_ESCURO : TEMA_RETRO; EST_ESTILO = 2; EST_RAIO = 0.01; EST_M = EST_MET_RETRO;
+                                      EST_REL = escuro ? EST_REL_RETRO_ESCURO : EST_REL_RETRO; }
     else { T = escuro ? TEMA_ESCURO : TEMA_CLARO; EST_ESTILO = 0; EST_RAIO = 1.0; }
     if (f < 80 || f > 140) f = 100;
     EST_FONTE = f / 100.0;
@@ -136,7 +147,7 @@ static __attribute__((unused)) void est_ret(cairo_t *c, double x, double y, doub
     cairo_close_path(c);
 }
 static __attribute__((unused)) void est_fundo(cairo_t *c, int w, int h) {
-    if (EST_ESTILO == 1) { est_cor(c, T.fundo1, 1); cairo_paint(c); return; }   /* C98: superfície lisa (sem degradê) */
+    if (EST_98) { est_cor(c, T.fundo1, 1); cairo_paint(c); return; }   /* C98/Retrô: superfície lisa (sem degradê) */
     unsigned a = strtoul(T.fundo1 + 1, NULL, 16), b = strtoul(T.fundo2 + 1, NULL, 16);
     cairo_pattern_t *g = cairo_pattern_create_linear(0, 0, 0, h);
     cairo_pattern_add_color_stop_rgb(g, 0, ((a >> 16) & 255) / 255.0, ((a >> 8) & 255) / 255.0, (a & 255) / 255.0);
@@ -198,11 +209,7 @@ static __attribute__((unused)) void est_botao98(cairo_t *c, double x, double y, 
     }
 }
 static __attribute__((unused)) void est_cartao(cairo_t *c, double x, double y, double w, double h, int apertado) {
-    if (EST_ESTILO == 2) {   /* Retrô: placa lisa com relevo */
-        est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c);
-        est_relevo(c, x, y, w, h, apertado); return;
-    }
-    if (EST_ESTILO == 1) {   /* Clássica C98: placa cinza com relevo de 2 px (apertada = afundada) */
+    if (EST_98) {   /* Clássica C98: placa cinza com relevo de 2 px (apertada = afundada) */
         est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); cairo_rectangle(c, floor(x + 0.5), floor(y + 0.5), floor(w + 0.5), floor(h + 0.5)); cairo_fill(c);
         est_relevo3d(c, x, y, w, h, apertado ? 1 : 0);
         return;
@@ -223,20 +230,20 @@ static __attribute__((unused)) double est_texto(cairo_t *c, const char *s, doubl
 }
 /* botão arredondado com rótulo centralizado */
 static __attribute__((unused)) void est_botao(cairo_t *c, double x, double y, double w, double h, const char *rot, const char *cor, double tam) {
-    if (EST_ESTILO == 1) { est_botao98(c, x, y, w, h, rot, cor, tam, 1, 0); return; }
+    if (EST_98) { est_botao98(c, x, y, w, h, rot, cor, tam, 1, 0); return; }
     est_cor(c, cor, 1); est_ret(c, x, y, w, h, 12); cairo_fill(c);
-    if (EST_ESTILO == 2) est_relevo(c, x, y, w, h, 0);
     est_cor(c, "#ffffff", 1); est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 10);
 }
 /* cabeçalho padrão com título e botão ✕ (área de toque: x > w-72) */
 /* barra de título C98: degradê azul-marinho 000080 → 1084D0 (um padrão linear por desenho: barato) */
 static __attribute__((unused)) void est_barra98(cairo_t *c, double x, double y, double w, double h) {
+    if (EST_ESTILO == 2) { est_cor(c, T.barra, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c); return; }   /* Retrô: azul liso do IceWM */
     cairo_pattern_t *g = cairo_pattern_create_linear(x, 0, x + w, 0);
     cairo_pattern_add_color_stop_rgb(g, 0, 0, 0, 0x80 / 255.0); cairo_pattern_add_color_stop_rgb(g, 1, 0x10 / 255.0, 0x84 / 255.0, 0xd0 / 255.0);
     cairo_set_source(c, g); cairo_rectangle(c, x, y, w, h); cairo_fill(c); cairo_pattern_destroy(g);
 }
 static __attribute__((unused)) void est_cabecalho(cairo_t *c, int w, const char *titulo, int alt) {
-    if (EST_ESTILO == 1) {   /* C98: barra em degradê, título branco, ✕ cinza em relevo (mesma zona: x > w-72) */
+    if (EST_98) {   /* C98: barra em degradê, título branco, ✕ cinza em relevo (mesma zona: x > w-72) */
         est_barra98(c, 0, 0, w, alt);
         est_cor(c, T.barra_txt, 1); est_texto(c, titulo, 12, alt / 2.0 + 6, 15, 1, 0, w - 90);
         double bw = 40, bh = alt - 12 < 34 ? alt - 12 : 34, bx = w - bw - 8, by = (alt - bh) / 2.0;
@@ -255,7 +262,7 @@ static __attribute__((unused)) void est_cabecalho(cairo_t *c, int w, const char 
 }
 /* faixa de ferramentas sem título/✕ (apps normais: o título e o ✕ ficam na barra do Matchbox) */
 static __attribute__((unused)) void est_faixa(cairo_t *c, int w, const char *txt, int alt) {
-    if (EST_ESTILO == 1) est_barra98(c, 0, 0, w, alt); else { est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, w, alt); cairo_fill(c); }
+    if (EST_98) est_barra98(c, 0, 0, w, alt); else { est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, w, alt); cairo_fill(c); }
     if (txt && *txt) { est_cor(c, T.barra_txt, 1); est_texto(c, txt, 14, alt / 2.0 + 6, 14, 1, 0, w - 28); }
 }
 /* ---- ícones vetoriais (08/12): mesma linguagem visual da Loja 3.0 em todos os apps ----
@@ -449,19 +456,19 @@ static __attribute__((unused)) const char *est_cor_de(const char *s) {
 }
 /* botão em pílula: estilo 0 cheio, 1 contorno (ação secundária) */
 static __attribute__((unused)) void est_pilula(cairo_t *c, double x, double y, double w, double h, const char *rot, const char *cor, int contorno, double tam) {
-    if (EST_ESTILO == 1) { est_botao98(c, x, y, w, h, rot, cor, tam, !contorno, 0); return; }   /* C98: botão retangular em relevo */
+    if (EST_98) { est_botao98(c, x, y, w, h, rot, cor, tam, !contorno, 0); return; }   /* C98: botão retangular em relevo */
     if (contorno) {
         est_cor(c, cor, T.escuro ? 0.16 : 0.08); est_ret(c, x, y, w, h, h / 2); cairo_fill(c);
         est_cor(c, cor, 1); cairo_set_line_width(c, 1.6); est_ret(c, x + 0.8, y + 0.8, w - 1.6, h - 1.6, h / 2 - 1); cairo_stroke(c);
         est_cor(c, cor, 1);
-    } else { est_cor(c, cor, 1); est_ret(c, x, y, w, h, h / 2); cairo_fill(c); if (EST_ESTILO == 2) est_relevo(c, x, y, w, h, 0); est_cor(c, "#ffffff", 1); }
+    } else { est_cor(c, cor, 1); est_ret(c, x, y, w, h, h / 2); cairo_fill(c); est_cor(c, "#ffffff", 1); }
     est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 16);
 }
 /* ---- controles comuns que mudam com o estilo (C98, 23/12): o app chama sempre o mesmo; o tema decide o desenho ---- */
 /* campo de texto/lista: no padrão, a caixa do app (cor e canto que ele já usava: sai igual; cor NULL = o est_cartao de
    sempre); na Clássica, branco afundado */
 static __attribute__((unused)) void est_campo(cairo_t *c, double x, double y, double w, double h, double r, const char *cor) {
-    if (EST_ESTILO == 1) {
+    if (EST_98) {
         est_cor(c, EST_REL.campo, 1); cairo_rectangle(c, floor(x + 0.5), floor(y + 0.5), floor(w + 0.5), floor(h + 0.5)); cairo_fill(c);
         est_relevo3d(c, x, y, w, h, 2); return;
     }
@@ -470,7 +477,7 @@ static __attribute__((unused)) void est_campo(cairo_t *c, double x, double y, do
 }
 /* liga/desliga: interruptor deslizante (54×32, x = borda esquerda) no padrão; caixa de marcar na Clássica */
 static __attribute__((unused)) void est_interruptor(cairo_t *c, double x, double cy, int ligado) {
-    if (EST_ESTILO == 1) {
+    if (EST_98) {
         double t = 22, bx = x + 54 - t, by = floor(cy - t / 2);
         est_cor(c, EST_REL.campo, 1); cairo_rectangle(c, bx, by, t, t); cairo_fill(c); est_relevo3d(c, bx, by, t, t, 2);
         if (ligado) {
@@ -486,7 +493,7 @@ static __attribute__((unused)) void est_interruptor(cairo_t *c, double x, double
 /* "− valor +" de x até xd (xd = borda direita), centrado em cy: pílula com dois círculos no padrão; na Clássica, campo
    afundado com dois botões em relevo (altura EST_M.botao_h) */
 static __attribute__((unused)) void est_ajuste(cairo_t *c, double x, double xd, double cy, double sw, const char *val) {
-    if (EST_ESTILO == 1) {
+    if (EST_98) {
         double h = EST_M.botao_h, bw = h + 4, y = floor(cy - h / 2);
         est_campo(c, x, y, sw, h, 0, NULL);
         for (int k = 0; k < 2; k++) {
@@ -512,7 +519,7 @@ static __attribute__((unused)) void est_ajuste(cairo_t *c, double x, double xd, 
 }
 /* coluna lateral (fundo + divisa): no padrão, a cor lateral com a sombra de 3 px; na Clássica, lista branca afundada */
 static __attribute__((unused)) void est_lateral(cairo_t *c, double x, double y, double w, double h, int divisa) {
-    if (EST_ESTILO == 1) {
+    if (EST_98) {
         est_cor(c, T.fundo1, 1); cairo_rectangle(c, x, y, w + (divisa ? 3 : 0), h); cairo_fill(c);
         est_campo(c, x + 4, y + 4, w - 6, h - 8, 0, NULL); return;
     }
@@ -521,7 +528,7 @@ static __attribute__((unused)) void est_lateral(cairo_t *c, double x, double y, 
 }
 /* placa com sombra própria do app (raio r, sombra deslocada 1,3 com alfa claro/escuro); na Clássica, a placa em relevo */
 static __attribute__((unused)) void est_placa(cairo_t *c, double x, double y, double w, double h, double r, int apertado, double a_claro, double a_escuro) {
-    if (EST_ESTILO == 1) { est_cartao(c, x, y, w, h, apertado); return; }
+    if (EST_98) { est_cartao(c, x, y, w, h, apertado); return; }
     est_cor(c, "#000000", T.escuro ? a_escuro : a_claro); est_ret(c, x + 1, y + 3, w, h, r); cairo_fill(c);
     est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); est_ret(c, x, y, w, h, r); cairo_fill(c);
 }
@@ -1217,7 +1224,7 @@ static __attribute__((unused)) void est_realca(cairo_t *c, cairo_surface_t *s, i
         EstZona *z = &est_z[i];
         if (x >= z->x && x < z->x + z->w && y >= z->y && y < z->y + z->h) {
             cairo_save(c);
-            if (EST_ESTILO == 1) {   /* C98: o que está sob o dedo "afunda" (relevo invertido) */
+            if (EST_98) {   /* C98: o que está sob o dedo "afunda" (relevo invertido) */
                 cairo_set_source_rgba(c, 0, 0, 0, 0.12); cairo_rectangle(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12); cairo_fill(c);
                 est_relevo3d(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12, 1);
             } else { cairo_set_source_rgba(c, 0, 0, 0, 0.28); est_ret(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12, 12); cairo_fill(c); }

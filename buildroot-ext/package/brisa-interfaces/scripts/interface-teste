@@ -20,7 +20,8 @@ res() {   # res ID PASSOU|FALHOU|PULADO "descrição" "detalhe"
   case $2 in PASSOU) P=$((P + 1)) ;; FALHOU) F=$((F + 1)) ;; *) K=$((K + 1)) ;; esac
 }
 confere() { if [ "$2" = 1 ]; then res "$1" PASSOU "$3" "$4"; else res "$1" FALHOU "$3" "$4"; fi; }
-captura_() { if command -v captura > /dev/null; then captura "$D/$1.png" > /dev/null 2>&1; elif command -v import > /dev/null; then import -window root "$D/$1.png" 2>/dev/null; fi; }
+# 24/12: o captura não recebe caminho (o argumento é a espera em s) e grava em /root/Imagens/Capturas: move o mais novo
+captura_() { if command -v captura > /dev/null; then captura > /dev/null 2>&1; a=$(ls -t /root/Imagens/Capturas/captura-*.png 2>/dev/null | head -1); [ -n "$a" ] && mv "$a" "$D/$1.png"; elif command -v import > /dev/null; then import -window root "$D/$1.png" 2>/dev/null; fi; }
 toca() { xdotool mousemove "$1" "$2" click 1 > /dev/null 2>&1; sleep 0.6; }
 # janela por res_name (WM_CLASS) visível → id
 janela() { xdotool search --onlyvisible --classname "^$1\$" 2>/dev/null | head -1; }

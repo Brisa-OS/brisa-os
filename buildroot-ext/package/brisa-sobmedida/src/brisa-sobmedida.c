@@ -611,6 +611,12 @@ static int teclado_aberto(void) {
     return achou;
 }
 static int tecl;
+/* 24/12 (bug do Alan: o ⌨ ficava verde depois de o teclado sumir): o estado segue o teclado de verdade. A casca vê
+   no root (SubstructureNotify) toda janela que aparece/some/é destruída; a cada uma, reconfere o processo do teclado
+   (o mesmo sinal da Clássica) em 0,15 / 0,5 / 1,2 s (o killall do "teclado esconder" leva um instante para sumir com
+   o processo) e só redesenha a barra se mudou. Em repouso: nenhum evento, nenhum trabalho. */
+static double t_tecl; static int tecl_rep;
+static void tecl_agenda(void) { t_tecl = agora() + 0.15; tecl_rep = 3; }
 
 /* ------------------------------------------------------------------ ícones desenhados */
 static void ico_wifi(double cx, double cy, double s, int nivel, uint32_t c) {
@@ -624,10 +630,17 @@ static void ico_bateria(int x, int y, int w, int h, int pct, int carr, uint32_t 
     ret(x + w, y + h / 3, 3, h / 3, c, 255);
 }
 static void ico_grade(int x, int y, int s, uint32_t c) { int q = s / 4; for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) rret(x + j * (q + q / 3) , y + i * (q + q / 3), q, q, 2, c, 255); }
+/* 24/12 (retorno do Alan: "não parece um teclado"): corpo com contorno, 2 fileiras de teclas (a 2ª deslocada, como num
+   teclado de verdade) e a 3ª com duas teclas e a barra de espaço; tudo em pixels inteiros, legível de 24 a 32 px */
 static void ico_teclado(int x, int y, int w, int h, uint32_t c) {
-    rret(x, y, w, h, 4, c, 255); rret(x + 2, y + 2, w - 4, h - 4, 3, 0, 160);
-    for (int i = 0; i < 4; i++) ret(x + 5 + i * (w - 10) / 4, y + 6, (w - 10) / 4 - 2, 3, c, 255);
-    ret(x + w / 4, y + h - 8, w / 2, 3, c, 255);
+    rret(x, y, w, h, 3, c, 255); rret(x + 2, y + 2, w - 4, h - 4, 2, 0, 170);
+    int g = 1, kw = (w - 6 - 5 * g) / 6, rh = (h - 6 - 2 * g) / 3; if (kw < 2) kw = 2; if (rh < 2) rh = 2;
+    int lx = x + (w - (6 * kw + 5 * g)) / 2, y0 = y + (h - (3 * rh + 2 * g)) / 2;
+    for (int i = 0; i < 6; i++) ret(lx + i * (kw + g), y0, kw, rh, c, 255);                      /* Q W E R T Y */
+    for (int i = 0; i < 5; i++) ret(lx + kw / 2 + 1 + i * (kw + g), y0 + rh + g, kw, rh, c, 255);  /* A S D F G (deslocada) */
+    int y2 = y0 + 2 * (rh + g);
+    ret(lx, y2, kw, rh, c, 255); ret(lx + 5 * (kw + g), y2, kw, rh, c, 255);                     /* teclas das pontas */
+    ret(lx + kw + g + 1, y2, 4 * (kw + g) - g - 2, rh, c, 255);                                   /* barra de espaço */
 }
 static void ico_tile(int t, double cx, double cy, uint32_t c, uint32_t fundo) {
     switch (t) {
@@ -742,8 +755,12 @@ static int cmp_pont_menu(const void *a, const void *b) {
     int x = *(const int *)a, y = *(const int *)b;
     return pont_menu[x] != pont_menu[y] ? pont_menu[y] - pont_menu[x] : strcasecmp(apps[x].nome, apps[y].nome);
 }
+/* 24/12: "Abrir com dois toques" (opção global do estacao.h, chave dois_toques): na gaveta, o 1º toque num app o marca
+   (realce forte), o 2º no mesmo app abre, como na Loja e no Menu 3.0. Chave = índice em apps[] (estável na rolagem);
+   trocar a lista (categoria, busca, abrir/fechar a gaveta) desmarca. */
+static EstMarca g_marca = EST_MARCA_VAZIA;
 static void filtra_menu(void) {
-    nlm = 0;
+    nlm = 0; est_marca_limpa(&g_marca);
     if (g_busca[0]) {   /* busca do Menu 3.0 (busca.h): em todos os apps, por relevância; sem nada exato, aproximada */
         char pal[BU_MAXPAL][64]; int np = bu_palavras(g_busca, pal, BU_MAXPAL);
         for (int pass = 0; pass < 2 && !nlm && np; pass++)
@@ -779,7 +796,8 @@ static void desenha_menu(void) {
         int y = g_y0 + 8 + (k / g_cols) * CEL_H - g_scroll; if (y + CEL_H < g_y0 || y > H) continue;
         App *a = &apps[lista_menu[k]]; int x = x0 + (k % g_cols) * g_cel;
         int ap = aperto >= 0 && zs[aperto].id == Z_MAPP + k;
-        if (ap || pop == k) rret(x + 4, y, g_cel - 8, CEL_H - 6, 14, C.destaque, 50);
+        if (est_marcado(&g_marca, lista_menu[k])) { rret(x + 3, y - 1, g_cel - 6, CEL_H - 4, 15, C.destaque, 255); rret(x + 6, y + 2, g_cel - 12, CEL_H - 10, 12, C.destaque, 120); }
+        else if (ap || pop == k) rret(x + 4, y, g_cel - 8, CEL_H - 6, 14, C.destaque, 50);
         int sy0 = S.cy0; if (S.cy0 < g_y0) S.cy0 = g_y0 < S.cy1 ? g_y0 : S.cy1;   /* nada da grade por cima dos chips */
         icone(a->ico, x + (g_cel - 56) / 2, y + 8, 56, 255);
         texto(F_P, a->nome, x + g_cel / 2, y + 84, 1, g_cel - 8, C.texto, 255);
@@ -931,7 +949,7 @@ static void desenha_barra(void) {
     if (W >= 600 && !(cf.on[B_RELOGIO] && modo == M_INICIO)) { static const char *DA[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
         snprintf(s, sizeof s, "%s, %d", _(DA[a.tm_wday]), a.tm_mday); bar_data_x1 = x + texto(F_M, s, x, 26, 0, 160, 0xb9d0e8, 255) + 8; }
     int r = W - 6;   /* da direita: teclado (zona 64), bateria, Wi-Fi, volume */
-    rret(r - 56, 5, 52, BAR - 10, 9, tecl ? C.ok : mistura(C.barra, 0xffffff, 40), 255); ico_teclado(r - 45, 12, 30, 17, 0xffffff); r -= 66;
+    rret(r - 56, 5, 52, BAR - 10, 9, tecl ? C.ok : mistura(C.barra, 0xffffff, 40), 255); ico_teclado(r - 46, 10, 32, 20, 0xffffff); r -= 66;
     if (D.bat >= 0) { char b[16]; snprintf(b, sizeof b, "%d%%", D.bat); r -= texto(F_MB, b, r, 26, 2, 0, 0xffffff, 255) + 6; ico_bateria(r - 26, 13, 24, 13, D.bat, D.carr, 0xffffff); r -= 38; }
     ico_wifi(r - 12, 19, 24, D.wifi, 0xffffff); r -= 34;
     if (vol_osd >= 0 && agora() < vol_ate) { char v[24]; snprintf(v, sizeof v, "Vol %d%%", vol_osd); texto(F_MB, v, r, 26, 2, 0, 0xffe08a, 255); }
@@ -995,7 +1013,8 @@ static void publica_estado(void) {
             com_foto(), napps, nlm, cat_sel < 0 ? "Todos" : cats[cat_sel], g_scroll, pop);
     fprintf(f, "pronto_ms=%.0f\nprep_ms=%.0f\nanim_fps=%.1f\nanimacoes=%d\ntoques=%d\nultimo_app=%s\ngesto_menu=%d\ngesto_alternador=%d\ngesto_cortina=%d\nfonte=%d\nicones=%d\n",
             pronto_ms, prep_ms, anim_fps, n_anim, toques, ultimo_app, g_menu, g_alt, g_cort, fmap ? f_escala : 0, i_n);
-    fprintf(f, "busca=%s\nbusca_foco=%d\n", g_busca, busca_foco);
+    fprintf(f, "busca=%s\nbusca_foco=%d\nteclado=%d\ndois_toques=%d\nmarcado=%s\n", g_busca, busca_foco, tecl, est_dois_toques(),
+            g_marca.item >= 0 && g_marca.item < napps ? apps[g_marca.item].base : "");
     fprintf(f, "zona=menu 0 0 64 %d\nzona=teclado %d 0 64 %d\nzona=cortina 120 0 %d %d\n", BAR, W - 66, BAR, W - 300 > 60 ? W - 300 : 60, BAR);
     fprintf(f, "zona=hora 64 0 %d %d\n", bar_hora_x1 - 64, BAR);
     if (bar_data_x1 > bar_hora_x1) fprintf(f, "zona=data %d 0 %d %d\n", bar_hora_x1, bar_data_x1 - bar_hora_x1, BAR);
@@ -1265,7 +1284,7 @@ static int le_vigia(void) {   /* 1 = tema/conf mudou */
 }
 static void aplica_conf(void) {
     int f0 = cf.fundo; char o0[300]; snprintf(o0, sizeof o0, "%s", fundo_origem);
-    double fonte0 = EST_FONTE; sm_conf_le(&cf); tema(); idioma_confere();
+    double fonte0 = EST_FONTE; sm_conf_le(&cf); tema(); idioma_confere(); est_dois_toques_rele(); est_marca_limpa(&g_marca);
     if (EST_FONTE != fonte0) carrega_fonte();
     if (cf.fundo != f0 || cf.fundo == 0) carrega_fundo();
     (void)o0; le_apps(); layout();
@@ -1345,7 +1364,7 @@ int main(int argc, char **argv) {
     uint32_t mc[3] = {scr->black_pixel, 1, XCB_EVENT_MASK_EXPOSURE | XCB_EVENT_MASK_BUTTON_PRESS | XCB_EVENT_MASK_BUTTON_RELEASE | XCB_EVENT_MASK_BUTTON_MOTION};
     xcb_create_window(xc, XCB_COPY_FROM_PARENT, corw, root, 0, BAR, W, 300, 0, XCB_WINDOW_CLASS_INPUT_OUTPUT, scr->root_visual, XCB_CW_BACK_PIXEL | XCB_CW_OVERRIDE_REDIRECT | XCB_CW_EVENT_MASK, mc);
     nomeia(corw, "Cortina", "Cortina");
-    uint32_t rm = XCB_EVENT_MASK_STRUCTURE_NOTIFY; xcb_change_window_attributes(xc, root, XCB_CW_EVENT_MASK, &rm);
+    uint32_t rm = XCB_EVENT_MASK_STRUCTURE_NOTIFY | XCB_EVENT_MASK_SUBSTRUCTURE_NOTIFY; xcb_change_window_attributes(xc, root, XCB_CW_EVENT_MASK, &rm);
     gc = xcb_generate_id(xc); uint32_t gv = 0; xcb_create_gc(xc, gc, win, XCB_GC_GRAPHICS_EXPOSURES, &gv);
     /* teclas de volume (o lançador da Completa e a Clássica também pegam) */
     {
@@ -1381,6 +1400,7 @@ int main(int argc, char **argv) {
         if (t_apps > 0) { double r = t_apps - agora(); if (r < prazo) prazo = r < 0 ? 0 : r; }
         if (t_dev > 0) { double r = t_dev - agora(); if (r < prazo) prazo = r < 0 ? 0 : r; }
         if (t_foco > 0) { double r = t_foco - agora(); if (r < prazo) prazo = r < 0 ? 0 : r; }
+        if (t_tecl > 0) { double r = t_tecl - agora(); if (r < prazo) prazo = r < 0 ? 0 : r; }
         if (vol_osd >= 0 && vol_ate > 0) { double r = vol_ate - agora() + 0.05; if (r < prazo) prazo = r < 0 ? 0 : r; }
         xcb_generic_event_t *ev = pend ? pend : xcb_poll_for_queued_event(xc); pend = NULL;
         if (!ev) {
@@ -1397,6 +1417,10 @@ int main(int argc, char **argv) {
             if (recarregar) { recarregar = 0; carrega_icones(1); aplica_conf(); }
             if (t_apps > 0 && agora() >= t_apps) { t_apps = 0; carrega_icones(1); le_apps(); layout(); if (modo != M_EDITOR) redesenha_tudo(); }
             if (t_dev > 0 && agora() >= t_dev) { t_dev = 0; abre_toques(); }
+            if (t_tecl > 0 && agora() >= t_tecl) {
+                int n = teclado_aberto(); t_tecl = --tecl_rep > 0 ? agora() + (tecl_rep == 2 ? 0.35 : 0.7) : 0;
+                if (n != tecl) { tecl = n; redesenha_barra(); if (cortina) redesenha_cortina(); publica_estado(); }
+            }
             if (t_foco > 0 && agora() >= t_foco) { t_foco = 0; if (busca_foco && modo == M_MENU) { xcb_set_input_focus(xc, XCB_INPUT_FOCUS_POINTER_ROOT, win, XCB_CURRENT_TIME); xcb_flush(xc); } }
             if (vol_osd >= 0 && vol_ate > 0 && agora() >= vol_ate) { vol_ate = 0; redesenha_barra(); }
             /* segurar: no fundo da tela inicial = editor; num app da gaveta = fixar */
@@ -1423,6 +1447,11 @@ int main(int argc, char **argv) {
             if (e->window == barw) { if (!e->count) redesenha_barra(); }
             else if (e->window == corw) { if (!e->count) redesenha_cortina(); }
             else redesenha(e->y, e->y + e->height);
+        } else if (tipo == XCB_MAP_NOTIFY || tipo == XCB_UNMAP_NOTIFY || tipo == XCB_DESTROY_NOTIFY) {
+            /* janelas de outros (do root): o teclado pode ter aberto ou fechado. As nossas (barra, cortina) não contam. */
+            xcb_window_t jw = tipo == XCB_MAP_NOTIFY ? ((xcb_map_notify_event_t *)ev)->window : tipo == XCB_UNMAP_NOTIFY ? ((xcb_unmap_notify_event_t *)ev)->window
+                                                    : ((xcb_destroy_notify_event_t *)ev)->window;
+            if (jw != win && jw != barw && jw != corw) tecl_agenda();
         } else if (tipo == XCB_CONFIGURE_NOTIFY) {
             xcb_configure_notify_event_t *e = (xcb_configure_notify_event_t *)ev;
             if (e->window == root) giro(e->width, e->height);
@@ -1525,6 +1554,7 @@ int main(int argc, char **argv) {
                         else if (id == Z_RELOGIO || id == Z_DATA) abre_hora_data(id == Z_DATA);
                     } else if (modo == M_MENU) {
                         if (id >= Z_POP && id < Z_POP + 10) pop_acao(id - Z_POP);
+                        else if (id >= Z_MAPP && id < Z_CAT && !est_toque_abre(&g_marca, lista_menu[id - Z_MAPP])) { redesenha_tudo(); }   /* só marcou */
                         else if (id >= Z_MAPP && id < Z_CAT) { App *ap = &apps[lista_menu[id - Z_MAPP]]; busca_sai(); modo = M_INICIO; aperto = -1; filtra_menu(); redesenha_tudo(); redesenha_barra(); abre_app(ap, ap->base); }
                         else if (id >= Z_CAT && id < Z_WID) { if (g_busca[0] || busca_foco) busca_sai(); cat_sel = id - Z_CAT - 1; g_scroll = 0; filtra_menu(); layout_menu(); redesenha_tudo(); }
                         else if (id == Z_BUSCA_LIMPA) { g_busca[0] = 0; busca_muda(); if (!busca_foco) busca_foca(); }

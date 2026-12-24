@@ -1338,3 +1338,48 @@ Tarefas e Contatos ganharam campos brancos afundados (Completa, Sob Medida e Ret
 | C98-11 | Barra de cima da Clássica: ⊞, hora, data, ⌨, Wi-Fi, bateria | barra cinza com relevo; ⊞ e ⌨ como botões (o ⌨ fica afundado com o teclado aberto); hora e data continuam abrindo Relógio/Calendário | |
 | C98-12 | Puxar a cortina: ligar/desligar ladrilhos, arrastar brilho e volume | janela cinza; ladrilho ligado fica afundado; trilho branco afundado com barra azul-marinho e cursor em relevo | |
 | C98-13 | Dock e Notas/Tarefas/Contatos (buscar, criar, editar) | dock cinza em relevo (o ícone afunda ao tocar); campos brancos afundados, cursor e teclado como antes | |
+
+## Rodada 24/12 — Retrô 1.1 (RT11–RT17) e Sob Medida: ⌨ e dois toques (SM17–SM19)
+
+Retorno do Alan (24/12) — `docs/34` §13. Testes automáticos: **`retro-teste`** (na imagem; passos RT1–RT7 do script,
+não confundir com os RT1–RT10 de retrato acima) — servidor **7/7** (`scripts/teste-retro-pc.sh`), tablet com a imagem
+antiga **3/7** (as falhas do retorno), com a imagem nova: ver o resultado abaixo; **`sobmedida-teste`** 25/25 no
+servidor (S26 ⌨, S27 dois toques); tema Retrô: **Completa, Sob Medida e Clássica 264/264 prévias idênticas**, Retrô
+80/88 mudaram (`scripts/teste-tema-retro-pc.sh`, prévias em `previas/tema-retro/`).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| RT11 | **Retrô:** abrir Código QR, Relógio, Calendário, Configurações; olhar a barra de tarefas, o título da janela e o menu Iniciar | nomes **inteiros e com acento** em todo lugar ("Código QR", "Relógio", "Configurações"), iguais ao nome do app | |
+| RT12 | Iniciar → Programas: ícones das categorias | os mesmos da Loja/Menu 3.0 (estrela = Favoritos, globo = Internet, controle = Jogos, chave = Utilitários…) | |
+| RT13 | Botão ao lado do Iniciar (desenho novo: área de trabalho com uma janela descendo), com um app aberto | 1º toque recolhe os apps e mostra os ícones da área de trabalho; 2º toque devolve o app | |
+| RT14 | **Apps na Retrô:** Configurações (Tela, Wi-Fi, Sistema), Loja, Arquivos, Relógio, Calendário | cinza do IceWM (C3C7CB) com relevo, botões/campos/caixas de marcar em relevo, faixas azul-escuro lisas como o título da janela; nada cortado | |
+| RT15 | Retrô no **modo escuro** e em **retrato** | relevo escuro legível; nada sai da tela | |
+| RT16 | Voltar para **Completa** e **Sob Medida** | exatamente como antes (medido: 0 pixels diferentes) | |
+| RT17 | **Clássica** | exatamente como a C98 de ontem (medido: 0 pixels diferentes) | |
+| SM17 | **Sob Medida:** ícone do teclado ao lado do relógio (barra) e na cortina | parece um teclado (contorno, fileiras de teclas, barra de espaço), legível | |
+| SM18 | Tocar no ⌨ (fica verde) e fechar o teclado **pelo ✕ do próprio teclado**; também abrir um campo de texto num app e sair dele | o ⌨ volta ao normal sozinho em menos de 1 s, sem tocar na barra | |
+| SM19 | **Gaveta** com "Abrir com dois toques" ligado (padrão): tocar num app; tocar de novo; desligar em Configurações → Toque e teclado e repetir | 1º toque realça (não abre), 2º abre; desligado abre no 1º; trocar categoria/buscar/fechar desmarca | |
+
+### Rodada 24/12 — dois toques na tela inicial (DT8–DT13), Configurações paradas (CF1–CF2), Monitor quiosque (MO30)
+
+"Abrir com dois toques" (Configurações → Toque e teclado, **ligada por padrão**) passa a valer também no **dock da
+Completa** (lançador 3.5) e na **dock/área de trabalho da Clássica e da Retrô** (`brisa-classica` 1.3). Arrastar, deslizar
+ou segurar o dedo sobre um ícone não abre nada (mesma regra do NO6). Testes automáticos: `casca-toque-teste` (na imagem;
+`scripts/testes/casca-toque/casca-toque-pc.sh` e `casca-toque-tablet.sh`): servidor lançador, Clássica e Retrô 10/10 em
+paisagem e retrato; tablet Clássica 10/10, lançador 9/10 (repouso 5 tiques em 20 s: é a barra, que já custava isso; o
+limite passou a 6). Configurações: `energia-teste` E19 (repouso em cada uma das 10 seções). Monitor: `monitor-teste` M27.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| DT8 | Completa: tocar uma vez num ícone do dock | o ícone fica realçado (moldura branca) com o balão "toque de novo para abrir"; nada abre | |
+| DT9 | Completa: tocar de novo no mesmo ícone | o app abre | |
+| DT10 | Completa: arrastar o dedo sobre o dock, de lado, em diagonal, e segurar o dedo num ícone | nada abre e nada fica marcado | |
+| DT11 | Tocar num ícone e esperar ~10–20 s sem fazer nada (ou tocar fora dos ícones) | a marca some sozinha | |
+| DT12 | Clássica (e Retrô, na área de trabalho): repetir DT8–DT10 | mesmo comportamento (Clássica: contorno azul e balão acima da dock; Retrô: contorno pontilhado e balão embaixo do ícone) | |
+| DT13 | Desligar "Abrir com dois toques" e tocar uma vez num ícone da Completa e da Clássica | abre com um toque (a Clássica relê a opção em até 10 s) | |
+| CF1 | Configurações → Sistema, Wi-Fi, Data e hora: deixar parado | as informações (memória, ligado há, sinal, hora) se atualizam a cada minuto; a hora pode virar com até 10 s de atraso | |
+| CF2 | Opinião: as Configurações ficaram mais leves paradas (bateria)? | — | |
+| MO30 | Monitor → ⋯ → **Abrir no painel (modo quiosque)** | vem desligado; ligar e fechar o app: ao abrir de novo entra direto no painel; desligar volta a abrir na lista | |
+
+Conhecido: hora/data, temperatura e aviso de atualizações da tela inicial continuam abrindo com **um** toque (não são lista de
+apps); só ganharam a regra de toque × rolagem. A gaveta da Sob Medida é de outra frente.

@@ -175,9 +175,11 @@ static void ice_ico(const char *base) {
 static void ice_prog(const char *nome, const char *ico, const char *cmd) {
     fputs("prog ", stdout); ice_txt(nome); putchar(' '); ice_ico(ico); printf(" sh -c "); ice_txt(cmd); putchar('\n');
 }
-static const char *pasta_ico(int c) {   /* ícone de pasta por categoria: o do 1º app dela (a nossa coleção não tem pastas) */
-    for (int i = 0; i < napps; i++) if (apps[i].cat == c) return apps[i].base;
-    return "padrao";
+/* 24/12 (retorno do Alan): ícone da categoria = o da Loja 3.0/Menu 3.0 (est_categoria: glifo + cor), em PNG de 32 px
+   gerado por scripts/gera-icones-categorias.sh (/usr/share/icewm/icons/cat-<glifo>.png). Antes era o ícone do 1º app
+   da categoria (Jogos = Brisa Impérios, Internet = VNC, Favoritos = padrão: "não tem nada a ver"). */
+static const char *pasta_ico(int c) {
+    static char b[48]; const char *g, *cor; est_categoria(CATS[c], &g, &cor); snprintf(b, sizeof b, "cat-%s", g); return b;
 }
 static int icewm(int argc, char **argv) {
     carregar_icones = 0; tema_carrega(); idioma_inicia("menu-classico"); le_apps();
@@ -202,7 +204,7 @@ static int icewm(int argc, char **argv) {
         return 0;
     }
     /* menu principal: Programas ▸ (categorias ▸ apps), atalhos fixos, Interface ▸ e Desligar */
-    fputs("menu ", stdout); ice_txt(_("Programas")); putchar(' '); ice_ico("apps"); puts(" {");
+    fputs("menu ", stdout); ice_txt(_("Programas")); putchar(' '); ice_ico("cat-grade"); puts(" {");
     for (int c = C_FAV; c < NCATS; c++) {
         if (c == C_TODOS || !ncat_apps[c]) continue;
         fputs("  menuprog ", stdout); ice_txt(_(CATS[c])); putchar(' '); ice_ico(pasta_ico(c));

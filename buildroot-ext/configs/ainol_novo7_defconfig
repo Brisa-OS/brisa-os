@@ -116,6 +116,9 @@ BR2_PACKAGE_BRISA_AVISOS=y
 # Relógio + despertador na imagem (Alan, 23/12: o alarme faz parte do sistema; a receita foi para receitas-fora)
 BR2_PACKAGE_RELOGIO=y
 BR2_PACKAGE_CARGA=y
+# A14 (24/12): modos de conexão USB (usb-aviso, Teclado e touchpad pelo HID; MTP pelo umtprd, ~90 KB)
+BR2_PACKAGE_BRISA_USB=y
+BR2_PACKAGE_UMTPRD=y
 # fontes core que o xvkbd usa (helvetica, lucidatypewriter)
 BR2_PACKAGE_BOTOES_TELA=y
 # Interfaces alternativas (escolhidas no boot com sessao=fluxbox|openbox; padrão matchbox)

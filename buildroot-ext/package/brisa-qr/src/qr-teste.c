@@ -21,6 +21,8 @@ static char STUB_DIR[300], RESPOSTA[300];
 static void resposta(const char *t) { FILE *f = fopen(RESPOSTA, "w"); if (f) { fprintf(f, "%s\n", t); fclose(f); } }
 
 static int toca(int id) { int x, y; tt_est_le(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
+/* Q13b: escolher uma rede não tem "voltar"; sair da aba Wi-Fi e voltar zera a escolha (rede=-1) */
+static void sai_wifi(void) { toca(1); tt_espera("modo", "texto", 1500); toca(3); tt_espera("modo", "wifi", 1500); }
 static pid_t abre(const char *idioma, const char *arg) {
     char e1[400], e2[400], e3[64] = "ESTACAO_IDIOMA=pt";
     snprintf(e1, sizeof e1, "QR_ESTADO=%s", tt_estado); snprintf(e2, sizeof e2, "QR_WPA=%s", WPA);
@@ -116,6 +118,8 @@ static void roda(void) {
     tt_passo("Q12", "Wi-Fi lista as redes salvas", tt_est_int("redes") == 3 && strstr(tt_est_buf, "rede 0 Casa;teste") && strstr(tt_est_buf, "rede 2 Escritório"), "redes=%s", tt_est("redes"));
     r = alvos_pequenos(det, sizeof det);
     tt_passo("Q13", "Wi-Fi: alvos ≥ 44 px", r == 0, "%s", det);
+    /* a partir da 2ª rede: o "soluço" do gesto aperta 40 px acima do item, e acima da 1ª rede estão as abas (Texto) */
+    tt_passo_fantasma("Q13b", "uma rede", 101, 116, "rede", "-1", sai_wifi, 1);   /* 23/12 (NO6): est_toque_eh_clique */
     toca(100); tt_espera("rede", "0", 1500); tt_ms(500);
     char esperado[300]; snprintf(esperado, sizeof esperado, "WIFI:T:WPA;S:Casa\\;teste;P:%s;;", SENHA_ESC);
     confere("Q14", "rede com senha: código WIFI:T:WPA (com ; escapado) confere", esperado);

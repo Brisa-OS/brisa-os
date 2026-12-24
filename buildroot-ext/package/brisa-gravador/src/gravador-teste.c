@@ -20,6 +20,9 @@ static int real;
 static int toca(int id) { int x, y; tt_est_le(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
 /* gravando ou tocando o app redesenha a cada 250 ms e o tt_est_le (que espera o app "quieto") levaria 4 s por leitura:
    nessas horas lê o estado na hora */
+static char SEL0[16];   /* G6b: seleção antes dos gestos */
+static void desfaz_sel(void) { toca(100); tt_espera("sel", SEL0, 2000); }   /* tocar de novo troca a seleção de volta */
+static int sel_mudou(void) { tt_ms(350); tt_est_le(); if (!strcmp(tt_est("sel"), SEL0)) return 0; desfaz_sel(); tt_ms(300); return 1; }
 static int toca_ja(int id) { int x, y; tt_est_le_bruto(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
 static int espera_ja(const char *k, const char *v, int t) {
     double fim = tt_agora() + t / 1000.0;
@@ -93,6 +96,17 @@ static void roda(void) {
     toca(2); espera_ja("op", "tocando", 2000);
     int fim = espera_ja("op", "parado", 12000);
     tt_passo("G6", "Ouvir avança, Pausar congela, Continuar segue até o fim", ok_t && p1 > 0.5 && ok_p && fim, "pos=%.1f; pausado %.1f→%.1f; fim=%d", p1, p2, p3, fim);
+    /* G6b (23/12, NO6): rolar/segurar não (des)seleciona a gravação; toque curto troca a seleção */
+    tt_est_le(); snprintf(SEL0, sizeof SEL0, "%s", tt_est("sel"));
+    /* o tt_passo_fantasma só aceita item com y > 70 (cabeçalho): em paisagem a lista começa no alto da coluna (y ~50) */
+    { int x, y; char det[400];
+      if (tt_zona(100, &x, &y) && y < tt_H - 95) {
+          int n = tt_gestos_fantasma(x, y, sel_mudou, det, sizeof det);
+          int c = toca(100) ? (tt_ms(350), tt_est_le(), strcmp(tt_est("sel"), SEL0) != 0) : 0;
+          if (c) desfaz_sel();
+          tt_passo("G6b", "rolar/segurar nunca (des)seleciona a gravação; toque curto troca a seleção", n == 0 && c, "item 100 em (%d,%d), sel=%s: %s; toque curto: %s", x, y, SEL0, det, c ? "trocou" : "NÃO trocou");
+      } else tt_pula("G6b", "rolar/segurar nunca (des)seleciona a gravação", "item fora da tela ou na faixa de baixo");
+    }
     /* G7 renomear */
     tt_est_le(); if (tt_est_int("sel") != 0) toca(100);
     toca(3); tt_espera("renomeando", "1", 2000); tt_est_le();

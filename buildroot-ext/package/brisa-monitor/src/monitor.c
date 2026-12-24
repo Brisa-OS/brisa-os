@@ -913,7 +913,7 @@ static const char *AMARELO = "#e8a317", *CINZA = "#8a9bb0", *ROXO = "#8b5cf6";
 enum { Z_PAINEL = 1, Z_VERIFICA, Z_MAIS, Z_NOVO, Z_BANNER, Z_TOAST, Z_LISTA,
        Z_CHIP = 10,
        Z_VOLTAR = 20, Z_EDITAR, Z_LIGAR_D, Z_VERIF_D, Z_RECON, Z_DESRECON, Z_DET,
-       Z_M_NOVO = 30, Z_M_IMPORTA, Z_M_CHAVE, Z_M_VERIF, Z_M_FORA,
+       Z_M_NOVO = 30, Z_M_IMPORTA, Z_M_CHAVE, Z_M_VERIF, Z_M_FORA, Z_M_PAINEL,
        Z_R_30 = 40, Z_R_2H, Z_R_1D, Z_R_VOLTA, Z_R_CANC, Z_R_FORA,
        Z_F_CANC = 50, Z_F_SALVAR, Z_F_TECLADO, Z_F_APAGAR, Z_F_FORM, Z_F_PING, Z_F_PVE,
        Z_F_GRUPO = 60, Z_F_CAMPO = 70, Z_D_SIM = 80, Z_D_NAO, Z_PAINEL_TOQUE = 90,
@@ -1314,7 +1314,7 @@ static void desenha_mais(void) {
     double pw = W - 24 < 400 ? W - 24 : 400, px = W - pw - 12, py = TOPO - 4, ih = 54;
     const char *rot[4] = {_("Novo ativo"), _("Importar do NetBox"), _("Chave SSH (Linux)"), _("Verificar todos agora")};
     const char *gl[4] = {"check", "nuvem", "chave", "setas"};
-    double ph = 4 * ih + 16 + 50; if (ph > H - py - 8) ph = H - py - 8;
+    double ph = 5 * ih + 16 + 50; if (ph > H - py - 8) ph = H - py - 8;
     est_cartao(cr, px, py, pw, ph, 0); zona(px, py, pw, ph, Z_M_FORA + 100);
     for (int b = 0; b < 4; b++) {
         double by = py + 8 + b * ih;
@@ -1324,9 +1324,17 @@ static void desenha_mais(void) {
         est_cor(cr, T.texto, 1); est_texto(cr, rot[b], px + 62, by + 32, 15, 1, 0, pw - 80);
         zona(px + 6, by + 3, pw - 12, ih - 6, Z_M_NOVO + b);
     }
+    {   /* 24/12 (Alan): "Abrir no painel (modo quiosque)" = @painel=1|0 no monitor.conf; desligada por padrão */
+        double by = py + 8 + 4 * ih, sw = 52, sh = 30, sx = px + pw - 18 - sw, sy = by + (ih - sh) / 2; int on = op_painel_ao_abrir;
+        est_glifo(cr, "grade", px + 32, by + 27, 22, T.destaque, 1);
+        est_cor(cr, T.texto, 1); est_texto(cr, _("Abrir no painel (modo quiosque)"), px + 62, by + 32, 15, 1, 0, pw - 80 - sw);
+        est_cor(cr, on ? T.ok : T.texto2, on ? 1 : 0.35); est_ret(cr, sx, sy, sw, sh, sh / 2); cairo_fill(cr);
+        est_cor(cr, "#ffffff", 1); cairo_arc(cr, on ? sx + sw - sh / 2 : sx + sh / 2, sy + sh / 2, sh / 2 - 3, 0, 2 * M_PI); cairo_fill(cr);
+        zona(px + 6, by + 3, pw - 12, ih - 6, Z_M_PAINEL);
+    }
     est_cor(cr, T.texto2, 1);
-    est_texto(cr, import_txt[0] ? import_txt : _("NetBox: ainda não importado"), px + 18, py + 8 + 4 * ih + 16, 11.5, 0, 0, pw - 36);
-    if (pve_txt[0]) est_texto(cr, pve_txt, px + 18, py + 8 + 4 * ih + 36, 11.5, 0, 0, pw - 36);
+    est_texto(cr, import_txt[0] ? import_txt : _("NetBox: ainda não importado"), px + 18, py + 8 + 5 * ih + 16, 11.5, 0, 0, pw - 36);
+    if (pve_txt[0]) est_texto(cr, pve_txt, px + 18, py + 8 + 5 * ih + 36, 11.5, 0, 0, pw - 36);
 }
 /* ---- formulário ---- */
 typedef struct { int tipo, campo; double h; } Linha;   /* tipo: 0 texto, 1 grupo, 2 ping/proxmox, 3 apagar */
@@ -1548,10 +1556,10 @@ static void publica(void) {
     int tot, fora, rec, desl; conta(G_TODOS, &tot, &fora, &rec, &desl);
     char inibe[64]; snprintf(inibe, sizeof inibe, "/tmp/inibe-tela/%d", (int)getpid());
     fprintf(f, "origem=%d %d\nW=%d\nH=%d\ntela=%s\naba=%d\npainel=%d\npainel_pag=%d\npainel_n=%d\npainel_alvo=%s\ninibe=%d\nativos=%d\nfora=%d\nreconhecidos=%d\n"
-               "menu=%d\nrec_dlg=%d\napagar_dlg=%d\nteclado=%d\nfoco=%d\naviso=%s\nbanner=%s\nrol=%.0f\nrol_max=%.0f\ndet=%s\nerro=%s\nchip0=%s\n",
+               "op_painel=%d\nmenu=%d\nrec_dlg=%d\napagar_dlg=%d\nteclado=%d\nfoco=%d\naviso=%s\nbanner=%s\nrol=%.0f\nrol_max=%.0f\ndet=%s\nerro=%s\nchip0=%s\n",
             ox, oy, W, H, painel ? "painel" : TN[tela], aba, painel, painel_pag, painel_n,
             painel && painel_pag > 0 && painel_pag <= painel_n ? M[painel_ordem[painel_pag - 1]].nome : "resumo",
-            access(inibe, F_OK) == 0, tot, fora, rec, menu_mais, dlg_rec, dlg_apagar, teclado_vis, foco,
+            access(inibe, F_OK) == 0, tot, fora, rec, op_painel_ao_abrir, menu_mais, dlg_rec, dlg_apagar, teclado_vis, foco,
             aviso[0] && time(NULL) < aviso_ate ? aviso : "", banner_idx >= 0 && !painel && tela == T_LISTA ? M[banner_idx].nome : "", rol, rol_max, det_nome, erro_form, _(G_NOME[0]));
     if (tela == T_EDITA) { for (int k = 0; k < NF; k++) fprintf(f, "campo%d=%s\n", k, fm.c[k]); fprintf(f, "grupo=%d\nping=%d\npve=%d\n", fm.grupo, fm.ping, fm.pve);
                            if (foco >= 0) fprintf(f, "foco_y=%.0f\n", campo_y[foco] + 45); }
@@ -1637,6 +1645,22 @@ static int conf_troca(const char *alvo, const char *linha) {
     if (f) fclose(f);
     fclose(o); return rename(tmp, conf_monitor()) == 0;
 }
+/* 24/12: troca (ou acrescenta) a opção geral "@chave=valor" no monitor.conf, pelo mesmo caminho do Editar (arquivo .novo +
+   rename; ativos, comentários e as outras opções ficam) */
+static int conf_opcao(const char *chave, const char *valor) {
+    FILE *f = fopen(conf_monitor(), "r"); char tmp[260]; snprintf(tmp, sizeof tmp, "%s.novo", conf_monitor());
+    mkdir(dir_estacao(), 0755);
+    FILE *o = fopen(tmp, "w"); if (!o) { if (f) fclose(f); return 0; }
+    char l[600]; int feito = 0; size_t k = strlen(chave);
+    while (f && fgets(l, sizeof l, f)) {
+        char c[600]; snprintf(c, sizeof c, "%s", l); apara(c);
+        if (c[0] == '@' && !strncmp(c, chave, k) && (c[k] == '=' || c[k] == ' ')) { if (!feito) { fprintf(o, "%s=%s\n", chave, valor); feito = 1; } continue; }
+        fputs(l, o); if (l[0] && l[strlen(l) - 1] != '\n') fputc('\n', o);
+    }
+    if (!feito) fprintf(o, "%s=%s\n", chave, valor);
+    if (f) fclose(f);
+    fclose(o); return rename(tmp, conf_monitor()) == 0;
+}
 static int le_lista_portas(const char *s, int *v, int max) {   /* "22, 445 3389" → números; -1 se algum é inválido */
     char b[96]; snprintf(b, sizeof b, "%s", s); int n = 0; char *sv = NULL;
     for (char *t = strtok_r(b, ",; ", &sv); t; t = strtok_r(NULL, ",; ", &sv)) {
@@ -1715,6 +1739,11 @@ static void toque(int z) {
         case Z_M_IMPORTA: pedir_importa = 1; break;
         case Z_M_CHAVE: chave_ssh(); break;
         case Z_M_VERIF: pedir_agora = 1; poe_aviso(_("Verificando todos…"), 0, 4); break;
+        case Z_M_PAINEL: {   /* 24/12: alterna e continua no menu (o interruptor mostra o novo estado) */
+            int novo = !op_painel_ao_abrir;
+            if (conf_opcao("@painel", novo ? "1" : "0")) { le_conf(); poe_aviso(novo ? _("Vai abrir no painel") : _("Vai abrir na lista"), 0, 3); }
+            else poe_aviso(_("Não consegui gravar a opção"), 1, 4);
+            menu_mais = 1; break; }
         }
         return;
     }

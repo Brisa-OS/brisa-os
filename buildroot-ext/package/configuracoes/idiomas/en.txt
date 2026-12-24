@@ -260,3 +260,29 @@ Mostrar a hora na barra	Show the time on the bar
 além do relógio grande da tela inicial	besides the big clock on the home screen
 Abrir com dois toques	Open with two taps
 o 1º toque marca o item, o 2º abre (evita toques sem querer)	the 1st tap selects the item, the 2nd opens it (avoids accidental taps)
+# 24/12: USB (A14, modos de conexão)
+USB	USB
+Carregar, arquivos, rede ou teclado pelo cabo	Charge, files, network or keyboard over the cable
+Carregar	Charge
+Arquivos	Files
+Rede	Network
+Teclado e touchpad	Keyboard and touchpad
+só carrega; o console de emergência continua	charge only; the emergency console stays on
+MTP: pasta pessoal e cartão, sem desmontar nada (sem a rede do cabo)	MTP: home folder and card, nothing unmounted (no cable network)
+console + rede 192.168.7.2 (SSH e atualizações pelo cabo)	console + network 192.168.7.2 (SSH and updates over the cable)
+o tablet vira o teclado e o touchpad do computador	the tablet becomes the computer's keyboard and touchpad
+AGORA	NOW
+Modo	Mode
+desligado	off
+Computador	Computer
+conectado	connected
+não conectado (ou só o carregador)	not connected (or charger only)
+USAR O CABO PARA	USE THE CABLE FOR
+Em uso	In use
+Avisar ao conectar no computador	Ask when connected to a computer
+pergunta o modo; a escolha vira o padrão	asks for the mode; the choice becomes the default
+Internet do computador pelo cabo	Computer's internet over the cable
+reserva quando não há Wi-Fi (o PC precisa compartilhar a conexão)	fallback when there is no Wi-Fi (the PC must share its connection)
+app para controlar o computador	app to control the computer
+O modo escolhido fica como padrão e volta sozinho quando o cabo é ligado num computador. O tablet sempre liga no modo Rede; o console de emergência (ttyACM0 no PC) fica em todos os modos.	The chosen mode becomes the default and comes back by itself when the cable is plugged into a computer. The tablet always starts in Network mode; the emergency console (ttyACM0 on the PC) stays on in every mode.
+Cabo USB: %s	USB cable: %s
