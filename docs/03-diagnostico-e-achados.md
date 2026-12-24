@@ -3724,3 +3724,24 @@ principal, inglês como opção** em todas as páginas (a frente da manhã tinha
   inode da `tablet-teste.lock`). A partir do `lote4` ela passou a usar `exec 9>…; flock 9`.
 - Nota de campo (não afeta o teste): o broadcast 255.255.255.255 do Ligar segue a rota padrão. Com `usb-modo internet 1`
   (rota padrão pelo `usb0`) ele sairia pelo cabo, e não pelo Wi-Fi. O broadcast dirigido (`wol=`) e o relé não mudam.
+
+## 24/12 (noite) — GitHub fase 2: prints do tablet, "Como usar" e 17 repositórios novos
+
+- **Prints reais** no build `20261224-0823` (Completa/Clássica/Retrô/Sob Medida em paisagem e retrato; Loja, Menu,
+  Configurações, Arquivos, Navegador, Relógio, Calendário, Monitor, Livros, Notícias, Tempo, Vídeos, alternador, cortina,
+  teclado; Impérios, Masmorra, Cobrinha), com HOME de demonstração em `/tmp` (3 EPUBs de domínio público, vídeo
+  fractal do ffmpeg, Monitor com 127.0.0.1/192.0.2.x), Tempo em São Paulo, papel de parede Hubble (*Recife Cósmico*,
+  CC BY 4.0). O SSID que aparecia no cartão Wi-Fi da Sob Medida foi borrado. Otimizados com pngquant (4,8 → 1,8 MB),
+  em `docs/imagens/` e no `docs/tela.png` de 17 repositórios.
+- **Lições:** (1) app aberto com `HOME=` de demonstração não acha o X: exportar `XAUTHORITY=/root/.Xauthority`
+  (lotes 1–3 perderam Notas e jogos); (2) a cortina não abre com xdotool (o Matchbox segura o ponteiro na barra DOCK):
+  usada a prévia do próprio lançador (`LANCADOR_PNG`/`LANCADOR_PAINEL`); (3) **lote no tablet sempre na forma
+  `flock /tmp/tablet-teste.lock timeout N sh -c '…'`**: o lote3 (com `exec 9>trava; flock 9` e um `killall monitor`)
+  atrapalhou duas execuções do teste do Monitor da outra frente. `rodar.sh` corrigido. (4) O papel de parede de volta
+  (bak) era um do pacote `fundos`: os prints usam só o Hubble, posto antes de cada lote.
+- Tablet devolvido: Completa, volume 25, rotação normal, papel de parede original, `/tmp/brisa-prints` apagado; sem reiniciar.
+- **Prints a refazer (se o Alan quiser):** Retrô e Sob Medida mudaram no 0823 (Retrô 1.1); a cortina é a prévia
+  renderizada, não captura; Impérios mostra a tela de nome do ranking; Cobrinha mostra "Fim de jogo".
+- **Gerador:** seção "Como usar" (`scripts/github/uso.conf`); sanitizador `"192.168.%d.` → `"192.168.%d.`; 17 repositórios
+  novos (lista no `docs/14`), `teste-toque` no brisa-toque, Brisa Teclados no brisa-teclado. Perfil da organização com
+  galeria 4×3 e as tabelas novas; brisa-os com os novos na tabela de programas.

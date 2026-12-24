@@ -61,6 +61,14 @@
 >   (+ `.svg`, prévia 40 px) e `privado/github/social/<repo>.png` (1280×640). O upload (avatar e social preview) é do
 >   Alan, pelo navegador. Visibilidade dos privados não mudava (decisão revista à tarde: os 9 abertos, ver acima).
 
+> **24/12 (noite) — programas sem repositório (premissa 6):** criados 17 repositórios públicos pelo gerador (`repos.conf`,
+> `repos-en.conf`, PT principal + EN, print quando há): brisa-interfaces, brisa-usb, brisa-monitor, brisa-livros, brisa-notas,
+> brisa-tarefas, brisa-senhas, brisa-contatos, brisa-gravador, brisa-qr, brisa-compartilhar, brisa-avisos, brisa-bloqueio,
+> brisa-luz-noturna, brisa-texto, brisa-camera, brisa-entrada; `teste-toque` entrou no brisa-toque e o Brisa Teclados no
+> brisa-teclado. Novo no gerador: seção **"Como usar"** dos READMEs do modelo, de `scripts/github/uso.conf`
+> (`repo | português | inglês`, " ;; " = item de lista; sem " | " dentro dos textos). Sanitizador: `"192.168.%d.` (dados de prévia
+> do Monitor) → `"192.168.%d.`. Prints novos (build 0823, dados de demonstração, papel de parede Hubble) em `docs/imagens/`.
+
 ## Programas nossos (pacotes em `buildroot-ext/package/`)
 
 | Pacote | Nome | Repositório | O que é |
@@ -91,8 +99,23 @@
 | `standby-tela` | Brisa Energia | `brisa-energia` | Tela apagada, energia; com `carga` (tela de carga, guarda-bateria, `aviso`, `desligar`) |
 | `calibra-toque` (+ `touch-guiado`, `touch-teste`) | Brisa Toque | `brisa-toque` | Calibração e teste do touch |
 | `svkbd` (patches 0004+) | Brisa Teclado | `brisa-teclado` | Patches do teclado virtual sobre o svkbd (upstream: suckless) |
-| `brisa-interfaces` (`brisa-sessao`, `brisa-interface`, `brisa-classica`, `menu-classico`, `brisa-retro-wm`, `interface-teste`) | Brisa Interfaces (Clássica e Retrô) | `brisa-interfaces` | Seletor de interface (22/12, `docs/34`): laço da sessão, Brisa Clássica (tela inicial da BETA 0.6 atualizada) e a área de trabalho/menu Iniciar da Brisa Retrô |
-| `brisa-sobmedida` (`brisa-sobmedida`, `sobmedida-prep`, `sobmedida-teste`) | Brisa Sob Medida | `brisa-interfaces` | Interface leve em C + libxcb (23/12, `docs/34` F4–F6): blocos personalizáveis (relógio, widgets, atalhos, dock), gaveta de apps, cortina e gestos |
+| `brisa-interfaces` (`brisa-sessao`, `brisa-interface`, `brisa-classica`, `menu-classico`, `brisa-retro-wm`, `interface-teste`) | Brisa Interfaces (Clássica e Retrô) | `brisa-interfaces` (criado e público 24/12, pasta `interfaces/`) | Seletor de interface (22/12, `docs/34`): laço da sessão, Brisa Clássica (tela inicial da BETA 0.6 atualizada) e a área de trabalho/menu Iniciar da Brisa Retrô |
+| `brisa-sobmedida` (`brisa-sobmedida`, `sobmedida-prep`, `sobmedida-teste`) | Brisa Sob Medida | `brisa-interfaces` (pasta `sobmedida/`) | Interface leve em C + libxcb (23/12, `docs/34` F4–F6): blocos personalizáveis (relógio, widgets, atalhos, dock), gaveta de apps, cortina e gestos |
+| `brisa-usb` (`usb-aviso`, `touchpad-pc`; + `usb-modo`, `S01usb` do overlay) | Brisa USB | `brisa-usb` (24/12) | Modos do cabo USB: rede e console (configfs), teclado e touchpad do PC, aviso de cabo |
+| `brisa-livros` (app `livros`) | Brisa Livros | `brisa-livros` (24/12, AGPL-3.0 por causa da libmupdf) | Leitor de EPUB/FB2/CBZ |
+| `brisa-contatos` (app `contatos`) | Brisa Contatos | `brisa-contatos` (24/12) | Agenda em vCard |
+| `brisa-gravador` (app `gravador`) | Brisa Gravador | `brisa-gravador` (24/12) | Gravador de voz (OGG Vorbis) |
+| `brisa-qr` (app `qr`) | Brisa QR | `brisa-qr` (24/12) | Código QR de texto, link e Wi-Fi |
+| `brisa-compartilhar` (app `compartilhar`) | Brisa Compartilhar | `brisa-compartilhar` (24/12) | Arquivos com o celular por HTTP + código |
+| `brisa-avisos` (`aviso` + app `avisos`) | Brisa Avisos | `brisa-avisos` (24/12) | Central de avisos |
+| `bloqueio-tela` | Brisa Bloqueio | `brisa-bloqueio` (24/12) | Bloqueio com PIN |
+| `luz-noturna` | Brisa Luz Noturna | `brisa-luz-noturna` (24/12) | Matriz de cor do DE_BE por horário |
+| `brisa-texto` (`brisa-texto`, `copiados` e testes) | Brisa Texto | `brisa-texto` (24/12) | Campos de texto, acentos, Copiados |
+| `camera` | Brisa Câmera | `brisa-camera` (24/12; estacionada, sensor mudo) | V4L2 + GLES2 |
+| `login` | Brisa Entrada | `brisa-entrada` (24/12; protótipo) | Tela de entrada no framebuffer |
+| `teste-toque` | (parte do Brisa Toque) | `brisa-toque` (pasta `teste-toque/`, 24/12) | Teste de toque 2.0 |
+| `brisa-teclado` (Brisa Teclados 0.1) | (parte do Brisa Teclado) | `brisa-teclado` (pasta `teclados/`, 24/12) | Teclados completo, numérico e só letras |
+| `dos-jogo`, `uinput-modulo`, `brisa-fundos` | — | `brisa-os` (os dois primeiros); `brisa-fundos` é **privado** (imagens sem licença clara) | Lançador de jogos de DOS, módulo uinput, planos de fundo |
 | `icewm` (tema `brisa-retro` + configuração) | — (IceWM, terceiro) | `brisa-os` | WM da Retrô; o tema e a configuração para toque são nossos (`scripts/gera-tema-retro.py`) |
 
 ## Sistema (fora dos apps)
@@ -117,10 +140,10 @@ repositório. O Brisa OS só consome o cliente (pacote da loja, compilado a part
 | `projetos/brisa-imperios` (pacote `brisa-imperios`, receita pendente) | Brisa Impérios | `brisa-imperios` (21/12, público 24/12) | Estratégia em tempo real para toque; código GPL-3, arte e sons do 0 A.D. CC BY-SA 3.0 |
 | `projetos/brisa-jogos/<id>` (corsixth, devilutionx, vcmi, opendune, 7kaa, stargus, freeciv) | Brisa Jogos | `brisa-jogos` (público 24/12) | Jogos com motor livre: receita, pacote, patches, lançador e LEIA-ME passo a passo (dados originais nunca no repositório) + impressões de desempenho no A13 |
 | `projetos/brisa-imperios` | Brisa Impérios | `brisa-imperios` (público 24/12; código GPL-3, arte CC BY-SA 3.0 do 0 A.D.) | Estratégia histórica em tempo real, original, feita para toque (docs/29) |
-| `buildroot-ext/package/brisa-notas` (app `notas`, receita pendente) | Brisa Notas | `brisa-notas` (a criar, privado) | Notas rápidas em .txt (`/root/Notas`), busca sem acento, lixeira, salva sozinho (C1, `docs/28`) |
-| `buildroot-ext/package/brisa-tarefas` (app `tarefas`, receita pendente) | Brisa Tarefas | `brisa-tarefas` (a criar, privado) | Listas de tarefas/compras no formato todo.txt (`/root/Tarefas`), ✓ grande, reordenar, limpar feitos (C2, `docs/28`) |
-| `buildroot-ext/package/brisa-senhas` (app `senhas`, receita `senhas`) | Brisa Senhas | `brisa-senhas` (a criar, privado) | Cofre de senhas KeePass `.kdbx` 4 (`kdbx.c` próprio sobre OpenSSL/expat/zlib) + gerador; `senhas gerar`/`senhas escolher` para outros apps (C16, `docs/28`) |
-| `projetos/brisa-monitor` (futuro) | Brisa Monitor | `brisa-monitor` | Coletor no homelab + painel no tablet: recursos, alertas de inatividade, Wake-on-LAN (`docs/26`) |
+| `buildroot-ext/package/brisa-notas` (app `notas`, receita pendente) | Brisa Notas | `brisa-notas` (criado e público 24/12) | Notas rápidas em .txt (`/root/Notas`), busca sem acento, lixeira, salva sozinho (C1, `docs/28`) |
+| `buildroot-ext/package/brisa-tarefas` (app `tarefas`, receita pendente) | Brisa Tarefas | `brisa-tarefas` (criado e público 24/12) | Listas de tarefas/compras no formato todo.txt (`/root/Tarefas`), ✓ grande, reordenar, limpar feitos (C2, `docs/28`) |
+| `buildroot-ext/package/brisa-senhas` (app `senhas`, receita `senhas`) | Brisa Senhas | `brisa-senhas` (criado e público 24/12) | Cofre de senhas KeePass `.kdbx` 4 (`kdbx.c` próprio sobre OpenSSL/expat/zlib) + gerador; `senhas gerar`/`senhas escolher` para outros apps (C16, `docs/28`) |
+| `buildroot-ext/package/brisa-monitor` (app `monitor`; sem servidor desde a 2.0) | Brisa Monitor | `brisa-monitor` (criado e público 24/12) | Coletor no homelab + painel no tablet: recursos, alertas de inatividade, Wake-on-LAN (`docs/26`) |
 
 ## Fora (terceiros, só empacotados)
 RetroArch e núcleos, DOSBox, ScummVM, sc-im, openfortivpn, Freedoom, jogos: não ganham nome Brisa nem repositório
