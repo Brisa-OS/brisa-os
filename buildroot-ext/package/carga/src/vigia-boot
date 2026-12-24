@@ -31,5 +31,6 @@ if [ $alerta = 1 ]; then
   IDIOMA_APP=carga . /usr/lib/estacao/idioma.sh   # idioma (15/12); lido aqui: o /mnt/sd já está montado
   t_var tit "Manutenção do boot"
   t_var txt "A área de boot da memória interna está se degradando ({1} ). Conecte o tablet ao notebook pelo cabo para regravar o boot antes que ele deixe de ligar." "$resumo"
-  aviso "$tit" "$txt" 0 &
+  aviso-janela "$tit" "$txt" 0 &
+  aviso -o sistema -a -q "$tit: $txt" 2>/dev/null &   # central de avisos (22/12)
 fi

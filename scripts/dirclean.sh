@@ -4,7 +4,8 @@
 # Buildroot não atribui ao pacote: a loja não os leva e eles VAZAM para a imagem (08/12 e 15/12: X-Moto, Flare).
 # NUNCA rodar "make <pkg>-dirclean" à mão para pacote que não é do sistema base; use este script.
 set -u
-OUT=${OUT:-$HOME/build/ainol-a13/br-out-weston}
+WORK=${WORK:-$HOME/build/ainol-a13}   # 21/12: no servidor de build, WORK=/srv/build
+OUT=${OUT:-$WORK/br-out-weston}
 for p in "$@"; do
   d=$(ls -d "$OUT/build/$p"-[0-9a-f]* "$OUT/build/$p-custom" "$OUT/build/$p" 2>/dev/null | head -1)
   if [ -n "$d" ] && [ -f "$d/.files-list.txt" ]; then
@@ -13,5 +14,5 @@ for p in "$@"; do
   else
     echo "$p: sem .files-list.txt (nada a tirar do target)"
   fi
-  ( cd "$HOME/build/ainol-a13/buildroot" && make -s O="$OUT" "$p-dirclean" )
+  ( cd "$WORK/buildroot" && make -s O="$OUT" "$p-dirclean" )
 done

@@ -1,0 +1,9 @@
+config BR2_PACKAGE_BRISA_AVISOS
+	bool "brisa-avisos"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
+	select BR2_PACKAGE_CAIRO
+	help
+	  Brisa Avisos (C14): comando "aviso" + central de avisos (lista e balão). Vai na imagem.

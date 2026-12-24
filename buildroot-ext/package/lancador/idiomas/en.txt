@@ -15,3 +15,4 @@ Atualizando %s: %.40s	Updating %s: %.40s
 Atualizando apps...	Updating apps...
 %d atualização na Loja	%d update in the Store
 %d atualizações na Loja	%d updates in the Store
+Avisos	Notifications

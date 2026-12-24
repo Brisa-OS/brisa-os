@@ -369,3 +369,74 @@ vídeo e páginas pesadas atravessam a rede como pixels.
   na mesma página. O `TELA_UA` do ambiente continua valendo enquanto o app não mandar nada.
 - Compilado cruzado sem erro; **não publicado**: falta o build (03) e o deploy do servidor (scp dos 2 arquivos para
   `/opt/brisa-tela` + `docker compose up -d --build`), feitos pela sessão principal. Teste: TR26 no `docs/13`.
+
+## Navegador (23/12) — decisão do Alan e andamento (R1 → R4 → R2/R3)
+
+### Decisão do Alan (23/12)
+- Seguir **R1 → R4 → R2/R3** num **app só** de navegação: a Tela Remota evolui para o **"Navegador"** do Brisa (o app
+  continua sendo o `tela`, repositório `brisa-tela`).
+- **Despacho:** vídeo → app **Vídeos** (`--rede`) ou **Brisa YT** (YouTube); só texto/documento (EPUB/CBZ, PDF, TXT) →
+  programa local (Livros, MuPDF, Editor), baixando se preciso; navegação → **modo página (R4) como padrão**, R1 para
+  digitar, R2 (modo leitura) para artigos, e o vídeo ao vivo só quando necessário (vídeo na página ou botão).
+- Medir: tempo até a 1ª página, KB por página, CPU do tablet parado e rolando. Teste automatizado em cada fase.
+
+### Correção do Alan (23/12, vale sobre a decisão acima)
+- **Todos os navegadores que já existem ficam** (NetSurf e os da loja), intactos no menu e na loja. Nada de tirar o
+  NetSurf do menu nem fundi-lo no nosso app.
+- O nosso pode ser o **padrão**, mas com **opção de escolher outro**: Configurações → "Navegador padrão", com a lista
+  dos instalados (o nosso depende do servidor; os outros funcionam sem rede).
+- Todo app que abre link usa o navegador padrão por **um comando único** (`abre-link URL`), nunca um navegador fixo.
+- **Sem servidor** (Wi-Fi fora, servidor fora do ar): o nosso avisa e oferece abrir no navegador que funciona sem rede.
+
+### Andamento
+**R1 — campo local (0.6, 23/12).** Ao tocar num campo da página (ou no ⌨), um campo NOSSO abre exatamente por cima dele
+(retângulo do campo em pixels da tela, vindo da extensão: `F tipo x y w h multi\tdica\tvalor`), já com o texto que estava
+lá (senha: nunca vem). O texto vai a cada palavra/pontuação ou 300 ms de pausa pelo comando novo `T` (troca o valor do
+campo pela extensão: `select` + `insertText`, dispara `input`); Enter = `E` (texto + Enter). Multilinha com `\x1f`.
+Barra durante a edição: Cancelar (volta o original) · dica · olho · Enviar/Pronto. ⋮ = Mais opções (Avançar, Recarregar,
+Texto ±, Tela cheia, Configurações, Abrir em outro navegador, Modo leitura). `tela URL` abre o endereço.
+
+**R4 — modo página (0.7, padrão).** `GET /tela/pagina?w=&h=` devolve o mapa da página inteira (tamanho, pedaços de 1024 px,
+links/campos/botões com posição e href) e `GET /tela/pagina/<id>/<k>.png` cada pedaço (captura do documento pela extensão,
+`tabs.captureTab` com `rect`, PNG de paleta 128 cores pelo Pillow). O tablet rola localmente (pedaços viram pixmaps do X;
+rolar = cópia no servidor X, sem rede). Toque num link/botão = `P x y` (clique de verdade no Firefox, que rola até lá);
+toque num campo abre o R1 por cima da imagem. A página é refeita sozinha quando o servidor avisa versão nova (`g versao
+carregando`: endereço novo, fim do carregamento, mudança no DOM até 4 s depois de um toque). Ao vivo: botão ▶ na barra,
+ou sozinho quando a página toca vídeo com som (`v 2 src`); sem vídeo por 6 s volta ao modo página. Configurações →
+"Abrir no modo página" (`tela_pagina`, padrão 1).
+
+**R2 — modo leitura (0.8).** ⋮ → Modo leitura: o servidor pede o HTML atual à extensão (`pg_html`) e passa pelo
+Readability (`python3-readability`); devolve texto simples (`titulo=`, `h`, `p`, `l`, `i <url>`). O tablet diagrama
+(cairo, quebra por palavra, papel claro, letra 18 × fonte global × ajuste próprio `tela_leitura_pct`) e desenha os
+pedaços localmente, no mesmo mecanismo do modo página. Imagens: `/tela/leitura/img?u=` (≤ 480 px, paleta).
+◀/⟳/endereço saem do modo leitura.
+
+**R3 — despacho (0.8).** Link tocado, endereço digitado, endereço vindo de outro app e mudança de endereço no navegador
+passam por `desp_tipo()` (`despacho.c`): YouTube (watch, youtu.be, shorts, live) → `videos --rede <brisa-yt>/yt/video/<id>?q=`
+(token do `/mnt/sd/yt.conf` pelo ambiente); vídeo direto (mp4/webm/mkv/mov…) → `videos --rede <tela>/video?u=` (ffmpeg no
+servidor: H.264 Baseline ≤ 480p + AAC em Matroska; o servidor aceita `X-YT-Token` com o token da Tela); documento
+(pdf/epub/cbz/txt/xps/fb2/mobi) → `/tela/baixa?u=` direto para `/mnt/cartao/Downloads` (ou `/tmp/Downloads`) e `abrir`
+(Livros, MuPDF, Editor). Quando o navegador chega sozinho num desses endereços, despacha e volta (`v`).
+
+**Navegador padrão (correção do Alan).** Configurações → Apps padrão → Navegador padrão: "Navegador do Brisa (pelo
+servidor)" primeiro, NetSurf, Dillo, Links, Lynx (os instalados). `navegador [URL]` respeita a escolha; o nosso trata a
+URL (instância única: a 2ª cópia passa o endereço pela propriedade `_TELA_ABRIR` da raiz e sai). `abre-link URL` é o
+comando único para apps (`docs/10`). `navegador --offline [URL]` = o padrão se não for o nosso, senão o 1º instalado sem
+ele; usado pelo botão "Abrir em outro navegador" (aviso "Sem conexão com o servidor" depois de 6 s sem resposta, ou
+"Servidor não configurado") e pelo `abrir` para `.html` local. NetSurf e os outros continuam intactos no menu e na loja.
+Receita: "Navegador Brisa" (REV 5).
+
+**Ao vivo pausado sem espectador (23/12, aprovado pelo Alan; só no servidor).** Depois de `TELA_PAUSA_S` (padrão 60 s) sem
+cliente do fluxo (`/tela/fluxo` ou `/tela/ts`), o pipeline de captura e codificação vai para NULL. O Firefox continua vivo,
+e o modo página e o modo leitura funcionam igual (usam a extensão, não o pipeline). O 1º pedido de fluxo religa (NULL →
+PLAYING, ~7 ms; o x264 recomeça com um quadro-chave) e reenvia o `I`. Mudanças de tamanho e de perfil com o ao vivo pausado
+remontam o pipeline sem ligar. `/tela/estado` mostra `ao_vivo=pausado|ligado`. Também na mesma data: uma `queue` em cada
+entrada do compositor acabou com o "clock problem" contínuo (latência máxima 0 < mínima).
+
+Medido no servidor de teste (800×424, 15 q/s):
+
+| Situação | CPU do contêiner | 1º quadro do ao vivo |
+|---|---|---|
+| Ao vivo ligado, sem ninguém assistindo | ~14–19% | 35 ms |
+| Ao vivo pausado (Firefox parado) | **0,2–2,8%** | **~0,47 s** |
+| Produção (~21:39, pausado, DuckDuckGo aberto) | 1,7–5% | 1,38 s |

@@ -1,5 +1,7 @@
 #!/bin/sh
-# Sessão da estação (Matchbox). Barra de status, painel rápido e tela inicial: lancador.
+# Sessão da estação. Desde 22/12 (docs/34-interfaces.md) o WM e a tela inicial vêm do brisa-sessao, conforme a
+# interface escolhida (chave interface= do estacao.conf): Clássica, Completa (padrão: lancador + Matchbox),
+# Sob Medida ou Retrô (IceWM). O lançador vigiado de 08/12 virou o laço da casca do brisa-sessao (mesmo log).
 # Teclado virtual: svkbd (tecla ⌨ da barra, painel rápido ou automático nos campos de texto).
 # Diálogos fixos (dialog_mode static): arrastar janela com touch prendia o X/travava (24/11).
 xset s off -dpms
@@ -23,21 +25,16 @@ aplicar-tema --so-xrdb
 # orientação salva (Configurações → Tela → Orientação; gira-tela, 19/12): antes do lançador, que já nasce na largura certa
 gira-tela aplicar
 sleep 1
-# lançador vigiado (08/12): em 08/12 ele sumiu no boot sem deixar log (tela preta sem ícones, X e Matchbox vivos).
-# Se sair, sobe de novo em 2 s e anota o código de saída em /mnt/sd/logs/lancador-saidas.log (139 = SIGSEGV,
-# 137 = SIGKILL/OOM, 1 = sem DISPLAY). 5 saídas em menos de 30 s cada = desiste. Morre junto com a sessão.
-( L=/mnt/sd/logs/lancador-saidas.log; [ -d /mnt/sd/logs ] || L=/tmp/lancador-saidas.log; rapidas=0
-  while :; do
-    ini=$(date +%s); lancador > /tmp/lancador.log 2>&1; rc=$?; dur=$(( $(date +%s) - ini ))
-    { echo "$(date '+%F %T') lancador saiu rc=$rc após ${dur} s"; tail -5 /tmp/lancador.log; } >> $L
-    grep -q "sem DISPLAY" /tmp/lancador.log && break
-    if [ $dur -lt 30 ]; then rapidas=$((rapidas + 1)); else rapidas=0; fi
-    [ $rapidas -ge 5 ] && { echo "$(date '+%F %T') desisto (5 saídas rápidas)" >> $L; break; }
-    sleep 2
-  done ) &
 # área de transferência única: selecionar = copiar; colar com a tecla "Colar" do teclado (Shift+Insert)
 # Copiar/Colar/Selecionar 2.0 (19/12): área de transferência única + gesto de toque longo, um daemon só
 brisa-texto > /tmp/brisa-texto.log 2>&1 &
 # botões físicos (volume, Home → alternador) direto do hardware, acima de qualquer app
 teclas > /tmp/teclas.log 2>&1 &
+# serviços dos apps da loja (23/12, ex.: agenda do Brisa Backup): cada um vai sozinho para o fundo, é instância única
+# e sai se não tiver o que fazer; nada herda a sessão (fds fechados)
+for s in /usr/lib/estacao/servicos/*; do [ -x "$s" ] && "$s" < /dev/null > /dev/null 2>&1; done
+# WM + tela inicial da interface escolhida, vigiados; troca ao vivo por SIGHUP (brisa-interface trocar)
+command -v brisa-sessao > /dev/null && exec brisa-sessao
+# reserva (imagem sem o brisa-interfaces): o de antes
+( while :; do lancador > /tmp/lancador.log 2>&1; grep -q "sem DISPLAY" /tmp/lancador.log && break; sleep 2; done ) &
 exec matchbox-window-manager -theme $TEMA -use_titlebar yes -use_cursor no -use_dialog_mode static

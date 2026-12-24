@@ -43,7 +43,9 @@ case "$ext" in
     tem mpv && lanca $MPV "$f"
     [ "$ext" = wav ] && lanca aplay -q "$f"
     falta "Vídeos (mpv)" ;;
-  htm|html) tem netsurf-gtk2 && lanca netsurf-gtk2 "file://$f"; falta "Navegador (NetSurf)" ;;
+  # 23/12: arquivo local = navegador que funciona sem o servidor (o padrão, se for um deles; senão o 1º instalado)
+  htm|html) for n in netsurf loja-dillo loja-links-grafico loja-lynx; do [ -f /usr/share/applications/$n.desktop ] && lanca navegador --offline "file://$f"; done
+            falta "Navegador (NetSurf)" ;;
   sc|csv|tsv)
     tem sc-im && lanca com-teclado xterm -fa DejaVuSansMono -fs 12 -T "$(basename "$f")" -e sc-im "$f"
     [ "$ext" = sc ] && falta "Planilha (sc-im)"

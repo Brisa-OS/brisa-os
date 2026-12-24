@@ -1,0 +1,29 @@
+# brisa-compartilhar — catálogo "en" (texto em português<TAB>tradução)
+Compartilhar	Share
+Brisa Compartilhar	Brisa Share
+Digite o código de 6 dígitos que aparece na tela do tablet.	Type the 6-digit code shown on the tablet screen.
+Entrar	Enter
+Mandar para o tablet	Send to the tablet
+Enviar	Send
+Baixar do tablet	Download from the tablet
+A pasta Compartilhado está vazia.	The Compartilhado folder is empty.
+Muitos códigos errados. Espere um minuto.	Too many wrong codes. Wait a minute.
+Código errado.	Wrong code.
+Não há espaço livre no tablet para esse envio.	Not enough free space on the tablet for this upload.
+%d arquivo recebido pelo tablet.	%d file received by the tablet.
+%d arquivos recebidos pelo tablet.	%d files received by the tablet.
+Nenhum arquivo escolhido.	No file chosen.
+Celular ↔ tablet, sem cabo	Phone ↔ tablet, no cable
+Ligue e abra o endereço no navegador do celular,	Turn it on and open the address in the phone browser,
+na mesma rede Wi-Fi: mande e baixe arquivos.	on the same Wi-Fi network: send and download files.
+Desligou sozinho: 15 minutos sem uso.	Turned itself off: 15 minutes unused.
+Ligar	Turn on
+Sem Wi-Fi: conecte para compartilhar.	No Wi-Fi: connect to share.
+Abrir a pasta Compartilhado	Open the Compartilhado folder
+● Compartilhando	● Sharing
+No celular, leia o código ou abra:	On the phone, scan the code or open:
+Código:	Code:
+Sem uso, desliga sozinho às %02d:%02d.	If unused, turns off by itself at %02d:%02d.
+Recebidos: %d · Baixados: %d	Received: %d · Downloaded: %d
+Desligar	Turn off
+Abrir a pasta	Open folder

@@ -1,16 +1,24 @@
 #!/bin/sh
 # navegador [URL]: abre o navegador padrão (Configurações → Apps padrão, chave "navegador" = nome
 # do .desktop). Sem padrão: o primeiro instalado da lista. Sem nenhum: abre a Loja em "Internet".
+# 23/12: o Navegador do Brisa (loja-tela, Tela Remota pelo servidor) entra primeiro na lista; os outros continuam
+# (funcionam sem rede). Links de outros apps: abre-link URL (chama este).
 CONF=/mnt/sd/estacao.conf; [ -f $CONF ] || CONF=/tmp/estacao.conf
 APPS=/usr/share/applications
-CONHECIDOS="netsurf loja-dillo loja-links-grafico loja-lynx"   # .desktop dos navegadores da loja
+CONHECIDOS="loja-tela netsurf loja-dillo loja-links-grafico loja-lynx"   # .desktop dos navegadores da loja
 exec_de() { sed -n 's/^Exec=//p' "$APPS/$1.desktop" | head -1 | sed 's/ *%[uUfF]//g'; }
+# --offline (23/12): um navegador que funciona sem o servidor (o Navegador do Brisa avisa e chama isto quando o servidor
+# não responde): o padrão, se não for o nosso; senão o primeiro instalado da lista sem ele.
+OFF=""; [ "$1" = --offline ] && { OFF=1; shift; CONHECIDOS="${CONHECIDOS#loja-tela }"; }
 P=$(sed -n 's/^navegador=//p' $CONF 2>/dev/null)
+[ -n "$OFF" ] && [ "$P" = loja-tela ] && P=""
 [ -n "$P" ] && [ -f "$APPS/$P.desktop" ] || P=""
 if [ -z "$P" ]; then for c in $CONHECIDOS; do [ -f "$APPS/$c.desktop" ] && { P=$c; break; }; done; fi
 if [ -z "$P" ]; then
   exec loja --categoria Internet --aviso "Nenhum navegador instalado: escolha um e toque em Instalar."
 fi
+# o nosso trata a URL e a instância única sozinho (manda o endereço para a janela que já está aberta)
+[ "$P" = loja-tela ] && command -v tela >/dev/null && { [ -n "$1" ] && exec tela "$1"; exec unico tela tela; }
 C=$(exec_de "$P")
 # com URL: troca a página inicial (a última palavra do Exec de todos os navegadores) pela URL pedida
 [ -n "$1" ] && C="${C% *} '$1'"

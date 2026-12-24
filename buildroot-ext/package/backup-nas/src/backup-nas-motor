@@ -7,6 +7,12 @@
 #   backup-nas-motor listar          backups no destino: "nome tamanho_em_bytes" (mais novo primeiro)
 #   backup-nas-motor restaurar NOME  restaura e reinstala os apps da Loja da lista do backup
 #   backup-nas-motor campo CHAVE     valor de uma chave da configuração (menos a senha; TEM_SENHA = 1/0)
+#   backup-nas-motor tamanhos        tamanho de cada item ("id KB [n]"; apps = quantidade), para a lista do app
+# 3.0 (23/12, Backup repaginado): enviar/restaurar gravam o PID em $RUN/backup-nas.pid ("pid tipo"; o app e a agenda
+#   não começam outro), os nomes dos arquivos em $RUN/backup-nas.prog (tar -v: o app conta as linhas = progresso),
+#   "TOTAL n" antes de compactar e o resultado em $SD/backup.estado (resultado=ok|falha|cancelado, quando=, msg=, tam=,
+#   origem=app|agenda). SIGTERM (Cancelar) = "cancelado", sem deixar .parcial. AGENDA=desligado|diario|semanal (o
+#   "backup-nas --agenda" faz o backup sozinho). BACKUP_TMP (padrão /tmp) e BACKUP_AVISO (padrão aviso): testes.
 # Teste sem NAS: BACKUP_SD=/tmp/sd BACKUP_CONF=/tmp/sd/backup.conf BACKUP_TESTE_DIR=/tmp/destino (TIPO ≠ webdav)
 # Destinos (TIPO):
 #   arquivos  o NAS do app Arquivos (/mnt/sd/nas.conf, pastas em /mnt/nas); PASTA = "<pasta do Arquivos>/<subpasta>"
@@ -20,13 +26,26 @@
 # Compatível com o backup.conf antigo (só URL/USUARIO/SENHA = webdav) e com os backups antigos (apps.txt na raiz).
 CONF=${BACKUP_CONF:-/mnt/sd/backup.conf}; SD=${BACKUP_SD:-/mnt/sd}
 M=/tmp/backup-nas.mnt; META=$SD/.backup-meta
+RUN=${BACKUP_TMP:-/tmp}; PIDF=$RUN/backup-nas.pid; PROG=$RUN/backup-nas.prog; AVISO=${BACKUP_AVISO:-aviso}
 # textos traduzíveis (15/12, docs/19-idiomas.md): catálogo backup-nas; os prefixos "OK: "/"ERRO: " ficam (o app lê)
 # (vai pela loja: numa imagem sem o idioma.sh, só português, com o mesmo {1}..{9})
 _ID_SH=${IDIOMA_SH:-/usr/lib/estacao/idioma.sh}
 if [ -r "$_ID_SH" ]; then IDIOMA_APP=backup-nas . "$_ID_SH"
 else t_var() { _tv_n=$1; _tv_s=$2; shift 2; _tv_i=1; for _tv_a; do case $_tv_s in *"{$_tv_i}"*) _tv_s=${_tv_s%%"{$_tv_i}"*}$_tv_a${_tv_s#*"{$_tv_i}"} ;; esac; _tv_i=$((_tv_i + 1)); done; eval "$_tv_n=\$_tv_s"; }
   t() { t_var _t_saida "$@"; printf '%s\n' "$_t_saida"; }; idioma_le() { :; }; fi
-erro() { t_var _bk_m "$@"; echo "ERRO: $_bk_m"; exit 1; }
+# central de avisos (Brisa Avisos, 22/12): o fim do "enviar" (ok ou falha) vira aviso; sem o comando, nada
+central() { command -v "$AVISO" >/dev/null 2>&1 && "$AVISO" -o backup "$@" >/dev/null 2>&1; return 0; }
+# resultado da última tentativa (3.0): o app mostra no cartão de estado; a agenda decide pelo "quando"
+estado() { { echo "resultado=$1"; echo "quando=$(date +%s)"; echo "msg=$2"; echo "tam=${3:-0}"; echo "origem=${BACKUP_ORIGEM:-app}"; } > "$SD/backup.estado.n" 2>/dev/null &&
+           mv "$SD/backup.estado.n" "$SD/backup.estado"; }
+erro() { t_var _bk_m "$@"; echo "ERRO: $_bk_m"; [ -n "$EM_ENVIO" ] && { estado falha "$_bk_m"; t_var _bk_a "Backup falhou: {1}" "$_bk_m"; central -a "$_bk_a"; }
+         [ -n "$EM_RESTAURO" ] && { t_var _bk_a "Restauração falhou: {1}" "$_bk_m"; central -a "$_bk_a"; }; exit 1; }
+# um backup/restauração por vez: "pid tipo" em $PIDF (quem lança pode gravar antes, com o mesmo PID, pelo exec)
+ocupa() {
+  if [ -f "$PIDF" ]; then read -r _bk_p _bk_t < "$PIDF"
+    [ "$_bk_p" != "$$" ] && [ -n "$_bk_p" ] && kill -0 "$_bk_p" 2>/dev/null && { EM_ENVIO=""; EM_RESTAURO=""; erro "já há um backup em andamento"; }; fi
+  echo "$$ $1" > "$PIDF"; : > "$PROG"
+}
 ok() { t_var _bk_m "$@"; echo "OK: $_bk_m"; }
 diz() { t_var _bk_m "$@"; echo "$_bk_m"; }
 MANTER=5   # backups guardados no destino (Alan, 15/12); as senhas (nas.conf, vpn.conf, ponte.conf) ficam de fora
@@ -34,7 +53,7 @@ MANTER=5   # backups guardados no destino (Alan, 15/12); as senhas (nas.conf, vp
 
 carrega() {
   TIPO=""; SERVIDOR=""; PASTA=""; USUARIO=""; SENHA=""; DOMINIO=""; CHAVE=""; URL=""
-  ITENS="config wifi apps documentos pessoal"
+  ITENS="config wifi apps documentos pessoal"; AGENDA=desligado
   [ -f "$CONF" ] && . "$CONF"
   [ -n "$TIPO" ] || { [ -n "$URL" ] && TIPO=webdav || TIPO=arquivos; }
 }
@@ -43,8 +62,8 @@ carrega
 salvar() {
   umask 077; T=$(mktemp)
   # o que já existe + o que veio (o que veio por último vale); valores entre aspas simples
-  { [ -f "$CONF" ] && grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS)=' "$CONF"
-    grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS)='; } > "$T"
+  { [ -f "$CONF" ] && grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS|AGENDA)=' "$CONF"
+    grep -E '^(TIPO|SERVIDOR|PASTA|USUARIO|SENHA|DOMINIO|CHAVE|URL|ITENS|AGENDA)='; } > "$T"
   awk -F= '{ k=$1; sub(/^[^=]*=/, ""); v[k]=$0; if (!(k in vist)) { vist[k]=1; ord[++n]=k } }
     END { for (i=1;i<=n;i++) { k=ord[i]; s=v[k]; if (s ~ /^".*"$/ || s ~ /^\047.*\047$/) s=substr(s,2,length(s)-2)
           gsub(/\047/, "\047\\\047\047", s); print k "=\047" s "\047" } }' "$T" > "$CONF.novo"
@@ -163,19 +182,24 @@ lista_itens() {
 }
 
 enviar() {
+  EM_ENVIO=1; ocupa enviar
   N=backup-$(date +%Y%m%d-%H%M).tar.gz
   rm -rf "$META"; mkdir -p "$META"
-  trap 'rm -rf "$META" /tmp/backup-nas.x "$SD/backup.tmp"; [ -n "$D" ] && rm -f "$D/$N.parcial"; desmonta' EXIT
+  trap 'rm -rf "$META" /tmp/backup-nas.x "$SD/backup.tmp"; [ -n "$D" ] && rm -f "$D/$N.parcial"; desmonta; rm -f "$PIDF"' EXIT
+  # Cancelar (o app manda SIGTERM ao grupo: tar e gzip morrem junto); o EXIT apaga o .parcial
+  trap 't_var _bk_m "cancelado"; echo "ERRO: $_bk_m"; estado cancelado "$_bk_m"; exit 130' TERM INT HUP
   case " $ITENS " in *" apps "*) ls "$SD"/loja/instalados/*.lista 2>/dev/null | sed 's|.*/||; s|\.lista$||' | grep -v '^bib-' > "$META/apps.txt" ;; esac
   cp /etc/estacao-build "$META/versao.txt" 2>/dev/null; echo "$ITENS" > "$META/itens.txt"
   L=$(lista_itens /tmp/backup-nas.x)
   [ -n "$L" ] || [ -s "$META/apps.txt" ] || erro "nada para copiar: escolha ao menos um item"
   cd "$SD" || erro "sem cartão SD"
+  # progresso (3.0): total de arquivos e diretórios (o tar -v lista um por linha em $PROG); vai também no backup
+  TOT=$(find .backup-meta $L 2>/dev/null | wc -l); echo "$TOT" > "$META/total"; echo "TOTAL $TOT"
   if [ "$TIPO" = webdav ]; then
     [ -n "$URL" ] || erro "falta configurar o destino"
     mkdir -p "$SD/backup.tmp"
     diz "Compactando..."
-    tar -cf - -X /tmp/backup-nas.x .backup-meta $L 2>/dev/null | gzip -6 > "$SD/backup.tmp/$N" || erro "falha ao compactar (cartão cheio?)"
+    tar -cvf - -X /tmp/backup-nas.x .backup-meta $L 2>"$PROG" | gzip -6 > "$SD/backup.tmp/$N" || erro "falha ao compactar (cartão cheio?)"
     diz "Enviando ({1})..." "$(tam "$(wc -c < "$SD/backup.tmp/$N")")"
     curl -sf $(AUT) -T "$SD/backup.tmp/$N" "$URL/$N" || erro "o NAS recusou o envio"
     echo "$N" > "$SD/backup.tmp/ultimo.txt"; curl -sf $(AUT) -T "$SD/backup.tmp/ultimo.txt" "$URL/ultimo.txt" >/dev/null
@@ -187,7 +211,7 @@ enviar() {
     diz "Conectando..."; monta
     # direto para o NAS (sem cópia temporária no cartão); ".parcial" até terminar
     diz "Compactando e enviando..."
-    tar -cf - -X /tmp/backup-nas.x .backup-meta $L 2>/dev/null | gzip -6 > "$D/$N.parcial" || erro "falha ao gravar no destino (espaço ou conexão)"
+    tar -cvf - -X /tmp/backup-nas.x .backup-meta $L 2>"$PROG" | gzip -6 > "$D/$N.parcial" || erro "falha ao gravar no destino (espaço ou conexão)"
     gzip -t "$D/$N.parcial" 2>/dev/null || erro "o arquivo no destino ficou incompleto"
     mv "$D/$N.parcial" "$D/$N" || erro "falha ao finalizar no destino"
     TAM=$(wc -c < "$D/$N"); echo "$N" > "$D/ultimo.txt"
@@ -196,6 +220,8 @@ enviar() {
   fi
   echo "$N $TAM $(date '+%d/%m/%Y %H:%M')" > "$SD/backup.ultimo"
   ok "backup enviado ({1})" "$(tam "$TAM")"
+  estado ok "$_bk_m" "$TAM"
+  central -q "$_bk_m"
 }
 
 listar() {
@@ -209,7 +235,8 @@ listar() {
 
 restaurar() {
   N="$1"; case "$N" in backup-*.tar.gz) ;; *) erro "nome de backup inválido" ;; esac
-  trap 'rm -rf "$SD/backup.tmp"; desmonta' EXIT
+  EM_RESTAURO=1; ocupa restaurar
+  trap 'rm -rf "$SD/backup.tmp"; desmonta; rm -f "$PIDF"' EXIT
   if [ "$TIPO" = webdav ]; then
     mkdir -p "$SD/backup.tmp"; diz "Baixando..."
     curl -sf $(AUT) -o "$SD/backup.tmp/b.tar.gz" "$URL/$N" || erro "falha ao baixar {1}" "$N"
@@ -219,7 +246,7 @@ restaurar() {
   fi
   gzip -t "$A" 2>/dev/null || erro "o backup {1} está corrompido" "$N"
   diz "Restaurando arquivos..."
-  rm -rf "$META"; gzip -dc "$A" | tar -xf - -C "$SD" || erro "falha ao extrair"
+  rm -rf "$META"; gzip -dc "$A" | tar -xvf - -C "$SD" > "$PROG" || erro "falha ao extrair"
   # lista de apps: backup novo (.backup-meta) ou antigo (apps.txt na raiz)
   AP=""; [ -f "$META/apps.txt" ] && AP="$META/apps.txt"; [ -z "$AP" ] && [ -f "$SD/apps.txt" ] && AP="$SD/apps.txt"
   if [ -n "$AP" ]; then
@@ -229,6 +256,19 @@ restaurar() {
   fi
   rm -rf "$META" "$SD/apps.txt" "$SD/versao.txt"; sync
   ok "restaurado (reinicie o tablet para aplicar tudo)"
+  t_var _bk_a "Backup restaurado ({1})" "$N"; central -q "$_bk_a"
+}
+
+# tamanho de cada item, em KB (3.0): o app mostra na lista "O que entra"
+tamanhos() {
+  cd "$SD" 2>/dev/null || exit 0
+  dk() { _t=0; for _p; do [ -e "$_p" ] && { _k=$(du -sk "$_p" 2>/dev/null); _t=$((_t + ${_k%%[!0-9]*})); }; done; echo $_t; }
+  echo "config $(dk estacao.conf abrir-com.conf brilho calibracao-toque.conf loja.conf controles jogos)"
+  echo "wifi $(dk wpa.conf)"
+  n=$(ls loja/instalados/*.lista 2>/dev/null | grep -vc '/bib-'); echo "apps $(dk loja/instalados) $n"
+  d=$(dk root/Documentos); i=$(dk root/Imagens); m=$(dk root/Musica); v=$(dk root/Videos); j=$(dk root/ROMs root/DOS)
+  echo "documentos $d"; echo "imagens $i"; echo "musica $m"; echo "videos $v"; echo "jogos $j"
+  r=$(dk root); p=$((r - d - i - m - v - j)); [ $p -lt 0 ] && p=0; echo "pessoal $p"
 }
 
 case "$1" in
@@ -237,8 +277,9 @@ case "$1" in
   enviar) enviar ;;
   listar) listar ;;
   restaurar) restaurar "$2" ;;
+  tamanhos) tamanhos ;;
   campo) case "$2" in TIPO) echo "$TIPO" ;; SERVIDOR) echo "$SERVIDOR" ;; PASTA) echo "$PASTA" ;; USUARIO) echo "$USUARIO" ;;
-           DOMINIO) echo "$DOMINIO" ;; CHAVE) echo "$CHAVE" ;; URL) echo "$URL" ;; ITENS) echo "$ITENS" ;;
+           DOMINIO) echo "$DOMINIO" ;; CHAVE) echo "$CHAVE" ;; URL) echo "$URL" ;; ITENS) echo "$ITENS" ;; AGENDA) echo "$AGENDA" ;;
            TEM_SENHA) [ -n "$SENHA" ] && echo 1 || echo 0 ;; esac ;;
   *) sed -n '2,8p' "$0" | sed 's/^# \{0,1\}//'; exit 1 ;;
 esac

@@ -277,3 +277,15 @@ Mitigação:
 6. Mobile de verdade (fase 3) fica para depois.
 7. PIN opcional fica para depois.
 Execução: depois do build da fase 2 dos idiomas (mexe em scripts 03/04/13–17 e no defconfig; não misturar).
+
+## Atualização 22/12 — a tela de entrada virou a do PIN (docs/34 §9, F3)
+Decisão do Alan (22/12): a "Brisa Entrada" separada (`package/login`, framebuffer) **não segue**. A tela de entrada é o
+`bloqueio-tela --entrada`, dentro da sessão X, e escolhe a **interface** (Clássica / Completa / Sob Medida "em breve" /
+Retrô) em vez da vertente:
+- Configurações → Tela → **Tela de entrada**: "Mostrar tela de entrada" (`tela_entrada=1`) e "Pedir PIN" (+ Trocar o PIN);
+- ao ligar, aparece se uma das duas estiver ligada; as duas desligadas = direto para a interface salva;
+- com PIN: teclado numérico, e a interface escolhida só vale depois do PIN certo; sem PIN: botão **Entrar**;
+- ao acordar da tela apagada: só com PIN (sugestão guardada: mostrar também a escolha sem PIN ao acordar, se o Alan quiser);
+- segurança igual à do bloqueio (hash SHA-256 iterado com sal, espera depois de 5 erros, `bloqueio-tela --desliga` por
+  SSH apaga o PIN **e** desliga a tela de entrada).
+A Mobile/Weston (`sessao=weston`) continua fora da escolha até a fase 3 deste documento.

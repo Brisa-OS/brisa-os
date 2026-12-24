@@ -59,6 +59,9 @@ for a in i2cget i2cset i2cdump i2cdetect i2ctransfer; do
 done
 # atalhos que saíram do projeto mas ficaram no target (o Buildroot não apaga): Google (29/11, está nos favoritos)
 rm -f "$1/usr/share/applications/google.desktop"
+# módulos Python sem Python na imagem (22/12, virada): o xcb-proto instala o xcbgen (gerador de código do libxcb, 440 KB)
+# em usr/lib/python3.*; só serve na compilação
+[ -e "$1/usr/bin/python3" ] || rm -rf "$1"/usr/lib/python3.*
 # no initramfs (FEL) o kernel vem separado: o /boot é só para a imagem do SD (ext2)
 case "$1" in */cpio/*) rm -rf "$1/boot"; echo "post-fakeroot: /boot fora do initramfs" ;; esac
 exit 0

@@ -4,6 +4,9 @@
 # kernel exigido, SHA256, tamanho); apaga as imagens antigas. O NAS serve em http://192.168.10.30:8088/sistema/.
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"
+# (22/12, virada para o servidor) trava de publicação: o 16 do notebook e o "03s publica"/"03s busca" com PUBLICAR=1
+# nunca rodam ao mesmo tempo. Só durante a publicação (não é a trava do build: um build longo não segura a publicação).
+exec 8>"${PUBLOCK:-$HOME/build/ainol-a13/publica.lock}"; flock 8
 L="${L:-$PROJ/build/linux-${VERTENTE:-leve}}"; T="${TARGET:-$HOME/build/ainol-a13/br-out-weston/target}"
 D="$PROJ/loja/sistema"; mkdir -p "$D"
 BUILD=$(cat "$T/etc/estacao-build"); VERSAO=$(cat "$T/etc/estacao-versao"); KERNEL=$(cat "$T/etc/estacao-kernel")

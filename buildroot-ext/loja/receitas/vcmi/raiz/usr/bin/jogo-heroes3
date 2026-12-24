@@ -61,16 +61,27 @@ if [ ! -f "$C/.brisa-1" ]; then
 		"longTouchTimeMilliseconds" : 600, "hapticFeedback" : false, "enableUiEnhancements" : true },
 	"video" : { "resolution" : { "width" : 800, "height" : 480, "scaling" : 0 }, "fullscreen" : true,
 		"realFullscreen" : false, "showIntro" : false, "spellbookAnimation" : false, "driver" : "opengles2",
-		"targetfps" : 30, "vsync" : false, "upscalingFilter" : "none", "downscalingFilter" : "linear",
+		"targetfps" : 20, "vsync" : false, "upscalingFilter" : "none", "downscalingFilter" : "linear",
 		"asyncUpscaling" : false, "useHdTextures" : false },
 	"input" : { "enableTouch" : true, "enableMouse" : true, "enableController" : false, "touchToleranceDistance" : 24 },
 	"adventure" : { "heroMoveTime" : 100, "enemyMoveTime" : 0, "terrainAnimation" : false, "objectAnimation" : false,
 		"leftButtonDrag" : true, "smoothDragging" : false }
 }
 FIM
-  : > "$C/.brisa-1"
+  : > "$C/.brisa-1"; : > "$C/.brisa-2"
 else
   sed -i "s/\"language\" : \"[a-z]*\"/\"language\" : \"$L\"/" "$C/settings.json"
+fi
+# 21/12 (.brisa-2): os outros padrões novos (zoom 125%, fontes 1,2x; REV 4) vêm do esquema do
+# pacote e só valem para chaves ausentes; aqui só troca os 30 q/s que NÓS escrevemos na 1ª vez (se o jogador mudou, fica)
+if [ -f "$C/.brisa-1" ] && [ ! -f "$C/.brisa-2" ]; then
+  sed -i 's/"targetfps" : 30,/"targetfps" : 20,/' "$C/settings.json"
+  : > "$C/.brisa-2"
+fi
+# 21/12: o log do VCMI passou a "info" (trace em arquivo custava CPU/IO no A13). Para teste/perfil (jogos-teste,
+# tempo do turno da IA): VCMI_LOG_TRACE=1 põe o log em trace nesta configuração (o teste guarda e devolve a config).
+if [ -n "$VCMI_LOG_TRACE" ] && ! grep -q '"logging"' "$C/settings.json"; then
+  sed -i '1s/^{/{ "logging" : { "loggers" : [ { "domain" : "global", "level" : "trace" }, { "domain" : "rng", "level" : "info" } ] },/' "$C/settings.json"
 fi
 # sem o Nullkiller2 na Loja (mais pesado): uma config que o peça (escolhida no menu ou de outra versão) volta ao
 # Nullkiller; sem isso o jogo aborta ao terminar de carregar o mapa (20/12)

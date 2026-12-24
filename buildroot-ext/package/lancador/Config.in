@@ -3,6 +3,8 @@ config BR2_PACKAGE_LANCADOR
 	depends on BR2_PACKAGE_XORG7
 	select BR2_PACKAGE_XLIB_LIBX11
 	select BR2_PACKAGE_XLIB_LIBXFT
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
 	select BR2_PACKAGE_CAIRO
 	# papel de parede (/root/.fundo) — antes vinha junto com o feh, que foi para a loja
 	select BR2_PACKAGE_IMLIB2

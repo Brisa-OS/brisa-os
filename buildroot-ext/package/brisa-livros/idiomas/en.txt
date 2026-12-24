@@ -1,0 +1,31 @@
+# brisa-livros — catálogo "en" (texto em português<TAB>tradução)
+Livros	Books
+Estante	Bookshelf
+Abrir a pasta	Open folder
+Nenhum livro ainda.	No books yet.
+Ponha arquivos EPUB, FB2 ou CBZ na pasta Livros	Put EPUB, FB2 or CBZ files in the Livros folder
+(pelo Compartilhar dá para mandar do celular).	(you can send them from the phone with Share).
+%d%% lido	%d%% read
+não começado	not started
+Abrindo…	Opening…
+Não consegui paginar o livro.	Could not lay out the book.
+Não consegui abrir: %s	Could not open: %s
+O livro não tem páginas.	The book has no pages.
+Não consegui mostrar esta página.	Could not show this page.
+cap. %d de %d · pág. %d de %d · %d%%	ch. %d of %d · p. %d of %d · %d%%
+pág. %d de %d · %d%%	p. %d of %d · %d%%
+‹ Estante	‹ Shelf
+letra %d	size %d
+Sumário	Contents
+Capítulos	Chapters
+Capítulo %d	Chapter %d
+Palavra ou trecho	Word or phrase
+Buscar	Search
+Buscando… capítulo %d de %d · %d encontradas	Searching… chapter %d of %d · %d found
+%d ocorrências em %d páginas	%d matches on %d pages
+Nada encontrado.	Nothing found.
+Digite e toque em Buscar.	Type and tap Search.
+cap. %d · pág. %d	ch. %d · p. %d
+pág. %d	p. %d
+ · %d vezes	 · %d times
+‹ Voltar	‹ Back

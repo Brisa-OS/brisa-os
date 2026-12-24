@@ -38,6 +38,7 @@ nand_dados() {
 }
 
 case "$1" in start)
+  echo "S05cartao: inicio" > /dev/kmsg 2>/dev/null   # marcas no log do boot (22/12: medir o tempo do boot)
   zram_swap
   for i in 1 2 3; do [ -b ${D}p3 ] && break; sleep 1; done
   NA_NAND=0
@@ -103,6 +104,7 @@ case "$1" in start)
     ( while true; do echo "$(date +%T) $(cut -d' ' -f1-3 /proc/loadavg) $(grep -E 'MemAvailable|SwapFree' /proc/meminfo | tr -s ' ' | tr '\n' ' ')" >> /mnt/sd/logs/estado.log; sync; sleep 30; done ) &
   fi
   log "ok ($L)"
+  echo "S05cartao: fim" > /dev/kmsg 2>/dev/null
   ;;
 stop) sync; umount /root 2>/dev/null; umount /mnt/cartao 2>/dev/null; umount /mnt/sd 2>/dev/null; swapoff -a ;;
 esac

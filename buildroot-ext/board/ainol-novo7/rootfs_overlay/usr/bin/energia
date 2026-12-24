@@ -12,3 +12,8 @@ case "$1" in
      else cat $CPU/cpuinfo_max_freq > $CPU/scaling_max_freq; fi ;;
 esac
 case "$1" in apagada|acesa) wifi tela "$1" ;; esac
+# Bloqueio com PIN (C7, 21/12): só com PIN definido (Configurações → Tela → Bloqueio); a tela do PIN sobe já com a
+# tela apagada, para estar lá ao acordar. Sem PIN não faz nada. Recuperação por SSH: bloqueio-tela --desliga.
+if [ "$1" = apagada ] && [ -s /root/.estacao/pin ] && [ -x /usr/bin/bloqueio-tela ]; then
+  DISPLAY=${DISPLAY:-:0} setsid /usr/bin/bloqueio-tela --ao-apagar </dev/null >/dev/null 2>&1 &
+fi

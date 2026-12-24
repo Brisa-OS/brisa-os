@@ -12,6 +12,8 @@
 # para /boot do volume novo e o seletor troca de kernel com kexec. Kernel diferente do rodando só é aceito se o
 # seletor souber fazer isso ($S/kexec-ok, gravado pelo "atualiza-sistema seletor" ou pelo scripts/13).
 ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"; [ -f /etc/loja.conf ] && . /etc/loja.conf; [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf
+# LOJA_ESPELHOS (23/12): espelho só desta execução (scripts/18 pelo cabo USB), sem mudar a configuração gravada
+[ -n "$LOJA_ESPELHOS" ] && ESPELHOS=$LOJA_ESPELHOS
 S=/mnt/seletor; T=/tmp/atualiza-sistema; L=/tmp/atualiza-sistema.log
 # idioma (15/12, docs/19-idiomas.md): msg/erro/ok traduzem o texto ({1}.. = argumentos; sem processo). Os prefixos
 # "OK: " e "ERRO: " não se traduzem (as Configurações procuram "OK:" na última linha do log).

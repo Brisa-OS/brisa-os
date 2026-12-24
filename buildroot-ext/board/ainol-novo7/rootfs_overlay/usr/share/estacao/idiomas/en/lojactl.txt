@@ -23,3 +23,6 @@ app '{1}' não está instalado	app '{1}' is not installed
 sem conexão com a loja	no connection to the store
 todos os apps já estão em dia	all apps are already up to date
 {1} app(s) atualizado(s)	{1} app(s) updated
+Loja: apps atualizados: {1}	Store: apps updated: {1}
+Loja: a atualização falhou: {1}	Store: update failed: {1}
+agora faz parte do sistema, removido da loja: {1}	now part of the system, removed from the store: {1}

@@ -1,0 +1,133 @@
+# brisa-monitor — catálogo "en" (texto em português<TAB>tradução). Monitor 2.0, 22/12/2026.
+Brisa Monitor	Brisa Monitor
+Monitor	Monitor
+‹ Monitor	‹ Monitor
+Todos	All
+Físicos	Physical
+Rede	Network
+Outros	Other
+nenhum ativo	no assets
+%d ativo · %d fora do ar	%d asset · %d down
+%d ativos · %d fora do ar	%d assets · %d down
+%d ativo · tudo no ar	%d asset · all up
+%d ativos · tudo no ar	%d assets · all up
+NO AR	UP
+FORA DO AR	DOWN
+RECONHECIDO	ACKNOWLEDGED
+ATENÇÃO	WARNING
+COM FALHAS	DEGRADED
+LIGANDO…	WAKING…
+SEM REDE	NO NETWORK
+DESLIGADA	POWERED OFF
+VERIFICANDO	CHECKING
+ligando…	waking…
+fora do ar (reconhecido)	down (acknowledged)
+atenção: %s	warning: %s
+no ar, com falhas	up, with failures
+no ar	up
+sem rede no tablet	tablet has no network
+desligada	powered off
+verificando…	checking…
+há %s	for %s
+%s fora do ar	%s is down
+%d fora do ar: %s	%d down: %s
+Reconhecer	Acknowledge
+Ver	View
+Nenhum ativo neste grupo.	No assets in this group.
+Nenhum ativo ainda.	No assets yet.
+Novo ativo	New asset
+Importar do NetBox	Import from NetBox
+-24 h	-24 h
+-12 h	-12 h
+agora	now
+%s · ainda sem dados	%s · no data yet
+Editar	Edit
+desde %s (há %s)	since %s (%s ago)
+origem: %s	source: %s
+NetBox	NetBox
+NetBox, editado aqui	NetBox, edited here
+lista local	local list
+Ligar	Wake
+Verificar	Check
+Tirar reconhecimento	Remove acknowledgement
+Alerta reconhecido até voltar.	Alert acknowledged until it is back.
+Alerta reconhecido até %s.	Alert acknowledged until %s.
+Verificações	Checks
+ainda não verificado	not checked yet
+nenhuma	none
+Saúde	Health
+Disco	Disk
+latência %d ms	latency %d ms
+%sligado há %s	%sup for %s
+sem métricas (Proxmox ou SSH)	no metrics (Proxmox or SSH)
+Disponibilidade 24 h	Availability 24 h
+Reconhecer o alerta de %s	Acknowledge the alert for %s
+Some da faixa e dos avisos durante:	Hidden from the banner and notifications for:
+30 min	30 min
+2 h	2 h
+1 dia	1 day
+Até voltar	Until back
+Cancelar	Cancel
+Chave SSH (Linux)	SSH key (Linux)
+Verificar todos agora	Check all now
+NetBox: ainda não importado	NetBox: not imported yet
+Esconder da lista	Hide from the list
+Voltar aos dados do NetBox	Back to the NetBox data
+Apagar ativo	Delete asset
+Salvar	Save
+Editar ativo	Edit asset
+Nome	Name
+Endereço IPv4	IPv4 address
+Portas TCP	TCP ports
+Portas HTTP	HTTP ports
+Usuário SSH (métricas do Linux)	SSH user (Linux metrics)
+MAC (para Ligar)	MAC (for Wake)
+Destino do Ligar (wol=)	Wake target (wol=)
+ex.: NAS da sala	e.g. living room NAS
+ex.: 192.168.10.30	e.g. 192.168.10.30
+ex.: 22, 445, 3389	e.g. 22, 445, 3389
+ex.: 80, 8088	e.g. 80, 8088
+opcional	optional
+ex.: aa:bb:cc:dd:ee:ff	e.g. aa:bb:cc:dd:ee:ff
+automático	automatic
+automático (%s)	automatic (%s)
+Grupo	Group
+Ping	Ping
+Proxmox	Proxmox
+Confirmar	Confirm
+toque para sair	tap to exit
+%d fora do ar	%d down
+Tudo no ar	All up
+fora do ar	down
+reconhecidos	acknowledged
+desligados	powered off
+Nenhum problema agora.	No problems right now.
+Nenhum ativo cadastrado.	No assets registered.
+Disponibilidade geral · 24 h	Overall availability · 24 h
+latência	latency
+ligado há	up for
+verificações ok	checks ok
+sem métricas	no metrics
+Disponibilidade · 24 h	Availability · 24 h
+%s: sem MAC válido (edite o ativo)	%s: no valid MAC (edit the asset)
+Pedido de ligar enviado para %s (direto e pelo relé)	Wake request sent to %s (direct and via relay)
+Pedido de ligar enviado para %s (%d pacotes)	Wake request sent to %s (%d packets)
+Não consegui criar a chave SSH	Could not create the SSH key
+Linha do authorized_keys copiada (cole no servidor Linux)	authorized_keys line copied (paste it on the Linux server)
+Dê um nome ao ativo.	Give the asset a name.
+Endereço IPv4 inválido (ex.: 192.168.10.30).	Invalid IPv4 address (e.g. 192.168.10.30).
+Portas TCP: números de 1 a 65535, separados por vírgula.	TCP ports: numbers from 1 to 65535, separated by commas.
+Portas HTTP: números de 1 a 65535, separados por vírgula.	HTTP ports: numbers from 1 to 65535, separated by commas.
+MAC inválido (ex.: aa:bb:cc:dd:ee:ff).	Invalid MAC (e.g. aa:bb:cc:dd:ee:ff).
+Destino do Ligar inválido (ex.: 192.168.10.255).	Invalid wake target (e.g. 192.168.10.255).
+Usuário SSH sem espaços.	SSH user without spaces.
+Já existe um ativo com esse nome.	An asset with this name already exists.
+Não consegui gravar: %s	Could not save: %s
+%s adicionado	%s added
+%s salvo	%s saved
+%s escondido	%s hidden
+%s voltou aos dados do NetBox	%s is back to the NetBox data
+%s apagado	%s deleted
+Alerta de %s reconhecido	Alert for %s acknowledged
+Verificando todos…	Checking all…
+Verificando…	Checking…

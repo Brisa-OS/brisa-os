@@ -11,13 +11,33 @@ O que muda, direto no cpio (sem extrair: donos, permissões e nós de dispositiv
     privado/github-binario.txt (ORIGINAL<TAB>TROCA);
   - no fim, nenhum padrão de privado/github-proibidos.txt pode sobrar em arquivo nenhum (senão, erro).
 """
-import gzip, os, re, subprocess, sys
+import gzip, os, re, struct, sys, time, zlib
 
 P = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PRIV = os.path.join(P, 'privado')
 PUB = os.path.join(P, 'buildroot-ext/board/ainol-novo7/rootfs_overlay')
 CHAVE = b'PRIVATE ' + b'KEY-----'   # escrito em duas partes: o próprio script não pode casar com o verificador
-MKIMAGE = os.path.expanduser('~/build/ainol-a13/br-out-weston/host/bin/mkimage')
+
+
+def uimage_ramdisk(dados):
+    """Cabeçalho legado do U-Boot (64 bytes) = "mkimage -A arm -O linux -T ramdisk -C none -n ''" (22/12, virada para o
+    servidor: o mkimage ficava no br-out-weston do notebook). Conferido byte a byte com o mkimage (SOURCE_DATE_EPOCH igual)."""
+    t = int(os.environ.get('SOURCE_DATE_EPOCH', time.time()))
+    h = struct.pack('>7I4B32s', 0x27051956, 0, t, len(dados), 0, 0, zlib.crc32(dados), 5, 2, 3, 0, b'')
+    return h[:4] + struct.pack('>I', zlib.crc32(h)) + h[8:] + dados
+
+
+def bre_para_re(pad):
+    """BRE do sed → re do Python (20/12): no sed "\\(" "\\)" "\\{" "\\}" são grupo/repetição e "(" ")" "{" "}" literais;
+    no Python é o contrário. Sem isso, uma regra com grupo (s/10\\.10\\.2\\.\\([0-9]\\)/.../) quebrava a imagem pública."""
+    out, i = [], 0
+    while i < len(pad):
+        c = pad[i]
+        if c == '\\' and i + 1 < len(pad):
+            n = pad[i + 1]
+            out.append(n if n in '(){}' else c + n); i += 2; continue
+        out.append('\\' + c if c in '(){}' else c); i += 1
+    return ''.join(out)
 
 
 def regras_sed(arq):
@@ -29,7 +49,7 @@ def regras_sed(arq):
             continue
         partes = re.split(r'(?<!\\)/', l)          # s / padrão / troca / flags
         pad, troca = partes[1], partes[2].replace('\\/', '/')
-        r.append((re.compile(pad.encode()), troca.encode()))
+        r.append((re.compile(bre_para_re(pad).encode()), troca.encode()))
     return r
 
 
@@ -111,12 +131,10 @@ def main(entrada, saida):
             print(f'BARRADO: "{p}" em {n}')
         sys.exit(1)
     cpio = gravar_cpio(novas)
-    tmp = saida + '.gz.tmp'
+    tmp = saida + '.tmp'
     with open(tmp, 'wb') as f:
-        f.write(gzip.compress(cpio, 9, mtime=0))
-    subprocess.run([MKIMAGE, '-A', 'arm', '-O', 'linux', '-T', 'ramdisk', '-C', 'none', '-n', '', '-d', tmp, saida],
-                   check=True, stdout=subprocess.DEVNULL)
-    os.unlink(tmp)
+        f.write(uimage_ramdisk(gzip.compress(cpio, 9, mtime=0)))
+    os.replace(tmp, saida)
     print(f'imagem pública: {saida}')
     print(f'  tirados: {", ".join(tirados) or "-"}')
     print(f'  versão pública no lugar: {", ".join(trocados) or "-"}')

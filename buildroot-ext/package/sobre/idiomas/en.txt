@@ -99,3 +99,56 @@ Criados desde o boot	Created since boot
 Idioma	Language
 Tema	Theme
 %.0f MB usados (memória interna)	%.0f MB used (internal memory)
+Testes	Tests
+Driver	Driver
+Render	Renderer
+LCD RGB 7" (simple-panel; liga pelo GPIO0 do AXP209)	7" RGB LCD (simple-panel; powered by AXP209 GPIO0)
+ainda não testado	not tested yet
+último teste: %s	last test: %s
+Centro	Center
+Borda de cima	Top edge
+Borda de baixo	Bottom edge
+Borda esquerda	Left edge
+Borda direita	Right edge
+Cantos	Corners
+MHz	MHz
+Carga: %.0f%%	Load: %.0f%%
+Pontos	Score
+Sob carga	Under load
+sem dados de frequência	no frequency data
+limitou a frequência	frequency was throttled
+ficou no máximo	stayed at maximum
+10 s de carga: pontos, frequência e temperatura.	10 s of load: score, frequency and temperature.
+Testar de novo	Test again
+Testar (10 s)	Test (10 s)
+Testando…	Testing…
+Testando a GPU…	Testing the GPU…
+%s q/s	%s fps
+Velocidade	Speed
+Quadros	Frames
+Erros do lima	lima errors
+sem acesso ao log	no access to the log
+houve erros	there were errors
+nenhum	none
+Situação	Status
+interrompido	interrupted
+não rodou (código %d)	did not run (code %d)
+8 s em tela cheia; tocar encerra.	8 s full screen; tap to stop.
+Testar (8 s)	Test (8 s)
+Erro médio	Average error
+Pior	Worst
+Pior região	Worst area
+Deriva ao soltar	Drift on release
+15 alvos: erro por região; desenhar livre.	15 targets: error per area; free drawing.
+Alvos	Targets
+Desenhar	Draw
+Calibrar…	Calibrate…
+Desenhe com o dedo	Draw with your finger
+Limpar	Clear
+Toque no centro do alvo azul (%d de %d)	Tap the center of the blue target (%d of %d)
+Longe demais do alvo: toque de novo, no centro.	Too far from the target: tap again, in the center.
+Toque e solte; o erro de cada região aparece no fim.	Tap and release; the error of each area shows at the end.
+Sair	Exit
+Erro médio %s px · pior %s px	Average error %s px · worst %s px
+Deriva ao soltar: %s px · setas = erro ×3	Drift on release: %s px · arrows = error ×3
+Repetir	Repeat

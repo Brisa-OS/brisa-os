@@ -1,0 +1,12 @@
+# Menu da Brisa Clássica e menu Iniciar da Retrô (menu-classico) — catálogo inglês. Categorias vêm do comum.
+Aplicativos	Apps
+Nenhum favorito ainda.	No favorites yet.
+Em "Todos", toque na estrela de um app (ou segure o dedo nele).	In "All", tap an app's star (or hold your finger on it).
+Programas	Programs
+Interface	Interface
+Desligar...	Shut down...
+Clássica	Classic
+Completa	Complete
+Sob Medida	Custom
+em breve	coming soon
+Retrô	Retro

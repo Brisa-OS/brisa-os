@@ -3,16 +3,20 @@
 # Fora da tomada, a cada minuto:
 #   ≤ 10% reais (ou < 3,55 V)                 → aviso na tela (uma vez por descarga; ~25 min antes do fim)
 #   ≤ 3% (ou < 3,45 V) em 2 leituras seguidas → aviso e desligamento limpo ("desligar")
-# Log em /tmp/guarda-bateria.log. Parâmetros de teste: GB_INTERVALO (s).
+# 23/12 (Configurações → Energia e bateria): o aviso vale a chave bateria_aviso (5/10/15/20, padrão 10) do estacao.conf,
+# relida a cada 5 leituras só com builtins (sem processo). O desligamento em 3% não muda (proteção da bateria).
+# Log em /tmp/guarda-bateria.log. Parâmetros de teste: GB_INTERVALO (s), GB_PS (pasta do power_supply), GB_CONF, GB_CSV.
 # Curva da bateria (06/12, para calibrar 0% e 100%; bateria de 2400 mAh): a cada 5 leituras grava uma linha em
 # /root/.estacao/bateria.csv (data;status;%AXP;tensão µV;corrente µA;tomada), sempre, na tomada ou não.
-B=/sys/class/power_supply/axp20x-battery
-P=/sys/class/power_supply
+P=${GB_PS:-/sys/class/power_supply}
+B=$P/axp20x-battery
+CONF=${GB_CONF:-/mnt/sd/estacao.conf}
 INT=${GB_INTERVALO:-60}
 export DISPLAY=${DISPLAY:-:0}
-log() { echo "$(date +%T) $*" >> /tmp/guarda-bateria.log; }
+LOG=${GB_LOG:-/tmp/guarda-bateria.log}
+log() { echo "$(date +%T) $*" >> "$LOG"; }
 # avisos no idioma escolhido (15/12, docs/19-idiomas.md): idioma_le relê a chave só na hora de avisar (raro)
-IDIOMA_APP=carga . /usr/lib/estacao/idioma.sh
+IDIOMA_APP=carga . "${GB_IDIOMA_SH:-/usr/lib/estacao/idioma.sh}"   # GB_IDIOMA_SH: teste no PC
 # % real a partir do % do AXP (15/12, mesma tabela do est_bateria_real do estacao.h, da descarga completa de 12/12:
 # o AXP despenca no fim, 36% → 4% em 45 min). Só builtins (sem processo). Resultado em $r.
 real() {
@@ -27,13 +31,22 @@ real() {
   done
   r=100
 }
-avisou=0; critica=0; n=0
-CSV=/root/.estacao/bateria.csv; mkdir -p /root/.estacao
-[ -s $CSV ] || echo "data;status;axp_pct;uV;uA;tomada" > $CSV
-log "início (intervalo ${INT}s)"
+# limite do aviso (% real) da chave bateria_aviso; só builtins
+le_limite() {
+  lim=10
+  [ -r "$CONF" ] && while IFS='=' read -r k val; do [ "$k" = bateria_aviso ] && lim=$val; done < "$CONF"
+  case "$lim" in ''|*[!0-9]*) lim=10 ;; esac
+  [ "$lim" -gt 30 ] && lim=30
+  [ "$lim" -lt 4 ] && lim=4
+}
+avisou=0; critica=0; n=0; le_limite
+CSV=${GB_CSV:-/root/.estacao/bateria.csv}; mkdir -p "${CSV%/*}"
+[ -s "$CSV" ] || echo "data;status;axp_pct;uV;uA;tomada" > "$CSV"
+log "início (intervalo ${INT}s, aviso em ${lim}%)"
 while sleep "$INT"; do
   n=$((n + 1))
   if [ $((n % 5)) = 1 ]; then
+    le_limite
     t=0; grep -qx 1 $P/axp20x-ac/online $P/axp20x-usb/online 2>/dev/null && t=1
     echo "$(date '+%F %T');$(cat $B/status 2>/dev/null);$(cat $B/capacity 2>/dev/null);$(cat $B/voltage_now 2>/dev/null);$(cat $B/current_now 2>/dev/null);$t" >> $CSV
     [ $(wc -l < $CSV) -gt 20000 ] && { tail -n 15000 $CSV > $CSV.n && mv $CSV.n $CSV; }   # ~2 meses
@@ -47,16 +60,18 @@ while sleep "$INT"; do
     if [ $critica -ge 2 ]; then
       log "desligando para proteger a bateria"
       idioma_le; t_var tit "Bateria esgotada"; t_var txt "O tablet vai desligar agora para proteger a bateria. Conecte o carregador."
-      aviso "$tit" "$txt" 10 &
+      aviso-janela "$tit" "$txt" 10 &
+      aviso -o bateria -a -q "$tit: $txt" 2>/dev/null   # central de avisos (22/12)
       sleep 8; exec desligar
     fi
   else
     critica=0
-    if [ $avisou = 0 ] && { [ $c -le 10 ] || [ $v -lt 3550000 ]; }; then
-      avisou=1; log "aviso: ${c}% ${v}uV"
+    if [ $avisou = 0 ] && { [ $c -le $lim ] || [ $v -lt 3550000 ]; }; then
+      avisou=1; log "aviso: ${c}% ${v}uV (limite ${lim}%)"
       idioma_le; t_var tit "Bateria muito baixa"
       t_var txt "Restam {1}%. Conecte o carregador: com 3% o tablet desliga sozinho para proteger a bateria." "$c"
-      aviso "$tit" "$txt" 60 &
+      aviso-janela "$tit" "$txt" 60 &
+      aviso -o bateria -a -q "$tit: $txt" 2>/dev/null &   # central de avisos (22/12)
     fi
   fi
 done

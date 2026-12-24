@@ -175,3 +175,88 @@ Navegador padrão: %s	Default browser: %s
 .%s volta ao app padrão.	.%s goes back to the default app.
 Sincronizando a hora...	Syncing the time...
 procurando no NAS...	checking the NAS...
+# C7/C8 (21/12): luz noturna e bloqueio com PIN
+desligada	off
+ligada agora	on now
+pelo horário	scheduled
+LUZ NOTURNA	NIGHT LIGHT
+Luz noturna	Night light
+tela mais quente, cansa menos a vista à noite	warmer screen, easier on the eyes at night
+Começa às	Starts at
+Termina às	Ends at
+Intensidade	Strength
+Brilho à noite	Brightness at night
+volta ao normal de manhã	back to normal in the morning
+não muda	unchanged
+BLOQUEIO	LOCK
+Pedir PIN ao acordar	Ask for PIN on wake
+teclado numérico ao acender a tela	number pad when the screen turns on
+Trocar o PIN	Change PIN
+Trocar	Change
+TELA DE ENTRADA	START SCREEN
+Mostrar tela de entrada	Show start screen
+ao ligar: relógio e escolha da interface	at power on: clock and interface choice
+Pedir PIN	Ask for PIN
+na entrada e ao acender a tela	at start and when the screen turns on
+INTERFACE	INTERFACE
+Clássica	Classic
+Completa	Complete
+Sob Medida	Custom
+Retrô	Retro
+a mais simples e econômica (a tela inicial da BETA 0.6)	the simplest and lightest (the BETA 0.6 home screen)
+relógio grande, dock, cortina e Menu 3.0 (padrão)	big clock, dock, quick panel and Menu 3.0 (default)
+leve e do seu jeito: blocos, cores e gestos	light and your way: blocks, colors and gestures
+janelas como no computador: barra de tarefas e menu Iniciar	windows like a computer: taskbar and Start menu
+✓ Em uso	✓ In use
+em breve	coming soon
+Usar	Use
+Sem imagem	No image
+Ou instale «Planos de fundo» na Loja.	Or install «Wallpapers» from the Store.
+Papel de parede definido. Crédito: %s	Wallpaper set. Credit: %s
+padrão (Hubble) na Clássica e na Retrô	default (Hubble) in Classic and Retro
+# 2.2 (23/12): Energia e bateria
+Energia e bateria	Power and battery
+Tema, texto, idioma, papel de parede e orientação	Theme, text, language, wallpaper and orientation
+Bateria, brilho, tela apagada, economia e desligar	Battery, brightness, screen off, power saving and shutdown
+Informações e preferências	Information and preferences
+brilho %d%% · %s	brightness %d%% · %s
+Brilho e tela apagada	Brightness and screen off
+Energia ›	Power ›
+ligada: o rádio dorme com a tela apagada	on: the radio sleeps while the screen is off
+Energia e desligar	Power and shutdown
+modo economia, bateria, Reiniciar e Desligar	power saving, battery, Restart and Power off
+Bateria não encontrada	Battery not found
+Carregando	Charging
+Carga completa	Fully charged
+Na tomada, sem carregar	Plugged in, not charging
+Na bateria	On battery
+cheia em %s	full in %s
+dura %s	lasts %s
+o carregador mantém a carga	the charger keeps it charged
+estimativa depois de ~30 min de uso	estimate after ~30 min of use
+(pelo consumo agora)	(from the current draw)
+a curva aparece depois de algumas horas de uso	the chart appears after a few hours of use
+24 h	24 h
+agora	now
+BATERIA	BATTERY
+Avisar com bateria baixa	Low battery warning at
+janela e aviso na central	window and notification
+Desliga sozinho com	Turns off by itself at
+3% (protege a bateria)	3% (protects the battery)
+%ld registros desde %s	%ld records since %s
+ainda sem registros	no records yet
+Curva da bateria	Battery history
+Manter a tela acesa	Keep the screen on
+até reiniciar (também na cortina: ☕)	until restart (also in the quick panel: ☕)
+ECONOMIA	POWER SAVING
+Economia do Wi-Fi	Wi-Fi power saving
+o Wi-Fi está desligado	Wi-Fi is off
+Com a tela apagada	With the screen off
+CPU a 432 MHz (automático)	CPU at 432 MHz (automatic)
+DESLIGAR	SHUTDOWN
+Navegador do Brisa (pelo servidor)	Brisa Browser (via the server)
+BRISA CLÁSSICA	BRISA CLASSIC
+Mostrar a hora na barra	Show the time on the bar
+além do relógio grande da tela inicial	besides the big clock on the home screen
+Abrir com dois toques	Open with two taps
+o 1º toque marca o item, o 2º abre (evita toques sem querer)	the 1st tap selects the item, the 2nd opens it (avoids accidental taps)

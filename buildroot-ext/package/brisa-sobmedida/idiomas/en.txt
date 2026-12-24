@@ -1,0 +1,34 @@
+# brisa-sobmedida — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Relógio e data	Clock and date
+Widgets	Widgets
+Atalhos	Shortcuts
+Dock	Dock
+%1$s, %2$d de %3$s	%1$s, %3$s %2$d
+Bateria	Battery
+%d%% · carregando	%d%% · charging
+sem rede	no network
+Alarme	Alarm
+nenhum	none
+Memória	Memory
+%ld MB livres	%ld MB free
+Arraste de baixo para cima para ver os apps	Swipe up from the bottom to see the apps
+Apps	Apps
+✓ Na dock	✓ In the dock
+Pôr na dock	Add to dock
+✓ Nos atalhos	✓ In shortcuts
+Pôr nos atalhos	Add to shortcuts
+Personalizar a tela inicial	Customize the home screen
+Padrão	Default
+Alar	Alarm
+Cor	Color
+Fundo	Background
+Foto	Photo
+Degradê	Gradient
+Modo escuro	Dark mode
+Não hibernar	Stay awake
+Capturar	Screenshot
+Apps abertos	Open apps
+Personalizar	Customize
+Ajustes	Settings
+Buscar apps	Search apps
+Nenhum app encontrado	No apps found

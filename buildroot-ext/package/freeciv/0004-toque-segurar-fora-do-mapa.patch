@@ -1,0 +1,19 @@
+Brisa OS: não derrubar o cliente SDL2 ao segurar e arrastar fora do mapa (tile NULL).
+
+No tablet o toque vira "segurar" (MB_HOLD_MEDIUM) com facilidade; se o toque começou onde não há mapa (passagem do
+menu "Novo jogo" para a partida), button_behavior.ptile é NULL e o main_mouse_motion_handler fazia tile_index(NULL).
+
+--- a/client/gui-sdl2/gui_main.c	2026-12-21 20:16:54.633255251 -0300
++++ b/client/gui-sdl2/gui_main.c	2026-12-21 20:16:54.666767443 -0300
+@@ -450,7 +450,10 @@
+   if (button_behavior.counting && (button_behavior.hold_state >= MB_HOLD_MEDIUM)) {
+     ptile = canvas_pos_to_tile(motion_event->x, motion_event->y,
+                                mouse_zoom);
+-    if (tile_index(ptile) != tile_index(button_behavior.ptile)) {
++    /* Brisa OS: com o toque, o "segurar" pode começar fora do mapa (ou antes de o mapa existir, na passagem do menu
++     * para o jogo): canvas_pos_to_tile() devolve NULL e tile_index(NULL) derrubava o cliente (SIGSEGV, 21/12). */
++    if (ptile == NULL || button_behavior.ptile == NULL
++        || tile_index(ptile) != tile_index(button_behavior.ptile)) {
+       button_behavior.counting = FALSE;
+     }
+   }

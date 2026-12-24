@@ -1,6 +1,8 @@
 /*
- * aviso: mensagem do sistema na tela (06/12; primeiro uso: bateria baixa).
- *   aviso "Título" "Texto" [segundos]     fecha no OK, no ✕ ou sozinho depois de N s (padrão 30; 0 = só no OK)
+ * aviso-janela: mensagem do sistema na tela (06/12; primeiro uso: bateria baixa). Instalado como /usr/bin/aviso-janela
+ * desde 22/12 (antes "aviso", que colidia com o comando da central Brisa Avisos; o "aviso" novo ainda aceita a forma
+ * antiga com 3 argumentos e chama este).
+ *   aviso-janela "Título" "Texto" [segundos]     fecha no OK, no ✕ ou sozinho depois de N s (padrão 30; 0 = só no OK)
  * Instância única (classe "aviso"): um aviso novo com outro já aberto só traz o antigo para a frente.
  * 15/12: botão OK no idioma escolhido (idioma.h, catálogo comum); título e texto já vêm traduzidos de quem chama.
  */
@@ -46,7 +48,7 @@ static void desenha(void) {
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
 int main(int argc, char **argv) {
-    if (argc < 3) { fprintf(stderr, "uso: aviso \"Título\" \"Texto\" [segundos]\n"); return 1; }
+    if (argc < 3) { fprintf(stderr, "uso: aviso-janela \"Título\" \"Texto\" [segundos]\n"); return 1; }
     titulo = argv[1]; msg = argv[2]; int seg = argc > 3 ? atoi(argv[3]) : 30;
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, "aviso")) return 0;

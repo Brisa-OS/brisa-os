@@ -29,7 +29,7 @@ echo "== 3) MPEG-2 não tem deblocking: se houver um .mpg em /root/Videos, decod
 echo "== dmesg (cedrus)"
 "$SSH" 'dmesg | grep -i -E "cedrus|video-codec" | tail -5'
 scp -q -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR \
-  root@"$(cat "$PROJ/logs/ip-tablet.txt")":/tmp/vpu.raw "$TMP/vpu.raw" && \
+  root@"$("$PROJ/scripts/ip-tablet.sh")":/tmp/vpu.raw "$TMP/vpu.raw" && \
   python3 -I "$PROJ/scripts/analisa-nv12-32l32.py" "$TMP/vpu.raw" "$W" "$H" "$PROJ/logs/teste-vpu-$CARIMBO.ppm"
 "$SSH" 'rm -f /tmp/vpu.raw /tmp/vpu-m2.raw'
 } 2>&1 | tee "$LOG"

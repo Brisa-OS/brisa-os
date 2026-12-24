@@ -1,0 +1,10 @@
+config BR2_PACKAGE_BLOQUEIO_TELA
+	bool "bloqueio-tela"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
+	select BR2_PACKAGE_CAIRO
+	help
+	  Brisa Bloqueio com PIN (C7): ao acordar do standby, teclado numérico pede o PIN (guardado só como hash).
+	  Desligado por padrão; liga em Configurações → Tela. Recuperação por SSH: bloqueio-tela --desliga.

@@ -44,6 +44,9 @@
 | `standby-tela` | Brisa Energia | `brisa-energia` | Tela apagada, energia; com `carga` (tela de carga, guarda-bateria, `aviso`, `desligar`) |
 | `calibra-toque` (+ `touch-guiado`, `touch-teste`) | Brisa Toque | `brisa-toque` | Calibração e teste do touch |
 | `svkbd` (patches 0004+) | Brisa Teclado | `brisa-teclado` | Patches do teclado virtual sobre o svkbd (upstream: suckless) |
+| `brisa-interfaces` (`brisa-sessao`, `brisa-interface`, `brisa-classica`, `menu-classico`, `brisa-retro-wm`, `interface-teste`) | Brisa Interfaces (Clássica e Retrô) | `brisa-interfaces` | Seletor de interface (22/12, `docs/34`): laço da sessão, Brisa Clássica (tela inicial da BETA 0.6 atualizada) e a área de trabalho/menu Iniciar da Brisa Retrô |
+| `brisa-sobmedida` (`brisa-sobmedida`, `sobmedida-prep`, `sobmedida-teste`) | Brisa Sob Medida | `brisa-interfaces` | Interface leve em C + libxcb (23/12, `docs/34` F4–F6): blocos personalizáveis (relógio, widgets, atalhos, dock), gaveta de apps, cortina e gestos |
+| `icewm` (tema `brisa-retro` + configuração) | — (IceWM, terceiro) | `brisa-os` | WM da Retrô; o tema e a configuração para toque são nossos (`scripts/gera-tema-retro.py`) |
 
 ## Sistema (fora dos apps)
 
@@ -61,11 +64,15 @@ repositório. O Brisa OS só consome o cliente (pacote da loja, compilado a part
 
 | Pasta | Nome | Repositório | O que é |
 |---|---|---|---|
-| `projetos/brisa-tela` (pacote `tela`) | Brisa Tela Remota | `brisa-tela` (criado 16/12, privado) | Navegador no servidor (VM Ubuntu 24.04 no Proxmox), vídeo e som ao vivo no cliente (`docs/24`) |
+| `projetos/brisa-tela` (pacote `tela`) | **Navegador Brisa** (antiga Brisa Tela Remota, 23/12) | `brisa-tela` (criado 16/12, privado) | Navegador completo no servidor (Firefox no SERVIDOR-CASA): modo página (imagem que rola no tablet), modo leitura, campo local, despacho de vídeo/documento para os apps do tablet e vídeo ao vivo quando preciso (`docs/24`). Os outros navegadores (NetSurf, Dillo, Links, Lynx) continuam; o padrão se escolhe em Configurações → Apps padrão; links de qualquer app: `abre-link URL` |
 | `projetos/brisa-yt` (pacote `yt`) | Brisa YT | `brisa-yt` (18/12, privado) | YouTube leve: servidor com yt-dlp + ffmpeg (contêiner no SERVIDOR-CASA, `/yt/` na porta do Tela), app de toque, toca pelo Vídeos (VPU) |
 | `projetos/brisa-vnc` (pacotes `vnc`, `vnc-servidor`) | Brisa VNC / Brisa VNC Servidor | `brisa-vnc` (18/12, privado) | Cliente VNC de toque (libvncclient) e servidor x11vnc com senha nova a cada vez |
+| `projetos/brisa-imperios` (pacote `brisa-imperios`, receita pendente) | Brisa Impérios | `brisa-imperios` (21/12, **privado até a 1.0**) | Estratégia em tempo real para toque; código GPL-3, arte e sons do 0 A.D. CC BY-SA 3.0 |
 | `projetos/brisa-jogos/<id>` (corsixth, devilutionx, vcmi, opendune, 7kaa, stargus, freeciv) | Brisa Jogos | `brisa-jogos` (a criar, privado) | Jogos com motor livre: receita, pacote, patches, lançador e LEIA-ME passo a passo (dados originais nunca no repositório) + impressões de desempenho no A13 |
 | `projetos/brisa-imperios` | Brisa Impérios | `brisa-imperios` (a criar, privado; código GPL-3, arte CC BY-SA 3.0 do 0 A.D.) | Estratégia histórica em tempo real, original, feita para toque (docs/29) |
+| `buildroot-ext/package/brisa-notas` (app `notas`, receita pendente) | Brisa Notas | `brisa-notas` (a criar, privado) | Notas rápidas em .txt (`/root/Notas`), busca sem acento, lixeira, salva sozinho (C1, `docs/28`) |
+| `buildroot-ext/package/brisa-tarefas` (app `tarefas`, receita pendente) | Brisa Tarefas | `brisa-tarefas` (a criar, privado) | Listas de tarefas/compras no formato todo.txt (`/root/Tarefas`), ✓ grande, reordenar, limpar feitos (C2, `docs/28`) |
+| `buildroot-ext/package/brisa-senhas` (app `senhas`, receita `senhas`) | Brisa Senhas | `brisa-senhas` (a criar, privado) | Cofre de senhas KeePass `.kdbx` 4 (`kdbx.c` próprio sobre OpenSSL/expat/zlib) + gerador; `senhas gerar`/`senhas escolher` para outros apps (C16, `docs/28`) |
 | `projetos/brisa-monitor` (futuro) | Brisa Monitor | `brisa-monitor` | Coletor no homelab + painel no tablet: recursos, alertas de inatividade, Wake-on-LAN (`docs/26`) |
 
 ## Fora (terceiros, só empacotados)

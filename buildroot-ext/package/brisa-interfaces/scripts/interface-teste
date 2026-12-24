@@ -1,0 +1,300 @@
+#!/bin/sh
+# interface-teste — teste automático das interfaces do Brisa (docs/34, 22/12/2026; DIRETRIZ BÁSICA de 20/12).
+# Roda dentro da sessão gráfica (brisa-sessao no ar), por SSH, sem ninguém tocando a tela:
+#     DISPLAY=:0 interface-teste            relatório em /tmp/interface-teste.txt (PASSOU/FALHOU por passo)
+# Percorre Clássica → Completa → Sob Medida → Retrô → Completa (a Sob Medida só se /usr/bin/brisa-sobmedida existir;
+# nela roda também o sobmedida-teste, SOBMEDIDA_TESTE=0 pula): tempo da troca, WM certo (um só), casca certa, alvos de toque
+# ≥ 44 px, abrir um app pelo menu de cada uma, teclado (na Retrô: o app encolhe acima dele), retrato e paisagem,
+# CPU/RAM/forks em repouso, nenhum processo órfão, GPU sem erro; depois a tela de entrada nas 4 combinações
+# (nada / só entrada / só PIN / as duas) com PIN errado e certo. No fim SEMPRE volta à Completa, PIN de teste
+# apagado e tela de entrada como estava. O toque é o ponteiro do X (xdotool, XTEST).
+# Variáveis: RETRATO=0 (pula retrato), ENTRADA=0 (pula a tela de entrada), SO_ENTRADA=1 (só ela), REPOUSO=<s> (padrão 10).
+export DISPLAY=${DISPLAY:-:0}
+REL=/tmp/interface-teste.txt; D=/tmp/interface-teste; rm -rf $D; mkdir -p $D
+CONF=/tmp/estacao.conf; [ -e /mnt/sd/lost+found ] && CONF=/mnt/sd/estacao.conf
+REPOUSO=${REPOUSO:-10}
+P=0; F=0; K=0
+ms() { read u _ < /proc/uptime; c=${u#*.}; c=${c#0}; echo $(( ${u%.*} * 1000 + 10 * ${c:-0} )); }
+res() {   # res ID PASSOU|FALHOU|PULADO "descrição" "detalhe"
+  printf '%-5s %-7s %s — %s\n' "$1" "$2" "$3" "$4" >> $REL
+  case $2 in PASSOU) P=$((P + 1)) ;; FALHOU) F=$((F + 1)) ;; *) K=$((K + 1)) ;; esac
+}
+confere() { if [ "$2" = 1 ]; then res "$1" PASSOU "$3" "$4"; else res "$1" FALHOU "$3" "$4"; fi; }
+captura_() { if command -v captura > /dev/null; then captura "$D/$1.png" > /dev/null 2>&1; elif command -v import > /dev/null; then import -window root "$D/$1.png" 2>/dev/null; fi; }
+toca() { xdotool mousemove "$1" "$2" click 1 > /dev/null 2>&1; sleep 0.6; }
+# janela por res_name (WM_CLASS) visível → id
+janela() { xdotool search --onlyvisible --classname "^$1\$" 2>/dev/null | head -1; }
+geo() {   # geo WIN → GX GY GW GH
+  GX=; GY=; GW=; GH=
+  eval "$(xdotool getwindowgeometry --shell "$1" 2>/dev/null | sed -n 's/^X=/GX=/p; s/^Y=/GY=/p; s/^WIDTH=/GW=/p; s/^HEIGHT=/GH=/p')"
+}
+espera_janela() {   # espera_janela classe [s]
+  n=0; while [ $n -lt $(( ${2:-8} * 5 )) ]; do w=$(janela "$1"); [ -n "$w" ] && { echo $w; return 0; }; sleep 0.2; n=$((n + 1)); done; return 1
+}
+espera_sumir() { n=0; while [ $n -lt $(( ${2:-8} * 5 )) ]; do [ -z "$(janela "$1")" ] && return 0; sleep 0.2; n=$((n + 1)); done; return 1; }
+conta() { pidof "$1" 2>/dev/null | wc -w; }
+casca_ok() {   # casca_ok interface → 1/0 e DET
+  case $1 in
+    completa) [ "$(conta lancador)" = 1 ] && [ "$(conta brisa-classica)" = 0 ] && [ "$(conta brisa-sobmedida)" = 0 ] && echo 1 || echo 0 ;;
+    classica|retro) [ "$(conta brisa-classica)" = 1 ] && [ "$(conta lancador)" = 0 ] && [ "$(conta brisa-sobmedida)" = 0 ] && echo 1 || echo 0 ;;
+    sobmedida) [ "$(conta brisa-sobmedida)" = 1 ] && [ "$(conta lancador)" = 0 ] && [ "$(conta brisa-classica)" = 0 ] && echo 1 || echo 0 ;;
+  esac
+}
+wm_ok() {   # wm_ok interface → 1/0
+  case $1 in
+    retro) [ "$(conta icewm)" = 1 ] && [ "$(conta matchbox-window-manager)" = 0 ] && echo 1 || echo 0 ;;
+    *) [ "$(conta matchbox-window-manager)" = 1 ] && [ "$(conta icewm)" = 0 ] && echo 1 || echo 0 ;;
+  esac
+}
+tiques() {   # soma utime+stime (campos 14 e 15 do /proc/<pid>/stat) dos processos dados
+  t=0; for p in $(pidof "$@" 2>/dev/null); do read -r l < /proc/$p/stat 2>/dev/null || continue; set -- ${l#*) }; t=$((t + ${12} + ${13})); done; echo $t
+}
+cpu_forks() {   # repouso: CPU (tiques) da casca + WM + brisa-sessao e forks do sistema todo em $REPOUSO s
+  a=$(tiques lancador brisa-classica brisa-sobmedida matchbox-window-manager icewm brisa-sessao); while read k v; do [ "$k" = processes ] && f0=$v; done < /proc/stat
+  sleep $REPOUSO
+  b=$(tiques lancador brisa-classica brisa-sobmedida matchbox-window-manager icewm brisa-sessao); while read k v; do [ "$k" = processes ] && f1=$v; done < /proc/stat
+  CPU=$((b - a)); FORKS=$((f1 - f0))
+}
+rss() { r=0; for p in $(pidof "$@" 2>/dev/null); do while read k v _; do [ "$k" = VmRSS: ] && r=$((r + v)); done < /proc/$p/status; done; echo $r; }
+gpu_erros() { dmesg 2>/dev/null | grep -c "lima.*\(fault\|timeout\|error\)"; }
+le_est() { sed -n "s/^$2=//p" "$1" 2>/dev/null | head -1; }
+zona_bl() {   # zona_bl arq id → "cx cy w h" (bloqueio-tela: "z id cx cy w h")
+  while read t i x y w h; do [ "$t" = z ] && [ "$i" = "$2" ] && { echo "$x $y $w $h"; return 0; }; done < "$1"; return 1
+}
+toca_bl() {   # zonas do bloqueio-tela são relativas à janela: soma a origem (no --definir o WM põe a janela abaixo da barra)
+  set -- $(le_est "$BL_EST" origem) $(zona_bl "$BL_EST" "$1"); [ -n "$3" ] && toca $(( $1 + $3 )) $(( $2 + $4 ))
+}
+alvos_ok() {   # arquivo de estado com linhas "app=nome x y w h" e "zona=nome x y w h": todas ≥ 44 px e dentro da tela
+  ok=1; n=0
+  while IFS='=' read k v; do
+    case $k in app|zona) set -- $v; n=$((n + 1))
+      [ "$4" -ge 44 ] && [ "$5" -ge 44 ] || { [ "$k" = zona ] && [ "$5" -ge 28 ] && [ "$4" -ge 44 ]; } || ok=0
+      [ "$2" -ge 0 ] && [ "$3" -ge 0 ] && [ $(($2 + $4)) -le $SW ] && [ $(($3 + $5)) -le $SH ] || ok=0 ;;
+    esac
+  done < "$1"
+  [ $n -gt 0 ] || ok=0; echo $ok
+}
+tela() { eval "$(xdotool getdisplaygeometry 2>/dev/null | { read a b; echo "SW=$a SH=$b"; })"; }
+troca() {   # troca interface → ms em T, rc
+  T=$(brisa-interface trocar "$1" -e 2>$D/troca.err); rc=$?; sleep 1.5; return $rc
+}
+
+# ---------------------------------------------------------------- preparo
+{ echo "interface-teste — $(date '+%d/%m/%Y %H:%M:%S') — $(cat /etc/brisa-build 2>/dev/null || uname -r)"; } > $REL
+read -r SP < /tmp/brisa-sessao.pid 2>/dev/null
+if [ -z "$SP" ] || ! kill -0 "$SP" 2>/dev/null; then res I0 FALHOU "brisa-sessao no ar" "sem /tmp/brisa-sessao.pid vivo"; echo "RESUMO: 0 de 1 passaram (0%)" >> $REL; cat $REL; exit 1; fi
+res I0 PASSOU "brisa-sessao no ar" "pid $SP, interface ativa $(brisa-interface ativa)"
+: > /tmp/interface-teste.on
+ENT0=$(le_est "$CONF" tela_entrada); ENT0=${ENT0:-0}
+GPU0=$(gpu_erros)
+fim() {
+  rm -f /tmp/interface-teste.on
+  kill $(pidof calculadora menu-classico 2>/dev/null) 2>/dev/null
+  [ -n "$BLD" ] && BLOQUEIO_DIR=$BLD BLOQUEIO_PID=$BLD/pid bloqueio-tela --desliga > /dev/null 2>&1
+  grep -q '^tela_entrada=' "$CONF" 2>/dev/null || [ "$ENT0" = 0 ] || true
+  if [ "$ENT0" = 1 ]; then bloqueio-tela --liga-entrada; else bloqueio-tela --desliga-entrada; fi 2>/dev/null
+  [ "$(brisa-interface ativa)" = completa ] || brisa-interface trocar completa -e > /dev/null 2>&1
+  [ -n "$GIROU" ] && gira-tela normal > /dev/null 2>&1
+}
+trap 'fim; exit 3' INT TERM
+tela
+CATC=$(sed -n 's/^X-Categoria=//p' /usr/share/applications/calculadora.desktop 2>/dev/null | head -1); CATC=${CATC:-Utilitários}
+
+if [ "${SO_ENTRADA:-0}" != 1 ]; then   # SO_ENTRADA=1: só a tela de entrada (rodada curta no tablet)
+# ---------------------------------------------------------------- as interfaces
+espera_cat() {   # o menu troca de categoria e lê os ícones do cartão: no tablet com 140 apps passa de 0,8 s (T1e, 22/12). Até 6 s.
+  k=0; while [ "$(le_est /tmp/menu-classico-estado categoria)" != "$1" ] && [ $k -lt 30 ]; do sleep 0.2; k=$((k + 1)); done; sleep 0.3
+}
+abre_calc_pelo() {   # $1 = nome do passo; usa o estado da casca/menu. Devolve 1/0 em ABRIU
+  ABRIU=0; w=$(espera_janela calculadora 8) && ABRIU=1
+}
+ni=0; SM=; [ -x /usr/bin/brisa-sobmedida ] && SM=sobmedida
+for I in classica completa $SM retro completa; do
+  ni=$((ni + 1)); id=T$ni
+  troca $I; rc=$?
+  confere ${id}a $([ $rc = 0 ] && [ "$(brisa-interface ativa)" = $I ] && [ "${T:-99999}" -lt 5000 ] && echo 1 || echo 0) \
+    "trocar para $I em < 5 s (sem derrubar o X)" "${T:-?} ms, rc=$rc $(cat $D/troca.err)"
+  confere ${id}b $(wm_ok $I) "um WM só e o certo ($([ $I = retro ] && echo IceWM || echo Matchbox))" \
+    "matchbox=$(conta matchbox-window-manager) icewm=$(conta icewm)"
+  confere ${id}c $(casca_ok $I) "casca certa ($(cat /tmp/brisa-casca.nome 2>/dev/null))" "lancador=$(conta lancador) brisa-classica=$(conta brisa-classica) brisa-sobmedida=$(conta brisa-sobmedida)"
+  captura_ "$I-$ni"
+  # alvos de toque e abrir um app pelo menu
+  case $I in
+    classica)
+      sleep 1; tela
+      confere ${id}d $(alvos_ok /tmp/classica-estado) "Clássica: atalhos e barra ≥ 44 px, dentro da tela" "$(grep -c '^app=' /tmp/classica-estado 2>/dev/null) atalhos"
+      # 1.1 (23/12): relógio grande acima da dock (com a lista da tela inicial)
+      cv=$(sed -n 's/^versao=//p' /tmp/classica-estado); set -- $(sed -n 's/^dock=//p' /tmp/classica-estado); dy=${2:-0}
+      set -- $(sed -n 's/^relogio=//p' /tmp/classica-estado)
+      # versão ≥ 1.1 (23/12: a 1.2 trouxe a hora na barra; C98 aceita qualquer 1.x a partir da 1.1)
+      confere ${id}g $(case $cv in 1.[1-9]*) true ;; *) false ;; esac && [ "$dy" -gt 0 ] && [ -n "${4:-}" ] && [ $(( ${2:-0} + ${4:-0} )) -le "$dy" ] && echo 1 || echo 0) \
+        "Clássica ≥ 1.1: relógio grande acima da dock" "versão=$cv dock y=$dy relógio=$* fundo=$(sed -n 's/^fundo=//p' /tmp/classica-estado)"
+      # ponteiro preso por outro cliente (ex.: barra de seleção do brisa-texto deixada por outro teste) engole o toque: espera até 5 s e anota
+      PT=livre; k=0; while ! ${PONTEIRO_CMD:-brisa-classica --ponteiro} > /dev/null 2>&1 && [ $k -lt 25 ]; do PT=preso; sleep 0.2; k=$((k + 1)); done; [ $PT = preso ] && PT="preso ${k}x200ms"
+      set -- $(sed -n 's/^zona=menu //p' /tmp/classica-estado)
+      toca $(( $1 + $3 / 2 )) $(( $2 + $4 / 2 ))
+      t0=$(ms); mw=$(espera_janela menu-classico 15); TM=$(( $(ms) - t0 )); sleep 1
+      if [ -n "$mw" ] && [ -s /tmp/menu-classico-estado ]; then
+        geo $mw; c=$(sed -n "s/^cat=$CATC //p" /tmp/menu-classico-estado); [ -n "$c" ] && { set -- $c; toca $((GX + $1 + $3 / 2)) $((GY + $2 + $4 / 2)); espera_cat "$CATC"; }
+        a=$(sed -n 's/^app=calculadora //p' /tmp/menu-classico-estado)
+        [ -z "$a" ] && { c=$(sed -n 's/^cat=Todos //p' /tmp/menu-classico-estado); [ -n "$c" ] && { set -- $c; toca $((GX + $1 + $3 / 2)) $((GY + $2 + $4 / 2)); espera_cat Todos; }; a=$(sed -n 's/^app=calculadora //p' /tmp/menu-classico-estado); }
+        if [ -n "$a" ]; then set -- $a; toca $((GX + $1 + $3 / 2)) $((GY + $2 + $4 / 2)); fi
+      fi
+      abre_calc_pelo; confere ${id}e $ABRIU "Clássica: menu (⊞) abre e um app (Calculadora) abre pelo menu" "menu=${mw:-não abriu} em ${TM} ms, ponteiro antes: $PT"
+      ;;
+    completa)
+      sleep 1
+      confere ${id}d $([ -n "$(xdotool search --onlyvisible --name '^Barra$' 2>/dev/null | head -1)" ] && echo 1 || echo 0) "Completa: barra e tela inicial do lançador" ""
+      if [ $ni = 2 ]; then   # o app aberto na Clássica atravessou a troca?
+        confere ${id}e $([ -n "$(janela calculadora)" ] && echo 1 || echo 0) "app aberto continua depois da troca (Clássica → Completa)" ""
+      fi
+      ;;
+    sobmedida)
+      k=0; while [ ! -s /tmp/sobmedida-estado ] && [ $k -lt 25 ]; do sleep 0.2; k=$((k + 1)); done; sleep 1; tela
+      confere ${id}d $(alvos_ok /tmp/sobmedida-estado) "Sob Medida: cartões da tela inicial ≥ 44 px, dentro da tela" \
+        "$(grep -c '^app=' /tmp/sobmedida-estado 2>/dev/null) apps, pronto em $(le_est /tmp/sobmedida-estado pronto_ms) ms, blocos $(le_est /tmp/sobmedida-estado blocos)"
+      confere ${id}e $([ -n "$(janela calculadora)" ] && echo 1 || echo 0) "app aberto continua depois da troca (Completa → Sob Medida)" ""
+      if [ "${SOBMEDIDA_TESTE:-1}" != 0 ] && command -v sobmedida-teste > /dev/null; then
+        kill $(pidof calculadora) 2>/dev/null; espera_sumir calculadora 5
+        RETRATO=${RETRATO:-1} REPOUSO=6 timeout 400 sobmedida-teste > /dev/null 2>&1
+        r=$(sed -n 's/^RESUMO: \([0-9]*\) de \([0-9]*\) .*/\1 \2/p' /tmp/sobmedida-teste.txt); set -- ${r:-0 1}
+        cp /tmp/sobmedida-teste.txt $D/ 2>/dev/null
+        confere ${id}f $([ "$2" -gt 0 ] && [ $((100 * $1 / $2)) -ge 90 ] && echo 1 || echo 0) "Sob Medida: sobmedida-teste (F4–F6) ≥ 90%" \
+          "$1 de $2; falhas: $(grep FALHOU /tmp/sobmedida-teste.txt | cut -c1-5 | tr -d ' ' | tr '\n' ' ')"
+        k=0; while [ "$(conta brisa-sobmedida)" != 1 ] && [ $k -lt 30 ]; do sleep 0.2; k=$((k + 1)); done
+        calculadora > /dev/null 2>&1 & espera_janela calculadora 8 > /dev/null   # a Retrô confere o app que atravessa a troca
+      fi
+      ;;
+    retro)
+      sleep 1.5; tela
+      tb=$(xdotool search --onlyvisible --name '^TaskBar$' 2>/dev/null | head -1); geo "${tb:-0}"; TBY=${GY:-$SH}
+      confere ${id}d $([ -n "$tb" ] && [ "${GH:-0}" -ge 44 ] && echo 1 || echo 0) "Retrô: barra de tarefas embaixo, ≥ 44 px" "${GW}x${GH}+${GX}+${GY}"
+      cw=$(janela calculadora); geo "${cw:-0}"
+      confere ${id}e $([ -n "$cw" ] && [ "${GW:-0}" -ge $((SW - 10)) ] && echo 1 || echo 0) "Retrô: o app que estava aberto continua, maximizado" "${GW}x${GH}+${GX}+${GY}"
+      kill $(pidof calculadora) 2>/dev/null; espera_sumir calculadora 5
+      # menu Iniciar (botão no canto de baixo à esquerda): abre o menu do IceWM (janela nova do icewm)
+      m0=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l)
+      toca 40 $((SH - 20)); sleep 1.2; captura_ retro-iniciar
+      m1=$(xdotool search --onlyvisible --name . 2>/dev/null | wc -l)
+      xdotool key Escape > /dev/null 2>&1; sleep 0.5
+      confere ${id}f0 $([ "$m1" -gt "$m0" ] && echo 1 || echo 0) "Retrô: tocar em Iniciar abre o menu" "janelas visíveis $m0 → $m1"
+      # o item Calculadora do menu (Programas → categoria da Calculadora) roda o comando gerado pelo menu-classico
+      cmd=$(menu-classico --icewm-cat "$CATC" 2>/dev/null | sed -n 's/^prog "Calculadora" [^ ]* //p' | head -1)
+      [ -n "$cmd" ] && sh -c "$cmd" > /dev/null 2>&1 &
+      abre_calc_pelo; cw=$(janela calculadora); geo "${cw:-0}"
+      confere ${id}f $([ $ABRIU = 1 ] && [ "${GW:-0}" -ge $((SW - 10)) ] && echo 1 || echo 0) "Retrô: app do menu Iniciar abre maximizado" "${GW}x${GH}, cmd=«$cmd»"
+      menu-classico --icewm > $D/menu-icewm.txt 2>/dev/null
+      confere ${id}g $([ -s $D/menu-icewm.txt ] && grep -q Programas $D/menu-icewm.txt && grep -q menu-energia $D/menu-icewm.txt && grep -q Interface $D/menu-icewm.txt && echo 1 || echo 0) \
+        "Retrô: menu Iniciar com Programas, apps fixos, Interface e Desligar" "$(grep -c . $D/menu-icewm.txt) linhas"
+      # teclado: encaixa embaixo e o app encolhe acima dele (strut posto pela brisa-classica --retro)
+      teclado mostrar > /dev/null 2>&1; kw=$(espera_janela svkbd 6 || espera_janela brisa-teclado 2); sleep 1.5
+      geo "${kw:-0}"; KY=$GY; KB=$(( ${GY:-0} + ${GH:-0} )); cw=$(janela calculadora); geo "${cw:-0}"
+      confere ${id}h $([ -n "$kw" ] && [ "${KY:-0}" -gt $((SH / 3)) ] && [ $(( ${GY:-0} + ${GH:-0} )) -le $(( ${KY:-0} + 2 )) ] && [ $KB -le $(( TBY + 2 )) ] && echo 1 || echo 0) \
+        "Retrô: teclado acima da barra de tarefas e o app acima dele (sem cobrir)" "teclado y=$KY–$KB, barra y=$TBY; app ${GW}x${GH}+${GX}+${GY}"
+      captura_ retro-teclado
+      teclado esconder > /dev/null 2>&1; kill $(pidof svkbd-mobile-intl brisa-teclado) 2>/dev/null; sleep 1
+      ;;
+  esac
+  # repouso (sem app aberto, a não ser a calculadora quando ainda está para atravessar a troca)
+  [ $I != retro ] && [ $ni -ge 3 ] && [ $I != sobmedida ] && kill $(pidof calculadora menu-classico) 2>/dev/null
+  [ $I = retro ] && kill $(pidof calculadora menu-classico) 2>/dev/null
+  sleep 5; cpu_forks   # 5 s: o fim da partida da casca (ícones, fundo, 1ª leitura da barra) não é repouso
+  R=$(rss lancador brisa-classica brisa-sobmedida matchbox-window-manager icewm)
+  confere ${id}r $([ $CPU -le $((REPOUSO / 2 + 1)) ] && [ $FORKS -le $((REPOUSO * 3)) ] && echo 1 || echo 0) "$I em repouso: CPU baixa e poucos forks" \
+    "casca+WM ${CPU} tiques em ${REPOUSO} s, forks do sistema $FORKS, RSS casca+WM ${R} KB"
+  echo "$I CPU=$CPU FORKS=$FORKS RSS=$R" >> $D/repouso.txt
+done
+kill $(pidof calculadora menu-classico) 2>/dev/null
+
+# ---------------------------------------------------------------- órfãos, teclado na Completa, GPU
+confere O1 $([ "$(conta brisa-classica)" = 0 ] && [ "$(conta brisa-sobmedida)" = 0 ] && [ "$(conta icewm)" = 0 ] && [ "$(conta matchbox-window-manager)" = 1 ] && [ "$(conta lancador)" = 1 ] && echo 1 || echo 0) \
+  "sem órfãos depois das trocas (um WM, uma casca)" "lancador=$(conta lancador) classica=$(conta brisa-classica) matchbox=$(conta matchbox-window-manager) icewm=$(conta icewm) brisa-sessao=$(conta brisa-sessao)"
+teclado mostrar > /dev/null 2>&1; kw=$(espera_janela svkbd 6 || espera_janela brisa-teclado 2); geo "${kw:-0}"
+confere O2 $([ -n "$kw" ] && [ "${GY:-0}" -gt $((SH / 3)) ] && echo 1 || echo 0) "Completa: teclado volta a encaixar embaixo depois da Retrô" "${GW}x${GH}+${GX}+${GY}"
+teclado esconder > /dev/null 2>&1; kill $(pidof svkbd-mobile-intl brisa-teclado) 2>/dev/null
+confere O3 $([ "$(gpu_erros)" = "$GPU0" ] && echo 1 || echo 0) "GPU sem erro novo do lima" "antes $GPU0, depois $(gpu_erros)"
+
+# ---------------------------------------------------------------- retrato
+if [ "${RETRATO:-1}" = 0 ] || ! command -v gira-tela > /dev/null; then res R1 PULADO "retrato" "RETRATO=0 ou sem gira-tela"
+else
+  for I in classica $SM retro; do
+    troca $I; gira-tela direita > /dev/null 2>&1; GIROU=1; sleep 4; tela
+    case $I in
+      sobmedida) ok=$([ "$SW" -lt "$SH" ] && [ "$(le_est /tmp/sobmedida-estado W)" = "$SW" ] && [ "$(alvos_ok /tmp/sobmedida-estado)" = 1 ] && echo 1 || echo 0) ;;
+      classica) ok=$([ "$SW" -lt "$SH" ] && [ "$(le_est /tmp/classica-estado W)" = "$SW" ] && [ "$(alvos_ok /tmp/classica-estado)" = 1 ] && echo 1 || echo 0) ;;
+      retro) tb=$(xdotool search --onlyvisible --name '^TaskBar$' 2>/dev/null | head -1); geo "${tb:-0}"; TBY=${GY:-$SH}
+             ok=$([ "$SW" -lt "$SH" ] && [ "${GW:-0}" = "$SW" ] && [ $(( ${GY:-0} + ${GH:-0} )) = "$SH" ] && echo 1 || echo 0) ;;
+    esac
+    captura_ "retrato-$I"
+    confere R$I $ok "$I em retrato: casca na largura nova, alvos dentro da tela" "tela ${SW}x${SH}"
+    gira-tela normal > /dev/null 2>&1; GIROU=; sleep 4
+  done
+  troca completa
+fi
+
+fi
+
+# ---------------------------------------------------------------- tela de entrada + PIN (4 combinações)
+if [ "${ENTRADA:-1}" = 0 ] || ! command -v bloqueio-tela > /dev/null; then res E0 PULADO "tela de entrada" "ENTRADA=0 ou sem bloqueio-tela"
+else
+  BLD=$D/bloqueio; mkdir -p $BLD; BL_EST=$BLD/estado
+  entra() {   # sobe a tela de entrada como no início da sessão
+    rm -f $BL_EST; BLOQUEIO_DIR=$BLD BLOQUEIO_ESTADO=$BL_EST BLOQUEIO_PID=$BLD/pid setsid bloqueio-tela --entrada > $BLD/saida 2>&1 < /dev/null &
+    BLP=$!; n=0; while [ $n -lt 40 ] && [ ! -s $BL_EST ] && kill -0 $BLP 2>/dev/null; do sleep 0.2; n=$((n + 1)); done; sleep 0.5
+  }
+  aberta() { kill -0 $BLP 2>/dev/null && [ -n "$(xdotool search --onlyvisible --classname '^bloqueio-tela$' 2>/dev/null | head -1)" ] && echo 1 || echo 0; }
+  digita() { s=$1; while [ -n "$s" ]; do c=${s%"${s#?}"}; s=${s#?}; toca_bl $((100 + c)); done; }
+  espera_fim() { n=0; while [ $n -lt 25 ] && kill -0 $BLP 2>/dev/null; do sleep 0.2; n=$((n + 1)); done; kill -0 $BLP 2>/dev/null && echo 0 || echo 1; }
+  # E1: nada ligado → direto
+  bloqueio-tela --desliga-entrada; BLOQUEIO_DIR=$BLD bloqueio-tela --desliga > /dev/null 2>&1
+  entra; sleep 1
+  confere E1 $([ "$(aberta)" = 0 ] && echo 1 || echo 0) "sem tela de entrada e sem PIN: vai direto para a interface" "$(cat $BLD/saida)"
+  # E2: só a tela de entrada → botão Entrar, escolhe Retrô
+  bloqueio-tela --liga-entrada; entra
+  confere E2a $([ "$(aberta)" = 1 ] && [ "$(le_est $BL_EST entrar)" = 1 ] && [ "$(le_est $BL_EST seletor)" = 1 ] && [ "$(le_est $BL_EST interface_atual)" = completa ] && echo 1 || echo 0) \
+    "só a tela de entrada: aparece com Entrar e a escolha (atual marcada)" "entrar=$(le_est $BL_EST entrar) atual=$(le_est $BL_EST interface_atual)"
+  ZS="130 131 133 112"; [ -x /usr/bin/brisa-sobmedida ] && ZS="130 131 132 133 112"
+  ok=1; for z in $ZS; do zz=$(zona_bl $BL_EST $z) || { [ $z = 130 ] && continue; ok=0; continue; }; set -- $zz; [ "$3" -ge 44 ] && [ "$4" -ge 44 ] || ok=0; done
+  confere E2b $ok "botões da tela de entrada ≥ 44 px (Sob Medida tocável só se instalada)" "$(zona_bl $BL_EST 132 > /dev/null && echo 'Sob Medida tocável' || echo 'Sob Medida inerte') (zonas $ZS)"
+  captura_ entrada-sem-pin
+  toca_bl 133; sleep 0.3
+  confere E2c $([ "$(le_est $BL_EST interface_escolhida)" = retro ] && [ "$(brisa-interface ativa)" = completa ] && echo 1 || echo 0) "escolher Retrô só marca (não troca antes de Entrar)" ""
+  t0=$(ms); toca_bl 112; e=$(espera_fim); n=0; while [ $n -lt 60 ] && [ "$(brisa-interface ativa)" != retro ]; do sleep 0.2; n=$((n + 1)); done; sleep 1.5
+  confere E2d $([ "$e" = 1 ] && [ "$(brisa-interface ativa)" = retro ] && [ "$(wm_ok retro)" = 1 ] && echo 1 || echo 0) "Entrar: fecha e aplica a Retrô" "$(( $(ms) - t0 )) ms, ativa=$(brisa-interface ativa)"
+  troca completa
+  # E3: só PIN → aparece com teclado numérico; PIN certo entra sem trocar
+  bloqueio-tela --desliga-entrada
+  BLOQUEIO_DIR=$BLD BLOQUEIO_ESTADO=$BL_EST BLOQUEIO_PID=$BLD/pid-def setsid bloqueio-tela --definir > $BLD/def.saida 2>&1 < /dev/null &
+  DP=$!; n=0; while [ $n -lt 40 ] && [ ! -s $BL_EST ]; do sleep 0.2; n=$((n + 1)); done; sleep 0.8
+  # o hash (50 000 voltas) leva ~1 s no A13: esperar o passo mudar e o arquivo do PIN aparecer antes de seguir
+  digita 2468; toca_bl 111; n=0; while [ $n -lt 25 ] && [ "$(le_est $BL_EST passo)" != confirma ]; do sleep 0.2; n=$((n + 1)); done
+  digita 2468; toca_bl 111; n=0; while [ $n -lt 100 ] && [ ! -s $BLD/pin ]; do sleep 0.2; n=$((n + 1)); done
+  n=0; while [ $n -lt 25 ] && kill -0 $DP 2>/dev/null; do sleep 0.2; n=$((n + 1)); done
+  kill $DP 2>/dev/null
+  confere E3 $([ -s $BLD/pin ] && echo 1 || echo 0) "definir o PIN de teste (2468) pelo teclado numérico" "passo=$(le_est $BL_EST passo)"
+  entra
+  confere E3a $([ "$(aberta)" = 1 ] && [ "$(le_est $BL_EST entrar)" = 0 ] && [ "$(le_est $BL_EST pin)" = 1 ] && [ "$(le_est $BL_EST presos)" = 3 ] && echo 1 || echo 0) \
+    "só PIN: a tela de entrada aparece com o teclado numérico (toque e teclas presos)" "pin=$(le_est $BL_EST pin) presos=$(le_est $BL_EST presos)"
+  captura_ entrada-com-pin
+  digita 2468; toca_bl 111; e=$(espera_fim); [ "$e" = 1 ] || e=$(espera_fim); sleep 1
+  confere E3b $([ "$e" = 1 ] && [ "$(brisa-interface ativa)" = completa ] && echo 1 || echo 0) "PIN certo entra (sem escolher: continua na Completa)" "ativa=$(brisa-interface ativa)"
+  # E4: as duas → escolhe Retrô; PIN errado não troca; certo troca
+  bloqueio-tela --liga-entrada; entra
+  toca_bl 133; digita 1111; toca_bl 111; n=0; while [ $n -lt 25 ] && [ "$(le_est $BL_EST erro)" != 1 ]; do sleep 0.2; n=$((n + 1)); done
+  confere E4a $([ "$(aberta)" = 1 ] && [ "$(le_est $BL_EST erro)" = 1 ] && [ "$(brisa-interface ativa)" = completa ] && echo 1 || echo 0) \
+    "entrada + PIN: PIN errado não entra e não troca a interface" "msg=«$(le_est $BL_EST msg)» ativa=$(brisa-interface ativa)"
+  t0=$(ms); digita 2468; toca_bl 111; e=$(espera_fim); [ "$e" = 1 ] || e=$(espera_fim); n=0; while [ $n -lt 60 ] && [ "$(brisa-interface ativa)" != retro ]; do sleep 0.2; n=$((n + 1)); done; sleep 1.5
+  confere E4b $([ "$e" = 1 ] && [ "$(brisa-interface ativa)" = retro ] && echo 1 || echo 0) "entrada + PIN: PIN certo entra e aplica a Retrô escolhida" "$(( $(ms) - t0 )) ms"
+  troca completa
+  BLOQUEIO_DIR=$BLD BLOQUEIO_PID=$BLD/pid bloqueio-tela --desliga > /dev/null 2>&1
+  confere E5 $([ ! -e $BLD/pin ] && [ "$(bloqueio-tela --estado-entrada)" = desligada ] && echo 1 || echo 0) "--desliga apaga o PIN e desliga a tela de entrada (recuperação por SSH)" ""
+fi
+
+# ---------------------------------------------------------------- fim: Completa, tudo como estava
+fim
+confere Z1 $([ "$(brisa-interface ativa)" = completa ] && [ "$(wm_ok completa)" = 1 ] && [ "$(casca_ok completa)" = 1 ] && echo 1 || echo 0) "no fim: de volta à Completa" "ativa=$(brisa-interface ativa)"
+T=$((P + F)); [ $T -gt 0 ] && PC=$((100 * P / T)) || PC=0
+{ echo; echo "Repouso por interface:"; cat $D/repouso.txt 2>/dev/null; echo
+  echo "RESUMO: $P de $T passaram ($PC%), $F falharam, $K pulados. Capturas em $D/"; } >> $REL
+cat $REL
+[ $F = 0 ]

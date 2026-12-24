@@ -1,0 +1,5 @@
+config BR2_PACKAGE_LUZ_NOTURNA
+	bool "luz-noturna"
+	help
+	  Brisa Luz noturna (C8): tons quentes pela correção de cor do display backend do A13 e brilho por horário.
+	  Vai na imagem (serviço S90luz-noturna, Configurações → Tela).

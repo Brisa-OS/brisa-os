@@ -4,6 +4,11 @@
  * Usa EWMH do Matchbox: _NET_CLIENT_LIST, _NET_ACTIVE_WINDOW, _NET_CLOSE_WINDOW, _NET_SHOWING_DESKTOP.
  * Rodando de novo (Home outra vez) fecha o alternador.
  * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md).
+ * 1.2 (22/12): app ainda SAINDO depois do SIGTERM (CPU ativa: desmontando o GL, gravando) ganha até ~12 s antes do
+ *  XKillClient; parado/travado continua com o prazo curto. Teste: "alternador --fecha <id da janela>" fecha só aquela
+ *  janela pelo mesmo caminho e escreve "fechou|sigterm|xkill <ms>" (alternador-teste).
+ * 1.3 (23/12): nome e ícone pelo .desktop da loja quando o título é vazio/"<unnamed>" (Freeciv, jogos SDL); veja
+ *  desk_da_janela. "alternador --lista" imprime "janela|nome|2ª linha|.desktop" (alternador-teste nomes).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -23,7 +28,7 @@
 #define TOPO 52
 #define RODAPE 70
 #define MAXJ 32
-typedef struct { Window w; char nome[96], classe[48]; cairo_surface_t *ico; } Jan;
+typedef struct { Window w; char nome[96], classe[96], base[96]; cairo_surface_t *ico; } Jan;
 static Jan jan[MAXJ]; static int nj;
 static Display *d; static Window win, raiz; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
@@ -34,28 +39,163 @@ static unsigned char *prop(Window w, Atom a, Atom tipo, unsigned long *n) {
     if (XGetWindowProperty(d, w, a, 0, 4096, False, tipo, &t, &f, n, &resto, &p) != Success) return NULL;
     return p;
 }
-/* ícone: procura o .desktop cujo Exec começa pelo nome do programa (res_name) */
-static cairo_surface_t *icone_de(const char *res) {
-    DIR *dir = opendir("/usr/share/applications"); struct dirent *e; char p[512], l[512];
-    if (dir) while ((e = readdir(dir))) {
-        char *ext = strstr(e->d_name, ".desktop"); if (!ext) continue;
-        snprintf(p, sizeof p, "/usr/share/applications/%s", e->d_name);
-        FILE *f = fopen(p, "r"); if (!f) continue; int ok = 0;
-        while (fgets(l, sizeof l, f)) if (!strncmp(l, "Exec=", 5)) {
-            char *x = l + 5, *esp = strchr(x, ' '); size_t n = esp ? (size_t)(esp - x) : strcspn(x, "\r\n");
-            char prog[128]; snprintf(prog, sizeof prog, "%.*s", (int)n, x); char *b = strrchr(prog, '/');
-            if (!strcasecmp(b ? b + 1 : prog, res)) ok = 1;
-            break;
+/* ---- 1.3 (23/12): nome e ícone do app pela loja/.desktop ----
+   Jogos SDL/tela cheia (Freeciv, RetroArch, DOSBox, ScummVM...) têm título vazio, "<unnamed>" ou técnico, e os atalhos
+   da loja começam por "unico 'JANELA' ..." (o 1.2 comparava "unico" com a classe e nunca achava o ícone). Agora cada
+   janela é casada com um .desktop, nesta ordem:
+     1. BRISA_APP_CMD no ambiente do processo (o "unico" exporta o comando do atalho): casa o atalho exato
+        (10 jogos do RetroArch com a mesma classe);
+     2. JANELA do "unico" ou StartupWMClass = classe/nome da janela; vários → o que tem mais palavras do comando
+        na linha de comando do processo e dos pais (jogar doom /usr/games/prboom...);
+     3. programa do Exec = classe da janela ou nome do processo.
+   Achou: nome = Name[idioma] do .desktop; o título útil (ex.: arquivo aberto) vai para a 2ª linha. */
+#include <regex.h>
+#define MAXD 400
+typedef struct { char base[96], nome[96], janela[64], prog[64], cmd[256]; } Desk;
+static Desk *dsk; static int nd;
+/* separa em palavras como o sh (aspas simples/duplas, barra invertida); devolve quantas */
+static int palavras(const char *s, char out[][128], int max) {
+    int n = 0;
+    while (*s && n < max) {
+        while (*s == ' ' || *s == '\t') s++;
+        if (!*s || *s == '\n' || *s == '\r') break;
+        int k = 0; char q = 0;
+        for (; *s && (q || (*s != ' ' && *s != '\t' && *s != '\n' && *s != '\r')); s++) {
+            if (q) { if (*s == q) q = 0; else if (k < 127) out[n][k++] = *s; }
+            else if (*s == '\'' || *s == '"') q = *s;
+            else if (*s == '\\' && s[1]) { s++; if (k < 127) out[n][k++] = *s; }
+            else if (k < 127) out[n][k++] = *s;
+        }
+        out[n++][k] = 0;
+    }
+    return n;
+}
+static const char *base_de(const char *c) { const char *b = strrchr(c, '/'); return b ? b + 1 : c; }
+static void desk_carrega(void) {
+    if (dsk) return;
+    dsk = calloc(MAXD, sizeof *dsk); if (!dsk) return;
+    const char *dirp = getenv("ALTERNADOR_APPS"); if (!dirp || !*dirp) dirp = "/usr/share/applications";
+    const char *lg = idioma_codigo(); char chave_lg[24]; snprintf(chave_lg, sizeof chave_lg, "Name[%s]=", lg);
+    DIR *dir = opendir(dirp); struct dirent *e; char p[512], l[600];
+    while (dir && (e = readdir(dir)) && nd < MAXD) {
+        char *ext = strstr(e->d_name, ".desktop"); if (!ext || ext[8]) continue;
+        snprintf(p, sizeof p, "%s/%s", dirp, e->d_name);
+        FILE *f = fopen(p, "r"); if (!f) continue;
+        Desk *k = &dsk[nd]; memset(k, 0, sizeof *k); char exec[400] = "", nome_lg[96] = "";
+        snprintf(k->base, sizeof k->base, "%.*s", (int)(ext - e->d_name), e->d_name);
+        int sec = 0;
+        while (fgets(l, sizeof l, f)) {
+            l[strcspn(l, "\r\n")] = 0;
+            if (l[0] == '[') { sec = !strcmp(l, "[Desktop Entry]"); continue; }
+            if (!sec) continue;
+            if (!strncmp(l, "Exec=", 5)) snprintf(exec, sizeof exec, "%s", l + 5);
+            else if (!strncmp(l, "Name=", 5)) snprintf(k->nome, sizeof k->nome, "%s", l + 5);
+            else if (!strncmp(l, chave_lg, strlen(chave_lg))) snprintf(nome_lg, sizeof nome_lg, "%s", l + strlen(chave_lg));
+            else if (!strncmp(l, "StartupWMClass=", 15)) snprintf(k->janela, sizeof k->janela, "%s", l + 15);
         }
         fclose(f);
-        if (ok) { char base[256]; snprintf(base, sizeof base, "%.*s", (int)(ext - e->d_name), e->d_name); closedir(dir); return est_icone(base); }
+        if (nome_lg[0]) snprintf(k->nome, sizeof k->nome, "%s", nome_lg);
+        static char w[24][128]; int n = palavras(exec, w, 24), i = 0;
+        if (i + 1 < n && !strcmp(base_de(w[i]), "unico")) { if (!k->janela[0]) snprintf(k->janela, sizeof k->janela, "%s", w[i + 1]); i += 2; }
+        size_t c = 0; for (int j = i; j < n && c < sizeof k->cmd - 1; j++) c += snprintf(k->cmd + c, sizeof k->cmd - c, "%s%s", j > i ? " " : "", w[j]);
+        /* o programa de verdade: pula VAR=x, env, com-teclado, navegador-padrao, "jogar PERFIL" */
+        while (i < n && (strchr(w[i], '=') || !strcmp(w[i], "env") || !strcmp(w[i], "com-teclado") || !strcmp(w[i], "navegador-padrao"))) i++;
+        if (i < n && !strcmp(w[i], "jogar")) i += 2;
+        if (i < n) snprintf(k->prog, sizeof k->prog, "%s", base_de(w[i]));
+        if (k->nome[0]) nd++;
     }
     if (dir) closedir(dir);
-    return est_icone(res);
+}
+/* JANELA do unico é expressão regular (^J$, sem diferença de maiúsculas), como no xdotool */
+static int casa_janela(const char *j, const char *s) {
+    if (!j[0] || !s || !s[0]) return 0;
+    if (!strcasecmp(j, s)) return 1;
+    char re[96]; snprintf(re, sizeof re, "^(%s)$", j); regex_t r; int ok = 0;
+    if (!regcomp(&r, re, REG_EXTENDED | REG_ICASE | REG_NOSUB)) { ok = !regexec(&r, s, 0, NULL, 0); regfree(&r); }
+    return ok;
+}
+/* arquivo inteiro de /proc (cmdline/environ: separados por \0) */
+static int le_proc(int pid, const char *q, char *b, int n) {
+    char p[64]; snprintf(p, sizeof p, "/proc/%d/%s", pid, q); int fd = open(p, O_RDONLY); if (fd < 0) return 0;
+    int t = 0, r; while (t < n - 1 && (r = read(fd, b + t, n - 1 - t)) > 0) t += r;
+    close(fd); b[t] = 0; return t;
+}
+static int pai_de(int pid) {
+    char b[512]; if (!le_proc(pid, "stat", b, sizeof b)) return 0;
+    char *s = strrchr(b, ')'); int pp = 0; if (s) sscanf(s + 2, "%*c %d", &pp); return pp;
+}
+/* processo sem _NET_WM_PID (alguns apps não publicam): o único processo cujo nome é a classe */
+static int pid_pelo_nome(const char *res) {
+    if (!res || !res[0]) return 0;
+    DIR *dp = opendir("/proc"); struct dirent *e; int achou = 0, n = 0; char b[64];
+    while (dp && (e = readdir(dp))) {
+        int p = atoi(e->d_name); if (p <= 1) continue;
+        if (le_proc(p, "comm", b, sizeof b)) { b[strcspn(b, "\n")] = 0; if (!strcasecmp(b, res)) { achou = p; n++; } }
+    }
+    if (dp) closedir(dp);
+    return n == 1 ? achou : 0;
+}
+static int titulo_util(const char *t, const char *res, const char *cls) {
+    if (!t[0] || !strcmp(t, "<unnamed>") || !strcasecmp(t, "SDL App") || !strcasecmp(t, "Untitled")) return 0;
+    if ((res && !strcasecmp(t, res)) || (cls && !strcasecmp(t, cls))) return 0;
+    return 1;
+}
+/* casa a janela com um .desktop: devolve o índice ou -1; 'pid' = _NET_WM_PID (0 = não tem) */
+static int desk_da_janela(int pid, const char *res, const char *cls, const char *titulo) {
+    desk_carrega(); if (!dsk || !nd) return -1;
+    if (pid <= 0) pid = pid_pelo_nome(res);
+    static char env[8192], cad[4096]; char cmd_app[256] = "", comm[64] = "";
+    if (pid > 0) {   /* 1. comando do atalho pelo ambiente */
+        int n = le_proc(pid, "environ", env, sizeof env);
+        for (int i = 0; i < n; i += strlen(env + i) + 1)
+            if (!strncmp(env + i, "BRISA_APP_CMD=", 14)) { snprintf(cmd_app, sizeof cmd_app, "%s", env + i + 14); break; }
+        if (le_proc(pid, "comm", comm, sizeof comm)) comm[strcspn(comm, "\n")] = 0;
+    }
+    /* o ambiente passa para os filhos (o painel de jogos de DOS abre o dosbox): só vale se a JANELA do atalho casar */
+    if (cmd_app[0]) for (int i = 0; i < nd; i++)
+        if (!strcmp(dsk[i].cmd, cmd_app) && (!dsk[i].janela[0] || casa_janela(dsk[i].janela, res) || casa_janela(dsk[i].janela, cls) || casa_janela(dsk[i].janela, titulo))) return i;
+    /* linha de comando do processo e de até 6 pais (o script do jogo, o "jogar"...), mais o título */
+    int c = snprintf(cad, sizeof cad, " %s ", titulo ? titulo : "");
+    for (int p = pid, k = 0; p > 1 && k < 7 && c < (int)sizeof cad - 2; p = pai_de(p), k++) {
+        char b[1024]; int n = le_proc(p, "cmdline", b, sizeof b);
+        for (int i = 0; i < n; i++) if (!b[i]) b[i] = ' ';
+        c += snprintf(cad + c, sizeof cad - c, "%s ", b);
+    }
+    int melhor = -1, pontos = -1;   /* 2. classe da janela = JANELA/StartupWMClass */
+    for (int i = 0; i < nd; i++) {
+        if (!casa_janela(dsk[i].janela, res) && !casa_janela(dsk[i].janela, cls) && !casa_janela(dsk[i].janela, titulo)) continue;
+        static char w[24][128]; int n = palavras(dsk[i].cmd, w, 24), pt = 0;
+        for (int j = 0; j < n; j++) {
+            if (w[j][0] == '-' || strlen(w[j]) < 3) continue;
+            if (strstr(cad, w[j]) || strstr(cad, base_de(w[j]))) pt += 2;
+        }
+        if (dsk[i].prog[0] && ((res && !strcasecmp(dsk[i].prog, res)) || !strcasecmp(dsk[i].prog, comm))) pt++;
+        if (pt > pontos) { pontos = pt; melhor = i; }
+    }
+    if (melhor >= 0) return melhor;
+    for (int i = 0; i < nd; i++)   /* 3. programa do Exec = classe ou processo */
+        if (dsk[i].prog[0] && ((res && !strcasecmp(dsk[i].prog, res)) || (cls && !strcasecmp(dsk[i].prog, cls)) || (comm[0] && !strcmp(dsk[i].prog, comm))))
+            return i;
+    return -1;
+}
+/* preenche nome, 2ª linha e ícone do cartão */
+static void identifica(Jan *j, int pid, const char *res, const char *cls, const char *titulo) {
+    int util = titulo_util(titulo, res, cls), k = desk_da_janela(pid, res, cls, titulo);
+    if (k >= 0) {
+        snprintf(j->nome, sizeof j->nome, "%s", dsk[k].nome);
+        snprintf(j->classe, sizeof j->classe, "%s", util && strcasecmp(titulo, dsk[k].nome) ? titulo : (res && res[0] ? res : ""));
+        snprintf(j->base, sizeof j->base, "%s", dsk[k].base);
+    } else {
+        snprintf(j->nome, sizeof j->nome, "%s", util ? titulo : res && res[0] ? res : cls && cls[0] ? cls : _("App sem nome"));
+        snprintf(j->classe, sizeof j->classe, "%s", res ? res : "");
+        snprintf(j->base, sizeof j->base, "%s", res ? res : "");
+    }
+    j->ico = getenv("ALTERNADOR_SEM_ICONE") ? NULL : est_icone(j->base[0] ? j->base : "padrao");
 }
 static void le_janelas(void) {
     for (int i = 0; i < nj; i++) if (jan[i].ico) cairo_surface_destroy(jan[i].ico);
     nj = 0; unsigned long n = 0; Window *l = (Window *)prop(raiz, A_LISTA, XA_WINDOW, &n);
+    Atom a_pid = XInternAtom(d, "_NET_WM_PID", False);
     for (unsigned long i = 0; l && i < n && nj < MAXJ; i++) {
         Window w = l[i]; if (w == win) continue;
         unsigned long nt = 0; Atom *tp = (Atom *)prop(w, A_TIPO, XA_ATOM, &nt); int pula = 0;
@@ -65,13 +205,14 @@ static void le_janelas(void) {
         if (ch.res_name && (!strcmp(ch.res_name, "svkbd") || !strncmp(ch.res_name, "svkbd", 5) || !strcmp(ch.res_name, "brisa-teclado") || !strcmp(ch.res_name, "lancador"))) pula = 1;
         if (!pula) {
             Jan *j = &jan[nj]; memset(j, 0, sizeof *j); j->w = w;
-            unsigned long nn = 0; unsigned char *nm = prop(w, A_NOME, A_UTF8, &nn);
-            if (nm && nn) snprintf(j->nome, sizeof j->nome, "%s", nm);
-            else { char *s = NULL; if (XFetchName(d, w, &s) && s) { snprintf(j->nome, sizeof j->nome, "%s", s); XFree(s); } }
+            char titulo[96] = ""; unsigned long nn = 0; unsigned char *nm = prop(w, A_NOME, A_UTF8, &nn);
+            if (nm && nn) snprintf(titulo, sizeof titulo, "%s", nm);
+            else { char *s = NULL; if (XFetchName(d, w, &s) && s) { snprintf(titulo, sizeof titulo, "%s", s); XFree(s); } }
             if (nm) XFree(nm);
-            snprintf(j->classe, sizeof j->classe, "%s", ch.res_name ? ch.res_name : "");
-            if (!j->nome[0]) snprintf(j->nome, sizeof j->nome, "%s", j->classe);
-            j->ico = icone_de(j->classe); nj++;
+            unsigned long np = 0; unsigned char *pp = prop(w, a_pid, XA_CARDINAL, &np); int pid = 0;
+            if (pp && np) pid = (int)*(unsigned long *)pp;
+            if (pp) XFree(pp);
+            identifica(j, pid, ch.res_name, ch.res_class, titulo); nj++;
         }
         if (ch.res_name) XFree(ch.res_name);
         if (ch.res_class) XFree(ch.res_class);
@@ -137,16 +278,40 @@ static int espera_sair(Window *ws, int n, int ds) {
    perguntando "sair?"), manda SIGTERM ao processo (_NET_WM_PID) e espera até 5 s; só então à força.
    20/12: matar um app GL de uma vez (XKillClient) deixa a GPU lima com trabalho órfão e o PRÓXIMO
    cliente GL (ou o próprio X) trava a GPU (docs/30). */
+/* tiques de CPU (utime + stime de todas as threads) do processo; -1 se ele não existe mais */
+static long cpu_de(pid_t p) {
+    char a[48], b[1024]; snprintf(a, sizeof a, "/proc/%d/stat", (int)p);
+    FILE *f = fopen(a, "r"); if (!f) return -1;
+    size_t n = fread(b, 1, sizeof b - 1, f); fclose(f); b[n] = 0;
+    char *s = strrchr(b, ')'); if (!s) return -1;
+    long ut = 0, st = 0; int k = 0; for (char *t = strtok(s + 2, " "); t; t = strtok(NULL, " ")) { k++; if (k == 12) ut = atol(t); if (k == 13) { st = atol(t); break; } }
+    return ut + st;
+}
+#define PRAZO_SAINDO 60   /* décimos de s a mais (1 s do ✕ + 5 s do SIGTERM + 6 = ~12 s), só enquanto o processo usa CPU */
+static int fechou_como;   /* (teste) 0 = pelo ✕, 1 = depois do SIGTERM, 2 = XKillClient */
 static void fecha_garantido(Window *ws, int n) {
+    fechou_como = 0;
     for (int i = 0; i < n; i++) fecha(ws[i]);
     if (!espera_sair(ws, n, 10)) return;
-    Atom a_pid = XInternAtom(d, "_NET_WM_PID", False);
-    for (int i = 0; i < n; i++) if (ws[i]) {
+    fechou_como = 1;
+    Atom a_pid = XInternAtom(d, "_NET_WM_PID", False); pid_t pids[MAXJ] = {0};
+    for (int i = 0; i < n && i < MAXJ; i++) if (ws[i]) {
         unsigned long np = 0; unsigned char *p = prop(ws[i], a_pid, XA_CARDINAL, &np);
-        if (p && np) { pid_t pid = (pid_t)*(unsigned long *)p; if (pid > 1) kill(pid, SIGTERM); }
+        if (p && np) { pid_t pid = (pid_t)*(unsigned long *)p; if (pid > 1) { pids[i] = pid; kill(pid, SIGTERM); } }
         if (p) XFree(p);
     }
-    if (!espera_sair(ws, n, 50)) return;
+    if (!espera_sair(ws, n, 40)) return;
+    /* 22/12: XKillClient num app GL que ainda está desmontando = GL sem desmontar = risco de travar a GPU lima no
+       próximo app GL (docs/30). O último segundo dos 5 s mede a CPU de quem resta; enquanto algum processo gasta CPU
+       (≥ 1 tique por segundo), espera mais, até ~12 s depois do ✕. Parado/travado: XKillClient aos ~6 s, como antes */
+    long c0[MAXJ]; for (int i = 0; i < n && i < MAXJ; i++) c0[i] = ws[i] && pids[i] ? cpu_de(pids[i]) : -1;
+    for (int t = 0; t <= PRAZO_SAINDO; t += 10) {
+        if (!espera_sair(ws, n, 10)) return;
+        int ativo = 0;
+        for (int i = 0; i < n && i < MAXJ; i++) if (ws[i] && c0[i] >= 0) { long c1 = cpu_de(pids[i]); if (c1 < 0 || c1 > c0[i]) ativo = 1; c0[i] = c1; }
+        if (!ativo) break;   /* parado/travado: não adianta esperar */
+    }
+    fechou_como = 2;
     for (int i = 0; i < n; i++) if (ws[i]) XKillClient(d, ws[i]);
     XSync(d, False);
 }
@@ -180,7 +345,34 @@ static void desenha(void) {
     if (nj) { est_botao(cr, W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, _("Fechar todos"), T.perigo, 16); zona(W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 3); }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
-int main(void) {
+int main(int argc, char **argv) {
+    if (argc == 3 && !strcmp(argv[1], "--fecha")) {   /* teste (22/12): fecha uma janela pelo caminho do ✕ e mede */
+        if (!(d = XOpenDisplay(NULL))) return 1;
+        raiz = DefaultRootWindow(d);
+        A_LISTA = XInternAtom(d, "_NET_CLIENT_LIST", False); A_FECHA = XInternAtom(d, "_NET_CLOSE_WINDOW", False);
+        Window w1 = (Window)strtoul(argv[2], NULL, 0);
+        struct timespec a, b; clock_gettime(CLOCK_MONOTONIC, &a);
+        fecha_garantido(&w1, 1);
+        clock_gettime(CLOCK_MONOTONIC, &b);
+        printf("%s %ld\n", fechou_como == 0 ? "fechou" : fechou_como == 1 ? "sigterm" : "xkill",
+               (long)((b.tv_sec - a.tv_sec) * 1000 + (b.tv_nsec - a.tv_nsec) / 1000000));
+        XCloseDisplay(d); return 0;
+    }
+    if (argc == 6 && !strcmp(argv[1], "--casa")) {   /* teste (23/12): --casa RES CLASSE PID TITULO → nome|2ª linha|.desktop */
+        idioma_inicia("alternador"); setenv("ALTERNADOR_SEM_ICONE", "1", 1);
+        Jan j; memset(&j, 0, sizeof j); identifica(&j, atoi(argv[4]), argv[2], argv[3], argv[5]);
+        printf("%s|%s|%s\n", j.nome, j.classe, j.base); return 0;
+    }
+    if (argc == 2 && !strcmp(argv[1], "--lista")) {   /* teste (23/12): o que cada cartão mostraria */
+        if (!(d = XOpenDisplay(NULL))) return 1;
+        scr = DefaultScreen(d); raiz = RootWindow(d, scr); idioma_inicia("alternador");
+        A_LISTA = XInternAtom(d, "_NET_CLIENT_LIST", False); A_TIPO = XInternAtom(d, "_NET_WM_WINDOW_TYPE", False);
+        A_DOCK = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DOCK", False); A_DESKTOP = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DESKTOP", False);
+        A_NOME = XInternAtom(d, "_NET_WM_NAME", False); A_UTF8 = XInternAtom(d, "UTF8_STRING", False);
+        setenv("ALTERNADOR_SEM_ICONE", "1", 1); le_janelas();
+        for (int i = 0; i < nj; i++) printf("0x%lx|%s|%s|%s\n", (unsigned long)jan[i].w, jan[i].nome, jan[i].classe, jan[i].base);
+        XCloseDisplay(d); return 0;
+    }
     /* só um alternador: se já existe, este pedido fecha o outro */
     int lk = open("/tmp/alternador.lock", O_CREAT | O_RDWR, 0644);
     if (lk >= 0 && flock(lk, LOCK_EX | LOCK_NB) < 0) { FILE *p = popen("pidof alternador", "r"); char b[128] = "";

@@ -7,6 +7,11 @@
 #   scripts/17-publica-github.sh instavel              versão instável (pré-lançamento "instavel") com build/linux-leve
 #   scripts/17-publica-github.sh loja                  apps compilados da loja (release "pacotes" do brisa-loja)
 #   scripts/17-publica-github.sh fontes                código-fonte e licenças de terceiros (make legal-info)
+#   scripts/17-publica-github.sh vitrine [repo...]     só a vitrine: descrição em inglês, tópicos e página (sem enviar código)
+#
+# Idioma (24/12): README.md é o inglês (o que o GitHub mostra) e README.pt-BR.md o português; os modelos continuam
+# escritos como README*.md (pt) + README*.en.md (en) e a troca é feita aqui, no fim do leia_me. Descrição e tópicos
+# em inglês vêm de scripts/github/repos-en.conf.
 #
 # Segurança: a exportação copia só os caminhos do repos.conf, nunca leva root/.ssh/authorized_keys, aplica as
 # trocas de privado/github-sanitiza.sed (rede de casa, MAC, nomes) e BARRA o envio se algum padrão de
@@ -25,7 +30,9 @@ export GIT_AUTHOR_EMAIL="296018867+$DONO@users.noreply.github.com"   # e-mail "n
 export GIT_COMMITTER_EMAIL="$GIT_AUTHOR_EMAIL"
 [ -f "$SAN" ] && [ -f "$PROIB" ] || { echo "faltam $SAN / $PROIB (pasta privada)"; exit 1; }
 mkdir -p "$W"
-TOPICOS="brisa-os allwinner-a13 sun5i ainol-novo7 tablet buildroot embedded-linux touchscreen cortex-a8 pt-br"
+TOPICOS="brisa-os linux embedded-linux buildroot allwinner-a13 sun5i tablet touchscreen lightweight cortex-a8 ainol-novo7 pt-br"
+EN_CONF="$P/scripts/github/repos-en.conf"
+en_campo() { awk -F' [|] ' -v r="$1" -v n="$2" '$1 == r {print $n; exit}' "$EN_CONF" | sed 's/[[:space:]]*$//'; }   # $1 repo, $2 campo
 apara() { local s="$1"; s="${s#"${s%%[![:space:]]*}"}"; echo "${s%"${s##*[![:space:]]}"}"; }
 
 limpa_e_confere() {   # $1 = pasta exportada
@@ -60,13 +67,32 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   if [ -f "$MOD/README-$1.en.md" ]; then cp "$MOD/README-$1.en.md" "$5/README.en.md"
   elif [ -n "$proprio_en" ]; then :
   else
-    local en; en=$(awk -F' [|] ' -v r="$1" '$1 == r {print $2}' "$MOD/repos-en.conf")
+    local en; en=$(en_campo "$1" 2)
     sed -e "s|@NOME@|$2|g" -e "s|@DESC_EN@|${en:-$3}|g" -e "s|@REPO@|$1|g" -e "s|@DONO@|$DONO|g" -e "s|@LIC@|$4|g" \
       "$MOD/README-programa.en.modelo" > "$5/README.en.md"
   fi
   sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.en.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.en.md" -e "d}" "$5/README.en.md"
   sed -i "s|@DONO@|$DONO|g" "$5/README.en.md"
   cp "$MOD/autores.md" "$5/AUTORES.md"
+  # 24/12: inglês primeiro (o GitHub mostra o README.md): README.md = inglês, README.pt-BR.md = português.
+  # Os links de idioma dos dois arquivos são reapontados (README.md → README.pt-BR.md, README.en.md → README.md).
+  mv "$5/README.md" "$5/README.pt-BR.md"; mv "$5/README.en.md" "$5/README.md"
+  sed -i -e 's|(README\.md)|(README.pt-BR.md)|g' -e 's|(README\.en\.md)|(README.md)|g' "$5/README.md" "$5/README.pt-BR.md"
+  # README próprio de projeto sem a linha de idioma: ganha uma no topo (inglês sempre primeiro)
+  grep -q '(README\.pt-BR\.md)' "$5/README.md" || sed -i '1i 🇺🇸 English · [🇧🇷 Português](README.pt-BR.md)\n' "$5/README.md"
+  grep -q '(README\.md)' "$5/README.pt-BR.md" || sed -i '1i [🇺🇸 English](README.md) · 🇧🇷 Português\n' "$5/README.pt-BR.md"
+}
+
+vitrine() {   # $1 repo, $2 descrição em português (reserva): descrição em inglês, página e tópicos no GitHub
+  local en topx desc pag t n=0; en=$(en_campo "$1" 2); topx=$(en_campo "$1" 3)
+  desc=${en:-$2}; [ "$1" = brisa-os ] || desc="$desc · part of Brisa OS, Linux for the Ainol Novo 7 tablet (Allwinner A13)"
+  pag="https://github.com/$DONO/brisa-os"; [ "$1" = brisa-os ] && pag="https://github.com/$DONO/brisa-os/releases/latest"
+  gh repo edit "$DONO/$1" --description "${desc:0:350}" --homepage "$pag" >/dev/null || { echo "   (vitrine: falhou a descrição)"; return 0; }
+  local args=()   # tópicos: os comuns + os do repositório, sem repetir, no máximo 20 (limite do GitHub)
+  for t in $TOPICOS $topx; do
+    case " ${args[*]} " in *" names[]=$t "*) continue ;; esac
+    [ $n -ge 20 ] && break; args+=(-f "names[]=$t"); n=$((n+1)); done
+  gh api -X PUT "repos/$DONO/$1/topics" "${args[@]}" --jq '"   vitrine: " + (.names | length | tostring) + " tópicos"' || echo "   (vitrine: falharam os tópicos)"
 }
 
 prepara_repo() {   # $1 repo, $2 descrição → cópia de trabalho em $W/$1 (cria no GitHub, privado, se não existir)
@@ -96,11 +122,7 @@ exporta() {   # linha do repos.conf
     else mkdir -p "$(dirname "$D/$d")"; cp -a "$P/$o" "$D/$d"; fi
   done
   leia_me "$repo" "$nome" "$desc" "$lic" "$D"; licenca "$lic" "$D"
-  if [ -z "${ENSAIO:-}" ]; then   # mesma vitrine em todos: descrição com o hardware, página do projeto e tópicos
-    sufixo=" · Brisa OS para o tablet Ainol Novo 7 Rainbow (Allwinner A13)"; [ "$repo" = brisa-os ] && sufixo=""
-    gh repo edit "$DONO/$repo" --description "$desc$sufixo" \
-      --homepage "https://github.com/$DONO/brisa-os" $(for t in $TOPICOS; do printf -- '--add-topic %s ' "$t"; done) >/dev/null || true
-  fi
+  [ -z "${ENSAIO:-}" ] && vitrine "$repo" "$desc"   # mesma vitrine em todos (24/12: em inglês, repos-en.conf)
   [ "$repo" = brisa-os ] && cp "$MOD/gitignore-brisa-os" "$D/.gitignore"
   limpa_e_confere "$D"
   ( cd "$D" && git add -A
@@ -127,6 +149,13 @@ case "${1:-}" in
       if [ $# -gt 0 ]; then case " $* " in *" $r "*) ;; *) continue ;; esac; fi
       exporta "$l"
     done ;;
+  vitrine)
+    shift
+    linhas | while IFS= read -r l; do
+      IFS='|' read -r r _ d _ <<< "$l"; r=$(apara "$r"); d=$(apara "$d")
+      if [ $# -gt 0 ]; then case " $* " in *" $r "*) ;; *) continue ;; esac; fi
+      echo "== $r"; vitrine "$r" "$d"
+    done ;;
   estavel)
     R="$P/releases/${2:?pasta em releases/}"; TAG=${3:?tag}; T=$(mktemp -d)
     trap 'rm -rf "$T"' EXIT
@@ -137,7 +166,8 @@ case "${1:-}" in
       echo "> **Imagem pública:** a mesma imagem testada, sem a chave SSH do autor; a loja aponta para o GitHub (a loja pelo GitHub precisa do \`lojactl\` com HTTPS, que entrou depois desta versão: até a próxima estável, use a versão instável ou uma loja própria). Código-fonte de terceiros: versão \`fontes\`."; echo
       cat "$R/LEIA-ME.md"; } > "$T/LEIA-ME.md"
     # imagem pública: a mesma imagem testada, sem a chave SSH e o loja.conf do autor (scripts/18)
-    python3 -I "$P/scripts/18-imagem-publica.py" "$T/linux_rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/linux_rootfs.cpio.uboot"
+    python3 -I "$P/scripts/18-imagem-publica.py" "$T/linux_rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/linux_rootfs.cpio.uboot" \
+      || { echo "ERRO: a imagem pública não foi gerada (scripts/18); nada enviado"; exit 1; }   # 20/12: antes subia a imagem SEM limpar
     limpa_e_confere "$T"
     ( cd "$T" && sha256sum $(ls | grep -v -e '^LEIA-ME.md$' -e '^SHA256SUMS$') > SHA256SUMS )
     sobe_release brisa-os "$TAG" "Brisa ${TAG#beta-} beta (estável)" "$T/LEIA-ME.md" 0 "$T"/* ;;
@@ -146,29 +176,40 @@ case "${1:-}" in
     BUILD=$(sed -n 's/^build=//p' "$P/loja/sistema/manifesto.txt" 2>/dev/null)   # o último publicado pelo 16
     for f in zImage sun5i-a13-ainol-novo7.dtb rootfs.cpio.uboot boot-fel.scr u-boot-sunxi-with-spl.bin sunxi-spl.bin SHA256SUMS; do cp "$B/$f" "$T/"; done
     # sem o sdcard.img: ele leva a imagem do autor dentro (a pública é só o rootfs.cpio.uboot abaixo)
-    python3 -I "$P/scripts/18-imagem-publica.py" "$T/rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/rootfs.cpio.uboot"
+    python3 -I "$P/scripts/18-imagem-publica.py" "$T/rootfs.cpio.uboot" "$T/pub.cpio.uboot" && mv "$T/pub.cpio.uboot" "$T/rootfs.cpio.uboot" \
+      || { echo "ERRO: a imagem pública não foi gerada (scripts/18); nada enviado"; exit 1; }   # 20/12: antes subia a imagem SEM limpar
     ( cd "$T" && sha256sum $(ls | grep -v SHA256SUMS) > SHA256SUMS )
     sed "s|@BUILD@|${BUILD:-?}|g; s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-instavel.md" > "$T/notas.md"
     limpa_e_confere "$T"
     sobe_release brisa-os instavel "Brisa — instável (build ${BUILD:-?})" "$T/notas.md" 1 $(ls "$T"/* | grep -v notas.md) ;;
   loja)   # incremental: sobe só os pacotes que faltam, troca catálogo/ícones e apaga os que saíram da loja
     L="$P/loja"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; R="$DONO/brisa-loja"
-    cp "$L/loja.lista" "$L/loja.json" "$T/"; ( cd "$L/icones" && tar -cf "$T/icones.tar" . )
+    cp "$L/loja.lista" "$L/loja.json" "$T/"
     for f in "$L"/loja-??.lista; do [ -f "$f" ] && cp "$f" "$T/"; done   # nome/descrição traduzidos (15/12, docs/19)
+    # apps PRIVADOS (23/12: "fundos", imagens sem licença clara): só no NAS. Saem do catálogo, dos ícones e dos pacotes
+    # do espelho (lista em privado/loja-privados.txt, um id por linha)
+    grep -v '^[[:space:]]*#' "$P/privado/loja-privados.txt" 2>/dev/null | grep -v '^[[:space:]]*$' > "$T/privados" || : > "$T/privados"
+    if [ -s "$T/privados" ]; then
+      for f in "$T"/loja.lista "$T"/loja-??.lista; do [ -f "$f" ] && awk -F'\t' 'NR==FNR {p[$1]=1; next} !($1 in p)' "$T/privados" "$f" > "$f.f" && mv "$f.f" "$f"; done
+      python3 -c 'import json,sys; j=json.load(open(sys.argv[1])); p=set(open(sys.argv[2]).read().split()); j["apps"]=[a for a in j["apps"] if a.get("id") not in p]; json.dump(j, open(sys.argv[1],"w"), ensure_ascii=False, indent=1)' "$T/loja.json" "$T/privados"
+      echo "loja: privados fora do GitHub: $(tr '\n' ' ' < "$T/privados")"
+    fi
+    ( cd "$L/icones" && tar -cf "$T/icones.tar" $(ls | grep -v -x -F -f <(sed 's/$/.png/' "$T/privados") | sed 's|^|./|') )
     sed "s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-loja.md" > "$T/notas.md"
     limpa_e_confere "$T"
     if ! gh release view pacotes -R "$R" >/dev/null 2>&1; then
       gh release create pacotes -R "$R" --target main --title "Apps compilados da loja" -F "$T/notas.md" --latest >/dev/null; fi
     gh release view pacotes -R "$R" --json assets --jq '.assets[].name' | sort > "$T/no-github"
-    ( cd "$L/pacotes" && ls *.tar.gz ) | sort > "$T/local"
+    # só os pacotes do catálogo (21/12: um órfão antigo, openttd-15.3-3, preso com EBUSY no CIFS travava o espelho inteiro)
+    cut -f8 "$T/loja.lista" | grep '\.tar\.gz$' | sort -u > "$T/local"   # (catálogo já sem os privados)
     # sobe o que falta E o que mudou de conteúdo com o mesmo nome (pacote recompilado sem subir a versão): compara o
     # SHA256 do catálogo local com o do catálogo que está no GitHub (09/12: só o nome deixava pacote velho lá)
     curl -fsSL -o "$T/lista-gh" "https://github.com/$R/releases/download/pacotes/loja.lista" 2>/dev/null || : > "$T/lista-gh"
     { comm -13 "$T/no-github" "$T/local"
-      awk -F'\t' 'NR==FNR {gh[$8]=$7; next} ($8 in gh) && gh[$8] != $7 {print $8}' "$T/lista-gh" "$L/loja.lista"
+      awk -F'\t' 'NR==FNR {gh[$8]=$7; next} ($8 in gh) && gh[$8] != $7 {print $8}' "$T/lista-gh" "$T/loja.lista"
       # e pelo tamanho no GitHub (pega também um catálogo trocado sem os pacotes)
       gh release view pacotes -R "$R" --json assets --jq '.assets[] | "\(.name) \(.size)"' > "$T/tam-gh"
-      ( cd "$L/pacotes" && stat -c '%n %s' *.tar.gz ) | awk 'NR==FNR {t[$1]=$2; next} ($1 in t) && t[$1] != $2 {print $1}' "$T/tam-gh" -
+      ( cd "$L/pacotes" && xargs -a "$T/local" stat -c '%n %s' ) | awk 'NR==FNR {t[$1]=$2; next} ($1 in t) && t[$1] != $2 {print $1}' "$T/tam-gh" -
     } | sort -u > "$T/subir"
     xargs -a "$T/subir" -r -I{} gh release delete-asset pacotes {} -R "$R" --yes 2>/dev/null || true
     comm -23 "$T/no-github" "$T/local" | grep -E '\.tar\.gz$|^icone-' | grep -v -F -x -f <(cd "$L/icones" && ls | sed 's/^/icone-/') > "$T/apagar" || true
@@ -176,10 +217,10 @@ case "${1:-}" in
     while IFS= read -r a; do gh release delete-asset pacotes "$a" -R "$R" --yes; done < "$T/apagar"
     [ -s "$T/subir" ] && ( cd "$L/pacotes" && xargs -a "$T/subir" -n 8 gh release upload pacotes -R "$R" --clobber )   # --clobber: o delete-asset acima às vezes ainda não valeu (HTTP 422 "already exists", 15/12)
     # ícones avulsos (icone-<id>.png: o lojactl baixa um por um): os que faltam e os de apps com pacote novo
-    mkdir -p "$T/ic"; for f in "$L"/icones/*.png; do cp "$f" "$T/ic/icone-$(basename "$f")"; done
+    mkdir -p "$T/ic"; for f in "$L"/icones/*.png; do grep -q -x -F "$(basename "$f" .png)" "$T/privados" || cp "$f" "$T/ic/icone-$(basename "$f")"; done
     ( cd "$T/ic" && ls ) | sort > "$T/ic-local"; grep '^icone-' "$T/no-github" > "$T/ic-gh" || true
     { comm -23 "$T/ic-local" "$T/ic-gh"
-      awk -F'\t' 'NR==FNR {sobe[$1]=1; next} ($8 in sobe) {print "icone-" $1 ".png"}' "$T/subir" "$L/loja.lista"; } \
+      awk -F'\t' 'NR==FNR {sobe[$1]=1; next} ($8 in sobe) {print "icone-" $1 ".png"}' "$T/subir" "$T/loja.lista"; } \
       | sort -u | while IFS= read -r i; do [ -f "$T/ic/$i" ] && echo "$T/ic/$i"; done > "$T/ic-subir"
     [ -s "$T/ic-subir" ] && xargs -a "$T/ic-subir" -n 10 gh release upload pacotes -R "$R" --clobber
     echo "loja: $(wc -l < "$T/ic-subir") ícones enviados"
@@ -188,10 +229,22 @@ case "${1:-}" in
     gh release edit pacotes -R "$R" --title "Apps compilados da loja ($(date +%d/%m/%Y))" -F "$T/notas.md" >/dev/null
     echo "https://github.com/$R/releases/tag/pacotes" ;;
   fontes)   # código-fonte e licenças de todos os pacotes (make legal-info), exigência da GPL para os binários
-    LI=${LEGAL_INFO:-$HOME/build/ainol-a13/br-out-weston/legal-info}; [ -f "$LI/manifest.csv" ] || { echo "rode antes: make O=... legal-info"; exit 1; }
-    T=$(mktemp -d -p "$HOME/build/ainol-a13"); trap 'rm -rf "$T"' EXIT
-    cp "$LI/manifest.csv" "$T/manifesto-pacotes.csv"; [ -f "$LI/host-manifest.csv" ] && cp "$LI/host-manifest.csv" "$T/manifesto-host.csv"
-    ( cd "$(dirname "$LI")" && tar -cf - --exclude host-sources --exclude host-licenses "$(basename "$LI")" ) | split -b 1900M -d - "$T/fontes.tar.parte-"
+    # (22/12, virada) o legal-info é gerado no servidor de build: "scripts/03s-build-servidor.sh legal-info" e depois
+    # LEGAL_INFO=admin@192.168.21.22:/srv/build/br-out-weston/legal-info (host:caminho). O tar vem pelo ssh direto
+    # para o split: no notebook só fica uma cópia (as partes), sem trazer a pasta inteira.
+    LI=${LEGAL_INFO:-$HOME/build/ainol-a13/br-out-weston/legal-info}
+    T=$(mktemp -d -p "$HOME/build"); trap 'rm -rf "$T"' EXIT
+    case "$LI" in
+      *:/*) LH=${LI%%:/*}; LP=/${LI#*:/}; LSSH="ssh -o BatchMode=yes -o ConnectTimeout=15 -o ServerAliveInterval=30 $LH"
+        $LSSH "test -f '$LP/manifest.csv'" || { echo "rode antes: scripts/03s-build-servidor.sh legal-info"; exit 1; }
+        scp -q "$LH:$LP/manifest.csv" "$T/manifesto-pacotes.csv"; scp -q "$LH:$LP/host-manifest.csv" "$T/manifesto-host.csv" 2>/dev/null || true
+        $LSSH "cd '$(dirname "$LP")' && tar -cf - --exclude host-sources --exclude host-licenses '$(basename "$LP")'" | split -b 1900M -d - "$T/fontes.tar.parte-"
+        [ "${PIPESTATUS[0]}" = 0 ] || { echo "ERRO ao trazer o legal-info de $LH"; exit 1; } ;;
+      *) [ -f "$LI/manifest.csv" ] || { echo "rode antes: make O=... legal-info"; exit 1; }
+        cp "$LI/manifest.csv" "$T/manifesto-pacotes.csv"; [ -f "$LI/host-manifest.csv" ] && cp "$LI/host-manifest.csv" "$T/manifesto-host.csv"
+        ( cd "$(dirname "$LI")" && tar -cf - --exclude host-sources --exclude host-licenses "$(basename "$LI")" ) | split -b 1900M -d - "$T/fontes.tar.parte-" ;;
+    esac
+    [ -n "${ENSAIO:-}" ] && { ls -l "$T"; du -sh "$T"; echo "ENSAIO: nada enviado"; exit 0; }
     { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13. Fontes do Brisa OS."; echo
       echo "Código-fonte, patches e licenças de **todos os pacotes de terceiros** das imagens e dos apps da loja,"
       echo "gerados pelo Buildroot (\`make legal-info\`) em $(date +%d/%m/%Y). A lista com versão e licença de cada"

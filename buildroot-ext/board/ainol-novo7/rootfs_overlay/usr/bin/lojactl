@@ -19,6 +19,9 @@
 ESPELHOS="https://github.com/Brisa-OS/brisa-loja/releases/download/pacotes"   # padrão: a loja pública no GitHub (o /etc/loja.conf manda)
 [ -f /etc/loja.conf ] && . /etc/loja.conf
 [ -f /mnt/sd/loja.conf ] && . /mnt/sd/loja.conf   # endereço escolhido em Configurações → Sistema (09/12)
+# LOJA_ESPELHOS (23/12): espelho só desta execução (o scripts/18 serve a loja pelo cabo USB, http://192.168.7.1:PORTA),
+# sem mudar a configuração gravada
+[ -n "$LOJA_ESPELHOS" ] && ESPELHOS=$LOJA_ESPELHOS
 # LOJA_BASE / LOJA_SISTEMA: só para teste numa área isolada (ex.: /tmp), sem tocar o sistema
 B=${LOJA_BASE:-/mnt/sd/loja}; R=$B/raiz; I=$B/instalados; C=$B/cache; S=${LOJA_SISTEMA:-}
 LISTA=$C/loja.lista
@@ -132,12 +135,15 @@ atualizar() {
           baixa "$(url "$m" "icones/$id.png")" "$C/icones/$id.png" && echo "$a" > "$C/icones/$id.ass" || rm -f "$C/icones/$id.png"
         fi
       done
-      # app instalado com conteúdo novo: a versão instalada ganha "*" e a loja mostra "Atualizar"
+      # app instalado com conteúdo novo: a versão instalada ganha "*" e a loja mostra "Atualizar". Em dia pela assinatura
+      # (conteúdo igual) com outra versão no catálogo (só a REV mudou): a versão instalada passa a ser a do catálogo
+      # (22/12: antes ficava a antiga e a loja mostrava "Atualizar" para sempre, sem nada a baixar)
       for l in "$I"/*.lista; do
         [ -f "$l" ] || continue; id=${l##*/}; id=${id%.lista}
         case "$id" in bib-*) continue ;; esac
         v=$(cat "$I/$id.versao" 2>/dev/null); v=${v%\*}
-        if precisa "$id"; then echo "$v*" > "$I/$id.versao"; else echo "$v" > "$I/$id.versao"; fi
+        if precisa "$id"; then echo "$v*" > "$I/$id.versao"
+        else cv=$(campo "$id" 2); [ -n "$cv" ] && v=$cv; echo "$v" > "$I/$id.versao"; fi
       done
       # apps aposentados (saíram do catálogo, ex.: Área remota e Cliente SSH → Ponte, 29/11): remove do tablet
       if baixa "$(url "$m" retirados.lista)" "$C/retirados.lista" 2>/dev/null; then
@@ -170,7 +176,9 @@ instalar_um() {
   # as bibliotecas do app ficam (só sai o que é dele)
   [ -f "$I/$id.lista" ] && remover_um "$id" "$I/$id.lista.novo" >/dev/null
   gzip -dc "$C/$arq" | tar -xf - -C "$R" || { rm -f "$I/$id.lista.novo"; erro "falha ao extrair"; }
-  find "$R" -type d ! -perm 755 -exec chmod 755 {} +   # o tar cria as pastas pai com 700
+  # o tar cria as pastas pai com 700: só as pastas deste pacote (22/12: antes um find na raiz inteira a cada instalação)
+  awk -v R="$R" '{ n = split($0, p, "/"); d = R; for (i = 1; i < n; i++) { d = d "/" p[i]; if (!(d in v)) { v[d] = 1; print d } } }' \
+    "$I/$id.lista.novo" | lote "chmod 755"
   mv "$I/$id.lista.novo" "$I/$id.lista"; echo "$ver" > "$I/$id.versao"; echo "$ass" > "$I/$id.assinatura"
   rm -f "$C/$arq"; ligar "$id"
 }
@@ -184,7 +192,7 @@ instalar() {
   for bb in $dd; do em_dia "$bb" || instalar_um "$bb"; done   # bibliotecas primeiro
   instalar_um "$app"
   echo "$dd" > "$I/$app.depende"
-  bibs_orfas; sync
+  bibs_orfas; marca_refaz; sync
   killall -HUP lancador menu-iniciar 2>/dev/null
   ok "{1} instalado" "$(nome_app "$app")"
 }
@@ -215,7 +223,7 @@ remover() {
   remover_um "$app"; rm -f "$I/$app.depende"
   bibs_orfas >/dev/null
   find "$R" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null   # (15/12: sem -mindepth, remover o último app apagava a própria raiz)
-  sync; killall -HUP lancador menu-iniciar 2>/dev/null
+  marca_refaz; sync; killall -HUP lancador menu-iniciar 2>/dev/null
   ok "{1} removido" "$(nome_app "$app")"
 }
 
@@ -252,18 +260,51 @@ auto() {
   precisa_sd
   atualizar >/dev/null || erro "sem conexão com a loja"
   p=$(pendentes); [ -n "$p" ] || { echo "$(date '+%d/%m %H:%M') nada a atualizar"; return 0; }
-  t=$(echo $p | wc -w); i=0; trap fim_progresso EXIT
+  t=$(echo $p | wc -w); i=0; trap fim_progresso EXIT; feitos=""; falhas=""
   for id in $p; do
-    i=$((i + 1)); progresso "$i/$t $(nome_app "$id")"
-    if ( instalar "$id" ) >/dev/null 2>&1; then echo "$(date '+%d/%m %H:%M') atualizado: $id $(campo "$id" 2)"
-    else echo "$(date '+%d/%m %H:%M') FALHOU: $id"; fi
+    nm=$(nome_app "$id"); i=$((i + 1)); progresso "$i/$t $nm"
+    if ( instalar "$id" ) >/dev/null 2>&1; then echo "$(date '+%d/%m %H:%M') atualizado: $id $(campo "$id" 2)"; feitos="$feitos, $nm"
+    else echo "$(date '+%d/%m %H:%M') FALHOU: $id"; falhas="$falhas, $nm"; fi
   done
+  # central de avisos (Brisa Avisos, 22/12): o que a atualização automática fez (sem balão; imagem sem o comando: nada)
+  if command -v aviso >/dev/null 2>&1 && [ -z "$LOJA_SEM_AVISO" ]; then
+    [ -n "$feitos" ] && { t_var _lc_m "Loja: apps atualizados: {1}" "${feitos#, }"; aviso -o loja -q "$_lc_m" >/dev/null 2>&1; }
+    [ -n "$falhas" ] && { t_var _lc_m "Loja: a atualização falhou: {1}" "${falhas#, }"; aviso -o loja -a -q "$_lc_m" >/dev/null 2>&1; }
+  fi
+  return 0
 }
 
+# marca do ativar em dia depois de instalar/remover (os links deste app já foram feitos/desfeitos aqui)
+marca_refaz() {
+  _mk=$S/var/lib/loja-ativado; [ -f "$_mk" ] || return 0
+  ls -l --full-time "$I" 2>/dev/null | grep '\.lista$' > "$_mk.novo" && mv "$_mk.novo" "$_mk"
+}
+# ativar (S06loja, a cada boot): recria os links dos apps instalados. 22/12: no boot, com o cache frio do UBIFS, conferir
+# ~4200 arquivos levava ~35 s (o X só subia aos 63 s). A raiz (ubi0:sistema-a/b) é persistente: os links do boot anterior
+# continuam lá. Marca em /var/lib/loja-ativado com a lista dos instalados (nomes, tamanhos e datas): igual = nada mudou
+# desde a última vez, não confere arquivo por arquivo. Sistema novo (atualização) não tem a marca: confere tudo uma vez.
+# "lojactl ativar --tudo" força a conferência.
 ativar() {
   [ -n "$LOJA_BASE" ] || mountpoint -q /mnt/sd || return 0
   [ -d "$I" ] || return 0
+  MARCA=$S/var/lib/loja-ativado
+  ass=$(ls -l --full-time "$I" 2>/dev/null | grep '\.lista$')
+  if [ "$1" != --tudo ] && [ -f "$MARCA" ] && [ "$(cat "$MARCA")" = "$ass" ]; then
+    echo "loja: links em dia (nada mudou desde o último boot)"; return 0
+  fi
+  # app da loja que MIGROU para a imagem (23/12: Relógio): algum usr/bin/ dele é arquivo de verdade do sistema (não link).
+  # Sai da loja na hora (só links e a raiz no cartão; dados como ~/.estacao e /mnt/sd/alarmes.txt ficam), sem esperar o
+  # retirados.lista do catálogo: senão o atalho da loja (loja-<id>.desktop) aparecia ao lado do da imagem até atualizar.
+  for l in "$I"/*.lista; do
+    [ -f "$l" ] || continue; id=${l##*/}; id=${id%.lista}
+    case "$id" in bib-*) continue ;; esac
+    mig=0; while IFS= read -r f; do case "$f" in usr/bin/*) [ -f "$S/$f" ] && [ ! -L "$S/$f" ] && { mig=1; break; } ;; esac; done < "$l"
+    [ $mig = 1 ] || continue
+    remover_um "$id"; rm -f "$I/$id.depende"; t_var _lc_m "agora faz parte do sistema, removido da loja: {1}" "$id"; echo "$_lc_m"
+  done
+  ass=$(ls -l --full-time "$I" 2>/dev/null | grep '\.lista$')
   n=0; for l in "$I"/*.lista; do [ -f "$l" ] || continue; id=${l##*/}; ligar "${id%.lista}"; n=$((n+1)); done
+  mkdir -p "${MARCA%/*}" && printf '%s\n' "$ass" > "$MARCA.novo" && mv "$MARCA.novo" "$MARCA"
   echo "loja: $n pacote(s) ativado(s)"
 }
 
@@ -274,7 +315,7 @@ case "$1" in
   pendentes) pendentes ;;
   atualizar-todos) trava; atualizar_todos ;;
   auto) trava -n; auto ;;
-  ativar) ativar ;;
+  ativar) ativar "$2" ;;
   lista) [ -f "$LISTA" ] || { trava; atualizar >/dev/null; }
          awk -F'\t' '$4!="Bibliotecas" {print $1"\t"$2"\t"$3}' "$LISTA" | while IFS="$(printf '\t')" read -r id v n; do
            printf '%-14s %-12s %-12s %s\n' "$id" "$v" "$(cat "$I/$id.versao" 2>/dev/null || echo -)" "$n"; done ;;

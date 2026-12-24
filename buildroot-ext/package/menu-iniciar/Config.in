@@ -2,6 +2,9 @@ config BR2_PACKAGE_MENU_INICIAR
 	bool "menu-iniciar"
 	depends on BR2_PACKAGE_XORG7
 	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
 	select BR2_PACKAGE_CAIRO
 	help
-	  Menu iniciar touch com categorias (tela cheia), lido dos .desktop.
+	  Menu iniciar touch (3.0): busca, categorias em chips, recentes e favoritos, lido dos .desktop.
+	  Inclui o menu-teste (teste automático).

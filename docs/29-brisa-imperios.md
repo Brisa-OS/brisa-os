@@ -571,7 +571,7 @@ no tablet.
   - capturas `abertura-*.png`, `vitoria-1.png`, `vitoria-painel.png`, `derrota-painel.png`, `ranking-1.png`.
   Os painéis `vitoria-painel.png` e `derrota-painel.png` foram regravados com a pontuação nova (200 e 0).
 
-## 17. Fase 3 — rumo à v1.0 (PROPOSTA, 20/12; não começada, espera aprovação)
+## 17. Fase 3 — rumo à v1.0 (proposta de 20/12; F3.1, F3.2, F3.3 e F3.7 começados em 20/12 sem as 4 decisões do Alan)
 
 Ponto de partida (fim da 2b):
 - 2 civilizações, 2 eras, 6 unidades, 8 prédios, IA fácil com conquista;
@@ -604,6 +604,9 @@ A meta da v1.0 é a linha "3 — Versão 1" do §9, ajustada ao que já existe. 
 
 A v1.0 pode sair sem a F3.5, com 2 eras, se o Alan preferir publicar antes.
 
+**Decisões do Alan (21/12, "pode seguir com as suas sugestões"):** (1) v1.0 com **2 eras** (F3.5 fica para depois da 1.0);
+(2) **2–3 cenários** na F3.4; (3) repositório `Brisa-OS/brisa-imperios` **privado até a 1.0**; (4) **3 vagas** manuais + salvamento automático.
+
 **Fora da v1.0** (Fase 4):
 - campanha histórica;
 - +3 civilizações;
@@ -615,3 +618,114 @@ A v1.0 pode sair sem a F3.5, com 2 eras, se o Alan preferir publicar antes.
 2. Cenários na v1.0 ou só na Fase 4?
 3. Repositório público na v1.0 ou continua privado?
 4. Quantas vagas de salvamento?
+
+### 17.1 Andamento (20/12, só notebook/servidor; tablet não usado)
+- **F3.1 dificuldade:** tabela `NIVEIS` em `ia.c` (Fácil/Normal/Difícil; Normal = Fase 2). Sim: Difícil×Fácil 12/12,
+  Normal×Fácil 12/12, Difícil×Normal 12/12 (metas ≥ 11/10/8). Nível vai para o ranking (`dif=`).
+- **F3.2 salvar/carregar:** `salva.c` (BIMPSAVE v1, RLE + FNV-1a, gravação atômica). Vaga 0 = automática (pausa, foco
+  perdido, sair no meio; apagada no fim da partida), vagas 1..N com N = `vagas=` do perfil (**provisório 3**, 1–9, muda nas
+  Opções). Sim: hash idêntico após 600 passos, arquivos estragados/truncados/outra versão recusados.
+- **F3.7 menu principal:** Continuar, Nova partida (civilização + nível com descrição), Carregar, Ranking, Como jogar,
+  Opções (idioma pt/en, som, abertura, nome, vagas), Créditos, Sair. Pausa: Continuar, Salvar, Ranking, Como jogar, Opções,
+  Menu principal, Sair. `--direto` mantém o fluxo da Fase 2b (testes antigos); `--dif N`.
+- **F3.3 tutorial:** 5 passos guiados (selecionar aldeã, cortar árvore, fundar casa, treinar aldeã, pinça) com balão,
+  seta pulando sobre o alvo e "Pular"; IA vermelha desligada; `tutorial=1` no perfil. "Como jogar" = tabela de gestos.
+- **Testes:** `imperios-teste` **61/61**; `teste-menu.sh` (novo, 26 passos no PC: Xvfb + xdotool no contêiner
+  `imperios-pc-teste` do SERVIDOR-CASA) **26/26** em 4 de 5 rodadas (1 rodada com toque perdido no Menu; o teste agora espera
+  `pausa=1`). No tablet o mesmo script roda com o dedo virtual e mede CPU no menu parado (meta ≤ 10%) e a pinça do passo 5.
+  Tablet (rodada 9, 20/12 18:15): teste-menu 28/28, total 86/88 (97,7%); `/root/Jogos/BrisaImperios` com a Fase 3.
+- **F3.6 névoa de guerra (20/12):** `vis[jog][ladrilho]` no `Jogo` (bit 0 = à vista, bit 1 = explorado), refeita a cada 2
+  passos (0,024 ms com 100 unidades). Tela: losangos pretos com degradê nos cantos numa só `SDL_RenderGeometry` (inexplorado
+  preto, explorado 50%), minimapa com névoa e contorno; inimigo fora da vista e coisas inexploradas não são desenhados nem
+  tocáveis. **IA sem ver através:** só mira o que vê (prédios explorados ficam na memória), estima o exército inimigo pelo
+  maior que viu menos as baixas, sem base conhecida ataca o ponto espelhado do próprio centro; recursos: prefere explorados.
+  `ia_trapacas` conta ordens contra inimigo fora da vista (teste: 0). Salvamento v2. `--ve-tudo` (depuração, só desenho).
+  Tablet, rodada 10: sim 67/67, menu 28/28, toque 35/35, telas 25/25 (**155/155**); bench 25,1 q/s, **100 unidades 21,3 q/s**.
+- **F3.8 receita da loja (20/12):** pacote `buildroot-ext/package/brisa-imperios` (`brisa-imperios-jogo` + lançador
+  `brisa-imperios` com paisagem e `SDL_VIDEO_X11_WMCLASS`, dados em `/usr/share/brisa-imperios`), receita **pendente** em
+  `buildroot-ext/loja/receitas-pendentes/` (o 03 não lê; UNICO padrão, JANELA `brisa-imperios`, NOME_en "Brisa Empires").
+  `scripts/testa-receita-pendente.sh ID`: compila sob a trava, `loja.py verificar` com todas as receitas (passou), empacota
+  só o app fora do NAS (`~/build/ainol-a13/loja-pendente-brisa-imperios/loja`: 213 arquivos, 8,7 MB instalado, 7,2 MB
+  baixado contando as SDL2, que na loja real vão para a `bib-`), devolve a `.config` e tira os 187 arquivos do target.
+  **Não publicado:** depois do OK do Alan, mover a receita para `receitas/` e seguir 03 → 16.
+- **Decisões do Alan (20/12, aplicadas em 21/12):** v1.0 com 2 eras (F3.5 depois); 2–3 cenários; repositório privado até a
+  1.0; 3 vagas + automático (padrão `vagas=3` no `perfil_carrega`, confirmado; o Alan pode mudar de 1 a 9 em Opções).
+- **F3.4 cenários (21/12):** `src/cenario.{h,c}` (sem SDL): arquivo `dados/cenarios/<id>.cen` em texto (chave valor),
+  validado inteiro no carregamento (chave desconhecida, faixa, obrigatórias; o menu não lista o recusado e o motivo vai
+  para o log). Tipos `defender` (vence ao chegar ao prazo com o centro de pé; ondas roteirizadas que nascem na base
+  vermelha e atacam em movimento), `destruir` (vence ao derrubar o prédio-alvo, que conta como centro; perde no prazo) e
+  `era` (vence na Era II; perde no prazo). Estado em `Jogo.cen` (último campo). 3 cenários: **Defenda a vila** (10 min,
+  ondas de 3 +1 a cada 90 s desde 2:00, IA normal, torre e 2 soldados extras), **Destrua o acampamento** (Romanos contra um
+  quartel + torre + 5 soldados atenienses, sem IA, 15 min) e **Corrida para a Era II** (100/120/0/0, 10 min: com 7 min a IA
+  difícil não chegava; ela chega em 7:40). Menu: "Cenários" (lista, objetivo, recorde), barra com o objetivo e o tempo,
+  "Jogar de novo" repete o cenário, `--cenario ID` para os testes. **Ranking por cenário:** 10ª coluna opcional
+  (`cenario`), "Todas" = partidas livres, botão que passa pelos cenários; `RANK_MAX` 100 → 200. **Salvamento v3**
+  (+ `SalvaInfo.cen`); o v2 carrega como partida livre (cabeçalho antigo convertido, `Jogo.cen` zerado).
+  Testes: sim **81/81** (montagem determinística, vitória e derrota forçadas, 1ª onda, **IA de azul cumpre cada objetivo e o
+  azul parado perde**, 10 arquivos inválidos recusados, salvar v3/v2, ranking por cenário); teste-menu 38 (Cenários, começar,
+  autossalvamento com o cenário), teste-telas 30 (vitória no cenário → ranking dele, Jogar de novo, filtro).
+  **Tablet, rodada 15 (21/12 08:47–09:01): 184/184** (sim 81, menu 38, toque 35, telas 30); bench 24,9 q/s, 100 unidades 21,3.
+- **F3.9 GitHub (21/12):** `Brisa-OS/brisa-imperios` **privado**, criado pelo `scripts/17` (linha no `repos.conf`):
+  `src/`, `dados/` (com os cenários), `arte/`, `previas/`, `midia/`, `CREDITOS.md`, README pt/en, `docs/linha-de-arte.md`
+  (o LEIA-ME antigo), `buildroot/brisa-imperios` (pacote) e `loja/` (receita pendente + ícone); LICENSE GPL-3 (o GitHub
+  reconhece GPL-3.0). Antes: grep sem IP interno, segredo, e-mail ou nome pessoal (tiradas duas menções ao Alan: um
+  comentário do `arte/gif.py` e um nome de teste no `teste.c`); ensaio do 17 sem achados; clone limpo compila e passa 81/81.
+- **Retorno do Alan sobre a 0.4 (21/12) → 0.5:** cinco pedidos, todos feitos e testados no PC (Xvfb, contêiner no servidor):
+  1. **Animações "andando para trás":** a arte era renderizada com `180−45·d` (meia-volta). Corrigido nos dados
+     (`arte/vira-direcoes.py` troca os blocos d↔d+4 em 24 arquivos; linha `direcoes d0=cima-dir` impede girar duas vezes) e na
+     linha de arte (`renderiza.py` −45·d, `pos.py`/`exporta.py` com a marca). **Passada:** `arte/passada.py` mede a abertura
+     dos pés e grava `passada walk <ladrilhos>` (aldeã 0,8, hoplita 0,84, legionário 0,88…); o jogo avança o ciclo pelo
+     hodômetro (o pé não escorrega). Prévia: `previas/animacao-21-12/` (grade por direção, antes × depois, GIFs andando).
+  2. **Construir:** prédio escolhido → fantasma no mapa (no lugar livre mais perto do meio da tela), **verde/vermelho**,
+     arrastar com o dedo, barra **✓ Confirmar** (desativado com "lugar ocupado") / **↻ Girar** / **✕ Cancelar**. A arte dos
+     prédios tem uma vista só: **↻ espelha** (prédio fundado guarda `dir 4`; colisão igual). Tocar no chão só leva o fantasma.
+  3. **Zoom contínuo:** escala 0,75×–2,5× proporcional à pinça, ancorada no ponto médio (pinça e rolagem no mesmo gesto);
+     arte 2× a partir de 1,45× (volta abaixo de 1,3×). Mundo com `SDL_RenderSetScale`, interface em px de tela, atlas
+     com filtro linear, cache do terreno em escala livre (textura fixa, recorte esticado). PC: roda do mouse; `--escala S`.
+  4. **Coleta junto ao recurso:** `ALC_COLETA` 190/256 (era 260), recurso sem ladrilho livre em volta é pulado
+     (`acessivel`), chegou fora do alcance → outro recurso. Teste da simulação: distância máx **0,74** ladrilho da borda em
+     221 622 amostras (meta ≤ 0,75).
+  5. **Câmera e seleção:** 1 dedo arrastando = câmera sempre (a seleção fica); ordem só com toque curto; **segurar 0,5 s e
+     arrastar** = caixa; botão **Desmarcar** na barra quando há seleção. Tutorial (5/5, 3/5) e Como jogar atualizados (pt/en).
+  Testes novos no teste-menu: 10c (arrastar sem ordem, Desmarcar, caixa), 10d (zoom: 1,3× sem degrau com o ponto parado,
+  limites 2,5/0,75, troca de arte), 10e (construir: verde, vermelho, arrastar, girar, cancelar, confirmar); `roda.sh`
+  ganhou bench em 0,75× e 1,7×. **PC: teste-menu 49/49, sim 82/82.**
+- **Retorno do Alan sobre a 0.5 (21/12, noite) → 0.6:**
+  1. **Obra parada retomável:** a simulação já deixava retomar; o defeito era o toque: a aldeã construtora fica em cima da
+     obra e ganhava o toque (unidade vence prédio). Agora, com aldeãs selecionadas, tocar numa delas em cima de um prédio em
+     obra vale pelo prédio (`ent_em_f` só prédios). O prédio em obra também é selecionável e abre o painel.
+  2. **Pedra × ouro:** a pedra existia a ~6 ladrilhos da base, mas fora da vista inicial, e a arte antiga (bloco cortado alto)
+     parecia ruína; o "metal" (rochas com veios dourados) é o que o Alan chamou de ouro. Agora: **pedra nova** (o monte de rochas
+     sem veios, claro, espelhado, 0,85×) e **ouro** com veios grossos e vivos (`arte/recursos-icones.py`, marcas `pedra v2`/`ouro v2`
+     no atlas); "Metal" virou **"Ouro"** em toda a interface (pt/en, README, receita). A câmera inicial foi para
+     `base −1, −2` para a pedra entrar na tela (mover a pedra desequilibrava a IA: conquistas 7/12 → 5/12, Atenas 11 × Roma 1).
+  3. **Ícones dos recursos** (`dados/icones.png`, 4×48 px desenhados no script): barra de cima (22 px), custos (13 px) e painel.
+  4. **Toque num prédio com aldeã selecionada:** pronto → seleciona o prédio e esquece a aldeã (exceção: a fazenda pronta,
+     que é recurso, continua mandando trabalhar); em obra → todas as aldeãs selecionadas vão construir (sim: 2 aldeãs = 2×).
+  5. **Painel do prédio** (96 px acima da barra, com 1 prédio selecionado, pronto ou em obra): retrato, vida, progresso da obra
+     ou a fila (ícones com o progresso do 1º), texto do papel (casa +5 pop., fazenda, depósito "Recebe:" com ícones) e
+     **cartões grandes** 104×84 do que treina/pesquisa (figura, nome, custo com ícones). Toque/arraste no painel não vai ao mapa.
+  Testes novos: sim (obra parada fica parada, retomada termina, 2 aldeãs ≥ 2× mais rápido) e teste-menu 10f (Parar no meio, toque na
+  obra com a aldeã em cima, obra clicável com painel, várias aldeãs, centro pronto seleciona sem ordem, cartão do painel treina e a
+  fila aparece) + início (pedra e ouro na tela, ícones carregados). Estado: `ent` ganhou o % da obra; linhas `painel` e `icones`.
+  Correção de teste: o estado agora é publicado no quadro seguinte a cada toque (`est_pedido`). **PC: teste-menu 56/56, sim 85/85.**
+  **Tablet (rodada 14, 22/12 01:5x, build `20261222-0051`): 206/208 (99%)** — os 7 passos novos OK no tablet; falharam só os
+  tempos de saída por SIGTERM na abertura (2,6 s) e no menu (1,1 s), saída limpa (conhecido). Publicado: pacote `0.6-1` → 16 → 18.
+
+## Melhorias futuras (pedidos do Alan)
+
+- ✅ **feito na 0.6 (22/12)** — **(21/12) Ícones dos recursos na barra superior:** hoje ouro, madeira, pedra e comida aparecem com símbolos genéricos; trocar por um
+  ícone que represente cada recurso (moedas/barra de ouro, toras, bloco de pedra, trigo/pão), legível em 800×480 (~20 px), de
+  preferência tirado da arte do 0 A.D. (CC BY-SA, créditos no `CREDITOS.md`) ou desenhado no mesmo estilo; o mesmo ícone no custo
+  dos prédios/unidades e no painel de coleta.
+  **Tablet:** rodada 12 (16:01) 197/198 (a falha era do teste: awk do BusyBox sem `^`), mas **0,75× rolando dava 15,3 q/s**: a
+  cache do terreno era refeita inteira a cada quadro com a câmera andando. **Cache rolante** (duas texturas em pingue-pongue,
+  origem presa ao px virtual inteiro, resto fracionário no deslocamento da cópia): ao rolar ou mudar a escala no mesmo nível
+  de arte, copia o que já tinha e desenha só as faixas novas (clip). **Rodada 13 (21/12 17:54): 198/198** (sim 82, menu 51,
+  toque 35, telas 30); bench 1× **27,4** q/s (era 24,1), 100 unidades **26,0** (era 20,7), **0,75× 27,2**, 1,7× 30,0. Duas
+  tentativas anteriores da rodada 13 foram derrubadas pelo `scripts/18` da outra frente (reboot no meio); o 18 agora pega
+  `flock /tmp/tablet-teste.lock` no tablet.
+  **GitHub (21/12 18:53):** `Brisa-OS/brisa-imperios` (privado) atualizado pelo `scripts/17` (ensaio antes: 271 arquivos, sem
+  IP/chave/perfil/dado proprietário; menções ao autor nos comentários novos trocadas por "teste de uso", crédito só no README/AUTORES).
+  **Melhorias futuras (coordenador, 21/12):** ícones de recursos na barra; prédios com 4 vistas (para o ↻ girar de verdade, hoje
+  espelha); Eras III–IV depois da 1.0.

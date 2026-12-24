@@ -97,12 +97,13 @@ static void campo(double x, double y, double w, double h, int i) {
     if (i == PORTA && !v[0]) snprintf(v, sizeof v, "%s", ed.rdp ? "3389" : "22");
     if (!v[0]) { est_cor(cr, T.texto2, 0.7); est_texto(cr, DICA[i][0] ? _(DICA[i]) : "", x + 12, y + h / 2 + 6, 14, 0, 0, w - 60); }
     else {
-        if (foco == i) est_mt_campo(cr, v, NULL, x + 12, y + h / 2 + 6, 16, w - 60, y + 8, h - 16);   /* seleção (Selecionar 2.1) */
-        est_cor(cr, T.texto, 1); double lw = est_texto(cr, v, x + 12, y + h / 2 + 6, 16, 0, 0, w - 60);
+        if (foco == i) est_mt_campo(cr, v, NULL, x + 12, y + h / 2 + 6, 16, i == SENHA ? w - 2 * h - 14 : w - 60, y + 8, h - 16);   /* seleção (Selecionar 2.1) */
+        est_cor(cr, T.texto, 1); double lw = est_texto(cr, v, x + 12, y + h / 2 + 6, 16, 0, 0, i == SENHA ? w - 2 * h - 14 : w - 60);
         if (foco == i) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, x + 14 + lw, y + 10, 2, h - 20); cairo_fill(cr); }
     }
     zona(x, y, w, h, 100 + i);
     if (i == SENHA) { est_olho(cr, x + w - h, y + 4, h - 8); zona(x + w - h, y, h, h, 150); }
+    if (i == SENHA && est_tem_senhas()) { est_chave(cr, x + w - 2 * h, y + 4, h - 8); zona(x + w - 2 * h, y, h, h, 151); }   /* 🔑 do Senhas */
 }
 static void desenha_form(void) {
     double m = 14;
@@ -180,6 +181,7 @@ static void toque(int z) {
     if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, ed.v[foco], sizeof ed.v[0]); else est_mt.aberto = 0; return; }
     if (editando) {
         if (z == 150) { est_ver_senha = !est_ver_senha; return; }
+        if (z == 151) { if (est_senha_do_cofre(d, win, ed.v[SENHA], sizeof ed.v[SENHA])) est_mt.tudo = 0; return; }
         if (z >= 100 && z < 100 + NCAMPOS) { foca(z - 100); return; }
         switch (z) {
         case 160: foca(foco < NCAMPOS - 1 ? foco + 1 : -1); break;
@@ -212,6 +214,7 @@ int main(void) {
     XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     carrega();
+    if (getenv("EST_CHAVE_ESTADO")) { memset(&ed, 0, sizeof ed); ed_idx = -1; editando = 1; }   /* teste da chave (chave-teste) */
     int alvo = -1, px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0; XEvent e;
     for (;;) {
         XNextEvent(d, &e);
@@ -220,7 +223,7 @@ int main(void) {
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress) {
-            char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL);
+            char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k);
             if (k == XK_Escape) { if (editando && foco >= 0) foca(-1); else if (editando) { editando = 0; } else break; }
             else if (editando && foco >= 0) {
                 char *v = ed.v[foco]; size_t l = strlen(v);

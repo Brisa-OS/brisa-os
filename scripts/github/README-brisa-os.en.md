@@ -1,4 +1,4 @@
-[🇧🇷 Português](README.md) · 🇺🇸 English
+🇺🇸 English · [🇧🇷 Português](README.md)
 
 <p align="center"><img src="docs/imagens/banner.en.png" alt="Brisa OS: a 2012 tablet turned into a modern PDA" width="100%"></p>
 
@@ -7,7 +7,7 @@
   <a href="https://github.com/Brisa-OS/brisa-os/releases/tag/instavel"><img alt="unstable" src="https://img.shields.io/badge/unstable-every%20build-orange"></a>
   <img alt="system size" src="https://img.shields.io/badge/system-~35%20MB-1f6feb">
   <img alt="idle CPU" src="https://img.shields.io/badge/idle%20CPU-3%25-1f6feb">
-  <img alt="store" src="https://img.shields.io/badge/store-95%20apps-8250df">
+  <img alt="store" src="https://img.shields.io/badge/store-100%2B%20apps-8250df">
   <img alt="kernel" src="https://img.shields.io/badge/Linux-6.12-555">
   <img alt="license" src="https://img.shields.io/badge/license-GPL-555">
 </p>
@@ -28,7 +28,8 @@ and updates itself over the network, **kernel included**, with no cable.
 |---|---|
 | 🪶 **~35 MB** | the whole system (Xorg + interface + essential apps) |
 | 💤 **3%** | CPU while idle (it used to be 8–10%) |
-| 🛍️ **95 apps** | in the store, kept out of the image: 40 games, 9 emulators, internet, office, diagnostics… |
+| 🛍️ **100+ apps** | in the store, kept out of the image: 42 games, 9 emulators, internet, office, diagnostics… |
+| 🧩 **4 interfaces** | Full, Classic, Custom and Retro, picked on the login screen |
 | 🎬 **720p** | H.264 video on the hardware decoder (VPU), 24 fps with sound |
 | 🔁 **A/B** | network updates with automatic rollback; new kernels through `kexec`, no cable |
 | 👆 **9.2 → 5.6 px** | average touch error after the edge correction (done in the driver) |
@@ -39,8 +40,8 @@ and updates itself over the network, **kernel included**, with no cable.
 | Home screen | Apps | Store |
 |---|---|---|
 | ![Home screen with wallpaper](docs/imagens/inicio.png) | ![App menu by category](docs/imagens/menu.png) | ![App store](docs/imagens/loja-3.png) |
-| **Settings** | **Remote Screen (browser on the server)** | **Games with the on-screen game pad** |
-| ![Settings](docs/imagens/configuracoes.png) | ![Wikipedia through Remote Screen](docs/imagens/tela-remota.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
+| **Settings** | **Brisa Browser (browser on the server)** | **Games with the on-screen game pad** |
+| ![Settings](docs/imagens/configuracoes.png) | ![Wikipedia through Brisa Browser](docs/imagens/tela-remota.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
 
 <details>
 <summary><b>More screens:</b> portrait, keyboards, emulators, backup</summary>
@@ -76,7 +77,19 @@ and updates itself over the network, **kernel included**, with no cable.
   DOS games with per-game controller profiles and our own on-screen game pad.
 - 📖 **Open:** all the code, the diary of every problem we solved and ready-made images are here.
 
-## What's new (Dec 19–20, 2026)
+## What's new (Dec 21–24, 2026)
+
+- 🧩 **4 interfaces:** Full (default), Classic, Custom (configurable blocks in C + XCB) and Retro (IceWM), with a
+  login screen and an optional PIN.
+- 🌐 **Brisa Browser:** a full Firefox on your home server; the tablet shows the page as a picture you scroll, with
+  reader mode and video on the tablet's hardware decoder.
+- 🔎 **Menu 3.0** with search, a notification bell and temperature on the status bar.
+- 🔑 **Brisa Passwords:** a KeePass vault (`.kdbx` 4) with a 🔑 button in the password fields of every app.
+- 🛍️ **New store apps:** Weather, Radio and podcasts, News, Currency converter, Books (EPUB/CBZ), QR code, Share,
+  Contacts and Voice recorder; in the system: clipboard history, notifications, night light and PIN lock.
+- 💾 **NAS Backup 3.0** (schedule and restore) and **About 3.0** with CPU, GPU and touch tests.
+
+## Earlier (Dec 19–20, 2026)
 
 - 🚀 **Kernel over the network:** each system ships its own kernel and the tablet switches to it with `kexec`, no
   cable and no FEL mode. If the new kernel fails, it falls back on its own.

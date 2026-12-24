@@ -241,3 +241,90 @@ Restringir à origem 192.168.23.69 mantém o resto da Wi-Fi de convidados fora d
 - **Ativos de rede:** ping. Uma fase seguinte pode ler a API do FortiGate (token só leitura) ou SNMP v2c/v3 (interfaces
   e uptime) sem instalar nada.
 - O agente fica só para o caso de o Alan querer disco/serviços dos Windows sem WinRM nem guest agent.
+
+
+## 10. Monitor 2.0 (22/12/2026): Ligar, painel/quiosque, formulário, reconhecer, visual novo
+
+> Pedido do Alan depois da queda de energia de 22/12 (~14:35). Pacote `brisa-monitor` **2.0**, receita REV 4.
+> Código: `buildroot-ext/package/brisa-monitor/src/monitor.c`; teste com toque: `monitor-teste.c`; parte de rede:
+> `monitor-teste-rede` (o antigo `monitor-teste` em shell, renomeado). Prévias: `previas/monitor2/`.
+
+### 10.1 O que mudou para o usuário
+- **Visual da Loja 4.0:** cabeçalho com marca, contagem ("12 ativos · 1 fora do ar") e botões Painel / Verificar / + / ⋯;
+  chips por grupo (Todos, Físicos, Rede, Linux, Windows, Outros) com o número de fora do ar em vermelho; cartões com ícone de
+  estado (✓ no ar, ✕ fora, ! atenção, sino = reconhecido, lua = desligada, raio = ligando), etiqueta (NO AR, FORA DO AR,
+  RECONHECIDO…), latência, CPU/RAM e "ligado há"; faixa vermelha com os ativos fora do ar (tocar → reconhecer).
+- **Página do ativo:** estado "desde 14:02 (há 12 min)", IP/grupo/MAC/origem; botões Ligar, Verificar, Reconhecer; lista de
+  verificações; Saúde (barras de CPU/RAM/disco do Proxmox ou SSH); **gráfico de disponibilidade de 24 h** (uma barra por hora:
+  verde = no ar, vermelho = fora; cinza = sem dado).
+- **Ligar (Wake-on-LAN):** botão grande em todo ativo com MAC (no cartão e na página). Manda o pacote mágico (102 bytes) por
+  UDP nas portas **9 e 7** (`@wol_portas=`, ou `wol_porta=` por ativo) para o destino do ativo (**`wol=`**, nome antigo `wol_destino=` ainda aceito; sem ele, o broadcast /24 do IP; com o FortiGate do `docs/35`, `wol=192.168.21.250`),
+  para **255.255.255.255** e para o **IP do ativo**; e, se configurado, para o **relé** (`@wol_rele=host:40009` ou `wol_rele=`
+  no ativo) e pelo repetidor SSH antigo (`wol_ssh=`). O cartão fica "LIGANDO…" e o app **pinga o ativo a cada 5 s por até 3 min**:
+  "X respondeu depois do Ligar (N s)" ou "X não respondeu ao Ligar em 3 min" (na tela e na Central de avisos). MAC: 4ª coluna ou `mac=` (2.0-5).
+- **Formulário nativo** (+ ou Editar): nome, grupo (chips), endereço IPv4, interruptores Ping e Proxmox, portas TCP, portas
+  HTTP, usuário SSH, MAC e broadcast do WOL. Valida IP, portas e MAC (normaliza `AA-BB-…` → `aa:bb:…`) e nome repetido; o campo
+  em foco fica acima do teclado; Enter/Tab passa ao próximo. O app reescreve só a linha do ativo no `monitor.conf`
+  (comentários e opções `@` ficam).
+  - **Ativo do NetBox editado:** a mudança vai para o `monitor.conf` com `nb=<nome no NetBox>`; a linha local vence a importada
+    e continua valendo depois de **Importar do NetBox** (mesmo se o nome mudar). Botão "Voltar aos dados do NetBox" desfaz;
+    "Esconder da lista" grava `ignorar=1`.
+- **Reconhecer alerta:** 30 min, 2 h, 1 dia ou até voltar. Some da faixa, da contagem "fora do ar" e dos avisos; aparece roxo
+  "RECONHECIDO". Vencido o prazo com o ativo ainda fora: alerta de novo ("continua fora do ar"). Quando o ativo volta, o
+  reconhecimento acaba. Arquivo `~/.estacao/monitor-reconhecidos` (gravado só quando muda).
+- **Central de avisos:** ao cair, `aviso -o monitor -a "NAS fora do ar"` (alerta, balão); ao voltar,
+  `aviso -o monitor "NAS voltou (fora por 12 min)"`. Ativo que já abre fora não gera aviso (evita enxurrada depois de uma queda
+  de luz do próprio tablet). Com o alerta reconhecido, a queda não avisa.
+- **Modo painel (quiosque):** botão Painel, `monitor --painel` ou `@painel=1` (abre direto no painel). Tela cheia, tema escuro,
+  sem menus; **gira** a cada `@painel_giro=8` s entre:
+  - **Resumo:** relógio, "Tudo no ar"/"N fora do ar", blocos no ar / fora / reconhecidos / desligados, grupos (Físicos 3/3…),
+    problemas com há quanto tempo, e disponibilidade geral de 24 h;
+  - **cada ativo** (problemas primeiro): estado grande, latência, ligado há, verificações ok, barras de CPU/RAM/disco e o
+    gráfico de 24 h.
+  - **Toque em qualquer lugar sai.** A tela não apaga enquanto o painel está aberto (`est_inibe_tela`, arquivo
+    `/tmp/inibe-tela/<pid>`, o mesmo do Vídeos; a 0.2 só segurava no carregador).
+  - Para ser a tela de quiosque do tablet fixo: `@painel=1` no `monitor.conf` e abrir o Monitor (fica aberto).
+- **Histórico de disponibilidade:** `~/.estacao/monitor-historico`, uma linha por ativo com 24 contadores "no ar/verificações"
+  por hora (~100 bytes por ativo; rotativo: a hora mais velha é reaproveitada). Fica na RAM e vai para o disco **em lote a cada
+  10 min** e ao sair (só se mudou), para poupar a NAND.
+- **Leveza:** sem temporizador em repouso fora do painel; a thread de verificação só pede redesenho quando algo visível muda;
+  redesenhos agrupados (no máximo 1 a cada 1,5 s). Ping sem raiz cai para `SOCK_DGRAM` (PC de teste).
+- **Idiomas:** pt e en (`idiomas/en.txt`, 130 textos).
+
+### 10.2 Relé de Wake-on-LAN (opcional) — `projetos/brisa-wol-rele/servidor/`
+- `brisa-wol-rele.py` (Python 3, só biblioteca padrão) + `brisa-wol-rele.service` (systemd, DynamicUser, 32 MB).
+- Escuta UDP **40009**, aceita só pacotes mágicos válidos e só das origens permitidas (padrão: o tablet 192.168.23.69), no máximo
+  1 por MAC a cada 2 s, e repete em broadcast local (`--broadcast 192.168.10.255`) nas portas 9 e 7. Sem disco, sem segredo.
+- **Onde instalar (decisão do Alan; não instalei em nenhuma máquina):** um aparelho **físico, sempre ligado e que volta sozinho
+  depois da queda de luz**, na mesma rede dos servidores (NAS com "ligar ao voltar a energia", um Raspberry Pi…).
+  **Não** no SERVIDOR-CASA: é uma VM e cai junto com o hipervisor, justamente o que se quer religar.
+- No tablet: `@wol_rele=<ip-do-relé>:40009` no `monitor.conf`. No FortiGate: liberar UDP 40009 de 192.168.23.69 para o relé.
+- Testado só em 127.0.0.1 no servidor (pacote válido repetido; pacote inválido ignorado), pelo `scripts/teste-monitor-pc.sh`.
+
+### 10.3 O que o Alan precisa decidir/fazer (nada disso foi feito por mim; não mexi no firewall)
+1. **Caminho do pacote mágico até os físicos** (um dos dois):
+   - **broadcast dirigido no FortiGate:** política da Wi-Fi (origem 192.168.23.69) para o endereço de broadcast da rede dos
+     servidores (ex.: 192.168.10.255), serviço UDP 9 e 7, e na interface dessa rede `set broadcast-forward enable` (FortiOS não
+     encaminha broadcast dirigido por padrão); **ou**
+   - **relé** (§10.2) num aparelho físico da rede dos servidores + política UDP 40009 do tablet para ele.
+   - Sem nenhum dos dois, o "Ligar" só funciona enquanto o FortiGate ainda lembra o ARP do servidor (minutos depois de desligar).
+2. **No BIOS/UEFI de cada físico:**
+   - **Wake-on-LAN ligado** (às vezes "Power On by PCI-E/LAN", "Resume by LAN"); desligar "ErP/EuP" (corta a energia da placa
+     de rede); no Linux `ethtool -s <if> wol g` persistente; no Windows, desligar a "Inicialização rápida";
+   - **"Restore on AC power loss" / "AC Power Recovery" = Power On (ou Last State):** resolve a queda de luz sozinho, sem depender
+     do tablet nem do WOL. É a medida principal; o "Ligar" fica para quando a máquina não voltou.
+3. **MAC dos físicos:** vem do NetBox (interface do IP principal) na importação; ou digitar no formulário (Editar → MAC).
+4. Opcional: `@painel=1` para o tablet fixo virar quiosque; `@som=1` para tocar o alarme ao cair.
+
+### 10.4 Teste automático
+- `monitor-teste` (C, `package/comum/teste-toque.h`, toque virtual pelo uinput no tablet / XTest no PC), área isolada em
+  `/tmp/monitor-teste` (HOME, segredos e fixtures falsos; `MONITOR_AVISO` aponta para um `aviso` falso que só anota). Alvos do
+  próprio teste: portas TCP em 127.0.0.1 que o teste abre e fecha (queda e volta de verdade), 192.0.2.10 (nunca responde) e
+  ouvintes UDP em 127.0.0.1 nas portas 40009/40007 (no lugar de 9/7) e 40019 (relé): **nenhuma máquina real é ligada**.
+- Antes roda o `monitor-teste-rede` (os 38+ passos da 0.2: importação do NetBox, grupos, Proxmox, ping/porta/HTTP, WOL byte a
+  byte, erro de rede, prévias) e soma cada passo como "N…".
+- Passos M1–M22 + R1–R2: abrir, alvos ≥ 44 px, faixa, detalhe, editar (nome + MAC), campo à vista, gravação preservando o
+  arquivo, novo ativo com validação, ativo do NetBox editado + reimportação, queda → aviso, reconhecer 30 min, volta → aviso,
+  reconhecer até voltar, Ligar (portas e relé), painel girando com a tela inibida, histórico em lote, toque sai do painel,
+  instância única, SIGTERM, repouso, idioma en, retrato (alvos + painel).
+- PC: `scripts/teste-monitor-pc.sh` (Xvfb + matchbox no SERVIDOR-CASA, paisagem e retrato, display sorteado).

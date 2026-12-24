@@ -4,7 +4,9 @@
 # Marca em /mnt/sd/loja/.padrao/<id>: se o usuário remover depois, não volta sozinho;
 # um app padrão novo numa imagem futura é instalado uma vez também.
 case "$1" in start)
+  echo "S06loja: ativar..." > /dev/kmsg 2>/dev/null   # marcas no log do boot (22/12: medir o tempo do boot)
   lojactl ativar
+  echo "S06loja: ativar ok" > /dev/kmsg 2>/dev/null
   mountpoint -q /mnt/sd || exit 0
   . /etc/loja.conf
   M=/mnt/sd/loja/.padrao; mkdir -p $M

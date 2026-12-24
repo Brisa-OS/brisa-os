@@ -107,6 +107,52 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   Configurações → Toque e teclado), **girar a tela** (`gira-tela`, Configurações → Tela → Orientação), **kernel pela rede** (seletor com
   kexec instalado; **T1 ✅ 19/12: kernel #2 entrou pela rede**; kernel novo = build → 16 → 18, sem cabo; `docs/20` §7), **Brisa Monitor** 0.1 (sem servidor) e **Sobre 2.0**.
   Testes TC1–TC9, GT1–GT6, MO1–MO7, SB1–SB2 no `docs/13`. Builds: só com `flock ~/build/ainol-a13/build.lock scripts/03…`.
+- **20/12 — jogos + Brisa Impérios (`docs/29`):** 7 jogos com testes automáticos dentro do jogo (TH REV 4, Diablo controles
+  acima do painel, Heroes 3 com MP3; TH1–TH4, DI1, HE1, AL1 no `docs/13`); GPU lima: causa achada (app GL saindo sem desmontar)
+  e regra no guia; `scripts/vigia-frentes.sh` (alertas 15/30 min, ociosidade, reinício automático se a GPU travar).
+  **Brisa Impérios Fase 3** (menu, 3 níveis, salvar/carregar, tutorial, névoa, SIGTERM < 1 s, toque duplo) em
+  `/root/Jogos/BrisaImperios/jogar` (rodadas 13–14 no tablet ≥ 99%); receita da loja pronta em `receitas-pendentes/` (publicar só
+  com OK do Alan). GitHub: `brisa-jogos` (privado) criado. Pendentes do Alan: 4 decisões da Fase 3, OK da loja, tokens do Monitor, recursos do servidor.
+- **21/12 — Brisa Impérios na loja** (OK do Alan): build `20261221-0910` publicado e no tablet; pacote 0.4-1 (6,2 MB + bib-sdl2 compartilhadas), categoria Jogos; teste-menu da versão da loja 38/38. Teste com prazo só com a tela acesa (tela apagada = CPU 432 MHz; `docs/30`).
+- **21/12 (noite) — C6/C7/C8/C14/C15 alfa 0.1** (`docs/03`, caderno AV/LN/BQ/CT/GV no `docs/13`): Avisos (`aviso "texto"` + app, imagem), Luz noturna (matriz de cor do DE_BE por `/dev/mem`: o sun4i-drm não tem gamma; Configurações → Tela), Bloqueio com PIN (**desligado por padrão**; hash com sal; recuperação `scripts/ssh-tablet.sh 'bloqueio-tela --desliga'`), Contatos e Gravador (loja; o gravador lê de um `arecord`: `snd_pcm_readi` direto dá EIO no sun4i-codec). Testes: `scripts/teste-c-pc.sh <app>`, `scripts/teste-c-tablet.sh` (tablet: 17/17, 11/11, 21/21, 20/20, 14/15). Build `20261221-2303` publicado e no tablet.
+- **21/12 (noite) — Brisa Info + C3/C9/C10/C11 alfa 0.1** (`docs/33`, caderno TE/RA/NO/CO no `docs/13`): contêiner `brisa-info` no SERVIDOR-CASA (porta 8099, token em `/etc/brisa-info/info.env` e `/mnt/sd/info.conf`), apps da loja Tempo, Rádio e podcasts, Notícias e Conversor (`package/comum/info-cliente.h`). Testes PC 100%, tablet 16/16, 21/22, 18/18, 19/19 (`scripts/teste-info-pc.sh`, `scripts/teste-info-tablet.sh`). Instalados no tablet (build `20261221-2227`); GitHub `brisa-info` (privado).
+- **22/12 (madrugada) — C13/C12/C4/C5 alfa 0.1** (`docs/03`, caderno CP/QR/CM/LV no `docs/13`): Copiados (histórico de 10 textos só na RAM no `brisa-texto` 2.3, imagem; `est_copia_secreta_dp` para senhas), Código QR, Compartilhar (HTTP 8080, código de 6 dígitos) e Livros (EPUB/CBZ, libmupdf) na loja. Build `20261222-0148` publicado e no tablet; tablet 100/100/100/95%. Testes: `scripts/teste-c-lote2-pc.sh`, `scripts/teste-c-lote2-tablet.sh`.
+- **21/12 — Brisa Heroes Remoto 0.1** (`projetos/brisa-heroes-remoto`, `docs/31`): Heroes III (VCMI 1.7.5) inteiro no contêiner
+  `brisa-heroes` do SERVIDOR-CASA (porta 8098 liberada no FortiGate, DOCKER-USER só tablet/notebook, token em `/etc/brisa-heroes/heroes.env`
+  e `/mnt/sd/heroes.conf`; dados do jogo só no volume `brisa-heroes-dados`); o tablet só mostra (BTL1 da Tela, VPU) e manda o toque.
+  1000×600, repouso sem espectador (60 s → SIGSTOP, CPU ~1%), proteção contra /tmp velho. Teste automático 20/20 no tablet, PC 7/7.
+  Na loja ("Heroes III Remoto", Jogos), build `20261221-1720` no tablet; GitHub `brisa-heroes-remoto` (privado). Caderno HR1–HR6.
+- **21/12 (tarde) — Brisa Impérios 0.5 na loja** (retorno do Alan sobre a 0.4): animações na direção certa (arte girada 180°) e passada sem escorregar, construir com fantasma verde/vermelho + ✓/↻ (espelha)/✕, zoom contínuo 0,75–2,5× pela pinça (cache do terreno rolante), coleta junto ao recurso (≤ 0,74 ladrilho), 1 dedo = câmera + botão Desmarcar. PC 49/49 + sim 82/82; tablet rodada 13 **198/198**, 0,75× 27 q/s, 100 unidades 26 q/s. Build `20261221-1817` no tablet (`docs/29`).
+- **22/12 (madrugada) — Brisa Impérios 0.6 na loja** (retorno sobre a 0.5): obra parada retomável e clicável, prédio pronto seleciona (esquece a aldeã), várias aldeãs na obra, pedra nova/ouro forte ("Metal" → "Ouro"), ícones dos recursos, painel do prédio com cartões. PC 56/56 + sim 85/85; tablet rodada 14 **206/208**. Caderno IM1–IM8 (`docs/13`).
+- **22/12 — virada do build para o servidor** (`docs/32`): equivalência medida (imagem do servidor 34,9 MB, sem os 75 arquivos
+  vazados do target velho do notebook; cairo GLESv2 e chrony sem gnutls fixados no `external.mk`; sem `TMPDIR`). Fluxo novo no
+  item 2 do Fluxo de trabalho. 1ª publicação pelo servidor = "kernel novo" (só o carimbo). **22/12 (Alan): build do notebook limpo** — `br-out-weston` ficou só com `host/` (toolchain, mkimage, gdb) e `images/` (2 GB; eram 19 GB); essencial (configs, vmlinux) em `backups/build-cache/br-out-weston-notebook-20261222-1645-essencial.tar.zst`.
+- **22/12 (tarde) — apps da loja alfa → beta** (build `20261222-1634` no tablet): 🔑 do Senhas nos campos de senha (VPN, Backup, Ponte,
+  Arquivos, Configurações, VNC; `chave-teste` 32/32 no tablet), QR 0.2 (Wi-Fi com a senha original do cofre), Gravador 0.2 (ganho;
+  microfone fraco = físico), Tempo/Rádio com toque longo na busca, Notícias 0.2 (fontes no app; servidor brisa-info 0.2.0), Livros 0.2
+  (sumário e busca, 27/27 no tablet). Freeciv: patches "Carregando"/laço ocioso travaram o menu → `patches/freeciv-pendente/`. `docs/03`, `docs/13`.
+- **22/12 (tarde) — frente "sistema"** (`docs/03`, caderno SI1–SI10 no `docs/13`): volume lembrado, temperatura e avisos no lançador 3.2,
+  avisos do sistema (a janela da carga virou `aviso-janela`: colidia com o `aviso`), alternador 1.2, acentos (`est_lookup`), loja (0 KB,
+  `.versao`, chmod em lote), Copiados C7 (`_BRISA_TEXTO_GERACAO`), boot: `lojactl ativar` com marca (os 38 s eram do S06loja). Testes
+  `scripts/testes/sistema/` (PC 100%). Publicado; tablet ainda no `0148` porque o nginx 8088 do NAS caiu (~16:40).
+- **22/12 (noite) — rodada completa no tablet, build `20261222-1907` (pelo servidor):** Menu iniciar 3.0 (busca), Sistema (volume
+  lembrado, temperatura e sino de avisos no lançador 3.2, boot X aos 35 s), Monitor 2.0-5 (WoL com `wol=`/`wol_porta=`, painel, editar,
+  reconhecer; guia do FortiGate em `docs/35`), Interfaces F0–F3 (Clássica, Retrô/IceWM, tela de entrada + PIN; teclado acima da barra na
+  Retrô), apps alfa→beta (🔑 Senhas em 6 apps, Livros 0.2…). Testes na imagem: interfaces 45/45, bloqueio 21/21, monitor 27/27, lançador 11/12.
+  Builds só no servidor (03s); build do notebook limpo (só `host/` e `images/`). Aguardando o caderno do Alan (MN, SI, MO16–29, IF1–12).
+- **23/12 — Backup no NAS 3.0 + A6 Diagnóstico no Sobre 3.0** (`docs/03`, caderno BK1–BK9/DG1–DG7 no `docs/13`): backup com estado, progresso, agenda (`backup-nas --agenda`, gancho novo `/usr/lib/estacao/servicos/*` no `.xinitrc`), restaurar com confirmação; Sobre com a aba Testes (CPU, GPU pelo `sobre-gpu`, toque com 15 alvos/desenho). Tablet: backup 18/19, sobre 17/17 (`scripts/teste-a6-tablet.sh`). Build `20261223-0806` publicado e no tablet.
+- **23/12 (manhã) — build `20261223-0904` no tablet:** calibrador 2.0 (Começar/Cancelar, recusa toques ruins, Salvar em 15 s; CT1–CT10),
+  Backup no NAS 3.0 (agenda, restaurar; BK1–BK9), Sobre 3.0 com aba Testes CPU/GPU/toque (DG1–DG7), Freeciv REV 4 (menu 41% → 2% de CPU;
+  música desligada por padrão; FC9–FC12), `S96audio` confere e registra o volume no boot. Aguardando o caderno completo do Alan.
+- **23/12 (tarde) — rede pelo cabo USB, Wi-Fi de reserva** (`docs/03`, caderno CB1–CB5): kernel #3 com gadget configfs (ACM + ECM;
+  `usb-modo`, `S01usb`; funções para os modos USB do A14 já no kernel, +27,5 KB), `scripts/ip-tablet.sh` (cabo primeiro), 18 servindo a
+  imagem do notebook pelo cabo, dropbear sem DNS reverso (SSH 5,5 s → 0,3–0,6 s). Guarda nova no `03`: opção do `linux.fragment` fora do
+  `.config` = código 5. Build `20261223-1434` publicado e no tablet; `scripts/teste-cabo.sh` 10/10.
+- **23/12 (tarde) — build `20261223-1451` no tablet, Alan testando (nada publica/18 até ele acabar):** Freeciv REV 5 (saída limpa, 12/12), volume com escritor único `/usr/bin/volume` + alarme em laço ≤ 10 min, Clássica 1.1 (relógio + dock), tema por interface no `estacao.h`, PIN sem risco, planos de fundo (pacote `fundos`, privado, fora do GitHub), Energia e bateria em Configurações 2.2, clique só com toque curto (15 apps), calibrador 2.1 (bordas), alternador 1.3, Brisa Sob Medida 0.1 (21/22). Caderno: FC13–16, SI1/4/6, IF13–22, AN/SM, EN/NO6/NO7/CT11, CB. Decisões do Alan: música do Freeciv desligada; "Teste de GPU" fora da loja (`receitas-fora/`); navegadores existentes ficam, com navegador padrão escolhível. Pendente: OK do Alan para subir o servidor 0.8 da Tela (docker compose negado pelo classificador); seção Sistema das Configurações gasta 16–21 tiques/10 s parada.
+- **23/12 (tarde) — Navegador Brisa 0.8** (antiga Tela Remota; `docs/24` "Navegador", caderno NV/NP no `docs/13`): modo página (padrão),
+  campo local, modo leitura, despacho (YouTube → Vídeos, documento → app local), navegador padrão escolhível (NetSurf e os outros ficam),
+  `abre-link URL`, aviso sem servidor. Testes PC 50/50 e 49/50, tablet 49/50 (`scripts/teste-tela-pc.sh`, `scripts/teste-tela-tablet.sh`).
+  Servidor de produção na 0.8 inicial (a 2ª subida está pendente). Imagem e loja **não publicadas**: aguardam o coordenador.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
 - **No tablet:** build `20261216-1307` (16/12). **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: **consertado pelo Alan (15/12)**; cartão lido no boot (mmcblk0 p1–p3, `/mnt/cartao` ext4, swap no p2). Antes (12/12): detecção presa em "presente", cartão ilegível.
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.
@@ -149,10 +195,18 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 1. **Iterar ao vivo, imagem quando der certo (Alan, 19/12; substitui "mudança = nova imagem").** Para testar e
    ajustar, pode compilar só o programa (toolchain do Buildroot, `$O/host/bin/arm-linux-gcc` com o sysroot do staging)
    e rodá-lo **de `/tmp`** no tablet por SSH (matar a instância da imagem e subir a de teste). Nunca sobrescrever
-   `/usr`, `/etc` ou a NAND ao vivo: um reboot volta ao sistema limpo. Quando funcionar, gerar a imagem (03 → 16 → 18).
+   `/usr`, `/etc` ou a NAND ao vivo: um reboot volta ao sistema limpo. Quando funcionar, gerar a imagem (03s → busca → publica → 18).
    Continua proibido ler o /dev/fb0 com o X rodando (use `captura`). Se o tablet travar durante um teste ao vivo,
    registrar no `docs/03` (em 28/11 um teste em /tmp coincidiu com travamento).
-2. **Build:** `scripts/03-build-linux.sh`. Padrões: saída `~/build/ainol-a13/br-out-weston`,
+2. **Build no servidor SERVIDOR-CASA (Alan, 22/12; `docs/32` "Virada"):** o notebook só publica e fala com o tablet.
+   - build: `scripts/03s-build-servidor.sh` (espelha o projeto do NAS, roda o 03 no servidor com nice/ionice e 12 threads,
+     espera e traz o retorno); dirclean: `scripts/03s-build-servidor.sh dirclean <pkg>`;
+   - trazer: `PUBLICAR=1 scripts/03s-build-servidor.sh busca` (imagens em `build/linux-<V>` e a loja em `loja/`);
+   - `python3 scripts/verifica-loja.py` (continua antes de publicar: "0 ruins");
+   - publicar: `scripts/03s-build-servidor.sh publica` (no lugar do 16; trava de publicação `~/build/ainol-a13/publica.lock`);
+   - depois: `scripts/18-atualiza-tablet-rede.sh` (sem mudança). Fila do tablet: `scripts/fila-tablet.sh`.
+   - A 1ª publicação pelo servidor leva "kernel novo" (mesma fonte, outro carimbo; vai pela rede com kexec).
+   O `03` abaixo continua sendo o que roda no servidor (no notebook só em emergência, e seria um build do zero: desde 22/12 o notebook não tem mais `build/` nem `target/`). Padrões: saída `~/build/ainol-a13/br-out-weston`,
    kernel 6.12.119, `gpu.fragment` (Mesa/lima) + `weston.fragment` (sempre compilado), loja
    ligada (`LOJA=0` desliga). **Duas vertentes** do mesmo build (decisão de 27/11, por causa da
    RAM; unificar depois): `VERTENTE=leve` (padrão, Xorg+Matchbox+GPU, Weston fora da imagem →
@@ -202,7 +256,7 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   sudo**. Trabalhar em scripts versionados em `scripts/`, com log em `logs/`.
 - **Pedir confirmação do Alan antes de:**
   - gravar ou apagar a NAND;
-  - rodar qualquer comando com `sudo` (ele mesmo roda, com `!`);
+  - rodar qualquer comando com `sudo` no notebook (ele mesmo roda, com `!`). **Exceção: o SERVIDOR-CASA é do Claude (Alan, 21/12):** instalar, atualizar, Docker, sudo, formatar, sem pedir. Disco de build separado em `/srv/build` (sdb 128 GB, LABEL brisa-build, `nofail`, para poder desalocar); 16 vCPU/16 GB. Cuidar para não derrubar a Tela/YT/Heroes em uso (builds com nice, ≤ 12 threads);
   - gravar um microSD (confirmar o `/dev/sdX` com `lsblk`);
   - reiniciar o tablet (exceção: a atualização pela rede do `scripts/18` depois de cada build);
   - mexer no NAS ou no firewall.
@@ -272,6 +326,13 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 - `sunxi-fel` em `/usr/bin`. Console USB do tablet: `/dev/ttyACM0`.
 - **Tablet:** Wi-Fi "MinhaRede", **192.168.23.69** (reserva DHCP, MAC `02:00:00:00:00:01` — desde 08/12 o módulo é RTL8188EUS usando esse MAC via `/mnt/sd/wifi-mac`,
   hostname `ainol-novo7`). SSH por chave: `scripts/ssh-tablet.sh 'cmd'`.
+- **Cabo USB = rede (23/12, preferência do Alan: primeiro o cabo, depois o Wi-Fi):** tablet **192.168.7.2/30** (`usb0`, gadget
+  configfs ACM+ECM montado pelo `S01usb` → `usb-modo rede`, mesmo VID:PID 0525:a4a7 do g_serial; o console `/dev/ttyACM0` continua),
+  notebook **192.168.7.1** (perfil NetworkManager `brisa-cabo`, achado pelo MAC 02:b7:15:a1:3a:01, `never-default`; criado sem sudo).
+  `scripts/ip-tablet.sh` escolhe o caminho (ping de 1 s no cabo; sem resposta → Wi-Fi e marca de 30 s em `/tmp/brisa-cabo-falhou`;
+  `TABLET_VIA=cabo|wifi` força); `ssh-tablet.sh`, scp dos scripts e o vigia herdam. O `18` com cabo serve imagem e loja do notebook
+  (`http.server` só em 192.168.7.1:48088, `LOJA_ESPELHOS=` só nos comandos da atualização). Teste: `scripts/teste-cabo.sh`.
+  Só existe no kernel #3+ (kexec); num boot degradado no K0 não há `usb0` e tudo cai no Wi-Fi.
 - **NAS** 192.168.10.30 (openmediavault 7): a loja fica em `http://192.168.10.30:8088/` (nginx, site
   `loja-a13`, só leitura, pasta `loja/` do projeto). O painel do OMV (porta 80) não é exposto
   à Wi-Fi.
@@ -354,6 +415,8 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
 | `docs/26-monitor-de-recursos.md` | **Brisa Monitor** (planejado): coletor no NAS + painel no tablet, alertas, Wake-on-LAN |
 | `docs/27-app-youtube.md` | **App de vídeos online** (desenho, 17/12): yt-dlp no servidor, H.264 ≤480p pelo VPU no tablet; separado da Tela Remota |
 | `docs/28-cronograma.md` | **Ideias guardadas e cronograma** (19/12): A1–A13 a desenvolver, B1–B6 a aperfeiçoar, frentes paralelas |
+| `docs/35-wake-on-lan-fortigate.md` | **Wake-on-LAN pelo FortiGate** (guia para o Alan aplicar): ARP estático ff:ff…, política UDP 9, teste com sniffer |
+| `docs/34-interfaces.md` | **4 interfaces** (aprovadas 22/12): Clássica, Completa (padrão), Sob Medida (C enxuto), Retrô (IceWM); medições, arquitetura `brisa-sessao`, fases F0–F6 |
 | `projetos/` | **Projetos à parte** (cliente-servidor, repo próprio): `brisa-tela` (Tela Remota: servidor em VM Ubuntu 24.04, protocolo BTL1, cliente multiarquitetura). O `03` copia `projetos/` (sem `servidor/`, `docs/`) para o build |
 | `docs/19-idiomas.md` | **Idiomas** (pt + en): catálogo próprio (`idioma.h`, `idioma.sh`, `scripts/idioma.py`), plano em fases, decisões pendentes |
 | `docs/09-estado-do-projeto.md` | **Visão geral:** versões, funcionalidades prontas, lições aprendidas, roadmap |

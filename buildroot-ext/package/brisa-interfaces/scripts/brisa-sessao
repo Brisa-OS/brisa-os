@@ -1,0 +1,101 @@
+#!/bin/sh
+# brisa-sessao — laço da sessão gráfica do Brisa (F0 do docs/34-interfaces.md, 22/12/2026).
+# Último comando do /root/.xinitrc (exec). Sobe o gerenciador de janelas e a "casca" (tela inicial + barra + menu) da
+# interface escolhida (chave interface= do estacao.conf: classica | completa | sobmedida | retro; padrão completa)
+# e os mantém vivos. Trocar de interface = gravar a chave e mandar SIGHUP a este processo (brisa-interface trocar):
+#   - casca diferente → SIGTERM na casca; o laço da casca sobe a nova (~1 s);
+#   - WM diferente (Matchbox ↔ IceWM) → SIGTERM no WM; este laço sobe o outro, que adota as janelas abertas.
+# O X não cai em nenhuma troca: apps, teclado, Wi-Fi seguem. Repouso: os dois laços dormem em "wait" (sem forks).
+# Quedas: casca que sai sozinha volta em 2 s (5 saídas rápidas = desiste, como o lançador vigiado de 08/12);
+# WM que cai volta em 1 s (5 quedas rápidas = encerra a sessão e o S99estacao reinicia o X, como antes).
+# Arquivos: /tmp/brisa-sessao.pid, /tmp/brisa-wm.pid (+ .nome), /tmp/brisa-casca.pid (+ .nome), /tmp/.casca-troca.
+LOG=/mnt/sd/logs; [ -d $LOG ] || LOG=/tmp
+CONF=/tmp/estacao.conf; [ -e /mnt/sd/lost+found ] && CONF=/mnt/sd/estacao.conf
+le_interface() {   # só builtins (nada de sed/grep: regra de CPU em repouso)
+  I=completa
+  [ -r "$CONF" ] && while IFS='=' read -r k v; do [ "$k" = interface ] && I=$v; done < "$CONF"
+  case $I in
+    classica|completa|retro) ;;
+    sobmedida) [ -x /usr/bin/brisa-sobmedida ] || I=completa ;;
+    *) I=completa ;;
+  esac
+  [ "$I" = retro ] && ! command -v icewm > /dev/null && I=completa   # imagem sem IceWM: nunca fica sem interface
+  case $I in retro) WM=icewm ;; *) WM=matchbox ;; esac
+}
+# o X ainda existe? (socket do display; sem fork). Se o X cair, a sessão e a casca encerram (o S99estacao sobe outra)
+DN=${DISPLAY#*:}; DN=${DN%%.*}; XSOCK=/tmp/.X11-unix/X${DN:-0}
+x_vivo() { [ -S "$XSOCK" ]; }
+casca_de() {   # $1 = interface → comando da casca
+  case $1 in classica) echo brisa-classica ;; retro) echo "brisa-classica --retro" ;; sobmedida) echo brisa-sobmedida ;; *) echo lancador ;; esac
+}
+# ---- casca (laço em segundo plano; relê a interface a cada volta) ----
+casca_laco() {
+  trap '' HUP
+  rapidas=0
+  while :; do
+    # 22/12 (tablet): sem isto, ao derrubar o X a casca órfã subia lançadores no X seguinte (GrabKey negado)
+    kill -0 $PAI 2>/dev/null && x_vivo || exit 0
+    le_interface; C=$(casca_de "$I")
+    read ini _ < /proc/uptime; ini=${ini%.*}
+    $C > /tmp/casca.log 2>&1 &
+    p=$!; echo $p > /tmp/brisa-casca.pid; echo "$C" > /tmp/brisa-casca.nome
+    wait $p; rc=$?
+    read fim _ < /proc/uptime; dur=$(( ${fim%.*} - ini ))
+    if [ -e /tmp/.casca-troca ]; then rm -f /tmp/.casca-troca; rapidas=0; continue; fi   # troca pedida: sem espera
+    { echo "$(date '+%F %T') casca '$C' saiu rc=$rc após ${dur} s"; tail -5 /tmp/casca.log; } >> $LOG/lancador-saidas.log
+    while read -r l; do case $l in *"sem DISPLAY"*) exit 0 ;; esac; done < /tmp/casca.log
+    if [ $dur -lt 30 ]; then rapidas=$((rapidas + 1)); else rapidas=0; fi
+    [ $rapidas -ge 5 ] && { echo "$(date '+%F %T') desisto da casca (5 saídas rápidas)" >> $LOG/lancador-saidas.log; exit 1; }
+    sleep 2
+  done
+}
+# ---- WM ----
+sobe_wm() {
+  if [ "$WM" = icewm ]; then
+    brisa-retro-wm > /tmp/wm.log 2>&1 &
+  else
+    TEMA=Estacao
+    [ -r "$CONF" ] && while IFS='=' read -r k v; do [ "$k" = tema ] && [ "$v" = escuro ] && TEMA=EstacaoEscuro; done < "$CONF"
+    matchbox-window-manager -theme $TEMA -use_titlebar yes -use_cursor no -use_dialog_mode static > /tmp/wm.log 2>&1 &
+  fi
+  read WMINI _ < /proc/uptime; WMINI=${WMINI%.*}
+  WMPID=$!; echo $WMPID > /tmp/brisa-wm.pid; echo "$WM" > /tmp/brisa-wm.nome; WM_ATUAL=$WM
+}
+PAI=$$; echo $$ > /tmp/brisa-sessao.pid
+rm -f /tmp/.casca-troca
+le_interface; echo "$I" > /tmp/brisa-interface.ativa
+casca_laco &
+CLPID=$!
+trap 'PEDIU=1' HUP
+trap 'kill $CLPID 2>/dev/null' EXIT
+trap 'kill $CLPID $WMPID 2>/dev/null; p=$(cat /tmp/brisa-casca.pid 2>/dev/null); [ -n "$p" ] && kill $p 2>/dev/null; exit 0' TERM
+PEDIU=; quedas=0
+sobe_wm
+# tela de entrada (F3, 22/12): só no início da sessão; sem tela_entrada=1 e sem PIN, o bloqueio-tela sai na hora
+command -v bloqueio-tela > /dev/null && { sleep 1; bloqueio-tela --entrada; } > /tmp/entrada.log 2>&1 < /dev/null &
+while :; do
+  wait $WMPID; rc=$?
+  if [ -n "$PEDIU" ]; then   # SIGHUP: troca de interface
+    PEDIU=
+    le_interface; echo "$I" > /tmp/brisa-interface.ativa
+    read -r CN < /tmp/brisa-casca.nome 2>/dev/null
+    if [ "$CN" != "$(casca_de "$I")" ]; then
+      read -r CP < /tmp/brisa-casca.pid 2>/dev/null
+      [ -n "$CP" ] && { : > /tmp/.casca-troca; kill $CP 2>/dev/null; }
+    fi
+    if [ "$WM" != "$WM_ATUAL" ]; then
+      # o teclado (DOCK) não atravessa bem a troca de WM (o Matchbox o punha no alto): fecha; reabre no próximo campo
+      killall svkbd-mobile-intl brisa-teclado 2>/dev/null
+      kill $WMPID 2>/dev/null; wait $WMPID 2>/dev/null
+      sobe_wm
+    fi
+    kill -0 $WMPID 2>/dev/null && continue
+  fi
+  [ -e /tmp/.x-parar ] && exit 0
+  x_vivo || exit 0   # o X caiu: encerra (casca junto, pelo trap EXIT)
+  kill -0 $WMPID 2>/dev/null && continue   # (wait interrompido por outro sinal)
+  read agora _ < /proc/uptime; dur=$(( ${agora%.*} - WMINI ))
+  { echo "$(date '+%F %T') WM '$WM_ATUAL' caiu rc=$rc após ${dur} s"; tail -5 /tmp/wm.log; } >> $LOG/lancador-saidas.log
+  if [ $dur -lt 60 ]; then quedas=$((quedas + 1)); else quedas=0; fi; [ $quedas -ge 5 ] && { echo "$(date '+%F %T') WM caiu 5x, encerro a sessão" >> $LOG/lancador-saidas.log; exit 1; }
+  sleep 1; le_interface; sobe_wm
+done

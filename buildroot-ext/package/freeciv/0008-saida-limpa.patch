@@ -1,0 +1,185 @@
+Brisa OS: saída limpa do cliente SDL2 — Sair (menu inicial e Opções), SIGTERM com o dedo segurando e o ✕ do alternador.
+
+23/12 (SI6): o Alan mandou fechar pelo Sair do menu e o tablet pareceu travado (reiniciou). Achados no PC (Xvfb, gdb):
+- Sair do menu INICIAL não saía no Freeciv original: o "return 0" do quit_callback não encerra o laço
+  (widget_pressed_action devolve o id do widget que o popdown acabou de liberar); o menu sumia e o cliente ficava
+  aberto numa tela vazia, parecendo travado;
+- Opções → Sair e SIGTERM esperavam ~5–8 s no sdl_audio_wait (Mix_Playing: todo efeito até o fim; um canal em laço
+  nunca acaba), com a janela congelada;
+- o cliente saía com o renderizador e a janela GL vivos (quit_sdl só destruía a textura): no A13 app GL que sai sem
+  desmontar deixa a lima com page fault/job timeout = tela congelada até reiniciar (docs/30, 20/12);
+- SIGTERM (SDL_QUIT) com o dedo segurando um diálogo caía no laço aninhado do arrasto da janela (move_window) e só
+  encerrava o arrasto; o jogo seguia aberto.
+Agora:
+- uma marca de saída (brisa_pede_saida, e todo SDL_QUIT) faz todo laço de eventos voltar, inclusive os aninhados; o
+  Sair do menu inicial e o das Opções usam a marca;
+- quit_sdl desmonta o GL em ordem: SDL_RenderFlush + glFinish, SDL_DestroyRenderer, SDL_DestroyWindow,
+  SDL_QuitSubSystem(VIDEO);
+- a espera do som na saída vai a no máximo 1 s (depois Mix_HaltChannel);
+- depois do GL desmontado, alarm(10) com _exit: gravar opções e esperar o servidor local não congelam para sempre.
+
+diff -ru a/client/audio_sdl.c b/client/audio_sdl.c
+--- a/client/audio_sdl.c	2026-12-23 10:56:55.869720294 -0300
++++ b/client/audio_sdl.c	2026-12-23 10:56:55.888719302 -0300
+@@ -402,9 +402,16 @@
+     }
+   }
+ #else  /* AUDIO_SDL3 */
+-  while (Mix_Playing(-1) != 0) {
++  /* Brisa OS (23/12): espera no máximo 1 s e corta o resto. Na saída o cliente esperava aqui todos os efeitos
++   * acabarem (7 s medidos no PC depois do SIGTERM; um canal em laço não acaba nunca: janela congelada). */
++  int brisa_voltas = 0;
++
++  while (Mix_Playing(-1) != 0 && brisa_voltas++ < 10) {
+     SDL_Delay(100);
+   }
++  if (Mix_Playing(-1) != 0) {
++    Mix_HaltChannel(-1);
++  }
+ #endif /* AUDIO_SDL3 */
+ }
+ 
+diff -ru a/client/gui-sdl2/graphics.c b/client/gui-sdl2/graphics.c
+--- a/client/gui-sdl2/graphics.c	2026-12-23 10:48:23.332485806 -0300
++++ b/client/gui-sdl2/graphics.c	2026-12-23 10:48:39.747628754 -0300
+@@ -624,6 +624,26 @@
+   FREESURFACE(main_data.map);
+   FREESURFACE(main_data.dummy);
+   SDL_DestroyTexture(main_data.maintext);
++  main_data.maintext = NULL;
++
++  /* Brisa OS (23/12): desmonta o GL em ordem antes de sair. O cliente saía com o renderizador e a janela GL vivos;
++   * no A13 isso deixa trabalho da GPU (lima) no ar e o próximo app GL trava a GPU (ppmmu0 page fault; docs/30). */
++  if (main_data.renderer != NULL) {
++    void (*brisa_glfinish)(void);
++
++    SDL_RenderFlush(main_data.renderer);
++    brisa_glfinish = (void (*)(void)) SDL_GL_GetProcAddress("glFinish");
++    if (brisa_glfinish != NULL && SDL_GL_GetCurrentContext() != NULL) {
++      brisa_glfinish();
++    }
++    SDL_DestroyRenderer(main_data.renderer);
++    main_data.renderer = NULL;
++  }
++  if (main_data.screen != NULL) {
++    SDL_DestroyWindow(main_data.screen);
++    main_data.screen = NULL;
++  }
++  SDL_QuitSubSystem(SDL_INIT_VIDEO);
+ 
+   free_surfaces();
+ }
+diff -ru a/client/gui-sdl2/gui_main.c b/client/gui-sdl2/gui_main.c
+--- a/client/gui-sdl2/gui_main.c	2026-12-23 10:48:23.325486171 -0300
++++ b/client/gui-sdl2/gui_main.c	2026-12-23 10:48:44.152398774 -0300
+@@ -33,6 +33,7 @@
+ 
+ #ifdef HAVE_UNISTD_H
+ #include <unistd.h>
++#include <signal.h>   /* Brisa OS: alarm na saída */
+ #endif
+ 
+ #ifdef __EMSCRIPTEN__
+@@ -108,6 +109,15 @@
+ #define BRISA_RELOGIO_OCIOSO      500
+ static Uint32 brisa_ultima_atividade;
+ static int brisa_fd_x = -2;
++/* Brisa OS (23/12): saída pedida (SIGTERM = SDL_QUIT, ou Sair do menu). Todo laço de eventos, inclusive os
++ * aninhados (arrastar janela, barra de rolagem, campo de texto), volta na hora; antes um SDL_QUIT recebido dentro
++ * do laço de arrastar um diálogo (dedo segurando) só encerrava o arrasto e o jogo seguia aberto. */
++static bool brisa_saindo = FALSE;
++static void brisa_alarme(int sig)
++{
++  (void) sig;
++  _exit(0);   /* garantia: o GL já foi desmontado (quit_sdl); falta só gravar opções e esperar o servidor */
++}
+ static int brisa_x_fd(void)
+ {
+   if (brisa_fd_x == -2 && main_data.screen != NULL) {
+@@ -604,6 +614,12 @@
+ /**********************************************************************//**
+   Instruct event loop to exit.
+ **************************************************************************/
++void brisa_pede_saida(void)
++{
++  brisa_saindo = TRUE;
++  force_exit_from_event_loop();
++}
++
+ void force_exit_from_event_loop(void)
+ {
+   SDL_Event event;
+@@ -670,6 +686,9 @@
+   t_last_map_scrolling = t_last_unit_anim = real_timer_next_call = SDL_GetTicks();
+   brisa_ultima_atividade = SDL_GetTicks();
+   while (ID == ID_ERROR) {
++    if (brisa_saindo) {
++      return MAX_ID;   /* Brisa OS: saída pedida, sai também dos laços aninhados */
++    }
+     /* Brisa OS: parado há BRISA_OCIOSO ms → espera longa, acordando pelo X ou pela rede */
+     bool brisa_ocioso = (SDL_GetTicks() - brisa_ultima_atividade) > BRISA_OCIOSO
+                         && !is_map_scrolling && !loop_action;
+@@ -830,6 +849,7 @@
+         switch (main_data.event.type) {
+ 
+         case SDL_QUIT:
++          brisa_saindo = TRUE;   /* Brisa OS: os laços de fora também saem */
+           return MAX_ID;
+           break;
+ 
+@@ -1260,6 +1280,11 @@
+     active_theme = NULL;
+ 
+     quit_sdl();
++
++    /* Brisa OS (23/12): o GL já saiu em ordem (quit_sdl); o resto (gravar opções, esperar o servidor local sair)
++     * tem 10 s. Depois disso, _exit: nada de janela congelada esperando para sempre. */
++    signal(SIGALRM, brisa_alarme);
++    alarm(10);
+   }
+ 
+   return EXIT_SUCCESS;
+diff -ru a/client/gui-sdl2/gui_main.h b/client/gui-sdl2/gui_main.h
+--- a/client/gui-sdl2/gui_main.h	2026-12-23 10:48:23.328486015 -0300
++++ b/client/gui-sdl2/gui_main.h	2026-12-23 10:48:39.745628858 -0300
+@@ -108,6 +108,7 @@
+ extern int *client_font_sizes[]; /* indexed by enum client_font */
+ 
+ void force_exit_from_event_loop(void);
++void brisa_pede_saida(void);   /* Brisa OS: sai de todos os laços de eventos */
+ void enable_focus_animation(void);
+ void disable_focus_animation(void);
+ 
+diff -ru a/client/gui-sdl2/optiondlg.c b/client/gui-sdl2/optiondlg.c
+--- a/client/gui-sdl2/optiondlg.c	2026-12-23 10:48:23.336485597 -0300
++++ b/client/gui-sdl2/optiondlg.c	2026-12-23 10:48:39.746628806 -0300
+@@ -404,7 +404,7 @@
+   if (PRESSED_EVENT(main_data.event)) {
+     popdown_optiondlg(TRUE);
+     disconnect_from_server(FALSE);
+-    force_exit_from_event_loop();
++    brisa_pede_saida();   /* Brisa OS: sai também de um laço aninhado */
+   }
+ 
+   return 0;
+diff -ru a/client/gui-sdl2/pages.c b/client/gui-sdl2/pages.c
+--- a/client/gui-sdl2/pages.c	2026-12-23 10:55:58.701706114 -0300
++++ b/client/gui-sdl2/pages.c	2026-12-23 10:55:58.720705122 -0300
+@@ -31,6 +31,7 @@
+ #include "colors.h"
+ #include "connectdlg.h"
+ #include "graphics.h"
++#include "gui_main.h"   /* Brisa OS: brisa_pede_saida() */
+ #include "gui_id.h"
+ #include "gui_tilespec.h"
+ #include "mapctrl.h"
+@@ -164,6 +165,9 @@
+ {
+   if (PRESSED_EVENT(main_data.event)) {
+     popdown_start_menu();
++    /* Brisa OS (23/12): o "return 0" não saía do laço (widget_pressed_action devolve o id do widget, que o
++     * popdown já liberou): o menu sumia e o cliente ficava aberto numa tela vazia. Pede a saída de verdade. */
++    brisa_pede_saida();
+   }
+ 
+   return 0;/* exit from main game loop */

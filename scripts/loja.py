@@ -384,6 +384,11 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         for pk in pacotes_de(v):
             if arquivos.get(pk) and not arqs([pk]):
                 probs.append('%s: o pacote %s não tem nenhum arquivo no target (make %s-reinstall)' % (i, pk, pk))
+        # 22/12: receita que sairia VAZIA (21/12: o senhas saiu "0 arquivos" porque o Config.in dele não estava no
+        # buildroot-ext/Config.in, então o pacote nem foi compilado e não havia o que conferir acima)
+        if not arqs(list(pacotes_de(v))) and not os.path.isdir(os.path.join(v['_DIR'], i, 'raiz')):
+            probs.append('%s: a receita não teria nenhum arquivo (o pacote %s foi compilado? confira o "source" no '
+                         'buildroot-ext/Config.in e o BR2_PACKAGE_ na config)' % (i, ' '.join(pacotes_de(v))))
     for p_ in probs:
         print('loja: ERRO de dependência: ' + p_, file=sys.stderr)
     if probs:
@@ -403,7 +408,8 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
     except (OSError, ValueError):
         pass
     br_dirs = [os.path.join(os.path.dirname(os.path.abspath(d)), '..'), os.path.join(os.path.dirname(os.path.abspath(d))),
-               os.path.expanduser('~/build/ainol-a13/buildroot')]
+               os.path.expanduser('~/build/ainol-a13/buildroot'),
+               os.path.join(os.environ.get('WORK', '/nao-existe'), 'buildroot')]   # 22/12: servidor (WORK=/srv/build); sem ele o "site" vinha do download
     br_dirs = [x for x in (os.path.normpath(y) for y in br_dirs) if os.path.isdir(os.path.join(x, 'package'))]
     def extras_info(pk0, rec=None):
         lic, site, dev, comp = origem_pk(out, novo, pk0, br_dirs)
@@ -423,7 +429,7 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
                 open(os.path.join(loja, 'icones', i + '.png'), 'wb').write(ico72)
             atuais.add(nome_arq)
             catalogo.append(dict(id=i, versao=ver, nome=nome, categoria=categoria, bytes=ant['bytes'],
-                                 kb_instalado=kb // 1024, sha256=ant['sha256'], arquivo=nome_arq, descricao=descricao,
+                                 kb_instalado=(kb + 1023) // 1024, sha256=ant['sha256'], arquivo=nome_arq, descricao=descricao,
                                  pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass,
                                  empacotado=ant.get('empacotado') or int(os.path.getmtime(caminho)), **(info or {})))
             return
@@ -434,7 +440,7 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         sha = hashlib.sha256(open(caminho, 'rb').read()).hexdigest()
         tam = os.path.getsize(caminho)
         catalogo.append(dict(id=i, versao=ver, nome=nome, categoria=categoria, bytes=tam,
-                             kb_instalado=kb // 1024, sha256=sha, arquivo=nome_arq, descricao=descricao,
+                             kb_instalado=(kb + 1023) // 1024, sha256=sha, arquivo=nome_arq, descricao=descricao,
                              pacotes=pacotes, depende=','.join(depende) or '-', assinatura=ass,
                              empacotado=int(time.time()), **(info or {})))
         print('loja: %-12s %-14s %4d arquivos, %6.1f MB instalado, %5.1f MB baixado (%s)%s'

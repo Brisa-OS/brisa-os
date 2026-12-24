@@ -10,7 +10,7 @@
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"
 L="${L:-$PROJ/build/linux-${VERTENTE:-leve}}"
-IP=$(cat "$PROJ/logs/ip-tablet.txt"); SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
+IP=$("$PROJ/scripts/ip-tablet.sh"); SSHO=(-o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o LogLevel=ERROR)
 CPIO="$L/rootfs.cpio.uboot"; INIT="$PROJ/buildroot-ext/board/ainol-novo7/seletor/init"
 for f in "$CPIO" "$INIT"; do [ -f "$f" ] || { echo "falta $f"; exit 1; }; done
 LOG="$PROJ/logs/13-instala-sistema-$(date +%Y%m%d-%H%M%S).log"; exec > >(tee "$LOG") 2>&1

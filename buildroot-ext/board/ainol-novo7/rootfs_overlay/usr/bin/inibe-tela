@@ -1,0 +1,13 @@
+#!/bin/sh
+# inibe-tela (21/12): mantém a tela acesa (o standby-tela não apaga por tempo) enquanto um processo viver.
+#   inibe-tela ligar [pid]      (padrão: o processo que chamou)
+#   inibe-tela desligar [pid]
+#   inibe-tela estado           lista quem está inibindo
+# Arquivo /tmp/inibe-tela/<pid>; o de processo morto é apagado pelo standby-tela. Janela em tela cheia já inibe sozinha.
+D=/tmp/inibe-tela; P=${2:-$PPID}
+case "$1" in
+  ligar) mkdir -p $D; chmod 1777 $D 2>/dev/null; : > $D/$P ;;
+  desligar) rm -f $D/$P ;;
+  estado) for f in $D/*; do [ -e "$f" ] || continue; p=${f##*/}; [ -d /proc/$p ] && echo "$p $(cat /proc/$p/comm)"; done ;;
+  *) echo "uso: inibe-tela ligar|desligar [pid] | estado"; exit 1 ;;
+esac

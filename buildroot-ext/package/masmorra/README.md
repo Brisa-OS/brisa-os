@@ -1,4 +1,4 @@
-🇧🇷 Português · [🇺🇸 English](README.en.md)
+[🇺🇸 English](README.en.md) · 🇧🇷 Português
 
 # Brisa Masmorra
 

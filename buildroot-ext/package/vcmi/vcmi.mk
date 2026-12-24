@@ -26,6 +26,8 @@ VCMI_CONF_OPTS = -DENABLE_LAUNCHER=OFF -DENABLE_EDITOR=OFF -DENABLE_SERVER=OFF -
 	-DCMAKE_INSTALL_BINDIR=bin -DCMAKE_INSTALL_LIBDIR=lib -DCMAKE_INSTALL_DATAROOTDIR=share
 # sem -g: o libvcmi passa de 100 MB com símbolos (o Buildroot já remove na instalação, mas a compilação pesa)
 VCMI_CONF_OPTS += -DCMAKE_BUILD_TYPE=Release
+# 21/12 REV 4: a REV 3 caía (SIGSEGV no 1º turno da IA, PlayerState::getHeroes); voltou à compilação da REV 2
+# (Release do Buildroot = -O2 -DNDEBUG, vfpv3). O -mfpu=neon segue suspeito (bisseção no docs/03); não religar sem teste.
 
 # tela nativa "faltam os arquivos do jogo" (estacao.h)
 define VCMI_TELA_DADOS
@@ -53,5 +55,24 @@ define VCMI_INSTALA_EXTRAS
 	! grep -q '"default" : "Nullkiller2"' $(TARGET_DIR)/usr/share/vcmi/config/schemas/settings.json
 endef
 VCMI_POST_INSTALL_TARGET_HOOKS += VCMI_INSTALA_EXTRAS
+
+# 21/12 (Alan: "maior e mais leve"): padrões do tablet no esquema de configuração. Valem só para chaves que o
+# settings.json do jogador NÃO tem (o VCMI completa com os padrões do esquema), então não sobrescrevem a escolha dele:
+#   mapa com zoom 125% (tileZoom 40; a pinça continua), fontes TTF 1,2x, escala fixa 80% (o máximo em 800x480 com o
+#   mínimo lógico 800x600), 20 q/s, batalha mais rápida (speedFactor 4) sem sombra do mouse nem alcance destacado.
+# IA Nullkiller (todas as dificuldades): busca mais curta por turno (main 10->5, scout 5->3, maxPass 30->15).
+VCMI_ESQ = $(TARGET_DIR)/usr/share/vcmi/config/schemas/settings.json
+VCMI_NKAI = $(TARGET_DIR)/usr/share/vcmi/config/ai/nkai/nkai-settings.json
+define VCMI_PADROES_TABLET
+	sed -i -e '/"tileZoom" : {/,/default/ s/"default" : 32/"default" : 40/' \
+	       -e '/"fontScalingFactor" : {/,/default/ s/"default" : 1$$/"default" : 1.2/' \
+	       -e '/"targetfps" : {/,/default/ s/"default" : 60/"default" : 20/' \
+	       -e 's/"default" : \[ { "domain" : "global", "level" : "trace" }, { "domain" : "rng", "level" : "info" } \]/"default" : [ { "domain" : "global", "level" : "info" }, { "domain" : "rng", "level" : "info" } ]/' $(VCMI_ESQ)
+	grep -q '"default" : \[ { "domain" : "global", "level" : "info" }' $(VCMI_ESQ)
+	for k in '"tileZoom" : {' '"fontScalingFactor" : {' '"targetfps" : {'; do \
+		grep -A3 -F "$$k" $(VCMI_ESQ) | grep -qE '"default" : (40|1.2|20)$$' || { echo "vcmi: padrão não aplicado: $$k"; exit 1; }; done
+	# REV 4: fora a escala 80%, a batalha rápida e os limites do NK1 da REV 3 (suspeitos do crash; docs/03 21/12)
+endef
+VCMI_POST_INSTALL_TARGET_HOOKS += VCMI_PADROES_TABLET
 
 $(eval $(cmake-package))

@@ -39,6 +39,9 @@ fi
 [ -f "$D/mpqlist.txt" ] || cp "$S/mpqlist.txt" "$D/mpqlist.txt"
 [ -f "$D/graphics/tilesets/fog.png" ] || { mkdir -p "$D/graphics/tilesets"; cp "$S/contrib/fog.png" "$D/graphics/tilesets/"; }
 [ -f "$D/graphics/ui/transparent.png" ] || { mkdir -p "$D/graphics/ui"; cp "$S/contrib/transparent.png" "$D/graphics/ui/"; }
+# 21/12: o startool recorta o painel de cada raça com o ImageMagick; sem ele no PC faltam os recortes e o jogo fecha
+# ao carregar a partida ("Can't load the graphic 'ui/tconsole_left.png'"). Gera os que faltarem (só cria, não troca).
+for r in t z p; do [ -f "$D/graphics/ui/${r}console_right.png" ] || { starcraft-dados --consoles "$D"; break; }; done
 
 # ajustes para o toque, depois da configuração do Stargus: sem rolar o mapa pela borda (o ponteiro fica onde
 # o dedo saiu e a tela ficaria rolando sozinha); rolar = tocar no minimapa
@@ -51,6 +54,12 @@ SetMouseScroll(false)
 SetLeaveStops(true)
 SetGrabMouse(false)
 SetDoubleClickDelay(400)
+-- 22/12: a névoa "enhanced" do Stargus (desfoque + interpolação bilinear a cada quadro, em software) tomava quase
+-- toda a CPU do A13 (amostras com gdbserver: CFogOfWar::Update/Blur/UpscaleBilinear) e o jogo andava a ~1 ciclo/s.
+-- A névoa "fast" (por ladrilho, como no StarCraft original) custa pouco.
+SetFieldOfViewType("simple-radial")
+SetFogOfWarType("fast")
+SetFogOfWarBilinear(false)
 FIM
 
 # tela: o jogo é de paisagem; em retrato, vira a tela durante o jogo e volta depois

@@ -1,0 +1,51 @@
+#!/bin/sh
+# usb-modo (23/12): modo da porta USB do tablet (gadget por configfs/libcomposite).
+#   usb-modo rede     console ACM (ttyGS0 -> /dev/ttyACM0 no PC) + rede CDC-ECM (usb0 = 192.168.7.2/30, sem gateway;
+#                     o notebook fica em 192.168.7.1 pelo perfil "brisa-cabo", achado pelo MAC 02:b7:15:a1:3a:01)
+#   usb-modo estado   modo, controlador (UDC) e estado do usb0
+# Futuro (A14, docs/28, como no Android): carga, arquivos (armazenamento em massa ou MTP pela FunctionFS), hid. O kernel
+# já traz as funções (mass_storage, ffs, hid); falta só o modo aqui. Mesmo VID:PID do g_serial (0525:a4a7): a regra do
+# notebook que esconde o console do ModemManager e o entra-fel.sh continuam valendo.
+# Kernel sem configfs de gadget (o K0 da NAND, com o g_serial legado, num boot degradado): não faz nada.
+G=/sys/kernel/config/usb_gadget/brisa
+IP=192.168.7.2/30
+cfgfs() {
+  [ -d /sys/kernel/config/usb_gadget ] || mount -t configfs none /sys/kernel/config 2>/dev/null
+  [ -d /sys/kernel/config/usb_gadget ]
+}
+ip_usb0() {
+  [ -d /sys/class/net/usb0 ] || return 0
+  ip addr flush dev usb0 2>/dev/null; ip addr add $IP dev usb0 && ip link set usb0 up
+}
+rede() {
+  cfgfs || { echo "sem configfs de gadget (kernel sem usb-modo): nada a fazer"; exit 0; }
+  if [ ! -d $G ]; then
+    mkdir $G || exit 1
+    echo 0x0525 > $G/idVendor; echo 0xa4a7 > $G/idProduct
+    mkdir -p $G/strings/0x409
+    echo "Brisa" > $G/strings/0x409/manufacturer; echo "Brisa OS (tablet)" > $G/strings/0x409/product
+    echo "ainol-novo7" > $G/strings/0x409/serialnumber
+    mkdir $G/functions/acm.GS0 $G/functions/ecm.usb0
+    echo 02:b7:15:a1:3a:02 > $G/functions/ecm.usb0/dev_addr
+    echo 02:b7:15:a1:3a:01 > $G/functions/ecm.usb0/host_addr
+    mkdir -p $G/configs/c.1/strings/0x409
+    echo "console+rede" > $G/configs/c.1/strings/0x409/configuration; echo 100 > $G/configs/c.1/MaxPower
+    ln -s $G/functions/acm.GS0 $G/configs/c.1/; ln -s $G/functions/ecm.usb0 $G/configs/c.1/
+  fi
+  read u < $G/UDC 2>/dev/null
+  if [ -z "$u" ]; then
+    for u in /sys/class/udc/*; do [ -e "$u" ] && { echo "${u##*/}" > $G/UDC; break; }; done
+  fi
+  echo rede > /tmp/usb-modo
+  ip_usb0
+}
+case "$1" in
+rede) rede ;;
+estado)
+  m=$(cat /tmp/usb-modo 2>/dev/null); echo "modo: ${m:-nenhum}"
+  echo "udc: $(cat $G/UDC 2>/dev/null)"
+  [ -d /sys/class/net/usb0 ] && echo "usb0: $(cat /sys/class/net/usb0/operstate) portadora=$(cat /sys/class/net/usb0/carrier 2>/dev/null)"
+  ;;
+carga|arquivos|hid) echo "modo $1 ainda não existe (A14, docs/28)"; exit 2 ;;
+*) echo "uso: usb-modo rede|estado"; exit 1 ;;
+esac

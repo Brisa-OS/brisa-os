@@ -1,0 +1,158 @@
+Brisa OS: com o jogo parado, o laço de eventos do cliente SDL2 dorme até 100 ms (era 10 ms sempre).
+
+Medido no tablet (A13, 22/12): ~39% da CPU com o jogo parado no mapa. O laço acordava 100 vezes por segundo
+(select de 10 ms na rede) e a animação a cada 128 ms. Sem toque, tecla nem dado do servidor há 3 s, ele passa a
+esperar no select também pelo descritor do X (acorda na hora no toque), até 100 ms, e a animação vai a 512 ms.
+
+23/12: antes de dormir bombeia os eventos (SDL_PumpEvents: fila do Xlib + XFlush), não dorme com trabalho
+pendente (add_idle_callback) e acorda a tempo do relógio do cliente. A falha de 22/12 no tablet (menu ainda
+branco na foto de 12 s) não se repetiu em 4 aberturas no dia 23/12, nem com o mesmo binário (docs/03, 23/12).
+Parado, o relógio do cliente (real_timer: piscar e animação da seleção da unidade em foco, 10 Hz no amplio2) vai a
+2 Hz: era ele que repintava a tela 9 vezes por segundo com o jogo parado no mapa (achado com gdb, watch render_dirty
+→ unqueue_mapview_updates; 32% da CPU do A13, cada pintura sobe a textura de 800x480 inteira).
+
+--- a/client/gui-sdl2/gui_main.c	2026-12-23 08:46:53.043973163 -0300
++++ b/client/gui-sdl2/gui_main.c	2026-12-23 08:46:53.084971063 -0300
+@@ -45,6 +45,12 @@
+ #else  /* SDL2_PLAIN_INCLUDE */
+ #include <SDL2/SDL.h>
+ #endif /* SDL2_PLAIN_INCLUDE */
++/* Brisa OS: descriptor do X para dormir no select até chegar toque/tecla */
++#ifdef SDL2_PLAIN_INCLUDE
++#include <SDL_syswm.h>
++#else
++#include <SDL2/SDL_syswm.h>
++#endif
+ 
+ /* utility */
+ #include "fc_cmdline.h"
+@@ -88,6 +94,33 @@
+ #include "gui_main.h"
+ 
+ #define UNITS_TIMER_INTERVAL      128 /* milliseconds */
++/* Brisa OS (22/12): parado (sem toque, tecla nem dado do servidor há BRISA_OCIOSO ms) o laço dorme até
++ * BRISA_ESPERA_OCIOSA ms (era 10 ms sempre: ~100 voltas/s só bombeando eventos, 39% da CPU do A13 com o jogo parado)
++ * e o tique de animação passa a 512 ms. Acorda na hora pelo descritor do X (toque) ou da rede. */
++#define BRISA_OCIOSO              3000
++#define BRISA_ESPERA_OCIOSA       100
++#define BRISA_ANIM_OCIOSA         512
++/* 23/12: parado, o relógio do cliente (piscar/animação da unidade em foco: 10 Hz no amplio2) vai a 2 Hz; era ele
++ * que pintava a tela 9 vezes/s com o jogo parado (32% da CPU do A13: cada pintura sobe a textura inteira) */
++#define BRISA_RELOGIO_OCIOSO      500
++static Uint32 brisa_ultima_atividade;
++static int brisa_fd_x = -2;
++static int brisa_x_fd(void)
++{
++  if (brisa_fd_x == -2 && main_data.screen != NULL) {
++    SDL_SysWMinfo info;
++
++    SDL_VERSION(&info.version);
++    brisa_fd_x = -1;
++#ifdef SDL_VIDEO_DRIVER_X11
++    if (SDL_GetWindowWMInfo(main_data.screen, &info) && info.subsystem == SDL_SYSWM_X11
++        && info.info.x11.display != NULL) {
++      brisa_fd_x = ConnectionNumber(info.info.x11.display);
++    }
++#endif
++  }
++  return brisa_fd_x;
++}
+ #define MAP_SCROLL_TIMER_INTERVAL 500
+ 
+ const char *client_string = "gui-sdl2";
+@@ -632,20 +665,59 @@
+ 
+   ID = ID_ERROR;
+   t_last_map_scrolling = t_last_unit_anim = real_timer_next_call = SDL_GetTicks();
++  brisa_ultima_atividade = SDL_GetTicks();
+   while (ID == ID_ERROR) {
++    /* Brisa OS: parado há BRISA_OCIOSO ms → espera longa, acordando pelo X ou pela rede */
++    bool brisa_ocioso = (SDL_GetTicks() - brisa_ultima_atividade) > BRISA_OCIOSO
++                        && !is_map_scrolling && !loop_action;
++    int brisa_xfd = brisa_ocioso ? brisa_x_fd() : -1;
++
++    if (brisa_ocioso && callbacks != NULL && callback_list_size(callbacks) > 0) {
++      brisa_ocioso = FALSE;   /* trabalho pendente (add_idle_callback): não dorme */
++    }
++    if (brisa_ocioso) {
++      /* 23/12: bombeia antes de dormir: esvazia o socket do X para a fila do SDL e manda (XFlush) o que o
++       * desenho deixou no buffer do Xlib; sem isso um evento já lido pelo Xlib esperaria o fim do select */
++      SDL_PumpEvents();
++      if (SDL_HasEvents(SDL_FIRSTEVENT, SDL_LASTEVENT)) {
++        brisa_ocioso = FALSE;   /* já há evento na fila do SDL: não dorme */
++        brisa_xfd = -1;
++      }
++    }
++    if (brisa_ocioso && brisa_xfd < 0) {
++      brisa_ocioso = FALSE;   /* sem o descritor do X não dá para acordar no toque: mantém os 10 ms */
++    }
++
+     /* ========================================= */
+     /* Net check with 10ms delay event loop */
+-    if (net_socket >= 0) {
++    if (net_socket >= 0 || brisa_ocioso) {
++      int brisa_max = net_socket;
++
+       FD_ZERO(&civfdset);
+ 
+       if (net_socket >= 0) {
+         FD_SET(net_socket, &civfdset);
+       }
++      if (brisa_ocioso) {
++        FD_SET(brisa_xfd, &civfdset);
++        if (brisa_xfd > brisa_max) {
++          brisa_max = brisa_xfd;
++        }
++      }
+ 
+       tv.tv_sec = 0;
+       tv.tv_usec = 10000; /* 10ms*/
++      if (brisa_ocioso) {
++        /* dorme até BRISA_ESPERA_OCIOSA, mas acorda a tempo do próximo tique do relógio do cliente (piscar) */
++        Sint32 falta = (Sint32) (real_timer_next_call - SDL_GetTicks());
++
++        tv.tv_usec = BRISA_ESPERA_OCIOSA * 1000;
++        if (falta < BRISA_ESPERA_OCIOSA) {
++          tv.tv_usec = (falta > 10 ? falta : 10) * 1000;
++        }
++      }
+ 
+-      result = fc_select(net_socket + 1, &civfdset, NULL, NULL, &tv);
++      result = fc_select(brisa_max + 1, &civfdset, NULL, NULL, &tv);
+       if (result < 0) {
+         if (errno != EINTR) {
+           break;
+@@ -656,6 +728,10 @@
+         if (result > 0) {
+           if ((net_socket >= 0) && FD_ISSET(net_socket, &civfdset)) {
+             SDL_PushEvent(net_user_event);
++            brisa_ultima_atividade = SDL_GetTicks();
++          }
++          if (brisa_ocioso && FD_ISSET(brisa_xfd, &civfdset)) {
++            brisa_ultima_atividade = SDL_GetTicks();   /* chegou algo do X (toque): volta ao ritmo normal */
+           }
+         }
+       }
+@@ -668,9 +744,13 @@
+ 
+     if (t_current > real_timer_next_call) {
+       real_timer_next_call = t_current + (real_timer_callback() * 1000);
++      if ((t_current - brisa_ultima_atividade) > BRISA_OCIOSO
++          && real_timer_next_call < t_current + BRISA_RELOGIO_OCIOSO) {
++        real_timer_next_call = t_current + BRISA_RELOGIO_OCIOSO;   /* Brisa OS: parado, 2 Hz */
++      }
+     }
+ 
+-    if ((t_current - t_last_unit_anim) > UNITS_TIMER_INTERVAL) {
++    if ((t_current - t_last_unit_anim) > (brisa_ocioso ? BRISA_ANIM_OCIOSA : UNITS_TIMER_INTERVAL)) {
+       if (autoconnect) {
+         widget_info_counter++;
+         SDL_PushEvent(anim_user_event);
+@@ -738,6 +818,7 @@
+         }
+ 
+       } else {
++        brisa_ultima_atividade = SDL_GetTicks();   /* toque, tecla, janela: atividade */
+ 
+         switch (main_data.event.type) {
+ 

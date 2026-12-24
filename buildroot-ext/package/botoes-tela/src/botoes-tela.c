@@ -10,8 +10,11 @@
 #include <X11/Xft/Xft.h>
 #include <cairo/cairo.h>
 #include <cairo/cairo-xlib.h>
+#include <errno.h>
 #include <math.h>
 #include <signal.h>
+#include <sys/stat.h>
+#include <time.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -50,6 +53,16 @@ static void desenha(Bt *x, int ap) {
     XftDrawStringUtf8(xd, &ct, f, (a.width - g.xOff) / 2, a.height / 2 + f->ascent / 2 - 1, (FcChar8 *)x->rot, strlen(x->rot));
     XftDrawDestroy(xd); XFlush(d);
 }
+/* calibração do toque em andamento? (23/12) /tmp/calibrando órfão (calibrador morto com SIGKILL) escondia os botões
+   para sempre: o calibra-toque 2.0 grava o PID (dono morto = órfão); arquivo vazio (teste-toque) vale por 10 min */
+static int calibrando(void) {
+    FILE *fc = fopen("/tmp/calibrando", "r"); if (!fc) return 0;
+    int pid = 0; if (fscanf(fc, "%d", &pid) != 1) pid = 0;
+    fclose(fc);
+    if (pid > 0) { if (kill(pid, 0) == 0 || errno == EPERM) return 1; unlink("/tmp/calibrando"); return 0; }
+    struct stat st; if (stat("/tmp/calibrando", &st) == 0 && time(NULL) - st.st_mtime > 600) { unlink("/tmp/calibrando"); return 0; }
+    return 1;
+}
 int main(int argc, char **argv) {
     if (argc < 4) { fprintf(stderr, "uso: botoes-tela X Y \"rótulo|cmd\" ...\n"); return 1; }
     signal(SIGCHLD, SIG_IGN);
@@ -85,7 +98,7 @@ int main(int argc, char **argv) {
             if (select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv) == 0)
                 {   /* durante a calibração do toque (/tmp/calibrando) os botões somem da tela */
                     static int escondido;
-                    int cal = access("/tmp/calibrando", F_OK) == 0;
+                    int cal = calibrando();
                     for (int i = 0; i < nb; i++) {
                         if (cal) { if (!escondido) XUnmapWindow(d, b[i].w); continue; }
                         if (escondido) XMapRaised(d, b[i].w);

@@ -1,9 +1,40 @@
 #!/bin/sh
 # Codec interno do A13 (sun4i-codec) sobe mudo: libera DAC -> amplificador -> saída.
 # (Alto-falante desconectado internamente em 24/11/2026: validar quando for reconectado.)
-case "$1" in start)
-  for c in "Power Amplifier DAC" "Power Amplifier Mute" "Left Mixer Left DAC" "Right Mixer Right DAC" "Right Mixer Left DAC"; do
-    amixer -c0 -q set "$c" on 2>/dev/null
-  done
-  amixer -c0 -q set "Power Amplifier" 80% unmute 2>/dev/null ;;
+# Volume lembrado (22/12, docs/08 "Volume lembrado"): o último volume fica em /root/.estacao/volume (só o número, 0–100);
+# quem grava é SÓ o comando "volume" (23/12: ponto único, usado pelos botões, cortinas e Configurações). O "stop" NÃO grava
+# mais o valor do amixer: o alarme do Relógio sobe o volume por um tempo e o desligamento com ele alto virava o "lembrado"
+# (docs/13 SI1: arquivo 71). Sem o arquivo (1º boot): 50%. Antes eram 80% fixos a cada boot.
+# VOLUME_ARQ: só para teste (outro arquivo).
+ARQ=${VOLUME_ARQ:-/root/.estacao/volume}
+le_volume() {   # $v = volume salvo (0–100) ou 50; só builtins
+  v=50
+  [ -f "$ARQ" ] && read -r s < "$ARQ"
+  case "$s" in ''|*[!0-9]*) ;; *) [ "$s" -le 100 ] && v=$s ;; esac
+}
+case "$1" in
+  start)
+    for c in "Power Amplifier DAC" "Power Amplifier Mute" "Left Mixer Left DAC" "Right Mixer Right DAC" "Right Mixer Left DAC"; do
+      amixer -c0 -q set "$c" on 2>/dev/null
+    done
+    le_volume
+    # 23/12: no boot o volume ficava em 0% com o arquivo certo (manual funcionava). Confere e repete até 10 s
+    # (controle ainda não pronto ou zerado logo depois) e registra no syslog para o diagnóstico.
+    n=0
+    while :; do
+      amixer -c0 -q set "Power Amplifier" "$v%" 2>/dev/null
+      p=$(amixer -c0 get "Power Amplifier" 2>/dev/null | sed -n 's/.*\[\([0-9]*\)%\].*/\1/p' | head -1)
+      case "$p" in [0-9]*) d=$((p - v)); [ $d -ge -2 ] && [ $d -le 2 ] && break ;; esac
+      n=$((n + 1)); [ $n -ge 10 ] && break
+      sleep 1
+    done
+    logger -t S96audio "volume: arquivo=${s:-nenhum} alvo=$v% mixer=${p:-?}% tentativas=$((n + 1))"
+    # 2ª conferência em segundo plano (30 s): se algo ZERAR o volume depois do boot, registra e restaura. Só o zerado (< 3%):
+    # o usuário (botões) ou um alarme que toca logo no boot mudam o volume de propósito e não podem ser desfeitos (23/12).
+    ( sleep 30; q=$(amixer -c0 get "Power Amplifier" 2>/dev/null | sed -n 's/.*\[\([0-9]*\)%\].*/\1/p' | head -1)
+      [ "${q:-0}" -lt 3 ] && [ "$v" -ge 3 ] && { logger -t S96audio "volume mudou para ${q:-?}% depois do boot; restaurando $v%"
+                           amixer -c0 -q set "Power Amplifier" "$v%" 2>/dev/null; } ) </dev/null >/dev/null 2>&1 &
+    ;;
+  stop) ;;   # 23/12: não grava (o arquivo guarda só o volume escolhido pelo usuário, pelo comando "volume")
+  ler) le_volume; echo "$v" ;;
 esac

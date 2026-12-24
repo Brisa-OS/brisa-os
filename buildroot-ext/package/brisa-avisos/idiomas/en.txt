@@ -1,0 +1,13 @@
+# brisa-avisos — catálogo "en" (texto em português<TAB>tradução).
+Avisos	Notifications
+Nenhum aviso	No notifications
+%d novo	%d new
+%d novos	%d new
+%d aviso	%d notification
+%d avisos	%d notifications
+Limpar	Clear
+ontem %02d:%02d	yesterday %02d:%02d
+Os avisos de alarmes, bateria, backup, Monitor e loja aparecem aqui.	Alarm, battery, backup, Monitor and store notifications show up here.
+Apagar %d aviso?	Delete %d notification?
+Apagar %d avisos?	Delete %d notifications?
+Apagar	Delete

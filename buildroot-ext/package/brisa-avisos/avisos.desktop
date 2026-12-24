@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Avisos
+Name[en]=Notifications
+X-Categoria=Utilitários
+Exec=avisos

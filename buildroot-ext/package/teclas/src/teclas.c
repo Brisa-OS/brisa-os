@@ -2,7 +2,7 @@
  * teclas: botões físicos do tablet (LRADC: volume −/+ e Home) lidos DIRETO do /dev/input, com
  * exclusividade (EVIOCGRAB): nenhum app/jogo em tela cheia "segura" os botões.
  *   Home      → alternador (apps abertos; Home de novo fecha o alternador)
- *   Volume ±  → amixer 5% e avisa o lançador (SIGUSR1) para mostrar o volume na barra
+ *   Volume ±  → comando "volume ±5" (grava o volume escolhido e avisa a casca com SIGUSR1 para mostrar na barra)
  *   Home segurado ~1 s → captura de tela (o alternador só abre num toque rápido no Home)
  *   (Home + Volume − não funciona: o LRADC é uma escada de resistores num único ADC — dois botões
  *    juntos viram outra tensão, não dois eventos. 28/11)
@@ -57,13 +57,21 @@ int main(void) {
         int eh_home = ev.code == KEY_HOMEPAGE || ev.code == KEY_HOME || ev.code == KEY_BACK;
         if (eh_home) {   /* toque rápido = alternador (ao soltar); segurado 1 s = captura */
             if (ev.value == 1) { home = 1; capturou = 0; clock_gettime(CLOCK_MONOTONIC, &t0); }
-            else if (ev.value == 0) { if (home && !capturou) roda("alternador"); home = 0; }
+            else if (ev.value == 0) {
+                /* 23/12: durante a calibração do toque o Home CANCELA (o calibrador restaura a matriz anterior no
+                   SIGTERM); /tmp/calibrando órfão (ninguém para matar) é apagado e o Home volta a abrir o alternador */
+                if (home && !capturou) roda(access("/tmp/calibrando", F_OK) == 0
+                    ? "killall -TERM calibra-toque teste-toque 2>/dev/null || { rm -f /tmp/calibrando; alternador; }" : "alternador");
+                home = 0;
+            }
             continue;
         }
         if (ev.value == 0) continue;   /* aperto (1) e repetição (2) */
         switch (ev.code) {
-        case KEY_VOLUMEUP:   roda("amixer -q set 'Power Amplifier' 5%+; killall -USR1 lancador"); break;
-        case KEY_VOLUMEDOWN: roda("amixer -q set 'Power Amplifier' 5%-; killall -USR1 lancador"); break;
+        /* 23/12: "volume" = ponto único (grava o volume escolhido e avisa a casca: lançador ou brisa-classica, em
+           qualquer interface; antes era amixer + "killall lancador", e na Clássica/Retrô nada gravava o arquivo) */
+        case KEY_VOLUMEUP:   roda("volume +5 >/dev/null"); break;
+        case KEY_VOLUMEDOWN: roda("volume -5 >/dev/null"); break;
         }
     }
     return 0;

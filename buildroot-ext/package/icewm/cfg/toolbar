@@ -1,0 +1,4 @@
+# Retrô (Brisa OS): atalhos fixos na barra de tarefas (ao lado do Iniciar). Ícones de /usr/share/estacao/icones.
+prog "Teclado" teclado teclado
+prog "Apps abertos" alternador alternador
+prog "Desligar" menu-energia menu-energia

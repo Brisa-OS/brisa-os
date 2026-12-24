@@ -1,4 +1,4 @@
-🇧🇷 Português · [🇺🇸 English](README.en.md)
+[🇺🇸 English](README.en.md) · 🇧🇷 Português
 
 <p align="center"><img src="docs/imagens/banner.png" alt="Brisa OS: um tablet de 2012 virou um PDA moderno" width="100%"></p>
 
@@ -7,7 +7,7 @@
   <a href="https://github.com/Brisa-OS/brisa-os/releases/tag/instavel"><img alt="instável" src="https://img.shields.io/badge/inst%C3%A1vel-a%20cada%20build-orange"></a>
   <img alt="sistema" src="https://img.shields.io/badge/sistema-~35%20MB-1f6feb">
   <img alt="CPU em repouso" src="https://img.shields.io/badge/CPU%20em%20repouso-3%25-1f6feb">
-  <img alt="loja" src="https://img.shields.io/badge/loja-95%20apps-8250df">
+  <img alt="loja" src="https://img.shields.io/badge/loja-100%2B%20apps-8250df">
   <img alt="kernel" src="https://img.shields.io/badge/Linux-6.12-555">
   <img alt="licença" src="https://img.shields.io/badge/licen%C3%A7a-GPL-555">
 </p>
@@ -28,7 +28,8 @@ atualiza pela rede, **inclusive o kernel**, sem cabo.
 |---|---|
 | 🪶 **~35 MB** | o sistema inteiro (Xorg + interface + apps essenciais) |
 | 💤 **3%** | de CPU com o tablet parado (eram 8–10%) |
-| 🛍️ **95 apps** | na loja, fora da imagem: 40 jogos, 9 emuladores, internet, escritório, diagnóstico… |
+| 🛍️ **100+ apps** | na loja, fora da imagem: 42 jogos, 9 emuladores, internet, escritório, diagnóstico… |
+| 🧩 **4 interfaces** | Completa, Clássica, Sob Medida e Retrô, escolhidas na tela de entrada |
 | 🎬 **720p** | vídeo H.264 pelo decodificador de hardware (VPU), 24 quadros/s com som |
 | 🔁 **A/B** | atualização pela rede com volta automática; kernel novo por `kexec`, sem cabo |
 | 👆 **9,2 → 5,6 px** | erro médio do toque depois da correção das bordas (feita no driver) |
@@ -39,8 +40,8 @@ atualiza pela rede, **inclusive o kernel**, sem cabo.
 | Tela inicial | Aplicativos | Loja |
 |---|---|---|
 | ![Tela inicial com papel de parede](docs/imagens/inicio.png) | ![Menu de aplicativos por categoria](docs/imagens/menu.png) | ![Loja de aplicativos](docs/imagens/loja-3.png) |
-| **Configurações** | **Tela Remota (navegador no servidor)** | **Jogos com controle virtual** |
-| ![Configurações](docs/imagens/configuracoes.png) | ![Wikipedia pela Tela Remota](docs/imagens/tela-remota.png) | ![DOOM com o controle virtual](docs/imagens/jogos.png) |
+| **Configurações** | **Navegador Brisa (navegador no servidor)** | **Jogos com controle virtual** |
+| ![Configurações](docs/imagens/configuracoes.png) | ![Wikipedia pelo Navegador Brisa](docs/imagens/tela-remota.png) | ![DOOM com o controle virtual](docs/imagens/jogos.png) |
 
 <details>
 <summary><b>Mais telas:</b> retrato, teclados, emuladores, backup</summary>
@@ -75,7 +76,19 @@ atualiza pela rede, **inclusive o kernel**, sem cabo.
   jogos de DOS com perfil de controle por jogo e um controle virtual próprio.
 - 📖 **Aberto:** todo o código, o diário de cada problema resolvido e as imagens prontas estão aqui.
 
-## Novidades (19–20/12/2026)
+## Novidades (21–24/12/2026)
+
+- 🧩 **4 interfaces:** Completa (padrão), Clássica, Sob Medida (blocos personalizáveis em C + XCB) e Retrô (IceWM),
+  com tela de entrada e PIN opcional.
+- 🌐 **Navegador Brisa:** um Firefox completo no servidor de casa; o tablet mostra a página como imagem que rola,
+  com modo leitura e vídeo pelo decodificador do tablet.
+- 🔎 **Menu 3.0** com busca, sino de avisos e temperatura na barra.
+- 🔑 **Brisa Senhas:** cofre KeePass (`.kdbx` 4) com o botão 🔑 nos campos de senha dos apps.
+- 🛍️ **Apps novos na loja:** Tempo, Rádio e podcasts, Notícias, Conversor, Livros (EPUB/CBZ), Código QR,
+  Compartilhar, Contatos e Gravador; no sistema: Copiados, Avisos, Luz noturna e Bloqueio com PIN.
+- 💾 **Backup no NAS 3.0** (agenda e restaurar) e **Sobre 3.0** com testes de CPU, GPU e toque.
+
+## Novidades anteriores (19–20/12/2026)
 
 - 🚀 **Kernel pela rede:** o sistema traz o próprio kernel e o tablet troca de kernel por `kexec`, sem cabo e sem
   modo FEL. Se o kernel novo não subir, volta sozinho para o anterior.

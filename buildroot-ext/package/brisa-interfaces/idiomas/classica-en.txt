@@ -1,0 +1,11 @@
+# Brisa Clássica (brisa-classica) — catálogo inglês (texto em português<TAB>tradução). Dias e meses vêm do comum.
+Não hibernar	Stay awake
+Economia	Power saving
+Modo escuro	Dark mode
+Teclado	Keyboard
+Capturar tela	Screenshot
+Apps abertos	Open apps
+Armazenamento	Storage
+Ajustes	Settings
+%1$s, %2$d %3$s	%1$s, %3$s %2$d
+%1$s, %2$d de %3$s	%1$s, %3$s %2$d

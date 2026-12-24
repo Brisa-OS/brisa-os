@@ -1,0 +1,91 @@
+# Brisa Retrô — tema próprio do IceWM para a interface Retrô do Brisa OS (22/12/2026, docs/34).
+# Inspirado no visual das estações de bolso dos anos 90/2000 (JLime no HP Jornada): bisel cinza e título azul.
+# Ajustado para toque: título de 40 px, botões de 48x40, barra de tarefas alta, fontes grandes. Arte própria
+# (scripts/gera-tema-retro.py).
+ThemeDescription="Brisa Retrô (toque)"
+ThemeAuthor="Brisa OS"
+Look=win95
+TitleBarHeight=40
+TitleBarCentered=0
+TitleButtonsLeft=""
+TitleButtonsRight="xmi"
+TitleButtonsSupported="xmi"
+ShowMenuButtonIcon=0
+BorderSizeX=3
+BorderSizeY=3
+DlgBorderSizeX=3
+DlgBorderSizeY=3
+CornerSizeX=0
+CornerSizeY=0
+MenuIconSize=32
+SmallIconSize=32
+LargeIconSize=48
+HugeIconSize=64
+ScrollBarX=28
+ScrollBarY=28
+TitleFontName="DejaVu Sans:bold:size=15"
+MenuFontName="DejaVu Sans:size=15"
+StatusFontName="DejaVu Sans:size=14"
+QuickSwitchFontName="DejaVu Sans:size=15"
+NormalButtonFontName="DejaVu Sans:size=14"
+ActiveButtonFontName="DejaVu Sans:bold:size=14"
+NormalTaskBarFontName="DejaVu Sans:size=13"
+ActiveTaskBarFontName="DejaVu Sans:bold:size=13"
+ToolButtonFontName="DejaVu Sans:size=13"
+ClockFontName="DejaVu Sans:bold:size=15"
+ApmFontName="DejaVu Sans:size=13"
+ToolTipFontName="DejaVu Sans:size=13"
+ColorDialog="rgb:C3/C7/CB"
+ColorNormalBorder="rgb:C3/C7/CB"
+ColorActiveBorder="rgb:C3/C7/CB"
+ColorNormalButton="rgb:C3/C7/CB"
+ColorNormalButtonText="rgb:10/12/14"
+ColorActiveButton="rgb:DD/E0/E3"
+ColorActiveButtonText="rgb:10/12/14"
+ColorToolButton="rgb:C3/C7/CB"
+ColorToolButtonText="rgb:10/12/14"
+ColorNormalTitleBar="rgb:7D/84/8C"
+ColorNormalTitleBarText="rgb:D8/DC/E0"
+ColorActiveTitleBar="rgb:0A/3D/6B"
+ColorActiveTitleBarText="rgb:FF/FF/FF"
+ColorNormalMenu="rgb:C3/C7/CB"
+ColorActiveMenuItem="rgb:0A/3D/6B"
+ColorNormalMenuItemText="rgb:10/12/14"
+ColorActiveMenuItemText="rgb:FF/FF/FF"
+ColorDisabledMenuItemText="rgb:7D/84/8C"
+ColorDisabledMenuItemShadow="rgb:EE/F0/F2"
+ColorMoveSizeStatus="rgb:C3/C7/CB"
+ColorMoveSizeStatusText="rgb:10/12/14"
+ColorQuickSwitch="rgb:C3/C7/CB"
+ColorQuickSwitchText="rgb:10/12/14"
+ColorQuickSwitchActive="rgb:0A/3D/6B"
+ColorDefaultTaskBar="rgb:C3/C7/CB"
+ColorNormalTaskBarApp="rgb:C3/C7/CB"
+ColorNormalTaskBarAppText="rgb:10/12/14"
+ColorActiveTaskBarApp="rgb:EE/F0/F2"
+ColorActiveTaskBarAppText="rgb:00/00/00"
+ColorMinimizedTaskBarApp="rgb:A9/AE/B4"
+ColorMinimizedTaskBarAppText="rgb:30/34/38"
+ColorScrollBar="rgb:DD/E0/E3"
+ColorScrollBarSlider="rgb:C3/C7/CB"
+ColorScrollBarButton="rgb:C3/C7/CB"
+ColorScrollBarArrow="rgb:10/12/14"
+ColorListBox="rgb:FF/FF/FF"
+ColorListBoxText="rgb:10/12/14"
+ColorListBoxSelection="rgb:0A/3D/6B"
+ColorListBoxSelectionText="rgb:FF/FF/FF"
+ColorToolTip="rgb:FF/F6/C8"
+ColorToolTipText="rgb:10/12/14"
+ColorLabel="rgb:C3/C7/CB"
+ColorLabelText="rgb:10/12/14"
+ColorInput="rgb:FF/FF/FF"
+ColorInputText="rgb:10/12/14"
+ColorInputSelection="rgb:0A/3D/6B"
+ColorInputSelectionText="rgb:FF/FF/FF"
+ColorClock="rgb:C3/C7/CB"
+ColorClockText="rgb:10/12/14"
+ColorApm="rgb:C3/C7/CB"
+ColorApmText="rgb:10/12/14"
+ColorApmBattery="rgb:1F/7A/3A"
+ColorApmLine="rgb:10/12/14"
+ColorApmGraphBg="rgb:C3/C7/CB"

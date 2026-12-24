@@ -1,4 +1,4 @@
-[🇧🇷 Português](README.md) · 🇺🇸 English
+🇺🇸 English · [🇧🇷 Português](README.md)
 
 # Brisa Loja — and how to create your own app store
 

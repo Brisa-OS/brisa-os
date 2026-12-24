@@ -1,0 +1,34 @@
+# bloqueio-tela — catálogo "en" (texto em português<TAB>tradução).
+Digite o PIN	Enter your PIN
+Digite o PIN atual	Enter your current PIN
+Novo PIN (4 a 8 números)	New PIN (4 to 8 digits)
+Repita o novo PIN	Repeat the new PIN
+Bloqueio desligado	Lock turned off
+PIN guardado	PIN saved
+domingo	Sunday
+segunda-feira	Monday
+terça-feira	Tuesday
+quarta-feira	Wednesday
+quinta-feira	Thursday
+sexta-feira	Friday
+sábado	Saturday
+Muitas tentativas. Espere %d s.	Too many attempts. Wait %d s.
+Cancelar	Cancel
+Conferindo…	Checking…
+O tablet não pede mais o PIN.	The tablet no longer asks for a PIN.
+PIN errado (%d tentativa)	Wrong PIN (%d attempt)
+PIN errado (%d tentativas)	Wrong PIN (%d attempts)
+O PIN precisa ter de 4 a 8 números.	The PIN must have 4 to 8 digits.
+Os PINs não conferem. Comece de novo.	The PINs do not match. Start over.
+Guardando…	Saving…
+Não consegui guardar o PIN: %s	Could not save the PIN: %s
+O tablet vai pedir o PIN ao acordar.	The tablet will ask for the PIN when it wakes up.
+Bloqueio da tela	Screen lock
+Escolha a interface e toque em Entrar	Choose the interface and tap Enter
+Entrar	Enter
+Interface	Interface
+Clássica	Classic
+Completa	Complete
+Sob Medida	Custom
+Retrô	Retro
+em breve	coming soon

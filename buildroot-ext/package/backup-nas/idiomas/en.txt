@@ -112,3 +112,45 @@ Baixando...	Downloading...
 Restaurando arquivos...	Restoring files...
 Reinstalando {1}...	Reinstalling {1}...
 (falhou: {1})	(failed: {1})
+Backup falhou: {1}	Backup failed: {1}
+Restauração falhou: {1}	Restore failed: {1}
+já há um backup em andamento	a backup is already running
+Backup restaurado ({1})	Backup restored ({1})
+Diário	Daily
+Semanal	Weekly
+agora há pouco	just now
+há %ld min	%ld min ago
+há %ld h	%ld h ago
+‹ Backup	‹ Backup
+Só quando você tocar em "Fazer backup agora".	Only when you tap "Back up now".
+Próximo: assim que houver Wi-Fi e bateria (≥ 30% ou na tomada).	Next: as soon as there is Wi-Fi and battery (≥ 30% or plugged in).
+Próximo: hoje, a partir das %s (com Wi-Fi e bateria).	Next: today, from %s (with Wi-Fi and battery).
+Próximo: amanhã, a partir das %s (com Wi-Fi e bateria).	Next: tomorrow, from %s (with Wi-Fi and battery).
+Próximo: %s, a partir das %s (com Wi-Fi e bateria).	Next: %s, from %s (with Wi-Fi and battery).
+Backup em dia	Backup up to date
+Backup antigo	Backup is old
+O último backup falhou	The last backup failed
+Último backup cancelado	Last backup cancelled
+Nenhum backup ainda	No backup yet
+Último: %s (%s) · %s	Last: %s (%s) · %s
+Toque em "Fazer backup agora" para o primeiro.	Tap "Back up now" for the first one.
+Cancelando…	Cancelling…
+Primeiro, toque em "Destino" e escolha onde guardar.	First, tap "Destination" and choose where to keep it.
+Guardando em: %s	Saving to: %s
+%ld de %ld arquivos	%ld of %ld files
+Backup automático	Automatic backup
+O que entra	What goes in
+cerca de %s	about %s
+medindo…	measuring…
+Senhas ficam fora	Passwords stay out
+destino não configurado	destination not set
+Backup	Backup
+Restaurar um backup…	Restore a backup…
+Onde guardar os backups	Where to keep the backups
+MAIS RECENTE	LATEST
+Marque ao menos um item em "O que entra".	Check at least one item in "What goes in".
+Primeiro, escolha onde guardar os backups.	First, choose where to keep the backups.
+há %ld dia	%ld day ago
+há %ld dias	%ld days ago
+%d app	%d app
+%d apps	%d apps

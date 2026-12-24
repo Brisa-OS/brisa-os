@@ -1,13 +1,24 @@
 /*
- * menu-iniciar 1.0: "menu iniciar" em tela cheia (Xlib + cairo, touch).
- * Esquerda: categorias. Direita: grade de apps (ícone + nome). Toque no app = abre e fecha o menu.
- * Apps: /usr/share/applications/*.desktop (inclui os da Loja, que entram por link simbólico).
- * Categoria: chave X-Categoria (pt) ou, sem ela, mapeada das Categories do freedesktop.
- * Ícone: /usr/share/estacao/icones/<nome-do-desktop>.png (senão padrao.png).
- * 2.0 (08/12): visual da Loja 3.0 — cabeçalho com marca, contagem e atalho para a Loja; coluna lateral com ícones
- * e contadores em pílula; cartões com sombra e estrela discreta.
- * 2.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md): categorias pelo catálogo comum (a chave X-Categoria
- * continua em português) e nome do app por Name[<idioma>] do .desktop, se houver.
+ * menu-iniciar 3.0 (22/12/2026): "menu iniciar" da Brisa (Xlib + cairo, toque), maximizado abaixo da barra.
+ * Apps: /usr/share/applications/<id>.desktop (inclui os da Loja, por link simbólico). Categoria: chave X-Categoria (pt) ou,
+ * sem ela, mapeada das Categories do freedesktop. Ícone: /usr/share/estacao/icones/<nome-do-desktop>.png (senão padrao.png).
+ * Histórico: 1.0 (coluna de categorias + grade), 2.0 (08/12, visual da Loja 3.0), 2.1 (15/12, idiomas).
+ * 3.0 (pedido do Alan, 22/12: "repagine o menu iniciar, mais moderno e com uma busca"), no padrão da Loja 4.0:
+ *   - busca no topo: resultado enquanto digita, sem acento e sem maiúsculas, com aproximação ("dood" → DOOM); procura no
+ *     nome (pt e traduzido), na descrição (Comment), nas palavras-chave, no id e na categoria (package/comum/busca.h, a
+ *     mesma regra da Loja). Enter abre o 1º resultado. O campo fica no alto: continua à vista com o teclado aberto;
+ *   - categorias em chips no alto (roláveis de lado): Início, Favoritos e as categorias que têm apps;
+ *   - Início = "Recentes" (os últimos apps abertos pelo menu, em /root/.estacao/menu-recentes) + Favoritos + Todos;
+ *   - grade limpa (ícone + nome, sem cartão; realce só no toque); 7 colunas na paisagem, 4 no retrato;
+ *   - atalhos no cabeçalho: Loja, Configurações e Energia (o menu do Power: Desligar/Reiniciar);
+ *   - mantém: segurar o dedo num app (ou tocar na ★) = favorito; SIGHUP (a Loja instalou/removeu) relê a lista;
+ *     idioma ao vivo; instância única;
+ *   - leveza: ícones lidos só quando aparecem (e guardados já em 52 px); em repouso dorme no pselect sem prazo (o 2.1
+ *     acordava 1×/s); ao abrir não lê PNG nenhum além dos da 1ª tela.
+ *   - corrigido: Categories do freedesktop sem X-Categoria caíam na categoria errada (índices de antes de 29/11).
+ * Teste e prévia: MENU_APPS (pasta dos .desktop), MENU_ICONES, MENU_RECENTES (arquivo), MENU_ESTADO (estado + zonas para o
+ * menu-teste), MENU_ABRE_LOG=<arquivo> (anota o comando em vez de abrir o app), MENU_PNG=<arquivo> (prévia sem X, com
+ * MENU_W/MENU_H/MENU_CHIP=n/MENU_BUSCA/MENU_FOCO).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -16,122 +27,110 @@
 #include <cairo/cairo.h>
 #include <cairo/cairo-xlib.h>
 #include <dirent.h>
+#include <errno.h>
 #include <math.h>
 #include <signal.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
-#include <time.h>
 #include <sys/select.h>
+#include <sys/stat.h>
+#include <sys/time.h>
+#include <time.h>
 #include <unistd.h>
 #include "estacao.h"
 #include "idioma.h"
+#include "texto-util.h"
+#include "busca.h"
 
 #ifndef RAIZ
-#define RAIZ ""   /* -DRAIZ=... só na pré-visualização no notebook */
+#define RAIZ ""   /* -DRAIZ=... só na pré-visualização no notebook (o 2.1 usava; hoje: MENU_APPS/MENU_ICONES) */
 #endif
-#define ICONES RAIZ "/usr/share/estacao/icones"
-#define MAX 96
-#define TOPO 58      /* cabeçalho: marca, título, contagem e botão Loja */
-#define ESQ (W < 600 ? 72 : 192)      /* largura da coluna de categorias; retrato (19/12): só ícones */
-#define CAT_H (W < 600 ? 60 : 46)     /* a coluna rola quando não cabe; retrato: mais espaço entre ícones */
-#define CEL_W (W < 600 ? 126 : 136)   /* retrato: 3 colunas (antes 1 coluna de cartões "em pé") */
-#define CEL_H (W < 600 ? 122 : 118)
-#define ICO (W < 600 ? 58 : 54)
-#define LOJA_BW 112  /* botão "Loja" no cabeçalho */
-/* 0 = Favoritos (★ no cartão ou segurar o dedo; chave "favoritos" do estacao.conf), 1 = Todos */
-/* 29/11: + Emuladores, Desenvolvimento e Segurança (os apps de Segurança caíam em "Outros") */
+static char APPS_DIR[300] = RAIZ "/usr/share/applications", ICONES[300] = RAIZ "/usr/share/estacao/icones";
+static char REC_ARQ[300] = "/root/.estacao/menu-recentes";
+#define MAX 192
+#define NREC 12          /* recentes guardados */
+#define TOPO (W < 600 ? 112 : 60)   /* cabeçalho; retrato: 2 fileiras (marca + botões, busca) */
+#define CHIPS_H 60       /* faixa dos chips (chip de 44 px + folga) */
+#define TILE_MIN 104     /* largura mínima da célula da grade */
+#define TILE_H 104
+#define GAP 8
+#define ICO 52
+#define SEC_H 34
+#define BTN 48           /* botões do cabeçalho (48×44) */
+enum { Z_BUSCA = 1, Z_LIMPA, Z_LOJA, Z_CONF, Z_ENERGIA, Z_LISTA = 10, Z_CHIPS = 11, Z_CHIP = 100, Z_TILE = 1000, Z_ESTRELA = 2000 };
+#define MAXT (NREC + 2 * MAX)
+
 /* N_: chaves em português (iguais ao X-Categoria das receitas); traduzidas só no desenho, com _() */
 static const char *CATS[] = {N_("Favoritos"), N_("Todos"), N_("Internet"), N_("Escritório"), N_("Multimídia"), N_("Jogos"), N_("Emuladores"), N_("Utilitários"),
                              N_("Desenvolvimento"), N_("Diagnóstico"), N_("Segurança"), N_("Sistema"), N_("Outros")};
-#define NCATS 13
-static const char *CAT_ICO[] = {"estrela", "grade", "globo", "documento", "play", "controle", "joystick", "chave",
-                                "codigo", "pulso", "escudo", "engrenagem", "pontos"};
-static const char *CAT_COR[] = {"#e0a32e", "#2d6cdf", "#3aa0d8", "#2f7fd0", "#d94f8a", "#8b5cf6", "#e07a2e", "#16a394",
-                                "#6b7bd6", "#b5523b", "#4f9a2f", "#5b7894", "#8a9bb0"};
-typedef struct { char nome[64], cmd[1024], base[64]; int cat, fav; cairo_surface_t *ico; } App;   /* cmd: 03/12, 256 cortava o Exec */
-static App apps[MAX]; static int napps, ncat_apps[NCATS], cat_sel;
-static int vis[MAX], nvis;   /* índices dos apps da categoria escolhida */
-static Display *d; static Window win; static int W = 800, H = 480, scr;
+enum { C_FAV, C_TODOS, C_INTERNET, C_ESCRITORIO, C_MULTIMIDIA, C_JOGOS, C_EMULADORES, C_UTIL, C_DESENV, C_DIAG, C_SEGURANCA, C_SISTEMA, C_OUTROS, NCATS };
+#define C_INICIO (-1)
+typedef struct {
+    char nome[64], cmd[1024], base[64]; int cat, fav;      /* cmd: 03/12, 256 cortava o Exec */
+    char dnome[64], dcat[96], *dobra; int pont;            /* dobrados (sem acento/minúsculas) para a busca */
+    cairo_surface_t *ico; int ico_tent;                    /* ícone sob demanda, já em ICO px */
+} App;
+static App apps[MAX]; static int napps, ncat[NCATS];
+static int chips[NCATS + 1], nchips, chip_sel;            /* chips: C_INICIO, C_FAV e as categorias com apps */
+static int vis[MAX], nvis, aprox, favv[MAX], nfav, recv_[NREC], nrecv;
+static struct { char base[64]; long n, t; } rec[NREC]; static int nrec;
+static EstMarca mc = EST_MARCA_VAZIA;                     /* abrir com dois toques (23/12, estacao.h): chave = índice em apps[] */
+static int tile_app[MAXT], ntile;                         /* zona Z_TILE+t → app (refeito a cada desenho) */
+static char tile_sec[MAXT];
+static Display *d; static Window win; static int W = 800, H = 414, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
-static int rolagem, rol_max, rol_cat;   /* rol_cat: rolagem da coluna de categorias */
-static int cats_vis[16], ncats_vis;
-static void limita_cat(void) { int m = ncats_vis * CAT_H + 16 - (H - TOPO); if (m < 0) m = 0; if (rol_cat > m) rol_cat = m; if (rol_cat < 0) rol_cat = 0; }
+static int rolagem, rol_max, rol_chips, rol_chips_max;
+static char busca[128]; static int foco_busca, teclado_vis;
+static char msg[160]; static double msg_ate;
+static volatile sig_atomic_t reler_apps, sair;
+static sigset_t mask_orig, mask_bloq;
+static const char *ABRE_LOG;
 
-static void hex(const char *s, double a) {
-    unsigned v = strtoul(s + 1, NULL, 16);
-    cairo_set_source_rgba(cr, ((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0, a);
+static double agora(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec / 1e6; }
+static void aviso(const char *s) { snprintf(msg, sizeof msg, "%s", s); msg_ate = agora() + 2.5; }
+
+/* ---------- desenho: utilidades ---------- */
+static void hex(const char *s, double a) { est_cor(cr, s, a); }
+static void ret(double x, double y, double w, double h, double r) { est_ret(cr, x, y, w, h, r); }
+/* texto cortado com "…" se passar de maxw; alinh 0 esq, 1 centro, 2 dir; devolve a largura */
+static double texto(const char *s, double x, double y, double tam, int negrito, double maxw, int alinh) {
+    char base[256], b[260]; snprintf(base, sizeof base, "%s", s); snprintf(b, sizeof b, "%s", base);
+    tam *= EST_FONTE;
+    cairo_select_font_face(cr, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, tam);
+    cairo_text_extents_t te; cairo_text_extents(cr, b, &te);
+    size_t l = strlen(base);
+    while (maxw > 0 && te.x_advance > maxw && l > 1) {
+        do l--; while (l > 0 && (base[l] & 0xC0) == 0x80);
+        base[l] = 0; snprintf(b, sizeof b, "%s…", base); cairo_text_extents(cr, b, &te);
+    }
+    cairo_move_to(cr, alinh == 1 ? x - te.x_advance / 2 : alinh == 2 ? x - te.x_advance : x, y); cairo_show_text(cr, b);
+    return te.x_advance;
 }
-static void ret_arred(double x, double y, double w, double h, double r) {
-    cairo_new_sub_path(cr);
-    cairo_arc(cr, x + w - r, y + r, r, -M_PI / 2, 0); cairo_arc(cr, x + w - r, y + h - r, r, 0, M_PI / 2);
-    cairo_arc(cr, x + r, y + h - r, r, M_PI / 2, M_PI); cairo_arc(cr, x + r, y + r, r, M_PI, 3 * M_PI / 2);
-    cairo_close_path(cr);
+static double larg(const char *s, double tam, int negrito) {
+    cairo_select_font_face(cr, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_set_font_size(cr, tam * EST_FONTE); cairo_text_extents_t te; cairo_text_extents(cr, s, &te); return te.x_advance;
 }
-/* texto centrado em até 2 linhas, quebrando em espaço; reduz a fonte se ainda não couber */
+/* nome do app centrado em até 2 linhas (quebra em espaço; a 2ª linha corta com "…") */
 static void nome_app(const char *s, double cx, double y, double maxw) {
-    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD);
-    double tam = 13; cairo_set_font_size(cr, tam);
-    cairo_text_extents_t te; cairo_text_extents(cr, s, &te);
-    if (te.x_advance <= maxw) { cairo_move_to(cr, cx - te.x_advance / 2, y); cairo_show_text(cr, s); return; }
-    char a[64], b[64]; const char *esp = NULL;
-    for (const char *p = s; *p; p++) if (*p == ' ') { char t[64]; snprintf(t, sizeof t, "%.*s", (int)(p - s), s);
-        cairo_text_extents(cr, t, &te); if (te.x_advance <= maxw) esp = p; }
-    if (!esp) esp = strchr(s, ' ');
-    if (esp) { snprintf(a, sizeof a, "%.*s", (int)(esp - s), s); snprintf(b, sizeof b, "%s", esp + 1); }
-    else { snprintf(a, sizeof a, "%s", s); b[0] = 0; }
-    for (int i = 0; i < 2; i++) {
-        const char *l = i ? b : a; if (!*l) break;
-        tam = 13; cairo_set_font_size(cr, tam); cairo_text_extents(cr, l, &te);
-        while (te.x_advance > maxw && tam > 9) { tam -= 0.5; cairo_set_font_size(cr, tam); cairo_text_extents(cr, l, &te); }
-        cairo_move_to(cr, cx - te.x_advance / 2, y + i * 15); cairo_show_text(cr, l);
-    }
+    double tam = 12;
+    if (larg(s, tam, 0) <= maxw) { texto(s, cx, y, tam, 0, 0, 1); return; }
+    char a[64] = "", t[64]; const char *esp = NULL;
+    for (const char *p = s; *p; p++) if (*p == ' ') { snprintf(t, sizeof t, "%.*s", (int)(p - s), s); if (larg(t, tam, 0) <= maxw) esp = p; }
+    if (!esp) { texto(s, cx, y, tam, 0, maxw, 1); return; }
+    snprintf(a, sizeof a, "%.*s", (int)(esp - s), s);
+    texto(a, cx, y, tam, 0, maxw, 1); texto(esp + 1, cx, y + 15 * EST_FONTE, tam, 0, maxw, 1);
 }
-static char *chave(char *l, const char *k) {
-    size_t n = strlen(k);
-    if (!strncmp(l, k, n) && l[n] == '=') { char *v = l + n + 1; v[strcspn(v, "\r\n")] = 0; return v; }
-    return NULL;
+static void lupa(double cx, double cy, const char *cor) {
+    hex(cor, 1); cairo_set_line_width(cr, 2.2); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_new_path(cr); cairo_arc(cr, cx - 2, cy - 2, 7, 0, 2 * M_PI); cairo_stroke(cr);
+    cairo_move_to(cr, cx + 3, cy + 3); cairo_line_to(cr, cx + 8, cy + 8); cairo_stroke(cr);
 }
-static int categoria(const char *xcat, const char *fd) {
-    for (int i = 2; i < NCATS; i++) if (xcat[0] && !strcmp(xcat, CATS[i])) return i;
-    if (strstr(fd, "Game")) return 5;
-    if (strstr(fd, "AudioVideo") || strstr(fd, "Audio") || strstr(fd, "Video") || strstr(fd, "Graphics")) return 4;
-    if (strstr(fd, "Network")) return 2;
-    if (strstr(fd, "Office")) return 3;
-    if (strstr(fd, "Monitor")) return 7;
-    if (strstr(fd, "Settings") || strstr(fd, "System")) return 8;
-    if (strstr(fd, "Utility")) return 6;
-    return 9;
+static void xis(double cx, double cy, double r, const char *cor) {
+    hex(cor, 1); cairo_set_line_width(cr, 2.4); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+    cairo_move_to(cr, cx - r, cy - r); cairo_line_to(cr, cx + r, cy + r); cairo_move_to(cr, cx + r, cy - r); cairo_line_to(cr, cx - r, cy + r); cairo_stroke(cr);
 }
-/* favoritos: "favoritos=netsurf,arquivos,..." (nomes dos .desktop) */
-static int e_favorito(const char *base) {
-    char l[1024]; snprintf(l, sizeof l, ",%s,", conf_le("favoritos", ""));
-    char k[80]; snprintf(k, sizeof k, ",%s,", base); return strstr(l, k) != NULL;
-}
-static void conta(void) {
-    memset(ncat_apps, 0, sizeof ncat_apps);
-    for (int i = 0; i < napps; i++) { ncat_apps[1]++; ncat_apps[apps[i].cat]++; if (apps[i].fav) ncat_apps[0]++; }
-}
-static void alterna_favorito(App *a) {
-    /* trava de 0,6 s por app: toque duplo do touch (ou toque + segurar) não desfaz na hora */
-    static App *ult; static struct timespec t_ult; struct timespec agora; clock_gettime(CLOCK_MONOTONIC, &agora);
-    long ms = (agora.tv_sec - t_ult.tv_sec) * 1000 + (agora.tv_nsec - t_ult.tv_nsec) / 1000000;
-    if (a == ult && ms < 600) return;
-    ult = a; t_ult = agora;
-    char novo[1024] = "", velho[1024]; a->fav = !a->fav;
-    /* favoritos de apps que não estão instalados agora ficam guardados (voltam se o app for reinstalado) */
-    snprintf(velho, sizeof velho, "%s", conf_le("favoritos", ""));
-    for (char *t = strtok(velho, ","); t; t = strtok(NULL, ",")) {
-        int existe = 0; for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, t)) existe = 1;
-        if (!existe) { if (novo[0]) strcat(novo, ","); strncat(novo, t, sizeof novo - strlen(novo) - 2); }
-    }
-    for (int i = 0; i < napps; i++) if (apps[i].fav) { if (novo[0]) strcat(novo, ","); strncat(novo, apps[i].base, sizeof novo - strlen(novo) - 2); }
-    conf_grava("favoritos", novo); conta();
-}
-/* SIGHUP (a loja instalou/removeu um app): relê a lista de apps */
-static volatile sig_atomic_t reler_apps;
-static void sig_hup(int s) { (void)s; reler_apps = 1; }
-/* estrela de 5 pontas */
 static void estrela(double cx, double cy, double r, int cheia) {
     cairo_new_path(cr);
     for (int i = 0; i < 10; i++) {
@@ -140,206 +139,508 @@ static void estrela(double cx, double cy, double r, int cheia) {
     }
     cairo_close_path(cr);
     if (cheia) { hex("#f5b301", 1); cairo_fill(cr); }
-    else { hex(T.texto2, 0.6); cairo_set_line_width(cr, 1.6); cairo_stroke(cr); }
+    else { hex(T.texto2, 0.45); cairo_set_line_width(cr, 1.4); cairo_stroke(cr); }
 }
-static int cmp(const void *x, const void *y) { return strcasecmp(((App *)x)->nome, ((App *)y)->nome); }
+/* zona recortada à faixa visível do conteúdo (célula meio coberta pelos chips não pega toque fora dela) */
+static double zc0 = 0, zc1 = 1e9;
+static void zona_c(double x, double y, double w, double h, int id) {
+    double a = y > zc0 ? y : zc0, b = y + h < zc1 ? y + h : zc1;
+    if (b - a >= 16) zona(x, a, w, b - a, id);
+}
+
+/* ---------- apps ---------- */
+static char *chave(char *l, const char *k) {
+    size_t n = strlen(k);
+    if (!strncmp(l, k, n) && l[n] == '=') { char *v = l + n + 1; v[strcspn(v, "\r\n")] = 0; return v; }
+    return NULL;
+}
+static int categoria(const char *xcat, const char *fd) {
+    for (int i = C_INTERNET; i < NCATS; i++) if (xcat[0] && !strcmp(xcat, CATS[i])) return i;
+    if (strstr(fd, "Game")) return C_JOGOS;
+    if (strstr(fd, "AudioVideo") || strstr(fd, "Audio") || strstr(fd, "Video") || strstr(fd, "Graphics")) return C_MULTIMIDIA;
+    if (strstr(fd, "Network")) return C_INTERNET;
+    if (strstr(fd, "Office")) return C_ESCRITORIO;
+    if (strstr(fd, "Development")) return C_DESENV;
+    if (strstr(fd, "Security")) return C_SEGURANCA;
+    if (strstr(fd, "Monitor")) return C_DIAG;
+    if (strstr(fd, "Settings") || strstr(fd, "System")) return C_SISTEMA;
+    if (strstr(fd, "Utility")) return C_UTIL;
+    return C_OUTROS;
+}
+/* favoritos: "favoritos=netsurf,arquivos,..." (nomes dos .desktop) */
+static int e_favorito(const char *lista, const char *base) {
+    char k[80]; snprintf(k, sizeof k, ",%s,", base); return strstr(lista, k) != NULL;
+}
+/* palavras a mais para a busca, pelo programa do Exec (o .desktop da Loja nem sempre diz o que o app é: o do NetSurf só tem o
+   nome). Receita nova: prefira pôr Keywords= no .desktop. */
+static const char *SINONIMOS[][2] = {{"netsurf", "navegador browser web internet"}, {"firefox", "navegador browser web internet"},
+    {"dillo", "navegador browser web internet"}, {"links", "navegador browser web internet"}, {"xterm", "terminal console comandos shell"},
+    {"leafpad", "editor de texto"}};
+static const char *sinonimos(const char *cmd) {
+    for (unsigned i = 0; i < sizeof SINONIMOS / sizeof SINONIMOS[0]; i++) if (strstr(cmd, SINONIMOS[i][0])) return SINONIMOS[i][1];
+    return "";
+}
+static int cmp_nome(const void *x, const void *y) { return strcmp(((const App *)x)->dnome, ((const App *)y)->dnome); }
 static void le_apps(void) {
-    DIR *dir = opendir(RAIZ "/usr/share/applications"); struct dirent *e; char p[512], l[2048];
+    DIR *dir = opendir(APPS_DIR); struct dirent *e; char p[600], l[2048];
     if (!dir) return;
+    char favs[1100]; snprintf(favs, sizeof favs, ",%s,", conf_le("favoritos", ""));
+    const char *id = idioma_atual(); int tr = strcmp(id, "pt") != 0;
+    char kn[24], kc[24], kk[24]; snprintf(kn, sizeof kn, "Name[%s]", id); snprintf(kc, sizeof kc, "Comment[%s]", id); snprintf(kk, sizeof kk, "Keywords[%s]", id);
     while ((e = readdir(dir)) && napps < MAX) {
         char *ext = strstr(e->d_name, ".desktop"); if (!ext || ext[8]) continue;
-        snprintf(p, sizeof p, RAIZ "/usr/share/applications/%s", e->d_name);
+        snprintf(p, sizeof p, "%s/%s", APPS_DIR, e->d_name);
         FILE *f = fopen(p, "r"); if (!f) continue;
-        App a = {0}; char xcat[32] = "", fd[160] = "", nome_tr[64] = ""; int esconder = 0, secao = 0; char *v;
-        char kn[16] = ""; if (strcmp(idioma_atual(), "pt")) snprintf(kn, sizeof kn, "Name[%s]", idioma_atual());   /* Name[en] */
+        App a; memset(&a, 0, sizeof a);
+        char xcat[32] = "", fd[160] = "", nome_pt[64] = "", nome_tr[64] = "", com[400] = "", com_tr[400] = "", kw[200] = "", kw_tr[200] = "";
+        int esconder = 0, secao = 0; char *v;
         while (fgets(l, sizeof l, f)) {
             if (l[0] == '[') { secao = !strncmp(l, "[Desktop Entry]", 15); continue; }
             if (!secao) continue;
-            if ((v = chave(l, "Name"))) snprintf(a.nome, sizeof a.nome, "%s", v);
-            else if (kn[0] && (v = chave(l, kn))) snprintf(nome_tr, sizeof nome_tr, "%s", v);
+            if ((v = chave(l, "Name"))) snprintf(nome_pt, sizeof nome_pt, "%s", v);
+            else if (tr && (v = chave(l, kn))) snprintf(nome_tr, sizeof nome_tr, "%s", v);
+            else if ((v = chave(l, "Comment"))) snprintf(com, sizeof com, "%s", v);
+            else if (tr && (v = chave(l, kc))) snprintf(com_tr, sizeof com_tr, "%s", v);
+            else if ((v = chave(l, "Keywords"))) snprintf(kw, sizeof kw, "%s", v);
+            else if (tr && (v = chave(l, kk))) snprintf(kw_tr, sizeof kw_tr, "%s", v);
             else if ((v = chave(l, "Exec"))) { snprintf(a.cmd, sizeof a.cmd, "%s", v); char *pc = strchr(a.cmd, '%'); if (pc) *pc = 0; }
             else if ((v = chave(l, "X-Categoria"))) snprintf(xcat, sizeof xcat, "%s", v);
             else if ((v = chave(l, "Categories"))) snprintf(fd, sizeof fd, "%s", v);
             else if ((v = chave(l, "NoDisplay")) && !strcmp(v, "true")) esconder = 1;
         }
         fclose(f);
-        if (nome_tr[0]) snprintf(a.nome, sizeof a.nome, "%s", nome_tr);
+        snprintf(a.nome, sizeof a.nome, "%s", nome_tr[0] ? nome_tr : nome_pt);
         if (esconder || !a.nome[0] || !a.cmd[0]) continue;
         a.cat = categoria(xcat, fd);
         snprintf(a.base, sizeof a.base, "%.*s", (int)(ext - e->d_name), e->d_name);
-        a.fav = e_favorito(a.base);
-        char ip[512]; snprintf(ip, sizeof ip, ICONES "/%.*s.png", (int)(ext - e->d_name), e->d_name);
-        cairo_surface_t *s = cairo_image_surface_create_from_png(ip);
-        if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(s); s = cairo_image_surface_create_from_png(ICONES "/padrao.png"); }
-        if (cairo_surface_status(s) == CAIRO_STATUS_SUCCESS) a.ico = s; else cairo_surface_destroy(s);
+        a.fav = e_favorito(favs, a.base);
+        tu_dobra(a.nome, a.dnome, sizeof a.dnome);
+        char c[128]; snprintf(c, sizeof c, "%s %s", CATS[a.cat], _(CATS[a.cat])); tu_dobra(c, a.dcat, sizeof a.dcat);
+        const char *sin = sinonimos(a.cmd);
+        size_t n = strlen(nome_pt) + strlen(com) + strlen(com_tr) + strlen(kw) + strlen(kw_tr) + strlen(a.base) + strlen(sin) + 8;
+        char *t = malloc(n); a.dobra = malloc(n);
+        if (t && a.dobra) { snprintf(t, n, "%s %s %s %s %s %s %s", nome_pt, com, com_tr, kw, kw_tr, a.base, sin); tu_dobra(t, a.dobra, n); }
+        else { free(a.dobra); a.dobra = NULL; }
+        free(t);
         apps[napps++] = a;
     }
     closedir(dir);
-    qsort(apps, napps, sizeof(App), cmp);
-    conta();
+    qsort(apps, napps, sizeof(App), cmp_nome);
 }
-static int colunas(void) { int c = (W - ESQ - 12) / CEL_W; return c < 1 ? 1 : c; }
+static void solta_apps(void) {
+    for (int i = 0; i < napps; i++) { if (apps[i].ico) cairo_surface_destroy(apps[i].ico); free(apps[i].dobra); }
+    napps = 0;
+}
+/* ícone sob demanda, já no tamanho da grade (o PNG original é solto na hora) */
+static cairo_surface_t *ico_de(App *a) {
+    if (a->ico || a->ico_tent) return a->ico;
+    a->ico_tent = 1;
+    char p[400]; snprintf(p, sizeof p, "%s/%s.png", ICONES, a->base);
+    cairo_surface_t *s = cairo_image_surface_create_from_png(p);
+    if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) {
+        cairo_surface_destroy(s); snprintf(p, sizeof p, "%s/padrao.png", ICONES); s = cairo_image_surface_create_from_png(p);
+        if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(s); return NULL; }
+    }
+    int iw = cairo_image_surface_get_width(s), ih = cairo_image_surface_get_height(s); if (iw < ih) iw = ih;
+    cairo_surface_t *r = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, ICO, ICO); cairo_t *c = cairo_create(r);
+    if (iw > 0) { cairo_scale(c, (double)ICO / iw, (double)ICO / iw); cairo_set_source_surface(c, s, 0, 0);
+        cairo_pattern_set_filter(cairo_get_source(c), CAIRO_FILTER_GOOD); cairo_paint(c); }
+    cairo_destroy(c); cairo_surface_destroy(s); a->ico = r; return r;
+}
+
+/* ---------- recentes (/root/.estacao/menu-recentes: "id<TAB>vezes<TAB>quando", do mais recente ao mais antigo) ---------- */
+static void le_recentes(void) {
+    nrec = 0; FILE *f = fopen(REC_ARQ, "r"); char l[200];
+    while (f && nrec < NREC && fgets(l, sizeof l, f)) {
+        char b[64]; long n = 0, t = 0;
+        if (sscanf(l, "%63[^\t\n]\t%ld\t%ld", b, &n, &t) >= 1 && b[0]) { snprintf(rec[nrec].base, 64, "%s", b); rec[nrec].n = n; rec[nrec].t = t; nrec++; }
+    }
+    if (f) fclose(f);
+}
+static void grava_recente(const char *base) {
+    le_recentes();
+    long n = 0; int k = -1; for (int i = 0; i < nrec; i++) if (!strcmp(rec[i].base, base)) { k = i; n = rec[i].n; }
+    if (k >= 0) { memmove(&rec[1], &rec[0], sizeof rec[0] * k); }
+    else { if (nrec < NREC) nrec++; memmove(&rec[1], &rec[0], sizeof rec[0] * (nrec - 1)); }
+    snprintf(rec[0].base, 64, "%s", base); rec[0].n = n + 1; rec[0].t = (long)time(NULL);
+    char out[NREC * 100] = ""; size_t o = 0;
+    for (int i = 0; i < nrec; i++) o += snprintf(out + o, sizeof out - o, "%s\t%ld\t%ld\n", rec[i].base, rec[i].n, rec[i].t);
+    char dir[300]; snprintf(dir, sizeof dir, "%s", REC_ARQ); char *b = strrchr(dir, '/'); if (b) { *b = 0; tu_mkdir_p(dir); }
+    tu_grava(REC_ARQ, out, o);
+}
+
+/* ---------- filtros ---------- */
+static int cmp_pont(const void *x, const void *y) {
+    const App *a = &apps[*(const int *)x], *b = &apps[*(const int *)y];
+    return a->pont != b->pont ? b->pont - a->pont : strcmp(a->dnome, b->dnome);
+}
 static void filtra(void) {
-    nvis = 0;
-    for (int i = 0; i < napps; i++)
-        if (cat_sel == 1 || (cat_sel == 0 && apps[i].fav) || apps[i].cat == cat_sel) vis[nvis++] = i;
-    int linhas = (nvis + colunas() - 1) / colunas();
-    rol_max = TOPO + 12 + linhas * CEL_H - H; if (rol_max < 0) rol_max = 0;
-    if (rolagem > rol_max) rolagem = rol_max;
-    if (rolagem < 0) rolagem = 0;
-}
-/* categorias que aparecem (só as que têm apps) */
-static void lista_cats(void) { ncats_vis = 0; for (int i = 0; i < NCATS; i++) if (i == 0 || ncat_apps[i]) cats_vis[ncats_vis++] = i; }
-static void cel(int k, double *x, double *y) {
-    int c = colunas(); double larg = (W - ESQ - 12.0) / c;
-    *x = ESQ + 6 + (k % c) * larg + (larg - CEL_W) / 2; *y = TOPO + 12 + (k / c) * CEL_H - rolagem;
-}
-static void recarrega(void);
-static void desenha(int apertado) {
-    if (idioma_confere()) {   /* idioma trocado (aplicar-idioma): nomes dos apps (Name[xx]) e título da janela */
-        recarrega(); apertado = -1;
-        if (d) est_janela_app(d, win, _("Aplicativos"), "menu-iniciar");
-    }
-    cairo_push_group(cr); tema_carrega();
-    est_fundo(cr, W, H);
-    /* grade de apps */
-    for (int k = 0; k < nvis; k++) {
-        App *a = &apps[vis[k]]; double x, y; cel(k, &x, &y);
-        if (y > H || y + CEL_H < TOPO) continue;
-        est_cartao(cr, x + 4, y, CEL_W - 8, CEL_H - 10, k == apertado);
-        if (a->ico) {
-            int iw = cairo_image_surface_get_width(a->ico); double esc = (double)ICO / iw;
-            cairo_save(cr); cairo_translate(cr, x + (CEL_W - ICO) / 2.0, y + 10); cairo_scale(cr, esc, esc);
-            cairo_set_source_surface(cr, a->ico, 0, 0);
-            cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD);   /* 19/12: redução mais nítida (72 → 54/58) */
-            cairo_paint(cr); cairo_restore(cr);
+    memset(ncat, 0, sizeof ncat); nfav = 0;
+    for (int i = 0; i < napps; i++) { ncat[C_TODOS]++; ncat[apps[i].cat]++; if (apps[i].fav) { ncat[C_FAV]++; favv[nfav++] = i; } }
+    int cur = chip_sel < nchips ? chips[chip_sel] : C_INICIO;
+    nchips = 0; chips[nchips++] = C_INICIO; chips[nchips++] = C_FAV;
+    for (int c = C_INTERNET; c < NCATS; c++) if (ncat[c]) chips[nchips++] = c;
+    chip_sel = 0; for (int i = 0; i < nchips; i++) if (chips[i] == cur) chip_sel = i;
+    nrecv = 0;
+    for (int r = 0; r < nrec && nrecv < NREC; r++) for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, rec[r].base)) { recv_[nrecv++] = i; break; }
+    nvis = 0; aprox = 0;
+    if (busca[0]) {   /* busca: em todos os apps, por relevância; sem nada exato, aproximada */
+        char pal[BU_MAXPAL][64]; int np = bu_palavras(busca, pal, BU_MAXPAL);
+        for (int pass = 0; pass < 2 && !nvis && np; pass++) {
+            for (int i = 0; i < napps; i++) if ((apps[i].pont = bu_pontua(apps[i].dnome, apps[i].dcat, apps[i].dobra, pal, np, pass))) vis[nvis++] = i;
+            if (pass && nvis) aprox = 1;
         }
-        hex(T.texto, 1); nome_app(a->nome, x + CEL_W / 2.0, y + ICO + 28, CEL_W - 20);
-        estrela(x + CEL_W - 22, y + 15, 7.5, a->fav);   /* toque na ★ (área 44x40) = favorito */
+        qsort(vis, nvis, sizeof(int), cmp_pont);
+    } else {
+        int c = chips[chip_sel];
+        for (int i = 0; i < napps; i++) if (c == C_INICIO || (c == C_FAV && apps[i].fav) || apps[i].cat == c) vis[nvis++] = i;
     }
-    if (!nvis) {   /* vazio: ícone grande + texto */
-        double cx = ESQ + (W - ESQ) / 2.0, cy = TOPO + (H - TOPO) / 2.0 - 24;
-        est_cor(cr, T.texto2, 0.18); cairo_arc(cr, cx, cy, 34, 0, 2 * M_PI); cairo_fill(cr);
-        est_glifo(cr, cat_sel == 0 ? "estrela" : "grade", cx, cy, 30, T.texto2, 0.9);
-        est_cor(cr, T.texto, 1);
-        est_texto(cr, cat_sel == 0 ? _("Nenhum favorito ainda.") : _("Nada nesta categoria."), cx, cy + 62, 14, 1, 1, W - ESQ - 40);
-        if (cat_sel == 0) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Em \"Todos\", toque na estrela de um app (ou segure o dedo nele)."), cx, cy + 84, 12, 0, 1, W - ESQ - 40); }
-    }
-    /* coluna de categorias */
-    hex(T.lateral, 1); cairo_rectangle(cr, 0, TOPO, ESQ, H - TOPO); cairo_fill(cr);
-    hex("#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, TOPO, 3, H - TOPO); cairo_fill(cr);
-    for (int i = 0; i < ncats_vis; i++) {
-        int c = cats_vis[i]; double y = TOPO + 8 + i * CAT_H - rol_cat;
-        if (y + CAT_H < TOPO || y > H) continue;
-        if (W >= 600) est_item_lateral(cr, 8, y, ESQ - 16, CAT_H - 6, c == cat_sel, CAT_ICO[c], CAT_COR[c], _(CATS[c]), ncat_apps[c], 0);
-        else {   /* retrato: ícone centrado (maior) e a contagem num selo discreto */
-            double cx = ESQ / 2.0, cy = y + (CAT_H - 6) / 2.0;
-            if (c == cat_sel) { est_cor(cr, T.destaque, 1); est_ret(cr, 8, y, ESQ - 16, CAT_H - 6, 12); cairo_fill(cr); }
-            est_cor(cr, c == cat_sel ? "#ffffff" : CAT_COR[c], c == cat_sel ? 0.22 : 1); est_ret(cr, cx - 16, cy - 16, 32, 32, 9); cairo_fill(cr);
-            est_glifo(cr, CAT_ICO[c], cx, cy, 20, "#ffffff", 1);
-            if (c != 0 && ncat_apps[c]) { char n[8]; snprintf(n, sizeof n, "%d", ncat_apps[c]);
-                est_cor(cr, c == cat_sel ? "#ffffff" : T.texto2, c == cat_sel ? 0.9 : 0.75); est_texto(cr, n, cx + 20, cy + 19, 9.5, 1, 1, 0); }
-        }
-    }
-    /* cabeçalho: marca, título, contagem e Loja */
-    hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
-    est_cor(cr, T.destaque, 1); est_ret(cr, 14, 11, 36, 36, 10); cairo_fill(cr);
-    est_glifo(cr, "grade", 32, 29, 20, "#ffffff", 1);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, _("Aplicativos"), 62, 25, 16, 1, 0, W - 62 - LOJA_BW - 30);
-    char sub[128]; snprintf(sub, sizeof sub, _("%d apps · segure um app para favoritar"), napps);
-    hex("#b9d0e8", 1); est_texto(cr, sub, 62, 45, 12, 0, 0, W - 62 - LOJA_BW - 30);
-    double bx = W - LOJA_BW - 12;
-    est_cor(cr, "#ffffff", 0.12); est_ret(cr, bx, 9, LOJA_BW, 40, 20); cairo_fill(cr);
-    est_glifo(cr, "sacola", bx + 26, 29, 18, "#ffffff", 1);
-    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Loja"), bx + 44, 34, 14, 1, 0, LOJA_BW - 50);
-    cairo_pop_group_to_source(cr); cairo_paint(cr);
-    cairo_surface_flush(sup); if (d) XFlush(d);
-}
-static int app_em(int x, int y) {
-    if (x < ESQ || y < TOPO) return -1;
-    for (int k = 0; k < nvis; k++) { double cx, cy; cel(k, &cx, &cy);
-        if (x >= cx && x < cx + CEL_W && y >= cy && y < cy + CEL_H) return k; }
-    return -1;
-}
-static void abre(const char *cmd) {
-    if (fork() == 0) { setsid(); execl("/bin/sh", "sh", "-c", cmd, (char *)NULL); _exit(127); }
 }
 static void recarrega(void) {
-    for (int i = 0; i < napps; i++) if (apps[i].ico) cairo_surface_destroy(apps[i].ico);
-    napps = 0; le_apps(); lista_cats();
-    if (cat_sel >= NCATS || (cat_sel > 1 && !ncat_apps[cat_sel])) cat_sel = 1;
+    est_marca_limpa(&mc); est_dois_toques_rele();   /* SIGHUP: a lista e a opção "dois toques" podem ter mudado */
+    solta_apps(); le_apps(); le_recentes();
     filtra();
 }
+static void alterna_favorito(App *a) {
+    /* trava de 0,6 s por app: toque duplo do touch (ou toque + segurar) não desfaz na hora */
+    static App *ult; static double t_ult;
+    if (a == ult && agora() - t_ult < 0.6) return;
+    ult = a; t_ult = agora();
+    char novo[1024] = "", velho[1024]; a->fav = !a->fav;
+    /* favoritos de apps que não estão instalados agora ficam guardados (voltam se o app for reinstalado) */
+    snprintf(velho, sizeof velho, "%s", conf_le("favoritos", ""));
+    for (char *s = NULL, *t = strtok_r(velho, ",", &s); t; t = strtok_r(NULL, ",", &s)) {
+        int existe = 0; for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, t)) existe = 1;
+        if (!existe) { if (novo[0]) strcat(novo, ","); strncat(novo, t, sizeof novo - strlen(novo) - 2); }
+    }
+    for (int i = 0; i < napps; i++) if (apps[i].fav) { if (novo[0]) strcat(novo, ","); strncat(novo, apps[i].base, sizeof novo - strlen(novo) - 2); }
+    conf_grava("favoritos", novo);
+    char m[160]; snprintf(m, sizeof m, a->fav ? _("%s entrou nos favoritos") : _("%s saiu dos favoritos"), a->nome); aviso(m);
+    filtra();
+}
+
+/* ---------- desenho ---------- */
+static int colunas(double lw) { int c = (int)((lw + GAP) / (TILE_MIN + GAP)); return c < 1 ? 1 : c; }
+static void desenha_tile(int i, char sec, double x, double y, double tw) {
+    App *a = &apps[i]; int t = ntile < MAXT ? ntile++ : MAXT - 1;
+    tile_app[t] = i; tile_sec[t] = sec;
+    if (y + TILE_H < zc0 || y > zc1) return;
+    if (est_marcado(&mc, i)) {   /* marcado pelo 1º toque: realce; o 2º toque no mesmo app abre */
+        hex(T.destaque, 0.14); ret(x + 2, y + 2, tw - 4, TILE_H - 4, 12); cairo_fill(cr);
+        hex(T.destaque, 1); cairo_set_line_width(cr, 2.5); ret(x + 3.25, y + 3.25, tw - 6.5, TILE_H - 6.5, 11); cairo_stroke(cr);
+    }
+    cairo_surface_t *s = ico_de(a); double ix = x + (tw - ICO) / 2, iy = y + 8;
+    if (s) {
+        cairo_save(cr); ret(ix, iy, ICO, ICO, ICO * 0.24); cairo_clip(cr);
+        cairo_set_source_surface(cr, s, ix, iy); cairo_paint(cr); cairo_restore(cr);
+    } else {   /* sem ícone nenhum: caixa da categoria com a inicial */
+        const char *g, *c; est_categoria(CATS[a->cat], &g, &c); hex(c, 1); ret(ix, iy, ICO, ICO, ICO * 0.24); cairo_fill(cr);
+        char ini[8]; int k = 1; while (a->nome[k] && (a->nome[k] & 0xC0) == 0x80) k++;
+        snprintf(ini, sizeof ini, "%.*s", k, a->nome); hex("#ffffff", 1); texto(ini, ix + ICO / 2, iy + ICO / 2 + 8, 22, 1, 0, 1);
+    }
+    hex(T.texto, 1); nome_app(a->nome, x + tw / 2, y + ICO + 26, tw - 8);
+    zona_c(x, y, tw, TILE_H, Z_TILE + t);
+    double sx = x + tw - 15, sy = y + 15;   /* ★ no canto (toque 44×44) */
+    estrela(sx, sy, a->fav ? 8 : 7, a->fav);
+    zona_c(sx - 22 + 4, sy - 22 + 4, 44, 44, Z_ESTRELA + t);
+}
+/* grade de n apps (índices em v) a partir de y; devolve o y do fim */
+static double grade(const int *v, int n, char sec, double y, double m, double lw) {
+    int cols = colunas(lw); double tw = (lw - GAP * (cols - 1)) / cols;
+    for (int k = 0; k < n; k++) desenha_tile(v[k], sec, m + (k % cols) * (tw + GAP), y + (k / cols) * (TILE_H + GAP), tw);
+    return y + ((n + cols - 1) / cols) * (TILE_H + GAP);
+}
+static void secao(const char *tit, double y, double x, double w) { hex(T.texto, 1); texto(tit, x + 2, y + 21, 15, 1, w, 0); }
+static const char *chip_nome(int i) { return chips[i] == C_INICIO ? N_("Início") : CATS[chips[i]]; }
+static double chip_larg(int i) { return 12 + 22 + 7 + larg(_(chip_nome(i)), 13.5, 1) + 14; }
+static void desenha_chips(double y) {
+    zona(0, y, W, 44, Z_CHIPS);
+    double tot = 12; for (int i = 0; i < nchips; i++) tot += chip_larg(i) + 8;
+    rol_chips_max = (int)(tot + 4 - W); if (rol_chips_max < 0) rol_chips_max = 0;
+    if (rol_chips > rol_chips_max) rol_chips = rol_chips_max;
+    if (rol_chips < 0) rol_chips = 0;
+    double x = 12 - rol_chips;
+    for (int i = 0; i < nchips; i++) {
+        double w = chip_larg(i); int sel = i == chip_sel;
+        if (x + w > 0 && x < W) {
+            if (sel) { hex(T.destaque, 1); ret(x, y, w, 44, 22); cairo_fill(cr); }
+            else { hex(T.cartao, 1); ret(x, y, w, 44, 22); cairo_fill(cr); hex(T.texto2, 0.25); cairo_set_line_width(cr, 1); ret(x + 0.5, y + 0.5, w - 1, 43, 21.5); cairo_stroke(cr); }
+            if (chips[i] == C_INICIO) est_glifo(cr, "casa", x + 23, y + 22, 18, sel ? "#ffffff" : T.destaque, 1);
+            else est_icone_categoria(cr, CATS[chips[i]], x + 23, y + 22, 22, sel);
+            hex(sel ? "#ffffff" : T.texto, 1); texto(_(chip_nome(i)), x + 41, y + 27, 13.5, 1, 0, 0);
+            double zx = x < 0 ? 0 : x, zw = (x + w > W ? W : x + w) - zx;
+            if (zw >= 30) zona(zx, y, zw, 44, Z_CHIP + i);
+        }
+        x += w + 8;
+    }
+    if (rol_chips < rol_chips_max) {   /* esmaecido à direita: há mais categorias */
+        unsigned a = strtoul(T.fundo1 + 1, NULL, 16);
+        cairo_pattern_t *g = cairo_pattern_create_linear(W - 40, 0, W, 0);
+        cairo_pattern_add_color_stop_rgba(g, 0, ((a >> 16) & 255) / 255.0, ((a >> 8) & 255) / 255.0, (a & 255) / 255.0, 0);
+        cairo_pattern_add_color_stop_rgba(g, 1, ((a >> 16) & 255) / 255.0, ((a >> 8) & 255) / 255.0, (a & 255) / 255.0, 1);
+        cairo_rectangle(cr, W - 40, y, 40, 44); cairo_set_source(cr, g); cairo_fill(cr); cairo_pattern_destroy(g);
+    }
+}
+static void botao_cab(double x, const char *glifo, int z) {
+    hex("#ffffff", 0.12); ret(x, 8, BTN, 44, 12); cairo_fill(cr);
+    est_glifo(cr, glifo, x + BTN / 2.0, 30, 22, "#ffffff", 1); zona(x, 8, BTN, 44, z);
+}
+static void desenha_cabecalho(void) {
+    int retrato = W < 600;
+    hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
+    hex(T.destaque, 1); ret(12, 10, 40, 40, 11); cairo_fill(cr);
+    est_glifo(cr, "grade", 32, 30, 22, "#ffffff", 1);
+    double bx_en = W - 12 - BTN, bx_conf = bx_en - 8 - BTN, bx_loja = bx_conf - 8 - BTN, brw = retrato ? bx_loja - 72 : 136;
+    hex(T.barra_txt, 1); texto(_("Aplicativos"), 62, 27, 17, 1, brw, 0);
+    char st[64]; snprintf(st, sizeof st, _n("%d app", "%d apps", napps), napps);
+    hex("#b9d0e8", 1); texto(st, 62, 45, 11.5, 0, brw, 0);
+    botao_cab(bx_loja, "sacola", Z_LOJA); botao_cab(bx_conf, "engrenagem", Z_CONF); botao_cab(bx_en, "energia", Z_ENERGIA);
+    /* campo de busca */
+    double fx = retrato ? 12 : 62 + brw + 10, fy = retrato ? 60 : 8, fw = retrato ? W - 24 : bx_loja - 10 - fx, fh = 44;
+    hex(T.cartao, 1); ret(fx, fy, fw, fh, fh / 2); cairo_fill(cr);
+    if (foco_busca) { hex(T.destaque, 1); cairo_set_line_width(cr, 2.5); ret(fx + 1.25, fy + 1.25, fw - 2.5, fh - 2.5, fh / 2 - 1); cairo_stroke(cr); }
+    lupa(fx + 24, fy + fh / 2, T.texto2);
+    double tx0 = fx + 42, tw = fw - 42 - (busca[0] ? 48 : 16);
+    if (!busca[0] && !foco_busca) { hex(T.texto2, 0.85); texto(_("Buscar apps"), tx0, fy + fh / 2 + 5.5, 15, 0, tw, 0); }
+    else {
+        if (foco_busca) est_mt_campo(cr, busca, NULL, tx0, fy + fh / 2 + 5.5, 15, tw, fy + 9, fh - 18);
+        hex(T.texto, 1); double lw = busca[0] ? est_texto(cr, busca, tx0, fy + fh / 2 + 5.5, 15, 0, 0, tw) : 0;
+        if (foco_busca && !est_mt.tudo) { hex(T.destaque, 1); cairo_rectangle(cr, tx0 + lw + 2, fy + 11, 2, fh - 22); cairo_fill(cr); }
+    }
+    zona(fx, fy, fw - (busca[0] ? 48 : 0), fh, Z_BUSCA);
+    if (busca[0]) { xis(fx + fw - 24, fy + fh / 2, 6.5, T.texto2); zona(fx + fw - 48, fy, 48, fh, Z_LIMPA); }
+}
+static void vazio(double y, const char *glifo, const char *t1, const char *t2) {
+    double cx = W / 2.0, cy = y + 62;
+    if (H - y < 170) {   /* pouco espaço (teclado aberto): só o texto */
+        hex(T.texto2, 1); texto(t1, cx, y + 14, 13, 0, W - 40, 1); return;
+    }
+    hex(T.texto2, 0.18); cairo_arc(cr, cx, cy, 34, 0, 2 * M_PI); cairo_fill(cr);
+    est_glifo(cr, glifo, cx, cy, 30, T.texto2, 0.9);
+    hex(T.texto, 1); texto(t1, cx, cy + 60, 14, 1, W - 40, 1);
+    if (t2) { hex(T.texto2, 1); texto(t2, cx, cy + 82, 12, 0, W - 40, 1); }
+}
+static void desenha_lista(void) {
+    int com_chips = !busca[0] && !foco_busca;
+    double y0 = TOPO + (com_chips ? CHIPS_H : 6), m = 12, lw = W - 2 * m;
+    zona(0, y0, W, H - y0, Z_LISTA); zc0 = y0; zc1 = H; ntile = 0;
+    cairo_save(cr); cairo_rectangle(cr, 0, y0, W, H - y0); cairo_clip(cr);
+    double y = y0 + 8 - rolagem; char t[160]; int c = chips[chip_sel];
+    if (busca[0]) {
+        if (nvis) snprintf(t, sizeof t, aprox ? _n("%d resultado aproximado", "%d resultados aproximados", nvis) : _n("%d resultado", "%d resultados", nvis), nvis);
+        else snprintf(t, sizeof t, "%s", _("Nenhum app encontrado"));
+        secao(t, y, m, lw); y += SEC_H;
+        if (nvis) y = grade(vis, nvis, 'b', y, m, lw);
+        else { vazio(y, "pontos", _("Tente outra palavra (nome, função ou categoria)."), NULL); y += 170; }
+    } else if (c == C_INICIO) {
+        if (nrecv) {
+            int cols = colunas(lw), n = nrecv < cols ? nrecv : cols;
+            secao(_("Recentes"), y, m, lw); y += SEC_H; y = grade(recv_, n, 'r', y, m, lw) + 6;
+        }
+        if (nfav) { secao(_("Favoritos"), y, m, lw); y += SEC_H; y = grade(favv, nfav, 'f', y, m, lw) + 6; }
+        snprintf(t, sizeof t, _("Todos os apps · %d"), nvis); secao(t, y, m, lw); y += SEC_H;
+        y = grade(vis, nvis, 't', y, m, lw);
+    } else if (nvis) y = grade(vis, nvis, 'c', y, m, lw);
+    else if (c == C_FAV) { vazio(y, "estrela", _("Nenhum favorito ainda."), _("Segure o dedo num app (ou toque na estrela dele) para favoritar.")); y += 190; }
+    else { vazio(y, "grade", _("Nada nesta categoria."), NULL); y += 170; }
+    cairo_restore(cr);
+    rol_max = (int)(y + rolagem + 12 - H); if (rol_max < 0) rol_max = 0;
+    if (com_chips) desenha_chips(TOPO + 8);
+}
+static void publica(void) {
+    if (!tu_estado_abre("MENU_ESTADO")) return;
+    FILE *f = tu_est_f;
+    { int ox = 0, oy = 0; Window ch; if (d) XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
+    int ic = 0; for (int i = 0; i < napps; i++) if (apps[i].ico) ic++;
+    fprintf(f, "tela=menu\nW=%d\nH=%d\nchip=%s\nbusca=%s\nfoco_busca=%d\nteclado=%d\napps=%d\nvisiveis=%d\naprox=%d\nrecentes=%d\nfavoritos=%d\n",
+            W, H, chip_nome(chip_sel), busca, foco_busca, teclado_vis, napps, nvis, aprox, nrecv, nfav);
+    fprintf(f, "rol=%d\nrol_max=%d\nrol_chips=%d\nrol_chips_max=%d\nicones=%d\nconteudo=%.0f\nmsg=%s\n", rolagem, rol_max, rol_chips, rol_chips_max, ic, zc0, msg_ate > agora() ? msg : "");
+    fprintf(f, "dois_toques=%d\nmarcado=%s\n", est_dois_toques(), mc.item >= 0 && mc.item < napps ? apps[mc.item].base : "");
+    for (int t = 0; t < ntile; t++) fprintf(f, "item %d %s %c %d %s\n", Z_TILE + t, apps[tile_app[t]].base, tile_sec[t], apps[tile_app[t]].fav, apps[tile_app[t]].nome);
+    for (int i = 0; i < nchips; i++) fprintf(f, "chip %d %d %s\n", Z_CHIP + i, chips[i] == C_INICIO ? napps : ncat[chips[i]], chip_nome(i));
+    tu_estado_fecha();
+}
+static void desenha(void) {
+    if (!cr) return;
+    if (idioma_confere()) { recarrega(); if (d) est_janela_app(d, win, _("Aplicativos"), "menu-iniciar"); }
+    cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
+    if (rolagem > rol_max) rolagem = rol_max;
+    if (rolagem < 0) rolagem = 0;
+    desenha_lista();
+    if (rolagem > rol_max) { rolagem = rol_max; zonas_limpa(); est_fundo(cr, W, H); desenha_lista(); }   /* a lista encolheu */
+    desenha_cabecalho();
+    if (d) est_mt_desenha(cr, W, H);
+    if (msg_ate > agora()) {   /* aviso flutuante embaixo (só informa; não pega toque) */
+        double aw = larg(msg, 13, 0) + 40; if (aw > W - 24) aw = W - 24;
+        double ax = (W - aw) / 2, ay = H - 48;
+        hex("#000000", 0.25); ret(ax + 1, ay + 3, aw, 38, 19); cairo_fill(cr);
+        hex(T.escuro ? "#31475e" : "#1f3b57", 0.96); ret(ax, ay, aw, 38, 19); cairo_fill(cr);
+        hex("#ffffff", 1); texto(msg, W / 2.0, ay + 24, 13, 0, aw - 30, 1);
+    }
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
+    publica();
+}
+
+/* ---------- ações ---------- */
+/* roda um comando sem esperar; os sinais que o laço bloqueia voltam ao normal no filho (o app não herda a máscara) */
+static void roda(const char *cmd) {
+    sigprocmask(SIG_SETMASK, &mask_orig, NULL); est_executa(cmd); sigprocmask(SIG_BLOCK, &mask_bloq, NULL);
+}
+static void abre(const char *cmd) {
+    if (ABRE_LOG) { FILE *f = fopen(ABRE_LOG, "a"); if (f) { fprintf(f, "%s\n", cmd); fclose(f); } }
+    else roda(cmd);
+    sair = 1;
+}
+static void abre_app(int i) { grava_recente(apps[i].base); abre(apps[i].cmd); }
+static void teclado(int sim) {
+    if (sim == teclado_vis) return;
+    teclado_vis = sim;
+    if (d) { if (sim) est_foca(d, win); roda(sim ? "teclado mostrar" : "teclado esconder"); }
+}
+static void foca_busca(int sim) { foco_busca = sim; if (!sim) { est_mt.tudo = 0; est_mt.aberto = 0; } teclado(sim); }
+static void toque(int z) {
+    if (est_mt.aberto) { est_mt_toque(z, d, win, busca, sizeof busca); rolagem = 0; filtra(); return; }
+    if (!(z >= Z_TILE && z < Z_TILE + ntile)) est_marca_limpa(&mc);
+    if (z >= Z_CHIP && z < Z_CHIP + nchips) { chip_sel = z - Z_CHIP; rolagem = 0; filtra(); return; }
+    if (z >= Z_ESTRELA && z < Z_ESTRELA + ntile) { alterna_favorito(&apps[tile_app[z - Z_ESTRELA]]); return; }
+    if (z >= Z_TILE && z < Z_TILE + ntile) {   /* dois toques (23/12): o 1º marca, o 2º no mesmo app abre */
+        if (est_toque_abre(&mc, tile_app[z - Z_TILE])) abre_app(tile_app[z - Z_TILE]);
+        return;
+    }
+    switch (z) {
+    case Z_BUSCA: if (!foco_busca) foca_busca(1); break;
+    case Z_LIMPA: busca[0] = 0; est_mt.tudo = 0; rolagem = 0; filtra(); break;
+    case Z_LOJA: abre("loja"); break;
+    case Z_CONF: abre("configuracoes"); break;
+    case Z_ENERGIA: abre("menu-energia"); break;
+    default: if (foco_busca) foca_busca(0);   /* toque fora do campo: fecha o teclado (a busca continua) */
+    }
+}
+static void tecla_busca(XKeyEvent *k) {
+    char b[16]; KeySym ks; XLookupString(k, b, sizeof b, &ks, NULL);
+    size_t l = strlen(busca);
+    if (est_tecla_colar(k)) est_mt_cola(d, win, busca, sizeof busca);
+    else if (ks == XK_BackSpace) { if (!est_mt_substitui(busca)) { l = tu_ant(busca, (int)l); busca[l] = 0; } }
+    else if (ks == XK_Return || ks == XK_KP_Enter) { if (busca[0] && nvis) { abre_app(vis[0]); return; } foca_busca(0); }   /* Enter abre o 1º */
+    else if (ks == XK_Escape) foca_busca(0);
+    else if (!(k->state & ControlMask)) {
+        char u[8]; int nn = tu_utf8_de_keysym(ks, u);
+        if (nn > 0) { if (est_mt_substitui(busca)) l = strlen(busca); if (l + nn < sizeof busca - 1) { memcpy(busca + l, u, nn); busca[l + nn] = 0; } }
+    }
+    rolagem = 0; filtra();
+}
+static void ao_sinal(int s) { if (s == SIGHUP) reler_apps = 1; else sair = 1; }
+static int erro_x(Display *dp, XErrorEvent *e) { (void)dp; fprintf(stderr, "menu-iniciar: erro do X %d (pedido %d)\n", e->error_code, e->request_code); return 0; }
+static void caminhos(void) {
+    if (getenv("MENU_APPS") && *getenv("MENU_APPS")) snprintf(APPS_DIR, sizeof APPS_DIR, "%s", getenv("MENU_APPS"));
+    if (getenv("MENU_ICONES") && *getenv("MENU_ICONES")) snprintf(ICONES, sizeof ICONES, "%s", getenv("MENU_ICONES"));
+    if (getenv("MENU_RECENTES") && *getenv("MENU_RECENTES")) snprintf(REC_ARQ, sizeof REC_ARQ, "%s", getenv("MENU_RECENTES"));
+    if (getenv("MENU_ABRE_LOG") && *getenv("MENU_ABRE_LOG")) ABRE_LOG = getenv("MENU_ABRE_LOG");
+}
+
 int main(void) {
-    signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup);
-    if (getenv("MENU_PNG")) {   /* pré-visualização sem X: MENU_PNG=saida.png [MENU_CAT=n] */
+    caminhos();
+    if (getenv("MENU_PNG")) {   /* prévia sem X: MENU_PNG=saida.png [MENU_W/MENU_H] [MENU_CHIP=n] [MENU_BUSCA=texto] [MENU_FOCO=1] */
         W = getenv("MENU_W") ? atoi(getenv("MENU_W")) : 800; H = getenv("MENU_H") ? atoi(getenv("MENU_H")) : 414;   /* retrato: 480x734 */
-        tema_carrega(); idioma_inicia("menu-iniciar"); le_apps(); lista_cats();
-        cat_sel = getenv("MENU_CAT") ? atoi(getenv("MENU_CAT")) : (ncat_apps[0] ? 0 : 1); filtra();
-        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha(-1);
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        tema_carrega(); idioma_inicia("menu-iniciar"); recarrega();
+        if (getenv("MENU_CHIP")) { chip_sel = atoi(getenv("MENU_CHIP")); if (chip_sel >= nchips) chip_sel = 0; }
+        if (getenv("MENU_BUSCA")) snprintf(busca, sizeof busca, "%s", getenv("MENU_BUSCA"));
+        if (getenv("MENU_FOCO")) foco_busca = teclado_vis = 1;
+        filtra(); desenha();
+        if (getenv("MENU_ROL")) { rolagem = atoi(getenv("MENU_ROL")); desenha(); }
         cairo_surface_write_to_png(sup, getenv("MENU_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
     tema_carrega(); idioma_inicia("menu-iniciar");   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "menu-iniciar")) return 0;   /* já aberto: traz para a frente */
+    XSetErrorHandler(erro_x);
+    struct sigaction sg; memset(&sg, 0, sizeof sg); sg.sa_handler = ao_sinal;   /* sem SA_RESTART */
+    sigaction(SIGTERM, &sg, NULL); sigaction(SIGINT, &sg, NULL); sigaction(SIGHUP, &sg, NULL);
+    sigemptyset(&mask_bloq); sigaddset(&mask_bloq, SIGTERM); sigaddset(&mask_bloq, SIGINT); sigaddset(&mask_bloq, SIGHUP);
+    sigprocmask(SIG_BLOCK, &mask_bloq, &mask_orig);   /* só chegam dentro do pselect: nenhum sinal perdido entre o teste e a espera */
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
-    tema_carrega(); le_apps(); lista_cats();
-    cat_sel = ncat_apps[0] ? 0 : 1;   /* abre em Favoritos; sem favoritos, em Todos */
-    filtra();
+    recarrega();
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, WhitePixel(d, scr));
     est_janela_app(d, win, _("Aplicativos"), "menu-iniciar");   /* maximizada abaixo da barra de status */
-    XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
-    XMapRaised(d, win);
+    { long pid = getpid(); XChangeProperty(d, win, XInternAtom(d, "_NET_WM_PID", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&pid, 1); }
+    XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | StructureNotifyMask | KeyPressMask);
+    XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
-    int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = -1, segurando = 0; XEvent e;
-    for (;;) {
-        while (!XPending(d)) {   /* espera eventos e atende o SIGHUP da loja */
-            fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); struct timeval tv = {1, 0};
-            select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv);
-            if (reler_apps) { reler_apps = 0; recarrega(); desenha(-1); }
+    int px = 0, py = 0, rol0 = 0, arrastou = 0, alvo = -1, horiz = 0; XEvent e; EstGesto gst = {0};
+    sigset_t espera; sigemptyset(&espera);
+    while (!sair) {
+        while (!XPending(d) && !sair) {
+            if (reler_apps) { reler_apps = 0; recarrega(); if (alvo < 0) desenha(); continue; }
+            fd_set fsd; FD_ZERO(&fsd); FD_SET(ConnectionNumber(d), &fsd);
+            struct timespec ts, *pts = NULL;   /* em repouso: sem prazo (só o aviso tem prazo para sumir) */
+            if (msg_ate > 0) {
+                double falta = msg_ate - agora();
+                if (falta <= 0) { msg_ate = 0; if (alvo < 0) desenha(); continue; }
+                ts.tv_sec = (long)falta; ts.tv_nsec = (long)((falta - ts.tv_sec) * 1e9); pts = &ts;
+            }
+            pselect(ConnectionNumber(d) + 1, &fsd, NULL, NULL, pts, &espera);
         }
+        if (sair) break;
         XNextEvent(d, &e);
-        if (est_pediu_fechar(&e)) return 0;
-        if (e.type == Expose && e.xexpose.count == 0) desenha(-1);
+        if (est_pediu_fechar(&e)) break;
+        if (e.type == Expose && e.xexpose.count == 0) desenha();
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
-            W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); filtra(); desenha(-1);
+            W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress) {
-            if (XLookupKeysym(&e.xkey, 0) == XK_Escape) return 0;
-        } else if (e.type == ButtonPress && e.xbutton.button == 3) {   /* segurar o dedo (toque-longo) = favorito */
-            int k = app_em(e.xbutton.x, e.xbutton.y);
-            if (k >= 0) { alterna_favorito(&apps[vis[k]]); segurando = 0; apertado = -1; lista_cats(); filtra(); desenha(-1); }
+            KeySym ks0 = XLookupKeysym(&e.xkey, 0);
+            if (foco_busca) tecla_busca(&e.xkey);
+            else if (ks0 == XK_Escape) break;
+            else {   /* teclado físico: digitar já busca */
+                char u[8], b[8]; KeySym k2; XLookupString(&e.xkey, b, sizeof b, &k2, NULL);
+                if (tu_utf8_de_keysym(k2, u) > 0 || est_tecla_colar(&e.xkey)) { foca_busca(1); tecla_busca(&e.xkey); }
+            }
+            if (!sair) desenha();
+        } else if (e.type == ButtonPress && e.xbutton.button == 3) {   /* segurar o dedo (brisa-texto): favorito / seleção no campo */
+            int z = zona_em(e.xbutton.x, e.xbutton.y);
+            if (z == Z_BUSCA && !est_mt.aberto) {
+                if (!foco_busca) { foca_busca(1); desenha(); }
+                est_mt_abre(e.xbutton.x, e.xbutton.y, 0); alvo = -2; desenha();
+            } else if (z >= Z_TILE && z < Z_ESTRELA + ntile) {
+                int t = z >= Z_ESTRELA ? z - Z_ESTRELA : z - Z_TILE;
+                if (t < ntile) { alterna_favorito(&apps[tile_app[t]]); alvo = -2; desenha(); }
+            }
         } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
-            rolagem += e.xbutton.button == 4 ? -CEL_H : CEL_H; filtra(); desenha(-1);
+            rolagem += e.xbutton.button == 4 ? -(TILE_H + GAP) : TILE_H + GAP; desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {
-            px = e.xbutton.x; py = e.xbutton.y; rol0 = px < ESQ ? rol_cat : rolagem; arrastou = 0; segurando = 1;
-            apertado = app_em(px, py); if (apertado >= 0) desenha(apertado);
-        } else if (e.type == MotionNotify && segurando) {
+            if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }
+            px = e.xbutton.x; py = e.xbutton.y; arrastou = 0;
+            est_gesto_aperta(&gst, &e.xbutton);   /* 23/12 (NO6): toque × rolagem */
+            alvo = zona_em(px, py); if (alvo < 0) alvo = 0;
+            horiz = alvo == Z_CHIPS || (alvo >= Z_CHIP && alvo < Z_CHIP + nchips);
+            rol0 = horiz ? rol_chips : rolagem;
+            if (alvo != Z_LISTA && alvo != Z_CHIPS) { est_realca(cr, sup, px, py); XFlush(d); }
+        } else if (e.type == MotionNotify && alvo >= 0) {
             while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
-            int dy = e.xmotion.y - py;
-            if (abs(dy) > 12) arrastou = 1;
-            if (arrastou && py < TOPO) { }
-            else if (arrastou && px >= ESQ) { rolagem = rol0 - dy; filtra(); desenha(-1); }
-            else if (arrastou) { rol_cat = rol0 - dy; limita_cat(); desenha(-1); }   /* rola as categorias */
-        } else if (e.type == ButtonRelease && e.xbutton.button == 1 && segurando) {
-            segurando = 0;
-            if (arrastou) { apertado = -1; continue; }
-            if (py < TOPO) {                                            /* cabeçalho: Loja */
-                if (px >= W - LOJA_BW - 20) { abre("loja"); return 0; }
-                continue;
+            est_gesto_move(&gst, e.xmotion.x, e.xmotion.y);
+            int dx = e.xmotion.x - px, dy = e.xmotion.y - py;
+            int rola = alvo == Z_LISTA || alvo >= Z_TILE;
+            if (horiz && (arrastou || abs(dx) > 12)) {
+                arrastou = 1; rol_chips = rol0 - dx; if (rol_chips > rol_chips_max) rol_chips = rol_chips_max;
+                if (rol_chips < 0) rol_chips = 0;
+                desenha();
+            } else if (rola && (arrastou || abs(dy) > 12)) { arrastou = 1; rolagem = rol0 - dy; desenha(); }
+        } else if (e.type == ButtonRelease && e.xbutton.button == 1) {
+            if (alvo == -2) { alvo = -1; desenha(); continue; }
+            int z = zona_em(e.xbutton.x, e.xbutton.y);
+            /* 23/12 (NO6): ícone, estrela e chip ficam em listas roláveis: só com toque curto e parado */
+            int gclique = est_gesto_clique(&gst, &e.xbutton);
+            if (!arrastou && alvo >= 0) {
+                if (est_mt.aberto) toque(z);
+                else if (alvo >= Z_CHIP ? gclique : z == alvo) toque(alvo);
             }
-            if (px < ESQ && py >= TOPO) {                               /* categoria */
-                int i = (py - TOPO - 8 + rol_cat) / CAT_H;
-                if (i >= 0 && i < ncats_vis) { cat_sel = cats_vis[i]; rolagem = 0; filtra(); }
-                desenha(-1); continue;
-            }
-            if (apertado >= 0 && apertado == app_em(e.xbutton.x, e.xbutton.y)) {
-                double cx, cy; cel(apertado, &cx, &cy);
-                if (px > cx + CEL_W - 48 && py < cy + 40) {   /* tocou na ★ */
-                    alterna_favorito(&apps[vis[apertado]]); apertado = -1; lista_cats(); filtra(); desenha(-1); continue;
-                }
-                abre(apps[vis[apertado]].cmd); return 0;
-            }
-            apertado = -1; desenha(-1);
+            alvo = -1; arrastou = 0;
+            if (!sair) desenha();
         }
     }
+    if (teclado_vis) roda("teclado esconder");
+    solta_apps();
+    cairo_destroy(cr); cairo_surface_destroy(sup);
+    XDestroyWindow(d, win); XCloseDisplay(d);
+    return 0;
 }

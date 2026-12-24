@@ -99,7 +99,39 @@ static int procura(void) {
     aviso = 1; return 0;
 }
 
+/* --consoles PASTA (21/12): o startool recorta o painel de cada raça (ui/?console.png) em _left/_middle/_right com o
+ * "convert" do ImageMagick; sem ImageMagick no PC os recortes faltam e o Stratagus para ao carregar a partida
+ * ("Can't load the graphic 'ui/tconsole_left.png'"). Gera aqui os que faltarem, com as mesmas colunas do startool:
+ * _left = [0, E), _middle = [E, D), _right = [D, largura). Só cria arquivos novos (nunca sobrescreve). */
+static int recorta(const char *base, int x0, int x1, const char *suf, cairo_surface_t *src) {
+    char f[1024]; snprintf(f, sizeof f, "%s_%s.png", base, suf);
+    if (access(f, F_OK) == 0) return 0;
+    int h = cairo_image_surface_get_height(src), w = x1 - x0;
+    if (w <= 0) return -1;
+    cairo_surface_t *o = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, w, h); cairo_t *c = cairo_create(o);
+    cairo_set_operator(c, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(c, src, -x0, 0); cairo_paint(c);
+    cairo_destroy(c);
+    char t[1040]; snprintf(t, sizeof t, "%s.tmp", f);
+    int r = cairo_surface_write_to_png(o, t) == CAIRO_STATUS_SUCCESS && rename(t, f) == 0 ? 1 : -1;
+    cairo_surface_destroy(o); if (r < 0) unlink(t);
+    printf("starcraft-dados: %s %s\n", f, r > 0 ? "criado" : "ERRO"); return r;
+}
+static int consoles(const char *d) {
+    static const struct { const char *n; int e, dir; } c[] = { {"tconsole", 275, 296}, {"zconsole", 274, 281}, {"pconsole", 227, 265} };
+    int erro = 0;
+    for (int i = 0; i < 3; i++) {
+        char b[900], f[1000]; snprintf(b, sizeof b, "%s/graphics/ui/%s", d, c[i].n); snprintf(f, sizeof f, "%s.png", b);
+        cairo_surface_t *s = cairo_image_surface_create_from_png(f);
+        if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(s); printf("starcraft-dados: falta %s\n", f); erro = 1; continue; }
+        int w = cairo_image_surface_get_width(s);
+        if (recorta(b, 0, c[i].e, "left", s) < 0 || recorta(b, c[i].e, c[i].dir, "middle", s) < 0 || recorta(b, c[i].dir, w, "right", s) < 0) erro = 1;
+        cairo_surface_destroy(s);
+    }
+    return erro;
+}
+
 int main(int argc, char **argv) {
+    if (argc > 2 && !strcmp(argv[1], "--consoles")) return consoles(argv[2]);
     if (argc > 1 && argv[1][0]) pasta = argv[1];
     if (getenv("STARCRAFT_PNG")) {   /* prévia sem X */
         if (getenv("STARCRAFT_W")) W = atoi(getenv("STARCRAFT_W"));

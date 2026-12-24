@@ -1,0 +1,69 @@
+#!/bin/sh
+# aviso — Brisa Avisos (C14 do docs/28, 21/12/2026): registra um aviso na central de avisos.
+#   aviso [-o origem] [-a] [-q] "texto"   origem: alarme, bateria, backup, monitor, loja, sistema (padrão)...
+#                                          -a = alerta (importante, em vermelho); -q = sem balão na tela
+#   aviso --lista        todos (seq<TAB>epoch<TAB>origem<TAB>nivel<TAB>texto), do mais antigo ao mais novo
+#   aviso --nao-lidos    quantos não lidos
+#   aviso --lidos        marca todos como lidos
+#   aviso --limpa        apaga todos
+# Arquivo: /root/.estacao/avisos.txt (até 300 linhas; ao passar, ficam as 200 mais novas); lidos até: avisos.lido.
+# Ao registrar: o app Avisos aberto recarrega (SIGUSR1) e aparece um balão no alto da tela por 5 s (avisos --balao).
+# Teste: AVISOS_DIR=<pasta> no lugar de /root/.estacao; AVISOS_BIN=<binário do app> (padrão avisos).
+D=${AVISOS_DIR:-/root/.estacao}
+A=$D/avisos.txt; L=$D/avisos.lido
+APP=${AVISOS_BIN:-avisos}
+origem=sistema; nivel=info; balao=1
+avisa_app() { killall -USR1 "${APP##*/}" 2>/dev/null || pkill -USR1 -x "${APP##*/}" 2>/dev/null; }   # o app aberto recarrega
+uso() { sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; }
+nao_lidos() {
+    lido=0; [ -f "$L" ] && read -r lido < "$L"
+    [ -f "$A" ] || { echo 0; return; }
+    awk -F '\t' -v l="${lido:-0}" '$1 + 0 > l + 0 { n++ } END { print n + 0 }' "$A"
+}
+# forma antiga (22/12): até a imagem de 22/12 o /usr/bin/aviso da imagem era a janela de aviso da carga
+# ("aviso Título Texto segundos"), que colidia com este comando. Ela virou "aviso-janela"; quem ainda chama do jeito
+# antigo (3 argumentos, o último um número) ganha a janela e o registro na central.
+if [ $# -eq 3 ]; then
+    case "$1$3" in -*|*[!0-9]) ;; *)
+        case "$3" in ''|*[!0-9]*) ;; *)
+            [ -n "$DISPLAY" ] || { [ -S /tmp/.X11-unix/X0 ] && export DISPLAY=:0; }
+            command -v aviso-janela >/dev/null 2>&1 && setsid aviso-janela "$1" "$2" "$3" < /dev/null > /dev/null 2>&1 &
+            set -- -q "$1: $2" ;;
+        esac ;;
+    esac
+fi
+while [ $# -gt 0 ]; do
+    case "$1" in
+        -o) origem=$2; shift 2 ;;
+        -a) nivel=alerta; shift ;;
+        -q) balao=0; shift ;;
+        --lista) [ -f "$A" ] && cat "$A"; exit 0 ;;
+        --nao-lidos) nao_lidos; exit 0 ;;
+        --lidos) [ -f "$A" ] && tail -n 1 "$A" | cut -f1 > "$L.novo" && mv "$L.novo" "$L"; avisa_app; exit 0 ;;
+        --limpa) : > "$A" 2>/dev/null; avisa_app; exit 0 ;;
+        -h|--help) uso; exit 0 ;;
+        --) shift; break ;;
+        *) break ;;
+    esac
+done
+texto=$*
+[ -n "$texto" ] || { uso >&2; exit 1; }
+mkdir -p "$D" 2>/dev/null
+# uma linha só: tabulação e quebra de linha viram espaço; origem sem espaços
+texto=$(printf '%s' "$texto" | tr '\t\r\n' '   ' | cut -c1-400)
+origem=$(printf '%s' "$origem" | tr -c 'a-zA-Z0-9_.-' '_' | cut -c1-24)
+(
+    flock 8
+    seq=0; [ -s "$A" ] && seq=$(tail -n 1 "$A" | cut -f1)
+    case "$seq" in ''|*[!0-9]*) seq=0 ;; esac
+    printf '%s\t%s\t%s\t%s\t%s\n' $((seq + 1)) "$(date +%s)" "$origem" "$nivel" "$texto" >> "$A"
+    n=$(wc -l < "$A")
+    if [ "$n" -gt 300 ]; then tail -n 200 "$A" > "$A.novo" && mv "$A.novo" "$A"; fi
+) 8>> "$D/.avisos.trava"
+avisa_app
+[ -n "$DISPLAY" ] || { [ -S /tmp/.X11-unix/X0 ] && export DISPLAY=:0; }
+if [ "$balao" = 1 ] && [ -n "$DISPLAY" ]; then
+    [ -n "$XAUTHORITY" ] || [ ! -r /root/.Xauthority ] || export XAUTHORITY=/root/.Xauthority
+    setsid "$APP" --balao "$texto" "$nivel" < /dev/null > /dev/null 2>&1 &
+fi
+exit 0

@@ -8,6 +8,12 @@
  * Modo toque: "relogio --toque alarme|timer|lembrete RÓTULO HORA" = tela do alarme tocando (acende a tela,
  * som em laço até Parar/Soneca; lembrete toca 2 vezes).
  * Pré-visualização sem X: REL_PNG=saida.png [REL_ABA=n] [REL_FORM=1] [REL_TOQUE=tipo].
+ * 1.2 (23/12, docs/13 SI1/SI4): o alarme toca em laço até Parar/Soneca por no máximo 10 min (REL_LIMITE, teste), para o
+ * som e devolve o volume no SIGTERM, nunca grava o volume lembrado e registra cada aplay em /tmp/relogio-toque.log
+ * (REL_LOG; REL_SOM troca o som, teste). O despertador toca o alarme perdido há até 10 min (tablet ligando).
+ * 1.3 (23/12, retorno do Alan): o alarme sobe o volume para 100% (relogio_volume_toque) só enquanto toca, pelo "volume temp"
+ * (sem gravar o lembrado), e volta ao anterior ao Parar/Soneca; o som é um laço contínuo: um aplay só, alimentado por
+ * cano, sem buraco entre as repetições (antes ~0,8 s de silêncio a cada repetição).
  * 1.1 (15/12): textos traduzíveis (idioma.h; docs/19-idiomas.md); os rótulos "Alarme"/"Temporizador" que o
  * despertador manda também são traduzidos aqui (o despertador fica sem catálogo).
  */
@@ -21,6 +27,8 @@
 #include <sys/select.h>
 #include <sys/time.h>
 #include <sys/wait.h>
+#include <fcntl.h>
+#include <errno.h>
 #include "estacao.h"
 #include "idioma.h"
 #include "relogio-comum.h"
@@ -289,7 +297,7 @@ static void aba_ajustes(void) {
     cabecalho(NULL, 0); char v[32];
     grupo(_("ALARME"), 3, LH);
     snprintf(v, sizeof v, "%d min", conf_le_int("relogio_soneca", 10)); controle(linha(_("Soneca"), _("quanto tempo até tocar de novo"), LH), v, 90, 91, 176);
-    snprintf(v, sizeof v, "%d%%", conf_le_int("relogio_volume", 70)); controle(linha(_("Volume mínimo"), _("o alarme sobe o volume até aqui"), LH), v, 92, 93, 176);
+    snprintf(v, sizeof v, "%d%%", conf_le_int("relogio_volume_toque", 100)); controle(linha(_("Volume mínimo"), _("o alarme sobe o volume até aqui"), LH), v, 92, 93, 176);
     { double ry = linha(_("Testar o som"), _("toca o alarme uma vez"), LH); double bx = XD() - 140; est_pilula(cr, bx, ry + 10, 140, 38, _("Tocar"), T.destaque, 0, 13.5); zona(bx - 4, ry + 4, 148, 50, 96); }
     grupo(_("CALENDÁRIO"), 1, LH);
     int l = conf_le_int("relogio_lembrete", 10); if (l) snprintf(v, sizeof v, _("%d min antes"), l); else snprintf(v, sizeof v, "%s", _("desligado"));
@@ -314,7 +322,7 @@ static void desenha(void) {
         est_cor(cr, "#0b1219", 0.88); est_ret(cr, ax, ay, aw, 38, 19); cairo_fill(cr);
         est_cor(cr, "#ffffff", 1); est_texto(cr, aviso, ax + aw / 2, ay + 24, 12.5, 0, 1, 0);
     }
-    est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ, H); cairo_fill(cr);
+    est_lateral(cr, 0, 0, ESQ, H, 0);   /* C98: lista branca afundada na Clássica */
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, 0, 3, H); cairo_fill(cr);
     for (int i = 0; i < NABAS; i++) {
         double cy = 8 + i * CAT_H; int cont = i == 0 ? nal : -1;
@@ -381,8 +389,8 @@ static int toque(int z) {
     case 84: if (t_est == 2) { t_fim = time(NULL) + t_rest; t_est = 1; timer_grava(); } break;
     case 90: conf_passo("relogio_soneca", SONECAS, 5, 10, -1); break;
     case 91: conf_passo("relogio_soneca", SONECAS, 5, 10, 1); break;
-    case 92: case 93: { int v = conf_le_int("relogio_volume", 70) + (z == 92 ? -10 : 10); if (v < 30) v = 30; if (v > 100) v = 100;
-                        char s[8]; snprintf(s, sizeof s, "%d", v); conf_grava("relogio_volume", s); break; }
+    case 92: case 93: { int v = conf_le_int("relogio_volume_toque", 100) + (z == 92 ? -10 : 10); if (v < 30) v = 30; if (v > 100) v = 100;
+                        char s[8]; snprintf(s, sizeof s, "%d", v); conf_grava("relogio_volume_toque", s); break; }
     case 94: conf_passo("relogio_lembrete", LEMB, 6, 10, -1); avisa_despertador(); break;
     case 95: conf_passo("relogio_lembrete", LEMB, 6, 10, 1); avisa_despertador(); break;
     case 96: est_executa("aplay -q " SOM_ALARME); break;
@@ -406,22 +414,147 @@ static void acende_tela(int forte) {
     if (forte && access("/tmp/standby-tela.acende", F_OK)) forte = 0;   /* imagem antiga: SIGUSR2 o mataria */
     if (p > 1) kill(p, forte ? SIGUSR2 : SIGUSR1);
 }
+/* volume lembrado (comando "volume", S96audio): o alarme NUNCA grava o arquivo; só o lê para saber se o usuário mudou o
+   volume enquanto tocava (aí a escolha dele vale na restauração, não o valor de antes do alarme). 23/12, docs/13 SI1. */
+static int vol_salvo(void) {
+    const char *a = getenv("VOLUME_ARQ"); FILE *f = fopen(a && *a ? a : "/root/.estacao/volume", "r"); int v = -1;
+    if (f) { if (fscanf(f, "%d", &v) != 1 || v < 0 || v > 100) v = -1; fclose(f); }
+    return v;
+}
+static int vol_salvo_ini = -1;
+/* registro do toque (23/12, SI4): cada aplay com o código de saída, para o teste e o diagnóstico de "não tocou" */
+static const char *som_log(void) { const char *l = getenv("REL_LOG"); return l && *l ? l : "/tmp/relogio-toque.log"; }
+/* volume passageiro (1.3, 23/12): pelo comando "volume temp N" (não grava o volume lembrado nem avisa a casca); imagem
+   sem o "temp" (rc 2) → amixer direto, como antes */
+static void vol_poe(int v) {
+    char c[120]; snprintf(c, sizeof c, "volume temp %d >/dev/null 2>&1", v);
+    if (est_sistema(c) != 0) { snprintf(c, sizeof c, "amixer set 'Power Amplifier' %d%% >/dev/null 2>&1", v); est_sistema(c); }
+}
+/* ---- som em laço contínuo (1.3, 23/12, retorno do Alan: "o loop não é decente") ----
+   Antes: um aplay por repetição + 250 ms de espera = ~0,7–0,9 s de buraco a cada 1,2 s (o arquivo ainda tem 430 ms de
+   silêncio no fim). Agora: UM aplay lendo PCM cru de um cano, e o filho escreve o som sem parar. A emenda é contínua
+   (0 ms); o silêncio do começo + fim do arquivo é cortado para a maior pausa interna do próprio som (no bip-bip padrão,
+   180 ms), para o ritmo ficar regular. Se o WAV não for PCM 8/16 bits, volta ao jeito antigo (um aplay por vez). */
+typedef struct { unsigned char *pcm; size_t n, pausa; int can, taxa, bits; } SomPcm;
+static int wav_le(const char *arq, SomPcm *o) {
+    memset(o, 0, sizeof *o);
+    FILE *f = fopen(arq, "rb"); if (!f) return 0;
+    unsigned char h[12]; int ok = 0;
+    if (fread(h, 1, 12, f) == 12 && !memcmp(h, "RIFF", 4) && !memcmp(h + 8, "WAVE", 4)) {
+        unsigned char c[8];
+        while (fread(c, 1, 8, f) == 8) {
+            unsigned long tam = c[4] | c[5] << 8 | c[6] << 16 | (unsigned long)c[7] << 24;
+            if (!memcmp(c, "fmt ", 4) && tam >= 16) {
+                unsigned char fm[16]; if (fread(fm, 1, 16, f) != 16) break;
+                if ((fm[0] | fm[1] << 8) != 1) break;   /* só PCM */
+                o->can = fm[2] | fm[3] << 8; o->taxa = fm[4] | fm[5] << 8 | fm[6] << 16; o->bits = fm[14] | fm[15] << 8;
+                if (fseek(f, (long)(tam - 16 + (tam & 1)), SEEK_CUR)) break;
+            } else if (!memcmp(c, "data", 4) && o->can > 0 && (o->bits == 16 || o->bits == 8) && tam > 0 && tam < 8u << 20) {
+                o->pcm = malloc(tam); if (!o->pcm) break;
+                o->n = fread(o->pcm, 1, tam, f); ok = o->n > 0; break;
+            } else if (fseek(f, (long)(tam + (tam & 1)), SEEK_CUR)) break;
+        }
+    }
+    fclose(f);
+    if (!ok) { free(o->pcm); o->pcm = NULL; return 0; }
+    /* corta o silêncio do começo e do fim e mede a maior pausa interna (silêncio = |amostra| < ~1% do máximo) */
+    int qb = o->bits / 8 * o->can; size_t nq = o->n / qb, pri = nq, ult = 0, corrida = 0, maior = 0, min_pausa = o->taxa / 50;
+    for (size_t i = 0; i < nq; i++) {
+        int a = o->bits == 16 ? (short)(o->pcm[i * qb] | o->pcm[i * qb + 1] << 8) : (o->pcm[i * qb] - 128) * 256;
+        if (a < 0) a = -a;
+        if (a >= 300) { if (pri == nq) pri = i; else if (corrida > maior) maior = corrida; ult = i; corrida = 0; }
+        else corrida++;
+    }
+    if (pri == nq) { free(o->pcm); o->pcm = NULL; return 0; }   /* arquivo mudo */
+    if (maior < min_pausa) maior = 0;
+    size_t borda = pri + (nq - 1 - ult); if (maior > borda) maior = borda;   /* nunca mais pausa do que o arquivo tinha */
+    memmove(o->pcm, o->pcm + pri * qb, (ult - pri + 1) * qb);
+    o->n = (ult - pri + 1) * qb; o->pausa = maior * qb;
+    unsigned char *m = realloc(o->pcm, o->n + o->pausa); if (!m) { free(o->pcm); o->pcm = NULL; return 0; }
+    o->pcm = m; memset(o->pcm + o->n, o->bits == 8 ? 128 : 0, o->pausa); o->n += o->pausa;
+    return 1;
+}
+static void som_registra(const char *fmt, long a, long b, long c) {
+    FILE *l = fopen(som_log(), "a"); if (!l) return;
+    fprintf(l, "%ld ", (long)time(NULL)); fprintf(l, fmt, a, b, c); fputc('\n', l); fclose(l);
+}
+/* filho do som: aplay único alimentado por cano; vezes <= 0 = até ser morto. Devolve ao terminar as "vezes". */
+static void som_laco_continuo(SomPcm *s, int vezes, pid_t pai) {
+    signal(SIGPIPE, SIG_IGN);
+    int qb = s->bits / 8 * s->can;
+    som_registra("laco periodo_ms=%ld pausa_ms=%ld taxa=%ld", (long)(s->n / qb * 1000 / s->taxa), (long)(s->pausa / qb * 1000 / s->taxa), s->taxa);
+    for (int rep = 0, tent = 0; vezes <= 0 || rep < vezes; tent++) {
+        if (getppid() != pai) _exit(0);
+        int cano[2]; if (pipe(cano)) _exit(1);
+        pid_t a = fork();
+        if (a == 0) {
+            dup2(cano[0], 0); close(cano[0]); close(cano[1]);
+            int fd = open(som_log(), O_WRONLY | O_APPEND | O_CREAT, 0644); if (fd >= 0) { dup2(fd, 2); close(fd); }   /* underrun → registro */
+            char c[8], r[16]; snprintf(c, sizeof c, "%d", s->can); snprintf(r, sizeof r, "%d", s->taxa);
+            execlp("aplay", "aplay", "-q", "-t", "raw", "-f", s->bits == 16 ? "S16_LE" : "U8", "-c", c, "-r", r, "-", (char *)NULL); _exit(127);
+        }
+        close(cano[0]);
+        if (a < 0) { close(cano[1]); _exit(1); }
+        som_registra("aplay pid=%ld tentativa=%ld", (long)a, (long)tent + 1, 0);
+        int quebrou = 0;
+        while (!quebrou && (vezes <= 0 || rep < vezes)) {
+            if (getppid() != pai) { kill(a, SIGTERM); _exit(0); }
+            for (size_t f = 0; f < s->n; ) {
+                ssize_t w = write(cano[1], s->pcm + f, s->n - f);
+                if (w < 0) { if (errno == EINTR) continue; quebrou = 1; break; }
+                f += w;
+            }
+            if (!quebrou) { rep++; som_registra("rep %ld", (long)rep, 0, 0); }
+        }
+        close(cano[1]);
+        int st = 0; waitpid(a, &st, 0);
+        int rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st);
+        som_registra("aplay fim rc=%ld reps=%ld", (long)rc, (long)rep, 0);
+        if (!quebrou && rc == 0) break;   /* tocou as "vezes" */
+        sleep(1);   /* som ocupado ou aplay morreu: tenta de novo em 1 s */
+    }
+}
 static void som_inicia(int vezes) {
-    int alvo = conf_le_int("relogio_volume", 70), v = volume_atual();
-    if (v >= 0 && v < alvo) { vol_antes = v; char c[96]; snprintf(c, sizeof c, "amixer set 'Power Amplifier' %d%% >/dev/null 2>&1", alvo); est_sistema(c); }
+    int alvo = conf_le_int("relogio_volume_toque", 100), v = volume_atual();
+    if (getenv("REL_VOLUME") && *getenv("REL_VOLUME")) alvo = atoi(getenv("REL_VOLUME"));   /* teste: volume baixo */
+    vol_salvo_ini = vol_salvo();
+    if (v >= 0 && v < alvo) { vol_antes = v; vol_poe(alvo); }   /* 1.3: 100% só enquanto toca (Alan, 23/12) */
+    FILE *lg = fopen(som_log(), "a");
+    if (lg) { fprintf(lg, "%ld inicio vezes=%d volume=%d alvo=%d\n", (long)time(NULL), vezes, v, alvo); fclose(lg); }
+    pid_t pai = getpid();
     som_pid = fork();
     if (som_pid == 0) {
         setpgid(0, 0);
-        for (int i = 0; vezes <= 0 || i < vezes; i++) { pid_t a = fork(); if (a == 0) { execlp("aplay", "aplay", "-q", SOM_ALARME, (char *)NULL); _exit(127); }
+        signal(SIGTERM, SIG_DFL); signal(SIGINT, SIG_DFL); signal(SIGHUP, SIG_DFL);   /* o pai trata; o filho morre */
+        const char *som = getenv("REL_SOM"); if (!som || !*som) som = SOM_ALARME;
+        SomPcm s;
+        if (wav_le(som, &s)) { som_laco_continuo(&s, vezes, pai); _exit(0); }
+        for (int i = 0; vezes <= 0 || i < vezes; i++) {   /* reserva: WAV que não é PCM 8/16 bits */
+            if (getppid() != pai) _exit(0);   /* o app morreu (kill -9): não fica tocando para sempre */
+            pid_t a = fork();
+            if (a == 0) {   /* stderr do aplay no registro: "não tocou" deixa rastro */
+                int fd = open(som_log(), O_WRONLY | O_APPEND | O_CREAT, 0644); if (fd >= 0) { dup2(fd, 2); close(fd); }
+                execlp("aplay", "aplay", "-q", som, (char *)NULL); _exit(127);
+            }
             if (a < 0) _exit(1);
-            waitpid(a, NULL, 0); usleep(250000); }
+            int st = 0; waitpid(a, &st, 0);
+            FILE *l = fopen(som_log(), "a");
+            if (l) { fprintf(l, "%ld aplay %d rc=%d\n", (long)time(NULL), i + 1, WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st)); fclose(l); }
+            usleep(WIFEXITED(st) && WEXITSTATUS(st) == 0 ? 250000 : 1000000);
+        }
         _exit(0);
     }
 }
 static void som_para(void) {
-    if (som_pid > 0) { kill(-som_pid, SIGTERM); kill(som_pid, SIGTERM); waitpid(som_pid, NULL, 0); som_pid = 0; }
-    if (vol_antes >= 0) { char c[96]; snprintf(c, sizeof c, "amixer set 'Power Amplifier' %d%% >/dev/null 2>&1", vol_antes); est_sistema(c); vol_antes = -1; }
+    if (som_pid > 0) { kill(-som_pid, SIGTERM); kill(som_pid, SIGTERM); waitpid(som_pid, NULL, 0); som_pid = 0;
+        FILE *l = fopen(som_log(), "a"); if (l) { fprintf(l, "%ld fim\n", (long)time(NULL)); fclose(l); } }
+    if (vol_antes >= 0) {
+        int vs = vol_salvo(), v = (vs >= 0 && vs != vol_salvo_ini) ? vs : vol_antes;   /* o usuário mexeu: vale a escolha dele */
+        vol_poe(v); vol_antes = -1;
+    }
 }
+static volatile sig_atomic_t tq_sinal;
+static void tq_ao_sinal(int s) { tq_sinal = s; }
 static const char *tq_tipo, *tq_rot, *tq_hora; static unsigned tq_fase;
 static void desenha_toque(void) {
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
@@ -464,11 +597,17 @@ static int toque_main(const char *tipo, const char *rot, const char *hora) {
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     acende_tela(1);
     int lem = !strcmp(tipo, "lembrete"); time_t ini = time(NULL), ult_acende = ini;
+    {   /* desligar/reiniciar (SIGTERM) ou fechar no meio: para o som e devolve o volume (antes o volume do alarme ficava) */
+        struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = tq_ao_sinal;   /* sem SA_RESTART: acorda o select */
+        sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL); }
     som_inicia(lem ? 2 : 0);
-    int limite = lem ? 120 : !strcmp(tipo, "timer") ? 60 : 300;   /* para sozinho (s) */
+    /* para sozinho (s): o alarme toca em laço até Parar/Soneca, no máximo 10 min (Alan, 23/12; antes 5 min);
+       REL_LIMITE=<s> só para teste */
+    int limite = lem ? 120 : !strcmp(tipo, "timer") ? 60 : 600;
+    if (getenv("REL_LIMITE") && atoi(getenv("REL_LIMITE")) > 0) limite = atoi(getenv("REL_LIMITE"));
     int alvo = -1, sair = 0, anima = 1; XEvent e;
     while (!sair) {
-        while (!XPending(d)) {
+        while (!XPending(d) && !tq_sinal) {
             fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); struct timeval tv = {anima ? 0 : 60, anima ? 150000 : 0};
             select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv);
             if (anima) tq_fase++;
@@ -480,6 +619,7 @@ static int toque_main(const char *tipo, const char *rot, const char *hora) {
                 if (!lem) { char r[200]; snprintf(r, sizeof r, _("%s (não atendido)"), tq_rot); tq_rot = strdup(r); }
             }
         }
+        if (tq_sinal) break;
         XNextEvent(d, &e);
         if (est_pediu_fechar(&e)) break;
         if (e.type == Expose && e.xexpose.count == 0) desenha_toque();
@@ -540,7 +680,7 @@ int main(int argc, char **argv) {
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress && form) {
-            char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
+            char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k); b[n > 0 ? n : 0] = 0;
             if (est_tecla_colar(&e.xkey)) est_cola(d, win, f_rot, sizeof f_rot);
             else if (k == XK_Return || k == XK_KP_Enter) est_executa("teclado esconder");
             else if (k == XK_Escape) { form = 0; est_executa("teclado esconder"); }

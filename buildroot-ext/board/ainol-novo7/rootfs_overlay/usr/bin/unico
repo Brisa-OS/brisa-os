@@ -16,4 +16,7 @@ if [ -n "$w" ]; then
   xdotool windowactivate "$w" 2>/dev/null || xdotool windowraise "$w" 2>/dev/null
   exit 0
 fi
+# 23/12 (alternador 1.3): o comando do atalho vai no ambiente do app (e dos filhos): o alternador acha o .desktop exato
+# (nome e ícone da loja) mesmo com título vazio ou vários atalhos com a mesma classe (RetroArch, ScummVM, DOSBox)
+export BRISA_APP_CMD="$*"
 exec "$@"

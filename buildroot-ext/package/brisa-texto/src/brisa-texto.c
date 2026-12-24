@@ -39,11 +39,21 @@
  *  Teste automatizado: brisa-texto-teste (toque virtual pelo uinput; ver brisa-texto-teste.c). Para ele o daemon
  *  aceita trocar o dispositivo de toque: propriedade _BRISA_TEXTO_TOQUE na raiz + ClientMessage _BRISA_TEXTO_REABRE;
  *  a barra publica os botões em _BRISA_TEXTO_BOTOES e as janelas têm nome ("brisa-texto barra/alça").
+ * 2.3 (21/12, C13 do docs/28): HISTÓRICO do copiar — os últimos 10 textos copiados (Copiar de qualquer app, est_copia_dp,
+ *  --copia, Copiar da barra no terminal), SÓ na memória deste processo (nunca no disco; ao apagar, os bytes são zerados).
+ *  Quem lê é o painel "copiados": pede a seleção _BRISA_TEXTO com o alvo _BRISA_TEXTO_HIST (resposta: "G<geração>"
+ *  e, para cada texto, \x1e<segundos desde a cópia>\x1f<texto>) e manda ClientMessages _BRISA_TEXTO_HIST_ESCOLHE
+ *  (l[0] = índice, l[1] = geração: o texto volta a ser o atual), _BRISA_TEXTO_HIST_APAGA (idem: tira um) e
+ *  _BRISA_TEXTO_HIST_LIMPA (tudo). Apagar o texto atual também esvazia a área de transferência.
+ *  Texto secreto (cofre de senhas): _BRISA_TEXTO_COPIA com l[0] = 1 (est_copia_secreta_dp, "--copia --secreto")
+ *  vira o texto atual mas NÃO entra no histórico. Secreto VAZIO (21/12, C16): esvazia a área de transferência (o Brisa Senhas
+ *  limpa a senha copiada depois de 30 s).
  * Custo: dorme em poll() sem prazo; só acorda com toque na tela, evento do X, durante o aviso/espera do toque
  * longo ou com as alças na tela (prazo de 60 s). Nenhum processo filho, nenhum timer em repouso.
  *   brisa-texto            daemon (.xinitrc)
  *   brisa-texto --mostra   escreve o texto guardado no stdout
- *   brisa-texto --copia    copia o stdin (compatível com o antigo "area-transf --copia")
+ *   brisa-texto --copia    copia o stdin (compatível com o antigo "area-transf --copia"); --copia --secreto: fora do histórico
+ *   brisa-texto --historico  lista o histórico (teste: um texto por linha, quebras como \n)
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -74,6 +84,7 @@
 #define LUPA_H 72
 static Display *d; static int scr; static Window w, raiz;
 static Atom CLIPBOARD, UTF8, TARGETS, PROP, TEXTO_ATOM, GERENTE, COPIA_MSG, LE_ATOM, TOQUE_ATOM, REABRE_MSG, BOTOES_ATOM;
+static Atom HIST_ATOM, HIST_ESCOLHE, HIST_APAGA, HIST_LIMPA, GER_ATOM;
 static int erro_x(Display *dp, XErrorEvent *e) { (void)dp; fprintf(stderr, "brisa-texto: erro do X %d (pedido %d) ignorado\n", e->error_code, e->request_code); return 0; }
 static unsigned char *texto; static unsigned long ntexto;
 static volatile sig_atomic_t reler = 1;
@@ -84,6 +95,7 @@ static void tela(int *W, int *H) { Window r; int x, y; unsigned ww, hh, b, dd; X
 /* ---------------- área de transferência ---------------- */
 static void guarda(const unsigned char *t, unsigned long n) {
     free(texto); texto = malloc(n + 1); memcpy(texto, t, n); texto[n] = 0; ntexto = n;
+    if (getenv("BRISA_TEXTO_DEBUG")) fprintf(stderr, "%ld guarda: %lu bytes (busca no dono da seleção)\n", agora_ms(), n);
     XChangeProperty(d, raiz, TEXTO_ATOM, UTF8, 8, PropModeReplace, texto, ntexto);
 }
 static int busca(Atom sel) {   /* pede o texto ao dono atual da seleção (até ~1 s) */
@@ -101,12 +113,79 @@ static int busca(Atom sel) {   /* pede o texto ao dono atual da seleção (até 
     }
     return 0;
 }
+/* ---------------- histórico (2.3, C13): últimos 10 textos copiados, só na memória ---------------- */
+#define HIST_MAX 10
+#define HIST_TAM (64 * 1024)   /* texto maior que isso continua colável, mas não entra no histórico */
+static char *hist[HIST_MAX]; static unsigned long hist_n[HIST_MAX]; static long hist_t[HIST_MAX]; static int nhist; static long hist_ger;
+static long agora_ms(void);
+static void hist_tira(int i) {
+    if (i < 0 || i >= nhist) return;
+    if (getenv("BRISA_TEXTO_DEBUG")) fprintf(stderr, "%ld hist_tira(%d) «%.16s»\n", agora_ms(), i, hist[i]);
+    memset(hist[i], 0, hist_n[i]); free(hist[i]);
+    memmove(&hist[i], &hist[i + 1], (nhist - i - 1) * sizeof hist[0]); memmove(&hist_n[i], &hist_n[i + 1], (nhist - i - 1) * sizeof hist_n[0]);
+    memmove(&hist_t[i], &hist_t[i + 1], (nhist - i - 1) * sizeof hist_t[0]);
+    nhist--; hist[nhist] = NULL; hist_ger++;
+}
+static void hist_poe(const unsigned char *t, unsigned long n) {
+    if (!t || !n || n > HIST_TAM) return;
+    unsigned long k = 0; while (k < n && (t[k] == ' ' || t[k] == '\n' || t[k] == '\t' || t[k] == '\r')) k++;
+    if (k == n) return;   /* só espaços */
+    for (int i = 0; i < nhist; i++) if (hist_n[i] == n && !memcmp(hist[i], t, n)) { hist_tira(i); break; }   /* repetido: sobe */
+    if (nhist == HIST_MAX) hist_tira(HIST_MAX - 1);
+    char *c = malloc(n + 1); if (!c) return;
+    memcpy(c, t, n); c[n] = 0;
+    memmove(&hist[1], &hist[0], nhist * sizeof hist[0]); memmove(&hist_n[1], &hist_n[0], nhist * sizeof hist_n[0]); memmove(&hist_t[1], &hist_t[0], nhist * sizeof hist_t[0]);
+    hist[0] = c; hist_n[0] = n; { struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); hist_t[0] = ts.tv_sec; }
+    nhist++; hist_ger++;
+    if (getenv("BRISA_TEXTO_DEBUG")) fprintf(stderr, "%ld hist_poe: %lu bytes → %d itens, G%ld\n", agora_ms(), n, nhist, hist_ger);
+}
+/* esvazia a área de transferência (o texto apagado do histórico era o atual) */
+static void esvazia_atual(void) {
+    if (texto) { memset(texto, 0, ntexto); free(texto); texto = NULL; ntexto = 0; }
+    XDeleteProperty(d, raiz, TEXTO_ATOM);
+    if (XGetSelectionOwner(d, CLIPBOARD) == w) XSetSelectionOwner(d, CLIPBOARD, None, CurrentTime);
+    if (XGetSelectionOwner(d, XA_PRIMARY) == w) XSetSelectionOwner(d, XA_PRIMARY, None, CurrentTime);
+}
+static void hist_responde(Window quem, Atom prop) {
+    struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts);
+    unsigned long tot = 32; for (int i = 0; i < nhist; i++) tot += hist_n[i] + 24;
+    char *b = malloc(tot); if (!b) return;
+    unsigned long n = snprintf(b, tot, "G%ld", hist_ger);
+    for (int i = 0; i < nhist; i++) { n += snprintf(b + n, tot - n, "\x1e%ld\x1f", (long)ts.tv_sec - hist_t[i]); memcpy(b + n, hist[i], hist_n[i]); n += hist_n[i]; }
+    XChangeProperty(d, quem, prop, UTF8, 8, PropModeReplace, (unsigned char *)b, n);
+    if (getenv("BRISA_TEXTO_DEBUG")) fprintf(stderr, "%ld histórico pedido por 0x%lx: G%ld, %d itens, 1º «%.24s»\n", agora_ms(), (unsigned long)quem, hist_ger, nhist, nhist ? hist[0] : "");
+    memset(b, 0, n); free(b);
+}
+static void assume(void);
+static void hist_mensagem(XClientMessageEvent *c) {
+    int i = (int)c->data.l[0];
+    if (c->message_type == HIST_LIMPA) {
+        int era = texto && nhist && hist_n[0] == ntexto && !memcmp(hist[0], texto, ntexto);
+        while (nhist) hist_tira(0);
+        if (era) esvazia_atual();
+        return;
+    }
+    if (c->data.l[1] != hist_ger || i < 0 || i >= nhist) return;   /* a lista mudou desde que o painel leu */
+    if (c->message_type == HIST_ESCOLHE) {
+        unsigned long n = hist_n[i]; unsigned char *t = malloc(n + 1); if (!t) return;
+        memcpy(t, hist[i], n); t[n] = 0;
+        if (texto) { memset(texto, 0, ntexto); free(texto); }
+        texto = t; ntexto = n; XChangeProperty(d, raiz, TEXTO_ATOM, UTF8, 8, PropModeReplace, texto, ntexto);
+        assume(); hist_poe(texto, ntexto);
+    } else if (c->message_type == HIST_APAGA) {
+        int era = texto && hist_n[i] == ntexto && !memcmp(hist[i], texto, ntexto);
+        hist_tira(i);
+        if (era) esvazia_atual();
+    }
+}
+static void mostra_aviso(const char *t);
 static void atende(XSelectionRequestEvent *r) {
     XSelectionEvent s = {0};
     s.type = SelectionNotify; s.requestor = r->requestor; s.selection = r->selection;
     s.target = r->target; s.time = r->time; s.property = None;
     Atom prop = r->property != None ? r->property : r->target;
-    if (r->target == TARGETS) {
+    if (r->selection == GERENTE && r->target == HIST_ATOM) { hist_responde(r->requestor, prop); s.property = prop; }
+    else if (r->target == TARGETS) {
         Atom alvos[3] = {TARGETS, UTF8, XA_STRING};
         XChangeProperty(d, r->requestor, prop, XA_ATOM, 32, PropModeReplace, (unsigned char *)alvos, 3); s.property = prop;
     } else if ((r->target == UTF8 || r->target == XA_STRING) && texto) {
@@ -406,13 +485,14 @@ static int confere_mapa(int fd, int rx, int ry) {
 static const char *NATIVOS[] = {"lancador", "menu-iniciar", "alternador", "configuracoes", "arquivos", "vpn-fortinet",
     "armazenamento", "sobre", "loja", "calculadora", "captura", "calibra-toque", "botoes-tela", "standby-tela",
     "svkbd", "brisa-teclado", "teclas", "galeria", "tocador", "videos", "controle", "teste-toque", "monitor",
-    "brisa-monitor", "brisa-texto-teste", "relogio", "calendario", "ponte", "backup-nas", "tela", "vnc", "vnc-servidor", "yt",
+    "brisa-monitor", "brisa-texto-teste", "relogio", "calendario", "notas", "tarefas", "senhas", "senhas-escolher",
+    "tempo", "radio", "noticias", "conversor", "contatos", "gravador", "qr", "livros", "avisos", "copiados", "ponte", "backup-nas", "tela", "vnc", "vnc-servidor", "yt",
     "lbreakout2", "ltris", "mpv", "feh", "mupdf", "mupdf-x11", "imagens",
     "corsix-th", "CorsixTH", "opendune", "freeciv", "freeciv-sdl2", "freeciv-client", "vcmiclient", "prboom", "chocolate-doom", "opentyrian", "stella", "scummvm", "dosbox", "retroarch", NULL};
 /* janelas IGNORADAS (20/12): jogos com controle de toque próprio, em que segurar o dedo é jogar (o controle virtual
    do Diablo fica apertado por muito tempo): nada de anel, barra ou botão 3. Jogos de mouse em que segurar deve
    ser o botão direito vão em NATIVOS (corsix-th, opendune, freeciv, vcmiclient). */
-static const char *IGNORADOS[] = {"devilutionx", "diablo", "7kaa", "stratagus", "wargus", NULL};   /* 7kaa e stratagus: o próprio jogo faz segurar = botão direito */
+static const char *IGNORADOS[] = {"devilutionx", "diablo", "7kaa", "stratagus", "wargus", "heroes-remoto", NULL};   /* 7kaa e stratagus: o próprio jogo faz segurar = botão direito; heroes-remoto (21/12): segurar = botão direito APERTADO até soltar, feito pelo próprio app */
 static const char *TERMINAIS[] = {"xterm", "uxterm", "urxvt", "st", "st-256color", "painel", NULL};
 /* apps de texto: soltar o toque longo seleciona a palavra na hora (toque duplo). Nos outros o toque duplo podia
    apertar um botão duas vezes: lá a palavra fica como botão da barra. */
@@ -762,7 +842,7 @@ static void executa(int acao) {
     usleep(60000);       /* o foco volta ao app antes das teclas */
     switch (acao) {
     case A_COPIAR:
-        if (term) { if (XGetSelectionOwner(d, XA_PRIMARY) != None) mostra_aviso(_("Copiado")); }   /* já está copiado */
+        if (term) { if (XGetSelectionOwner(d, XA_PRIMARY) != None) { if (XGetSelectionOwner(d, XA_PRIMARY) != w) busca(XA_PRIMARY); hist_poe(texto, ntexto); mostra_aviso(_("Copiado")); } }   /* já está copiado */
         else tecla(XK_Control_L, XK_c);   /* o aviso sai quando a CLIPBOARD mudar de dono */
         break;
     case A_RECORTAR: tecla(XK_Control_L, XK_x); break;
@@ -776,7 +856,26 @@ static int modo_mostra(void) {
     if (XGetWindowProperty(d, raiz, TEXTO_ATOM, 0, MAXTEXTO / 4, False, AnyPropertyType, &tipo, &fmt, &n, &resto, &dados) == Success && dados) { fwrite(dados, 1, n, stdout); XFree(dados); }
     return 0;
 }
-static int modo_copia(void) {
+static int modo_historico(void) {   /* teste: pede ao daemon e escreve um texto por linha (\n → "\\n") */
+    Window dono = XGetSelectionOwner(d, GERENTE); if (dono == None) return 1;
+    w = XCreateSimpleWindow(d, raiz, -10, -10, 1, 1, 0, 0, 0);
+    XConvertSelection(d, GERENTE, HIST_ATOM, PROP, w, CurrentTime); XFlush(d);
+    XEvent e;
+    for (int i = 0; i < 200; i++) {
+        if (XCheckTypedWindowEvent(d, w, SelectionNotify, &e)) {
+            if (e.xselection.property == None) return 1;
+            Atom tipo; int fmt; unsigned long n, resto; unsigned char *v = NULL;
+            if (XGetWindowProperty(d, w, PROP, 0, 1 << 22, True, AnyPropertyType, &tipo, &fmt, &n, &resto, &v) != Success || !v) return 1;
+            for (unsigned long k = 0; k < n; k++) {
+                if (v[k] == 0x1e) putchar('\n'); else if (v[k] == 0x1f) putchar('\t'); else if (v[k] == '\n') fputs("\\n", stdout); else putchar(v[k]);
+            }
+            putchar('\n'); XFree(v); return 0;
+        }
+        usleep(10000);
+    }
+    return 1;
+}
+static int modo_copia(int secreto) {
     size_t cap = 4096, n = 0; unsigned char *t = malloc(cap); int ch;
     while ((ch = getchar()) != EOF && n < MAXTEXTO) { if (n + 1 >= cap) t = realloc(t, cap *= 2); t[n++] = ch; }
     while (n && t[n - 1] == '\n') n--;
@@ -784,6 +883,7 @@ static int modo_copia(void) {
     Window dono = XGetSelectionOwner(d, GERENTE);
     if (dono != None) {   /* o daemon assume (sem precisar deste processo ficar vivo) */
         XEvent e; memset(&e, 0, sizeof e); e.xclient.type = ClientMessage; e.xclient.window = dono; e.xclient.format = 32; e.xclient.message_type = COPIA_MSG;
+        e.xclient.data.l[0] = secreto;
         XSendEvent(d, dono, False, NoEventMask, &e); XFlush(d); return 0;
     }
     /* sem daemon: segura a seleção por até 5 s (como o antigo) */
@@ -810,8 +910,12 @@ int main(int argc, char **argv) {
     COPIA_MSG = XInternAtom(d, "_BRISA_TEXTO_COPIA", False); LE_ATOM = XInternAtom(d, "_BRISA_TEXTO_LE", False);
     TOQUE_ATOM = XInternAtom(d, "_BRISA_TEXTO_TOQUE", False); REABRE_MSG = XInternAtom(d, "_BRISA_TEXTO_REABRE", False);
     BOTOES_ATOM = XInternAtom(d, "_BRISA_TEXTO_BOTOES", False);
+    GER_ATOM = XInternAtom(d, "_BRISA_TEXTO_GERACAO", False);
+    HIST_ATOM = XInternAtom(d, "_BRISA_TEXTO_HIST", False); HIST_ESCOLHE = XInternAtom(d, "_BRISA_TEXTO_HIST_ESCOLHE", False);
+    HIST_APAGA = XInternAtom(d, "_BRISA_TEXTO_HIST_APAGA", False); HIST_LIMPA = XInternAtom(d, "_BRISA_TEXTO_HIST_LIMPA", False);
     if (argc > 1 && !strcmp(argv[1], "--mostra")) return modo_mostra();
-    if (argc > 1 && !strcmp(argv[1], "--copia")) return modo_copia();
+    if (argc > 1 && !strcmp(argv[1], "--copia")) return modo_copia(argc > 2 && !strcmp(argv[2], "--secreto"));
+    if (argc > 1 && !strcmp(argv[1], "--historico")) return modo_historico();
     if (XGetSelectionOwner(d, GERENTE) != None) { fprintf(stderr, "brisa-texto: já está rodando\n"); return 0; }
     XSetErrorHandler(erro_x);   /* janela que fechou no meio (foco, atributos): não derruba o daemon */
     int fx, fe; if (!XFixesQueryExtension(d, &fx, &fe)) { fprintf(stderr, "brisa-texto: sem XFixes\n"); return 1; }
@@ -845,15 +949,27 @@ int main(int argc, char **argv) {
                 }
                 if (busca(n->selection)) {
                     XSetSelectionOwner(d, n->selection == XA_PRIMARY ? CLIPBOARD : XA_PRIMARY, w, CurrentTime);
-                    if (n->selection == CLIPBOARD) mostra_aviso(_("Copiado"));   /* Copiar/Recortar de qualquer app */
+                    if (n->selection == CLIPBOARD) { hist_poe(texto, ntexto); mostra_aviso(_("Copiado")); }   /* Copiar/Recortar de qualquer app */
                 }
             } else if (e.type == SelectionRequest) atende(&e.xselectionrequest);
             else if (e.type == ClientMessage && e.xclient.message_type == COPIA_MSG) {   /* est_copia_dp / --copia */
                 Atom tipo; int fmt; unsigned long n, resto; unsigned char *dados = NULL;
                 if (XGetWindowProperty(d, raiz, TEXTO_ATOM, 0, MAXTEXTO / 4, False, AnyPropertyType, &tipo, &fmt, &n, &resto, &dados) == Success && dados) {
-                    if (n) { free(texto); texto = malloc(n + 1); memcpy(texto, dados, n); texto[n] = 0; ntexto = n; assume(); mostra_aviso(_("Copiado")); }
+                    if (getenv("BRISA_TEXTO_DEBUG"))   /* (22/12, C7) diagnóstico: o que cada pedido de cópia leu da raiz */
+                        fprintf(stderr, "%ld copia: %lu bytes «%.24s» secreto=%ld hist=%d\n", agora_ms(), n, n < 70000 ? (char *)dados : "(grande)", e.xclient.data.l[0], nhist);
+                    if (n) { if (texto) { memset(texto, 0, ntexto); free(texto); } texto = malloc(n + 1); memcpy(texto, dados, n); texto[n] = 0; ntexto = n; assume(); mostra_aviso(_("Copiado"));
+                             if (e.xclient.data.l[0] == 1) XChangeProperty(d, raiz, TEXTO_ATOM, UTF8, 8, PropModeReplace, (unsigned char *)"", 0);   /* secreto: nem na raiz */
+                             else hist_poe(texto, ntexto); }
+                    else if (e.xclient.data.l[0] == 1) {   /* secreto vazio (21/12, C16): o Senhas limpando a senha copiada */
+                        if (texto) { memset(texto, 0, ntexto); free(texto); texto = NULL; ntexto = 0; }
+                        if (XGetSelectionOwner(d, CLIPBOARD) == w) XSetSelectionOwner(d, CLIPBOARD, None, CurrentTime);
+                        if (XGetSelectionOwner(d, XA_PRIMARY) == w) XSetSelectionOwner(d, XA_PRIMARY, None, CurrentTime);
+                    }
                     XFree(dados);
                 }
+            } else if (e.type == ClientMessage && (e.xclient.message_type == HIST_ESCOLHE || e.xclient.message_type == HIST_APAGA || e.xclient.message_type == HIST_LIMPA)) {
+                hist_mensagem(&e.xclient);
+                if (e.xclient.message_type == HIST_ESCOLHE) mostra_aviso(_("Copiado"));
             } else if (e.type == ClientMessage && e.xclient.message_type == REABRE_MSG) {   /* brisa-texto-teste: trocar o toque */
                 if (sel_ativa || aberta) termina_selecao();
                 if (fd_toque >= 0) { close(fd_toque); fd_toque = -1; }
@@ -878,6 +994,10 @@ int main(int argc, char **argv) {
         if (tocando && !disparou && !cancelado && ligado && !aberta && !presa) { long r = ESPERA_MS - (t - t0); espera = r > 0 ? (int)r : 0; }
         if (aviso_ate) { long r = aviso_ate - t; if (r <= 0) { fecha_aviso(); } else if (espera < 0 || r < espera) espera = (int)r; }
         if (sel_ate && !tocando) { long r = sel_ate - t; if (r <= 0) termina_selecao(); else if (espera < 0 || r < espera) espera = (int)r; }
+        /* 22/12 (C7 do copiados-teste): o histórico mudou → _BRISA_TEXTO_GERACAO na raiz. O painel "copiados" relia a lista
+           no PropertyNotify do _ESTACAO_AREA_TRANSF, que o app que copia grava ANTES de este daemon ler a mensagem: com o
+           daemon ocupado (texto grande, tablet lento) o painel pegava a lista velha e não era avisado de novo */
+        { static long pub = -1; if (hist_ger != pub) { pub = hist_ger; long g = hist_ger; XChangeProperty(d, raiz, GER_ATOM, XA_CARDINAL, 32, PropModeReplace, (unsigned char *)&g, 1); } }
         XFlush(d);
         struct pollfd pf[2] = {{ConnectionNumber(d), POLLIN, 0}, {fd_toque, POLLIN, 0}};
         if (presa && tocando && (espera < 0 || espera > 1500)) espera = 1500;

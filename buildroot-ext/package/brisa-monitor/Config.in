@@ -2,6 +2,9 @@ config BR2_PACKAGE_BRISA_MONITOR
 	bool "brisa-monitor (Brisa Monitor)"
 	depends on BR2_PACKAGE_XORG7
 	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
 	select BR2_PACKAGE_CAIRO
 	help
-	  O tablet vigia as máquinas do homelab (ping, portas, HTTP, SSH) e acorda por Wake-on-LAN. App da loja.
+	  O tablet vigia as máquinas do homelab (ping, portas, HTTP, SSH, Proxmox), liga por Wake-on-LAN, tem modo
+	  painel (quiosque) com disponibilidade de 24 h e formulário de ativos. App da loja. 2.0 (22/12/2026).

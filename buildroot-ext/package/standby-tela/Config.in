@@ -1,4 +1,6 @@
 config BR2_PACKAGE_STANDBY_TELA
 	bool "standby-tela"
+	select BR2_PACKAGE_XLIB_LIBX11
 	help
 	  Apaga o backlight após inatividade; botão Power acende/apaga.
+	  Não apaga com janela em tela cheia na frente nem com /tmp/inibe-tela/<pid> (21/12).

@@ -11,6 +11,8 @@ ln -sfn cand/16-hero-q8-v2.6-A13_gslX680-GSL1680E_FW.fw "$1/lib/firmware/silead/
 # Buildroot (sobe um X sem gerenciador = tela preta; a sessão é o S99estacao)
 sed -i '/ttyGS0::respawn:\/sbin\/getty -n -l \/bin\/sh -L ttyGS0 115200/d' "$1/etc/inittab"
 rm -f "$1/etc/init.d/S40xorg"
+# 23/12: o S38usbrede (só num build de teste) virou S01usb + usb-modo; o Buildroot não tira do target o que saiu do overlay
+rm -f "$1/etc/init.d/S38usbrede"
 # lançador: só os apps de verdade (tira os .desktop internos dos applets do Matchbox)
 rm -f "$1"/usr/share/applications/mb-applet-*.desktop "$1"/usr/share/applications/mb-show-desktop.desktop "$1"/usr/share/applications/mb-launcher-term.desktop
 [ -f "$1/usr/share/applications/htop.desktop" ] && sed -i 's|^Exec=.*|Exec=xterm -fa DejaVuSansMono -fs 11 -e htop|; s|^Name=.*|Name=Monitor (htop)|' "$1/usr/share/applications/htop.desktop"

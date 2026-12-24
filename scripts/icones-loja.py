@@ -15,7 +15,7 @@ import cairo
 
 PROJ = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 REC = os.path.join(PROJ, 'buildroot-ext', 'loja', 'receitas')
-B = os.path.expanduser('~/build/ainol-a13/br-out-weston/build')
+B = os.environ.get('ICONES_BUILD') or os.path.expanduser('~/build/ainol-a13/br-out-weston/build')  # 22/12: no notebook não há mais build/; use o do servidor
 
 def g1(pad):
     r = glob.glob(os.path.join(B, pad)); return r[0] if r else None
@@ -241,6 +241,18 @@ def d_tela(c):
     caixa(c, 14, 26, 78, 56, 6, '#e3f2fd'); caixa(c, 19, 31, 68, 46, 3, '#0d47a1'); caixa(c, 46, 82, 14, 10, 0, '#e3f2fd'); caixa(c, 34, 90, 38, 6, 3, '#e3f2fd')
     c.arc(53, 54, 15, 0, 2 * math.pi); cor(c, '#90caf9'); c.set_line_width(3); c.stroke(); linha(c, [(38, 54), (68, 54)], '#90caf9', 2); c.save(); c.translate(53, 54); c.scale(.45, 1); c.arc(0, 0, 15, 0, 2 * math.pi); c.restore(); c.stroke()
     c.arc(100, 84, 18, 0, 2 * math.pi); cor(c, '#ffffff'); c.fill(); caixa(c, 92, 74, 16, 20, 3, '#1565c0'); caixa(c, 95, 77, 10, 13, 1, '#bbdefb')   # tablet que recebe
+def d_heroes_remoto(c):   # Brisa Heroes Remoto (21/12): castelo do Heroes (ouro sobre vinho) + tablet que recebe, como o da Tela
+    fundo(c, '#8e2430', '#3b0a10')
+    ouro, ouro2 = '#f3c64b', '#b8860b'
+    caixa(c, 22, 52, 64, 46, 2, ouro)                                   # muralha
+    for x in (22, 38, 54, 70): caixa(c, x, 44, 10, 10, 1, ouro)        # ameias
+    caixa(c, 40, 26, 28, 30, 2, ouro)                                   # torre
+    for x in (40, 50, 60): caixa(c, x, 19, 8, 9, 1, ouro)
+    poli(c, [(46, 98), (46, 80), (54, 72), (62, 80), (62, 98)], '#3b0a10')   # portão
+    caixa(c, 50, 34, 8, 12, 4, '#3b0a10')                               # janela da torre
+    linha(c, [(54, 19), (54, 6)], ouro2, 2); poli(c, [(54, 6), (68, 10), (54, 14)], '#ffffff')   # bandeira
+    for r in (10, 17): c.arc(100, 60, r, math.pi * 1.15, math.pi * 1.6); cor(c, '#ffe9a8'); c.set_line_width(3); c.stroke()   # sinal
+    c.arc(100, 90, 18, 0, 2 * math.pi); cor(c, '#ffffff'); c.fill(); caixa(c, 92, 80, 16, 20, 3, '#7a1c26'); caixa(c, 95, 83, 10, 13, 1, '#ffe9a8')   # tablet
 def d_ponte(c):
     fundo(c, '#00838f', '#004950')
     caixa(c, 8, 70, 112, 8, 2, '#e0f7fa'); caixa(c, 28, 30, 8, 84, 2, '#e0f7fa'); caixa(c, 92, 30, 8, 84, 2, '#e0f7fa')
@@ -249,15 +261,118 @@ def d_ponte(c):
     for x in range(40, 92, 8): linha(c, [(x, 70), (x, 40 + abs(64 - x) * .7)], '#b2ebf2', 1.5)
     for x in (20, 46, 72, 98): c.move_to(x, 98); c.curve_to(x + 6, 92, x + 12, 104, x + 18, 98); cor(c, '#4dd0e1'); c.set_line_width(3); c.stroke()
 
+def d_notas(c):   # Brisa Notas (21/12): folha com dobra, linhas e lápis
+    fundo(c, '#ffca28', '#f08c00')
+    poli(c, [(28, 18), (86, 18), (102, 34), (102, 110), (28, 110)], '#fffdf5')
+    poli(c, [(86, 18), (86, 34), (102, 34)], '#f3d27a')
+    caixa(c, 38, 34, 38, 6, 3, '#e08a00')
+    for y in (52, 66, 80, 94): caixa(c, 38, y, 54 if y < 94 else 34, 4, 2, '#9fb3c8')
+    c.save(); c.translate(84, 82); c.rotate(math.radians(40))
+    caixa(c, -6, -34, 12, 46, 2, '#2d6cdf'); caixa(c, -6, -40, 12, 8, 2, '#ef9a9a')
+    poli(c, [(-6, 12), (6, 12), (0, 24)], '#f5deb3'); poli(c, [(-2.2, 19.5), (2.2, 19.5), (0, 24)], '#37474f')
+    c.restore()
+def d_tarefas(c):   # Brisa Tarefas (21/12): cartão com três itens, dois com ✓
+    fundo(c, '#43c37a', '#1b7a45')
+    caixa(c, 18, 20, 92, 90, 12, '#ffffff')
+    for k, y in enumerate((42, 66, 90)):
+        if k < 2:
+            c.arc(36, y, 9, 0, 2 * math.pi); cor(c, '#2e9e5b'); c.fill()
+            linha(c, [(31, y), (35, y + 4), (42, y - 4)], '#ffffff', 3)
+            caixa(c, 52, y - 2.5, 44, 5, 2.5, '#b0bec5')
+        else:
+            c.arc(36, y, 8, 0, 2 * math.pi); cor(c, '#78909c'); c.set_line_width(2.6); c.stroke()
+            caixa(c, 52, y - 2.5, 48, 5, 2.5, '#455a64')
+
+def d_senhas(c):   # Brisa Senhas (21/12): cadeado com asteriscos
+    fundo(c, '#5c6bc0', '#283593')
+    c.arc(64, 50, 22, math.pi, 2 * math.pi); c.set_line_width(10); cor(c, '#cfd8dc'); c.stroke()
+    caixa(c, 32, 50, 64, 18, 4, '#cfd8dc')
+    caixa(c, 26, 54, 76, 52, 12, '#ffc107')
+    for k in range(4):
+        x = 40 + k * 16
+        for a in range(3):
+            c.save(); c.translate(x, 80); c.rotate(a * math.pi / 3); caixa(c, -1.8, -7, 3.6, 14, 1.5, '#3e2723'); c.restore()
+    caixa(c, 34, 94, 60, 4, 2, '#8d6e00')
+
+# Brisa Info (21/12): Tempo, Rádio e podcasts, Notícias, Conversor
+def d_tempo(c):   # sol atrás de uma nuvem, céu azul
+    fundo(c, '#4fb3f6', '#1565c0')
+    circ(c, 78, 48, 22, '#ffca28')
+    for k in range(8):
+        a = k * math.pi / 4; linha(c, [(78 + math.cos(a) * 29, 48 + math.sin(a) * 29), (78 + math.cos(a) * 37, 48 + math.sin(a) * 37)], '#ffca28', 5)
+    for (x, y, r) in ((40, 84, 18), (62, 72, 24), (86, 86, 16)): circ(c, x, y + 3, r, '#90a4ae', 0.6)
+    for (x, y, r) in ((40, 84, 18), (62, 72, 24), (86, 86, 16)): circ(c, x, y, r, '#ffffff')
+    caixa(c, 24, 84, 76, 18, 9, '#ffffff')
+def d_radio(c):   # rádio antigo com antena e ondas
+    fundo(c, '#ff8a65', '#d84315')
+    linha(c, [(40, 44), (88, 22)], '#fff3e0', 4)
+    caixa(c, 20, 44, 88, 62, 12, '#fff3e0')
+    c.arc(48, 75, 17, 0, 2 * math.pi); cor(c, '#5d4037'); c.fill()
+    for r in (5, 10): c.arc(48, 75, r, 0, 2 * math.pi); cor(c, '#a1887f'); c.set_line_width(2); c.stroke()
+    for y in (60, 72, 84): caixa(c, 72, y, 26, 5, 2.5, '#8d6e63')
+    circ(c, 78, 96, 4, '#d84315'); circ(c, 92, 96, 4, '#5d4037')
+def d_noticias(c):   # jornal dobrado com manchete e colunas
+    fundo(c, '#90a4ae', '#455a64')
+    caixa(c, 22, 24, 84, 82, 6, '#fafafa')
+    caixa(c, 30, 32, 68, 10, 3, '#263238')
+    caixa(c, 30, 48, 30, 24, 3, '#2d6cdf')
+    for y in (48, 56, 64, 72): caixa(c, 66, y, 32, 4, 2, '#90a4ae')
+    for y in (80, 88, 96): caixa(c, 30, y, 68, 4, 2, '#b0bec5')
+def d_conversor(c):   # régua e moeda com setas de troca
+    fundo(c, '#26c6da', '#00838f')
+    c.save(); c.translate(48, 58); c.rotate(math.radians(-35))
+    caixa(c, -36, -11, 72, 22, 4, '#fff8e1')
+    for k in range(9): caixa(c, -32 + k * 8, -11, 2, 9 if k % 2 else 13, 1, '#6d4c41')
+    c.restore()
+    circ(c, 84, 84, 22, '#ffca28'); circ(c, 84, 84, 16, '#ffb300')
+    texto(c, '$', 84, 84, 22, '#6d4c00')
+    linha(c, [(24, 98), (58, 98)], '#ffffff', 4); poli(c, [(58, 91), (68, 98), (58, 105)], '#ffffff')
+    linha(c, [(104, 30), (72, 30)], '#ffffff', 4); poli(c, [(72, 23), (62, 30), (72, 37)], '#ffffff')
+
 DESENHOS = {
     'gameboy': d_gameboy, 'gba': d_gba, 'gbhack': d_gbhack, 'nes': d_nes, 'snes': d_snes, 'megadrive': d_megadrive,
     'pcengine': d_pcengine, 'freedoom1': d_doom_fd('#c62828', '#5c0d0d', '1'), 'freedoom2': d_doom_fd('#4e342e', '#1b0f0c', '2'),
     'heretic': d_heretic, 'quake': d_quake, 'wolf3d': d_wolf3d, 'cavestory': d_cavestory, 'dos-keen1': d_keen,
     'dos-duke1': d_duke, 'dos-cosmo1': d_cosmo, 'bass': d_bass, 'drascula': d_drascula, 'fotaq': d_fotaq, 'lure': d_lure,
     'libbet': d_libbet, 'labirinth': d_labirinth, 'ucity': d_ucity, 'mrboom': d_mrboom, 'nsnake': d_nsnake,
-    'puzzles': d_puzzles, 'jogo2048': d_2048, 'git': d_git, 'tmux': d_tmux, 'brisa-monitor': d_monitor, 'tela': d_tela,
-    'ponte': d_ponte,
+    'puzzles': d_puzzles, 'jogo2048': d_2048, 'git': d_git, 'tmux': d_tmux, 'brisa-monitor': d_monitor, 'tela': d_tela, 'heroes-remoto': d_heroes_remoto,
+    'ponte': d_ponte, 'notas': d_notas, 'tarefas': d_tarefas, 'senhas': d_senhas,
 }
+DESENHOS.update({'tempo': d_tempo, 'radio': d_radio, 'noticias': d_noticias, 'conversor': d_conversor})   # Brisa Info (21/12)
+
+def d_livros(c):   # Brisa Livros (21/12, C5): livro aberto com linhas e marcador
+    fundo(c, '#5c8df6', '#2f4fb5')
+    poli(c, [(14, 34), (62, 28), (62, 104), (14, 110)], '#ffffff'); poli(c, [(114, 34), (66, 28), (66, 104), (114, 110)], '#f3f6fb')
+    poli(c, [(62, 28), (66, 28), (66, 104), (62, 104)], '#c5d3ea')
+    for k in range(5):
+        y = 44 + k * 12; linha(c, [(22, y + 2), (54, y - 2)], '#9fb3c8', 3); linha(c, [(74, y - 2), (106, y + 2)], '#9fb3c8', 3)
+    poli(c, [(88, 30), (100, 31), (100, 58), (94, 52), (88, 58)], '#ef5350')
+def d_compartilhar(c):   # Brisa Compartilhar (21/12, C4): celular e tablet com setas de troca
+    fundo(c, '#26c6da', '#00838f')
+    caixa(c, 12, 30, 62, 78, 8, '#263238'); caixa(c, 17, 35, 52, 66, 4, '#e0f7fa')
+    caixa(c, 84, 46, 32, 58, 7, '#263238'); caixa(c, 88, 51, 24, 46, 3, '#e0f7fa')
+    linha(c, [(40, 56), (98, 56)], '#ff7043', 5); poli(c, [(98, 48), (110, 56), (98, 64)], '#ff7043')
+    linha(c, [(46, 80), (100, 80)], '#2e7d32', 5); poli(c, [(46, 72), (34, 80), (46, 88)], '#2e7d32')
+def d_qr(c):   # Brisa QR (21/12, C12): QR code estilizado
+    fundo(c, '#455a64', '#1c2a31')
+    caixa(c, 16, 16, 96, 96, 10, '#ffffff')
+    def olho(x, y):
+        caixa(c, x, y, 26, 26, 3, '#111111'); caixa(c, x + 4, y + 4, 18, 18, 2, '#ffffff'); caixa(c, x + 8, y + 8, 10, 10, 1, '#111111')
+    olho(24, 24); olho(78, 24); olho(24, 78)
+    import random; r = random.Random(12)
+    for i in range(9):
+        for j in range(9):
+            x, y = 24 + i * 9, 24 + j * 9
+            if (i < 3 and j < 3) or (i > 5 and j < 3) or (i < 3 and j > 5): continue
+            if r.random() < 0.5: caixa(c, x, y, 8, 8, 1, '#111111')
+def d_copiados(c):   # Copiados (21/12, C13; ícone da imagem): prancheta com folhas empilhadas e relógio
+    fundo(c, '#8e7cc3', '#4b3a8c')
+    caixa(c, 30, 22, 60, 80, 8, '#d1c4e9'); caixa(c, 24, 28, 60, 80, 8, '#ede7f6'); caixa(c, 18, 34, 62, 80, 8, '#ffffff')
+    caixa(c, 36, 28, 26, 12, 5, '#5e35b1')
+    for y in (56, 70, 84, 98): caixa(c, 28, y, 40 if y < 98 else 26, 5, 2.5, '#b39ddb')
+    circ(c, 92, 90, 22, '#ffffff'); c.arc(92, 90, 18, 0, 2 * math.pi); cor(c, '#5e35b1'); c.set_line_width(4); c.stroke()
+    linha(c, [(92, 78), (92, 90), (101, 96)], '#5e35b1', 4)
+DESENHOS.update({'livros': d_livros, 'compartilhar': d_compartilhar, 'qr': d_qr})   # C5/C4/C12 (21/12)
 
 def oficial(arq):
     import gi
@@ -269,7 +384,9 @@ def oficial(arq):
     return s
 
 def gera(i):
-    saida = os.path.join(REC, i, 'icone.png'); os.makedirs(os.path.dirname(saida), exist_ok=True)
+    pend = os.path.join(os.path.dirname(REC), 'receitas-pendentes')   # receita pendente (21/12): ícone na pasta dela
+    base = pend if os.path.exists(os.path.join(pend, i + '.receita')) else REC
+    saida = os.path.join(base, i, 'icone.png'); os.makedirs(os.path.dirname(saida), exist_ok=True)
     if i in OFICIAIS:
         a = g1(OFICIAIS[i][0])
         if not a: print('  %s: fonte não encontrado (%s)' % (i, OFICIAIS[i][0])); return False

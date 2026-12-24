@@ -45,6 +45,21 @@ O que a sessão Matchbox (BETA 0.2) tinha e ainda falta na sessão Weston. Cada 
 marcado como **CORRIGIR** (já tem caminho), **DECISÃO** (o Alan escolhe) ou **VERIFICAR** (pode
 já funcionar; confirmar no teste).
 
+## Navegador Brisa 0.8 (23/12, `docs/24`)
+- [x] R1 campo local, R4 modo página (padrão), R2 modo leitura, R3 despacho (YouTube/vídeo/documento), navegador padrão
+      escolhível + `abre-link` + aviso sem servidor (correção do Alan). Testes: PC 50/50 e 49/50, tablet 49/50.
+- [ ] Subir a 2ª versão do servidor na produção: clique sem Ctrl preso, leitura com reserva, extensão 0.8.1.
+- [ ] Publicar a imagem, a receita (REV 5, "Navegador Brisa") e o pacote `tela` 0.8. Aguarda o OK do coordenador, porque o Alan
+      está testando o build 1451. Depois: `scripts/17` (`brisa-tela`; ensaio limpo) e caderno NV/NP.
+- [ ] Futuro: links clicáveis no modo leitura; atualização parcial da página (só o pedaço que mudou); vídeo direto pelo `/video`
+      testado com mp4 real; apps que abrirem link usam `abre-link`.
+
+## Tela que apaga no jogo (Alan, 21/12)
+- [x] Código: inibição geral no `standby-tela` (tela cheia na frente ou `/tmp/inibe-tela/<pid>`; bateria em 3% continua desligando).
+  Para apps: `est_inibe_tela` e `inibe-tela`.
+- [ ] Rodar `scripts/testes/standby-inibe-teste.sh` no tablet (quando liberado), depois 16 → 18 e caderno.
+- [ ] Usar `est_inibe_tela` no Vídeos/YT/Relógio (alarme) e nos jogos que rodam em janela (se houver).
+
 ## Projetos grandes (Alan, 16/12)
 
 Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (segurar 1,5 s → Desligar/Reiniciar/Cancelar): ✅ aprovado 16/12.
@@ -116,6 +131,11 @@ Câmera: **estacionada** (16/12, 4 módulos mudos; `docs/25`). Menu do Power (se
 
 - [x] **Loja 3.0 (08/12):** botão "Atualizar tudo" (`lojactl atualizar-todos`), categoria "Atualizações" e visual
   repaginado. **Aprovada pelo Alan** ("ficou perfeita, vamos manter").
+- [ ] **Loja 4.0 (21/12, noite; pedido do Alan):** busca no topo (sem acento, aproximada "dood"→DOOM), chips de categoria,
+  cartões menores em 2 colunas, faixa Novidades (novos/atualizados em 14 dias), botão Abrir, barra de progresso do
+  download, ícones sob demanda, repouso sem temporizador. Teste `loja-teste` (PC 100%; tablet no `docs/03`). Catálogo e
+  `lojactl` sem mudança. **Falta:** teste do Alan (LJ1–LJ10 no `docs/13`). Ideias depois: ordenar por "mais usados",
+  avaliação/capturas de tela do app no catálogo, "instalar vários" de uma vez.
 - [ ] **Repaginada geral + CPU em repouso (08/12, tarde):** lançador 3.0 (relógio, dock, aviso de atualizações), menu 2.0,
   Configurações 2.0 (cartões, rolagem); vigia-wifi sem processos a cada segundo, S02cpufreq, barra só quando muda.
   **Falta:** teste do Alan e medir a CPU em repouso de novo (antes: ~8%, 162 processos/30 s).
@@ -540,3 +560,211 @@ acende certo. Teste em imagem nova (nada ao vivo). Sem mudança de DTS nem de ke
 - [x] RT9: "Instalado em": o que está entre parênteses vai inteiro para a linha de baixo (`info()`).
 - [x] RT9: cartão Disponível: texto todo em peso normal e quebra com mais folga (vazava à direita).
 - [x] X de fechar: ok depois da calibração (RT9 reteste, 19/12).
+
+## Volume lembrado entre reinícios (21/12)
+- **✅ feito 22/12 (frente sistema; docs/03, caderno SI no docs/13).**
+- Hoje o `S96audio` põe o "Power Amplifier" em 80% a cada boot: o Alan pediu 25% (reunião) e cada atualização (18) voltava ao
+  alto. Fazer: o `teclas`/Configurações gravam o volume em `/root/.estacao/volume` e o `S96audio` o restaura (padrão 50% se não
+  houver). Teste automático: muda volume → reinicia → confere o nível.
+- **Brisa Impérios — melhorias futuras (21/12, depois da 0.5):** ícones de recursos na barra; prédios com 4 vistas (↻ girar de
+  verdade; hoje espelha); Eras III–IV depois da 1.0. Detalhes no `docs/29`.
+
+### Alternador: mais tempo antes do XKillClient para apps GL (próximo build, 21/12)
+- **✅ feito 22/12 (frente sistema; docs/03, caderno SI no docs/13).** Alternador 1.2: com CPU, até ~12 s; parado, ~6 s.
+- Heroes REV 5 (patch SDL_QUIT) sai sozinho pelo ✕ em 2 s a quente, mas 6 s na 1ª vez após o boot, no limite do
+  `fecha_garantido` do alternador (WM_DELETE → 1 s → SIGTERM → até 5 s → XKillClient). XKillClient num app GL = GL sem
+  desmontar → risco de travar a GPU lima no próximo app GL.
+- Pedido: se a janela ainda existe e o processo (`_NET_WM_PID`) está com CPU ativa (saindo, salvando, desmontando), esperar até
+  ~12 s antes do XKillClient; manter o prazo curto para processo parado/travado. Teste: `scripts/testes/jogos/vcmi-fecha.sh`.
+
+## C1 Brisa Notas e C2 Brisa Tarefas (aprovados pelo Alan em 21/12; `docs/28` §C)
+**C1 — Brisa Notas** (`package/brisa-notas`, app `notas`, receita pendente `notas`):
+- [x] lista (mais recente primeiro) com busca sem acento/maiúsculas no texto inteiro; ✕ limpa; digitar na lista já busca;
+- [x] criar (+), editar (cursor pelo toque, setas, Home/End, Del, Enter), apagar → lixeira com **Desfazer**; Lixeira:
+      Restaurar, Apagar de vez, Esvaziar (com confirmação);
+- [x] salva sozinho 1,5 s após parar de digitar, ao voltar, ao fechar e no SIGTERM; nota vazia não fica; 1ª linha = título =
+      nome do .txt (renomeia sozinho); `/root/Notas/*.txt` (abre em qualquer editor; vai no backup);
+- [x] segurar = palavra + arrasto, alças, barra Copiar/Recortar/Colar/Apagar/Selecionar tudo; Colar mantém as quebras de linha;
+- [x] teclado: abre ao tocar no texto, botão ⌨, a janela encolhe e o cursor continua à vista; retrato e paisagem; pt/en;
+- [x] `notas-teste` (26 passos + giro) — PC 26/26 nas duas orientações; **tablet 30/30 (21/12, rodada 6)** → caderno `docs/13` (NT);
+- [ ] imagem nova (03) leva o `brisa-texto` com `notas`/`tarefas` em `NATIVOS` (toque longo real = botão 3);
+- [ ] ideias para depois: atalho "nota rápida" na tela inicial (`notas --nova`), abrir .txt pelo Arquivos (`notas arquivo.txt`
+      já funciona), fixar nota no topo.
+**C2 — Brisa Tarefas** (`package/brisa-tarefas`, app `tarefas`, receita pendente `tarefas`):
+- [x] várias listas (`/root/Tarefas/<Nome>.txt`, todo.txt: `x conclusão criação texto`, `(A) criação texto`, +projeto/@contexto
+      preservados), contagem e barra de progresso; ⋯ → Renomear / Apagar lista (lixeira + Desfazer); nome repetido barrado
+      sem diferenciar maiúsculas/acentos;
+- [x] itens: campo "Novo item…" no alto (Enter acrescenta e continua aberto), ✓ de 44 px (feito risca e desce; desmarcar sobe),
+      tocar no texto edita/apaga, alça ≡ arrasta para reordenar (rola junto nas bordas), **Limpar feitos** arquiva em
+      `/root/Tarefas/.feitos/<Nome>.txt` (done.txt) com Desfazer;
+- [x] `tarefas-teste` (24 passos + giro) — PC 24/24 nas duas orientações; **tablet 26/26 (21/12, rodada 6)** → caderno `docs/13` (TF);
+- [ ] ideias para depois: lista "Compras" pronta no 1º uso? itens com quantidade; atalho na tela inicial para a última lista.
+**Publicação (21/12, pedido do Alan: lista C inteira sem esperar o OK):** receitas movidas para `receitas/`; 03 → verifica-loja → 16 → 18.
+
+## C16 Brisa Senhas 0.1 alfa (pedido do Alan 21/12 à noite: "compilar tudo da lista C, nem que seja alfa"; `docs/28` §C)
+**Brisa Senhas** (`package/brisa-senhas`, app `senhas`, receita `senhas`, categoria Segurança):
+- [x] cofre KeePass `.kdbx` 4 com leitor/gravador próprio (`src/kdbx.c`, ~600 linhas) sobre libcrypto (OpenSSL 3.2: Argon2,
+      AES-256, ChaCha20, HMAC), expat e zlib — **nenhuma biblioteca nova** (todas já na imagem); árvore XML genérica: histórico,
+      ícones, anexos, campos extras e grupos voltam iguais ao gravar;
+- [x] cofre novo: Argon2id (32 MiB, 2 passadas, 2 vias) + ChaCha20 (mais rápido que AES no ARM sem instrução de AES);
+      abre também AES-256 + Argon2d/AES-KDF; KDBX 3.1 (KeePass 2, keepassxc-cli) abre **só para leitura** (Salsa20 próprio);
+- [x] compatibilidade conferida com o **keepassxc-cli 2.7.6** nos dois sentidos (cofre do Brisa lido e alterado pelo KeePassXC
+      e relido pelo Brisa; entrada nova do Brisa num cofre alterado pelo KeePassXC; lixeira; acentos e `&<>"` na senha);
+- [x] senha-mestra nunca gravada (só a chave derivada fica na memória enquanto aberto; apagada ao trancar); tranca sozinho após
+      5 min sem toque (`senhas_tranca_min` no estacao.conf) e quando a tela apaga (bl_power lido a cada 2 s, sem processo);
+      sem core dump (`PR_SET_DUMPABLE 0`, o salva-core não pega a senha); arquivo 0600, gravação atômica;
+- [x] Copiar usuário/senha/endereço; a senha copiada sai da área de transferência em 30 s (só se ainda for ela);
+- [x] gerador: 8–64, A-Z / a-z / 0-9 / símbolos, sem caracteres parecidos (Il1O0), pelo menos um de cada classe, sem viés;
+      "Gerar" dentro da edição (Usar na entrada);
+- [x] integração: `senhas gerar [tam] [--sem-simbolos]` (sem X) e `senhas escolher` (janela própria; a senha escolhida ou gerada
+      sai no stdout, código 0; 1 = cancelou); também `senhas lista|campo|poe|novo` (senha-mestra no stdin) para scripts/testes;
+- [x] `senhas-teste` (25 passos + giro, cofre de teste próprio, estado sem segredo nenhum) — PC 23/23 nas duas orientações;
+      **tablet 27/27** (21/12); cofre criado no tablet aberto pelo keepassxc-cli; brisa-texto entende "secreto vazio" (limpa);
+- [ ] pendências: abrir cofres do KeePassXC com Argon2 pesado (64 MiB+, muitas passadas) leva muito no A13 (limite 160 MiB);
+      KDBX 3.1 gravável (converter anexos para o cabeçalho interno); arquivo-chave; mais de um cofre; campos de senha dos
+      outros apps (VPN, Wi-Fi, NAS) chamarem `senhas escolher`; backup cifrado no NAS; swap no SD pode guardar páginas do
+      app (avaliar `mlock` só dos buffers de segredo); ~~histórico do copiar/colar (C13) precisa ignorar o que o Senhas copia~~ (feito 21/12: `est_copia_secreta_dp`).
+
+## Acentos do teclado virtual em Latin-1 (21/12, achado do C1/C2)
+- **✅ feito 22/12 (frente sistema; docs/03, caderno SI no docs/13).** `est_lookup` no estacao.h, 7 apps; `acentos-teste` 5/5. Falta: busca do menu-iniciar (frente Menu 2.0).
+- O X entrega as letras acentuadas em Latin-1, não UTF-8: apps com campo de texto (backup-nas, calendário, configurações, …)
+  provavelmente gravam bytes inválidos ao digitar "ç/ã/é" no teclado virtual. Notas/Tarefas já convertem (`texto-util.h`).
+  Fazer: rodada própria com teste automático (digitar acentos em cada campo e conferir o arquivo gravado), conversão no `estacao.h`.
+
+## Build limpo (servidor, 21/12) — pendências
+- ~~`loja.py` não barra pacote **vazio**~~ (feito 22/12: `verificar` recusa receita sem arquivos) (21/12: o `senhas` saiu "0-1, 0 arquivos" porque faltava o `source` do Config.in no
+  `buildroot-ext/Config.in`; o catálogo foi publicado assim até o build seguinte). Fazer: `verificar` recusar receita sem arquivos.
+- Brisa Monitor: `ssh-keygen` vem de sobra no notebook; trocar por `dropbearkey` ou ligar KEY_UTILS na receita do openssh.
+- Tirar `usr/lib/python3*` do target no post-build (xcbgen do xcb-proto).
+- Virada do fluxo para o servidor: `18-imagem-publica.py`/`17 legal-info` dependem do build do notebook; vigia lendo o `03s vigia-estado`.
+
+## Brisa Info (C3/C9/C10/C11, 21/12 noite) — pendências (`docs/33`)
+- Feito (alfa 0.1, loja): servidor `brisa-info` (8099) + apps Tempo, Rádio e podcasts, Notícias, Conversor; caderno TE/RA/NO/CO no `docs/13`.
+- ~~Temperatura na tela inicial~~ (feito 22/12, lançador 3.2): o Tempo grava `/tmp/tempo-agora`; falta o lançador mostrar e alguém atualizar a cada 30 min sem o app aberto.
+- ~~`brisa-texto` (toque longo): incluir as classes tempo/radio/noticias nos NATIVOS~~ (feito 22/12, + conversor, contatos, gravador, qr, livros, avisos, copiados).
+- Notícias: escolher/editar as fontes pelo tablet (hoje `feeds.tsv` no servidor). Podcasts: baixar episódio para ouvir sem rede.
+
+## C6/C7/C8/C14/C15 alfa 0.1 (21/12, noite) — pendências
+- [x] Avisos (`aviso` + app), Luz noturna (matriz de cor do DE_BE, sem gamma no sun4i-drm), Bloqueio com PIN (hash com sal,
+      espera progressiva, `--desliga` por SSH), Contatos (vCard), Gravador (OGG Vorbis) — testes no PC 100%; caderno AV/LN/BQ/CT/GV.
+- [x] (22/12; falta só o Brisa Monitor, frente própria) Avisos: número de não lidos na barra/cortina do lançador (ler `aviso --nao-lidos` no SIGUSR1); ligar o `aviso` no
+      despertador, guarda da bateria, backup-nas, Brisa Monitor e `lojactl` (atualizações).
+- [ ] Bloqueio: ignorar o toque que acende a tela (se o BQ5 mostrar dígito fantasma); opção "pedir só depois de X min apagada".
+- [ ] Gravador: ganho do microfone ajustável no app; Opus quando o libopus entrar na imagem por outro motivo.
+- [ ] Contatos: abrir o app de e-mail da loja quando houver um (hoje Sylpheed/Mutt se instalados, senão copia).
+
+## C13 Copiados, C12 Código QR, C4 Compartilhar, C5 Livros — alfa 0.1 (21/12, noite; `docs/28` §C)
+- [x] C13: `brisa-texto` 2.3 com histórico de 10 textos só na RAM + painel `copiados` (imagem, Utilitários); cópia secreta
+      (`est_copia_secreta_dp`, usada pelo Senhas) fora do histórico; `copiados-teste` 20/20 no PC;
+- [x] C12: `brisa-qr` (loja, Utilitários): texto, link, Wi-Fi salva; `qr-teste` 25/25 no PC;
+- [x] C4: `brisa-compartilhar` (loja, Utilitários): servidor HTTP próprio na 8080, código de 6 dígitos + QR, desliga com
+      15 min ocioso; `compartilhar-teste` 24/24 no PC;
+- [x] C5: `brisa-livros` (loja, Escritório): EPUB/FB2/CBZ pela libmupdf, tela cheia, lembra a página; `livros-teste` 22/22 no PC;
+- [x] (22/12, Livros 0.2) sumário e busca;
+- [ ] Livros: tema escuro/sépia para ler à noite; abrir pelo Arquivos (associação .epub/.cbz);
+      tamanho do cache conforme a RAM livre;
+- [ ] Compartilhar: aviso pelo `aviso` (C14) quando chega arquivo; mover recebidos direto para Livros/Imagens; HTTPS não (pesado)
+      — avaliar se o código basta;
+- [ ] QR: ler o QR é impossível (câmera estacionada); QR de Wi-Fi com a senha digitada (hoje só o PSK em hex que o tablet guarda);
+- [ ] Copiados: botão "Copiados" na barra do toque longo (brisa-texto) para abrir o painel direto do campo;
+- [x] (22/12: `_BRISA_TEXTO_GERACAO` na raiz; docs/03) Copiados C7 (tablet): cópia logo depois de um texto > 64 KB não chega ao topo em 4 s; investigar a fila ClientMessage ×
+      propriedade da raiz no brisa-texto;
+- [x] tablet: Compartilhar 25/25, Livros 23/23, QR 27/27, Copiados 20/21 (build `20261222-0148`, publicado).
+
+- [x] **Freeciv (22/12 → 23/12, REV 4):** 0005 (laço ocioso + relógio a 2 Hz parado), 0006 (Carregando) e 0007 (som leve:
+      música desligada por padrão, som fechado sem uso) na loja; menu 41% → 2%, mapa 37% → 8%; tablet 17/17, PC 11/11 (docs/03).
+- [x] Freeciv (23/12, REV 5, `0008-saida-limpa`): SIGTERM com o dedo segurando (o SDL_QUIT caía no laço do arrasto),
+      Sair do menu inicial que não saía, saída de 5–8 s (espera do som) e GL desmontado em ordem. PC 9/9 ×3, tablet 11/12.
+      Build pelo 03s; falta publicar + 18 e o Alan testar FC13–FC16.
+- [ ] Freeciv: reconferir no tablet o Sair do menu inicial pelo teste (`teste-freeciv-sair-tablet.sh`, toque agora repetido).
+- [x] Alternador: o Freeciv aparece como "<unnamed>" com ícone genérico (título da janela vazio no X; o .desktop tem
+      Exec=jogo-freeciv, a classe é freeciv). Casar o ícone/nome pela classe (JANELA da receita).
+      **23/12: alternador 1.3** casa a janela com o .desktop (BRISA_APP_CMD do `unico`, JANELA/StartupWMClass, programa);
+      tablet: 29/29 apps da loja e Freeciv certos (`alternador-teste nomes` 10/10). Falta entrar na imagem (próximo build).
+- [ ] Freeciv: decidir (Alan) se a música volta ligada por padrão (custa ~36% da CPU no menu).
+
+## Apps da loja alfa → beta (22/12 tarde) — feito e pendências
+- [x] 🔑 Senhas integrado (VPN, Backup, Ponte, Arquivos, Configurações/Wi-Fi, VNC) — `chave-teste`;
+- [x] QR 0.2: Wi-Fi com a senha original vinda do Senhas (conferida pelo PSK; não gravada);
+- [x] Gravador 0.2: ganho do microfone ajustável (Mic1 Boost máx. 3 + digital); medidor em dB;
+- [x] Tempo/Rádio: toque longo na busca; Notícias 0.2: fontes escolhidas no app (servidor brisa-info 0.2.0, `&s=`);
+- [x] Livros 0.2: sumário e busca;
+- [ ] Microfone: sinal muito fraco mesmo com 41 dB de boost (só MIC1 reage); conferir o microfone/flat (Alan, físico);
+- [ ] Livros: busca dentro de PDF? (não abre PDF; é o app "Documentos PDF"); próximo/anterior resultado direto no leitor;
+- [ ] Toque longo nos outros campos de busca do Brisa Info (Conversor) — não pedido nesta rodada.
+
+## Brisa Monitor 2.0 (pedido do Alan, 22/12, depois da queda de energia)
+- **Wake-on-LAN** dentro do app (por ativo; botão grande "Ligar"), para religar os servidores físicos a distância.
+  Limites de rede: o tablet está na Wi-Fi 192.168.23.0/24 e os servidores em outra rede → o pacote mágico precisa de broadcast
+  dirigido liberado no FortiGate (decisão/ação do Alan) **ou** de um relé ligado na rede dos servidores. Também conferir no BIOS dos
+  físicos: WoL ligado e "ligar ao voltar a energia" (AC power recovery), que resolve a queda de luz sem depender do tablet.
+- **Modo painel (dashboard)** em tela cheia, sem menus: rotação entre dispositivos, informações úteis (estado, CPU/RAM/disco, uptime,
+  latência) e gráfico de disponibilidade.
+- **Edição fácil de cada ativo**: o que monitorar (ping, portas, HTTP, Proxmox), nome, grupo, MAC para o WoL.
+- **Reconhecer alerta** por um tempo (30 min, 2 h, 1 dia, até voltar).
+- **Status (22/12 tarde): FEITO** — `brisa-monitor` 2.0-4 na loja (build `20261222-1739`); desenho e decisões em `docs/26` §10;
+  teste automático PC 22/22 (paisagem e retrato), tablet 23/24 + rede 39/39; caderno MO16–MO27 no `docs/13`.
+  **Pendente do Alan:** caminho do WOL até os físicos (broadcast dirigido no FortiGate **ou** relé `projetos/brisa-wol-rele`
+  num aparelho físico), BIOS dos físicos (WoL + "ligar ao voltar a energia"), e se quer o tablet fixo como quiosque (`@painel=1`).
+
+## Frente "sistema" (22/12) — feito e pendências
+- [x] Volume lembrado, temperatura e avisos no lançador 3.2, avisos do sistema (despertador, bateria, vigia-boot, backup, loja),
+      alternador 1.2, acentos (`est_lookup`), loja (0 KB, `.versao`, chmod em lote, pacote vazio), C7, NATIVOS do Brisa Info.
+- [x] Boot: `lojactl ativar` com marca (`/var/lib/loja-ativado`): os ~38 s eram do S06loja, não do S05cartao. Medir no reboot do 18.
+- [ ] Despertador: textos dos avisos ("Alarme perdido", "Temporizador terminou") ainda só em português.
+- [ ] `aviso-janela`: scripts de terceiros/receitas que chamem `aviso Título Texto N` continuam funcionando pela forma antiga;
+      revisar e trocar para `aviso -o ... ` quando passar por eles.
+
+## Menu iniciar 3.0 (pedido do Alan, 22/12) — feito, aguardando o caderno MN
+- Feito: busca (comum com a Loja em `package/comum/busca.h`), chips, Recentes/Favoritos/Todos, atalhos Loja/Configurações/
+  Energia, ícones sob demanda, `menu-teste` (tablet 33/34, PC 100%). Build `20261222-1528`. Caderno MN1–MN10 (`docs/13`).
+- Pendências: (1) pesar os sinônimos do Exec como categoria (35) para o NetSurf vir antes na busca "navegador";
+  (2) receitas da loja com `Keywords=` no .desktop (ex.: NetSurf: navegador;browser;web) — é da frente da loja;
+  (3) Recentes contam só o que abre pelo menu (lançador/alternador não anotam); (4) menu-teste da imagem `1528` ainda com
+  o R2/M0 antigos (corrigidos na fonte; entram no próximo build).
+
+## Interfaces (docs/34, 22/12) — F0–F3 feitos; pendências
+- Feito: `brisa-sessao`/`brisa-interface` (troca ao vivo), Brisa Clássica (`brisa-classica` + `menu-classico`), Brisa Retrô
+  (IceWM 4.2.0 + tema `brisa-retro` próprio), tela de entrada = tela do PIN (`bloqueio-tela --entrada`), Configurações →
+  Tela → INTERFACE e TELA DE ENTRADA, cache do papel de parede (lançador e Clássica), `interface-teste`.
+- Pendente: caderno IF do Alan; Sob Medida (F4–F6, outra frente); **feito (22/12 noite, decisão do Alan):** na Retrô o teclado
+  fica **acima** da barra de tarefas (`svkbd.geometry: +0-46` no `winoptions`; o app encolhe acima dos dois).
+  **Só registrada (Alan, 22/12):** sugestão de mostrar a escolha de interface também ao acordar sem PIN (hoje só com PIN, como pedido).
+
+## Backup 3.0 e A6 (Diagnóstico) — 23/12, aguardando o caderno BK/DG
+- Feito: Backup no NAS 3.0 (estado, progresso, agenda diária/semanal, restaurar com confirmação, aviso na central,
+  `backup-nas-teste`); Sobre 3.0 com a aba **Testes** (CPU, GPU pelo `sobre-gpu`, toque com 15 alvos e desenho; `sobre-teste`).
+  Gancho novo no `.xinitrc`: `/usr/lib/estacao/servicos/*` (serviços de apps da loja; o 1º é a agenda do backup).
+- Pendências: (1) a receita antiga **"Teste de GPU"** (glxgears num xterm) pode sair da loja: a aba Testes do Sobre a
+  substitui (decisão do Alan); (2) o `despertador` só é iniciado pelo lançador da Completa (Clássica/Retrô sem alarmes):
+  passar para o gancho `servicos/`; (3) A13 (correção não linear do toque nas bordas) pode usar o `~/.estacao/toque-x.csv`;
+  (4) o "Teste de toque" (calibração por evdev) continua à parte (frente do calibrador) — o Sobre só abre ele em "Calibrar…".
+
+## 23/12 — volume lembrado: suspeita de falha (build 20261223-0806)
+Depois do 18 das 08:06: `/root/.estacao/volume` = 73, mas o "Power Amplifier" estava em **0%** (mudo). O `S96audio` deveria
+restaurar o valor do arquivo; ou não restaurou, ou algo zerou depois (teste?). Restaurado à mão para 25% (arquivo e mixer).
+Investigar no próximo boot (`grep -i volume /tmp/messages`, ordem S96audio × teste) antes do caderno SI1.
+**Reproduzido (08:16, boot do 18):** arquivo 25, mixer 0% depois do boot; `S96audio start` à mão funciona. Causa ainda não achada
+(controle não pronto no boot ou algo zera depois). **Mitigação no overlay (23/12):** o `S96audio` confere e repete até 10 s, registra
+`S96audio: volume: arquivo=… alvo=… mixer=…` no syslog e, 30 s depois, restaura se algo tiver mudado o volume (registra quem
+"mudou"). Testado ao vivo de /tmp (40% → ok, restauração em 30 s ok). Entra no próximo build; no boot seguinte: `grep S96audio /tmp/messages`.
+
+### Próximo loop de melhorias (retorno do Alan, 23/12 tarde)
+- **Alarme:** (1) subir o volume para **100%** antes de tocar (despertou "baixo", ~60–70%) e voltar ao anterior ao parar; (2) o som do alarme não tem um **laço decente** (emendas/silêncios): fazer laço contínuo; (3) **o alarme deve ir para a imagem?** Faz parte do sistema: proposta = `despertador` + som + serviço na imagem, a tela do Relógio continua leve (decidir com o Alan).
+- **Clássica:** a hora da barra de cima atualiza depois da hora grande da tela (dessincronia). Opção "Mostrar a hora na barra" (personalizável), e as duas atualizando juntas no virar do minuto.
+- **Tocar na hora abre Calendário/Relógio em TODAS as interfaces** (Alan, 23/12: é usabilidade, não visual). Na Clássica (e conferir Retrô/Sob Medida) tocar no relógio não abre nada.
+- **Loja: cliques fantasmas continuam** ao arrastar (mesmo com o critério de 12 px/400 ms do build 1451). Implantar **"Abrir com dois toques"** como no Arquivos, como opção global em Configurações (ligada/desligada), valendo para Loja e listas/grades; decidir o padrão com o Alan.
+- **Sob Medida:** Alan aprovou ("mais fluida e rápida, ficou maravilhoso"); falta só um **campo de busca na gaveta, entre "Apps" e o ✕**, no mesmo estilo, nada mais.
+- **Status (23/12 noite), feito e testado, aguardando publicação** (`docs/03`, caderno HO/SM13–16/DP no `docs/13`):
+  - alarme a 100% só durante o toque (`volume temp`, chave `relogio_volume_toque`) e laço contínuo (emenda 0 ms);
+  - hora/data → Relógio/Calendário nas 4 interfaces;
+  - Clássica: hora da barra sincronizada e opção "Mostrar a hora na barra";
+  - busca na gaveta da Sob Medida.
+  - (decisões do Alan, noite) **Relógio + despertador na imagem** (receita em `receitas-fora/`, o `lojactl ativar` tira o
+    pacote antigo, serviço pelo gancho `servicos/` nas 4 interfaces) e **"Abrir com dois toques"** global, ligado por padrão
+    (Loja + Menu; caderno RL/DT no `docs/13`).
+  **Pendente:** dois toques no lançador da Completa e na gaveta da Sob Medida; o Arquivos passar a seguir a opção global.
+
+### Retorno do Alan (24/12) — Sob Medida e Retrô
+- **Sob Medida:** ícone do teclado ao lado do relógio não parece teclado; e o realce verde dele **fica preso** depois de fechar o teclado (estado não acompanha).
+- **Retrô:** nomes de apps cortados de forma incoerente (QR Code → "C", Relógio → "REL", mas "Backup no NAS" inteiro): o nome tem que ser o nome real do app; rever ícones do menu (Jogos, Internet, Favoritos ruins/sem relação); ícone de **monitor ao lado do Iniciar** que não faz nada (mostrar área de trabalho? remover ou dar função); **apps continuam destoando da Retrô** → tema Retrô no estilo do C98 (relevo, cores do IceWM) aplicado a todos os apps.

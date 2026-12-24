@@ -11,7 +11,18 @@
  * Segurar o Power (16/12): toque curto (< 1,5 s) apaga/acende como antes, agora ao SOLTAR; segurado 1,5 s abre o
  * menu-energia (Desligar / Reiniciar / Cancelar), acendendo a tela se estiver apagada. O AXP209 ainda corta a
  * energia à força com ~6 s apertado (saída de emergência no hardware).
+ * Inibição (21/12, pedido do Alan: "jogo em tela cheia não pode apagar"): antes de escurecer/apagar por tempo, confere
+ *   1. /tmp/inibe-tela/<pid>: arquivo criado por um app nosso (est_inibe_tela no estacao.h, ou "inibe-tela" no shell);
+ *      vale enquanto o processo <pid> existir (arquivo de quem morreu é apagado aqui);
+ *   2. a janela ativa do X com _NET_WM_STATE_FULLSCREEN (jogos SDL, vídeos, câmera). A consulta ao X roda num
+ *      processo filho com prazo de 2 s: X fora do ar, reiniciando ou travado não derruba nem prende o standby.
+ *   Inibido: o tempo recomeça (nova conferência a cada ciclo, ~1 fork por ciclo só com a tela acesa).
+ *   O Power continua apagando na hora (é o usuário pedindo); a guarda da bateria (3%) desliga de qualquer jeito.
  */
+#include <errno.h>
+#include <sys/wait.h>
+#include <X11/Xlib.h>
+#include <X11/Xatom.h>
 #include <dirent.h>
 #include <fcntl.h>
 #include <glob.h>
@@ -76,6 +87,53 @@ static void menu_energia(void) {
     if (fork() == 0) { setenv("DISPLAY", getenv("DISPLAY") ? getenv("DISPLAY") : ":0", 1);
         execlp("menu-energia", "menu-energia", (char *)NULL); _exit(127); }
 }
+/* 1 = algum app vivo pediu a tela acesa (/tmp/inibe-tela/<pid>) */
+static int inibe_arquivo(void) {
+    DIR *d = opendir("/tmp/inibe-tela"); struct dirent *e; int sim = 0;
+    if (!d) return 0;
+    while ((e = readdir(d))) {
+        char *fim; long pid = strtol(e->d_name, &fim, 10);
+        if (e->d_name[0] == '.' || *fim || pid <= 1) continue;
+        if (kill((pid_t)pid, 0) == 0 || errno == EPERM) { sim = 1; continue; }
+        char p[300]; snprintf(p, sizeof p, "/tmp/inibe-tela/%s", e->d_name); unlink(p);   /* dono morreu */
+    }
+    closedir(d); return sim;
+}
+/* no filho: sai 0 se a janela ativa está em tela cheia (_NET_WM_STATE_FULLSCREEN) */
+static int filho_tela_cheia(void) {
+    if (!getenv("DISPLAY")) setenv("DISPLAY", ":0", 1);
+    /* iniciado pelo init: HOME=/ e sem XAUTHORITY; o X do startx aceita o cookie do /root/.Xauthority
+       (sem isto: "Authorization required" e a tela cheia nunca inibia; achado no teste de 21/12) */
+    if (!getenv("XAUTHORITY") && access("/root/.Xauthority", R_OK) == 0) setenv("XAUTHORITY", "/root/.Xauthority", 1);
+    Display *d = XOpenDisplay(NULL); if (!d) return 1;
+    Window r = DefaultRootWindow(d), w = 0; int achou = 0;
+    Atom at, a_ativa = XInternAtom(d, "_NET_ACTIVE_WINDOW", False), a_est = XInternAtom(d, "_NET_WM_STATE", False),
+         a_cheia = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
+    int fmt; unsigned long n, resto; unsigned char *p = NULL;
+    if (XGetWindowProperty(d, r, a_ativa, 0, 1, False, XA_WINDOW, &at, &fmt, &n, &resto, &p) == Success && p && n)
+        w = *(Window *)p;
+    if (p) { XFree(p); p = NULL; }
+    if (w && XGetWindowProperty(d, w, a_est, 0, 32, False, XA_ATOM, &at, &fmt, &n, &resto, &p) == Success && p) {
+        for (unsigned long i = 0; i < n; i++) if (((Atom *)p)[i] == a_cheia) achou = 1;
+        XFree(p);
+    }
+    XCloseDisplay(d); return achou ? 0 : 1;
+}
+static double agora(void);
+static int inibe_tela_cheia(void) {
+    signal(SIGCHLD, SIG_DFL);   /* para o waitpid (o normal aqui é SIG_IGN, sem zumbis) */
+    pid_t f = fork(); int r = 0;
+    if (f == 0) _exit(filho_tela_cheia());
+    if (f > 0) {
+        double t0 = agora(); int st = 0; pid_t w;
+        while ((w = waitpid(f, &st, WNOHANG)) == 0 && agora() - t0 < 2.0) usleep(20000);
+        if (w == f) r = WIFEXITED(st) && WEXITSTATUS(st) == 0;
+        else { kill(f, SIGKILL); waitpid(f, NULL, 0); }   /* X travado: não inibe, não prende */
+    }
+    signal(SIGCHLD, SIG_IGN);
+    return r;
+}
+static int inibido(void) { return inibe_arquivo() || inibe_tela_cheia(); }
 static double agora(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return t.tv_sec + t.tv_nsec / 1e9; }
 
 int main(int argc, char **argv) {
@@ -92,7 +150,7 @@ int main(int argc, char **argv) {
     sa.sa_handler = ao_usr2; sigaction(SIGUSR2, &sa, NULL);
     FILE *pf = fopen("/tmp/standby-tela.pid", "w"); if (pf) { fprintf(pf, "%d\n", (int)getpid()); fclose(pf); }
     pf = fopen("/tmp/standby-tela.acende", "w"); if (pf) fclose(pf);   /* anuncia que entende o SIGUSR2 (o antigo morreria) */
-    int ligada = 1; double ultimo = agora();
+    int ligada = 1, avisou = 0; double ultimo = agora();
     double apertou = 0;   /* instante em que o Power foi apertado (0 = solto ou já tratado como longo) */
     const double LONGO = 1.5;
     struct input_event ev;
@@ -108,7 +166,15 @@ int main(int argc, char **argv) {
         }
         int espera = ligada ? (int)((ultimo + seg - agora()) * 1000) : -1;
         if (apertou) { int e2 = (int)((apertou + LONGO - agora()) * 1000) + 1; if (espera < 0 || e2 < espera) espera = e2; }
-        if (ligada && espera <= 0) { tela(0, ft); ligada = 0; continue; }
+        /* hora de escurecer (ou de apagar, com tempo curto): um app pediu tela acesa ou há tela cheia na frente? */
+        if (ligada && !esmaecida && espera <= (seg > 10 ? 5000 : 0) && inibido()) {
+            ultimo = agora(); if (!avisou) { printf("inibido: tela acesa\n"); fflush(stdout); avisou = 1; } continue;
+        }
+        if (ligada && !esmaecida && espera <= (seg > 10 ? 5000 : 0)) avisou = 0;   /* sem inibição: volta a avisar */
+        if (ligada && espera <= 0) {
+            if (inibido()) { esmaece(0); ultimo = agora(); continue; }   /* pediu durante o escurecido */
+            tela(0, ft); ligada = 0; continue;
+        }
         if (ligada && seg > 10) {   /* 5 s antes: escurece */
             if (espera <= 5000) esmaece(1); else espera -= 5000;
         }

@@ -407,7 +407,7 @@ int main(void) {
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress && form) {
-            char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
+            char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k); b[n > 0 ? n : 0] = 0;
             if (est_tecla_colar(&e.xkey)) est_cola(d, win, form_txt, sizeof form_txt);
             else if (k == XK_Return || k == XK_KP_Enter) salva_form();
             else if (k == XK_Escape) fecha_form();

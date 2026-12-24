@@ -1,0 +1,26 @@
+#!/bin/sh
+# lojactl de mentira, só para o loja-teste no PC (Xvfb, sem BusyBox): mesmas mensagens do lojactl de verdade
+# ("baixando ...", "OK: ...", "ERRO: ...") e download lento, com o arquivo crescendo em cache/ (a barra de progresso
+# da loja mede isso). Nunca vai para a imagem.
+B=${LOJA_BASE:?}; C=$B/cache; I=$B/instalados; L=$C/loja.lista
+campo() { awk -F'\t' -v id="$1" -v n="$2" '$1==id {print $n; exit}' "$L"; }
+baixa_um() {
+  arq=$(campo "$1" 8); tam=$(campo "$1" 5); ver=$(campo "$1" 2)
+  echo "baixando $(campo "$1" 3) $ver..."
+  : > "$C/$arq"; i=0
+  while [ $i -lt 10 ]; do head -c $((tam / 10 + 1)) /dev/zero >> "$C/$arq"; sleep 0.3; i=$((i + 1)); done
+  echo "$ver" > "$I/$1.versao"; echo "usr/bin/$1" > "$I/$1.lista"; campo "$1" 12 > "$I/$1.assinatura"; rm -f "$C/$arq"
+}
+case "$1" in
+  atualizar) sleep 1; echo "OK: catálogo atualizado ($(awk -F'\t' '$4!="Bibliotecas"' "$L" | wc -l) apps) de teste" ;;
+  instalar)
+    [ -n "$(campo "$2" 8)" ] || { echo "ERRO: app '$2' não está no catálogo"; exit 1; }
+    for b in $(campo "$2" 11 | tr ',' ' '); do
+      [ "$b" = - ] && continue
+      [ "$(cat "$I/$b.assinatura" 2>/dev/null)" = "$(campo "$b" 12)" ] || baixa_um "$b"
+    done
+    baixa_um "$2"; echo "OK: $(campo "$2" 3) instalado" ;;
+  remover) [ -f "$I/$2.lista" ] || { echo "ERRO: app '$2' não está instalado"; exit 1; }
+    rm -f "$I/$2.versao" "$I/$2.lista" "$I/$2.assinatura"; echo "OK: $(campo "$2" 3) removido" ;;
+  *) echo "ERRO: verbo $1"; exit 1 ;;
+esac

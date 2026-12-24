@@ -1,0 +1,21 @@
+Brisa OS: SDL_QUIT (✕ do alternador / SIGTERM) sai sem a janela "sair?".
+
+O VCMI só fazia isso no Android; no X o jogo ficava com a pergunta aberta e o sistema acabava
+matando com XKillClient/SIGKILL, sem desmontar o GL (risco de travar a GPU lima no próximo app).
+
+--- a/client/eventsSDL/InputHandler.cpp	2026-12-21 18:55:07.077161315 -0300
++++ b/client/eventsSDL/InputHandler.cpp	2026-12-21 18:55:07.110656539 -0300
+@@ -238,11 +238,9 @@
+ 	if(ev.type == SDL_QUIT)
+ 	{
+ 		std::scoped_lock interfaceLock(ENGINE->interfaceMutex);
+-#ifdef VCMI_ANDROID
++		// Brisa OS (tablet): SDL_QUIT vem do X de fora (✕ do alternador, SIGTERM do sistema). Sair direto pelo caminho
++		// limpo, como no Android; perguntar deixava o jogo vivo até o XKillClient/SIGKILL e o GL sem desmontar (GPU lima).
+ 		ENGINE->user().onShutdownRequested(false);
+-#else
+-		ENGINE->user().onShutdownRequested(true);
+-#endif
+ 		return;
+ 	}
+ 	else if(ev.type == SDL_APP_WILLENTERBACKGROUND)

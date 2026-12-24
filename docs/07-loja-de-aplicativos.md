@@ -137,3 +137,39 @@ A loja permite manter 2 ou 3 alternativas para a mesma função (imagens, docume
   reaproveitado mantém a data anterior).
 
 O app Loja mostra tudo isso na tela de detalhes (tocar no cartão), com o tamanho das bibliotecas somado ao do app.
+
+## Loja 4.0 (21/12/2026)
+
+Pedido do Alan (21/12, noite): modernizar a loja. Tudo no app `loja` (imagem); **catálogo e `lojactl` sem mudança**
+(as colunas 1–17 já tinham o que faltava), então imagens antigas e a loja nova convivem com o mesmo espelho.
+
+- **Busca no topo** ("Buscar apps"): nome, descrição, categoria (pt e traduzida) e id; sem acento e sem maiúsculas
+  (`tu_dobra` do `texto-util.h`); todas as palavras precisam casar; resultado enquanto digita, por relevância (começo do
+  nome > palavra do nome > nome > categoria > descrição). Sem resultado exato, tenta **aproximado** (1 letra errada; 2 a
+  partir de 7 letras; só no nome/categoria): "dood" → DOOM, com o título "resultados aproximados". O campo fica no alto, então
+  continua à vista com o teclado (dock de 230 px); Enter/Esc ou tocar na lista fecham o teclado e o resultado fica; ✕ limpa.
+  Digitar com o teclado físico em qualquer lugar da lista já busca. Toque longo no campo = seleção/Colar (`est_mt_*`).
+- **Chips** no alto no lugar da coluna lateral (mais largura para os apps): Início, Novidades, Atualizações (com o número),
+  Instalados e as categorias em ordem alfabética, roláveis de lado com o dedo (esmaecido à direita quando há mais).
+- **Cartões menores**: ícone 48 px (era 60), cartão 76 px (era 92), **2 colunas** na paisagem → ~8 apps por tela (eram 4);
+  1 coluna no retrato. Botão do cartão 100×44.
+- **Início**: faixa **Novidades** (até 7 na paisagem / 4 no retrato) = apps **novos ou atualizados** nos últimos 14 dias
+  (`max(adicionado, empacotado)`; etiqueta NOVO ou ATUALIZADO) + "Ver todas ›" (chip Novidades, até 12) + "Todos os apps".
+- **Botão Abrir** no cartão do app instalado e em dia (Remover fica na página do app, onde não se toca sem querer).
+- **Barra de progresso do download**: a lista do que vai ser baixado (bibliotecas que faltam + o app, na ordem do
+  `lojactl`) é tirada ao tocar em Instalar; depois a loja só mede o tamanho do arquivo em `cache/` contra os bytes do
+  catálogo. Mostra % no botão, "Baixando X de Y" na página do app e a barra no cabeçalho. Sem mudar o `lojactl`.
+- **Avisos** em balão flutuante embaixo, que some sozinho em 6 s (prazo único no `select`, não é temporizador).
+- **Leveza**: ícones carregados só quando aparecem e guardados já em 48 px (~9 KB cada; antes todos os PNG eram abertos ao
+  iniciar); recarregar o catálogo reaproveita os ícones (mesmo id e assinatura); o `select` dorme sem prazo em repouso
+  (antes acordava 4×/s); nenhum processo no desenho.
+- Página do app: ícone original só enquanto ela está aberta; "versão · tamanho" no topo; "Atualizado em" (empacotado).
+- **Teste e prévia**: `LOJA_BASE` (o `lojactl` já usa), `LOJACTL`, `LOJA_ESTADO` (estado + zonas), `LOJA_PNG` (+ `LOJA_W/H`,
+  `LOJA_ABA`, `LOJA_BUSCA`, `LOJA_FOCO`, `LOJA_DET`, `LOJA_PROG="id pct"`, `LOJA_SIMULA`).
+  - `loja-teste` (na imagem): 30 passos (abrir, alvos, ícones sob demanda, rolar, chips, busca doom/dood/DÓÓM/categoria/
+    descrição, ✕, teclado, página, Voltar, Novidades, instalar e remover um app pequeno com progresso, repouso, instância
+    única, SIGTERM, inglês, retrato) numa loja só do teste em `/tmp/loja-teste-area` (semente = `/mnt/sd/loja/cache`).
+  - PC: `scripts/teste-loja-pc.sh` (Xvfb + matchbox no SERVIDOR-CASA, `package/loja/teste/lojactl-falso`, prévias em `previas/loja4/`);
+    tablet: `scripts/teste-loja-tablet.sh` (binário de `/tmp`; `USA_IMAGEM=1` roda o da imagem).
+- **22/12:** as regras da busca saíram do `loja.c` para `package/comum/busca.h` (`bu_palavras`, `bu_pontua`, aproximação),
+  usadas também pelo Menu iniciar 3.0; comportamento igual (loja-teste no PC 27/27 + 30/30 depois da mudança).

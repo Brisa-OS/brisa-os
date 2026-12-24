@@ -1,0 +1,27 @@
+# brisa-notas — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
+Nota	Note
+Não consegui salvar: %s	Could not save: %s
+Não consegui abrir a nota.	Could not open the note.
+Nota movida para a lixeira.	Note moved to the trash.
+Nota restaurada.	Note restored.
+‹ Notas	‹ Notes
+Lixeira	Trash
+Esvaziar	Empty
+Buscar nas notas	Search notes
+A lixeira está vazia.	The trash is empty.
+Nenhuma nota com esse texto.	No note with this text.
+Nenhuma nota ainda. Toque em + para criar.	No notes yet. Tap + to create one.
+(sem título)	(untitled)
+Desfazer	Undo
+Restaurar	Restore
+Apagar de vez	Delete forever
+Não dá para desfazer.	This cannot be undone.
+editando…	editing…
+salvo	saved
+Escreva aqui. A primeira linha vira o título.	Write here. The first line becomes the title.
+Título	Title
+Notas	Notes
+Nota apagada de vez.	Note deleted forever.
+Lixeira esvaziada.	Trash emptied.
+Apagar de vez %d nota?	Delete %d note forever?
+Apagar de vez %d notas?	Delete %d notes forever?

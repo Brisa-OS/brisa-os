@@ -1,0 +1,12 @@
+config BR2_PACKAGE_BRISA_GRAVADOR
+	bool "brisa-gravador"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_XLIB_LIBX11
+	select BR2_PACKAGE_XLIB_LIBXTST
+	select BR2_PACKAGE_XLIB_LIBXI
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_ALSA_LIB
+	select BR2_PACKAGE_LIBVORBIS
+	select BR2_PACKAGE_LIBOGG
+	help
+	  Brisa Gravador de voz (C6): grava o microfone em OGG Vorbis (/root/Gravacoes), ouvir, renomear, apagar (app da loja).

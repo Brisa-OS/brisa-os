@@ -4,6 +4,7 @@
  *   brisa-teclado numerico   só números e contas (teclas grandes)
  *   brisa-teclado letras     só letras, menor; "?123" mostra números e os símbolos principais (e acentos)
  * O sistema chama pelo script "teclado" quando Configurações → Toque e teclado → Modelo do teclado não é o padrão.
+ * 0.1-4 (22/12): na Brisa Retrô (IceWM) fica acima da barra de tarefas (altura da janela "TaskBar"; decisão do Alan).
  *
  * Toque (pedido do Alan, 19/12):
  *  - zona morta de 6 px em volta de cada tecla (erro do touch ~13 px): toque fora do miolo não digita;
@@ -34,6 +35,7 @@ typedef struct { const char *rot, *rot_m; KeySym ks, ks_m; double l; int esp; } 
 enum { E_NADA, E_SHIFT, E_CAMADA, E_FECHA, E_CTRL, E_COLA, E_ABC, E_ACENTOS };
 
 static Display *d; static Window win, raiz; static int scr, SW, SH, W, H;
+static int BASE;   /* espaço livre embaixo: altura da barra de tarefas do IceWM (Brisa Retrô; 0 no Matchbox) */
 static cairo_surface_t *sup; static cairo_t *cr;
 static int modelo;       /* 0 completo, 1 numérico, 2 letras */
 static int camada, shift, caps, ctrl;
@@ -239,7 +241,7 @@ static void balao(int i) {
         bsup = cairo_xlib_surface_create(d, bal, DefaultVisual(d, scr), 64, 70);
     }
     if (i < 0 || tec[i]->esp || tec[i]->ks == XK_space) { XUnmapWindow(d, bal); XFlush(d); return; }
-    int x = (int)(geo[i].x + geo[i].w / 2) - 32, y = (SH - H) + (int)geo[i].y - 74; if (x < 0) x = 0; if (x > SW - 64) x = SW - 64;
+    int x = (int)(geo[i].x + geo[i].w / 2) - 32, y = (SH - H - BASE) + (int)geo[i].y - 74; if (x < 0) x = 0; if (x > SW - 64) x = SW - 64;
     bal_x = x; bal_y = y; XMoveWindow(d, bal, x, y); XMapRaised(d, bal);
     cairo_t *c = cairo_create(bsup);
     est_cor(c, T.destaque, 1); cairo_paint(c);
@@ -273,10 +275,31 @@ static void solta(int i) {
     }
 }
 
+/* Brisa Retrô (22/12, decisão do Alan): o teclado fica ACIMA da barra de tarefas do IceWM. Acha a janela de classe
+   "TaskBar" (raiz → moldura → TaskBarFrame → TaskBar, até 3 níveis) e devolve a altura dela; sem IceWM, 0 (Matchbox:
+   encaixa no fundo, como antes). */
+static int barra_em(Window w, int nivel) {
+    Window r, p, *f = NULL; unsigned n = 0; int alt = 0;
+    if (!XQueryTree(d, w, &r, &p, &f, &n)) return 0;
+    for (unsigned i = 0; i < n && !alt; i++) {
+        XClassHint ch = {0};
+        if (XGetClassHint(d, f[i], &ch)) {
+            if (ch.res_class && !strcmp(ch.res_class, "TaskBar")) {
+                XWindowAttributes a; if (XGetWindowAttributes(d, f[i], &a) && a.map_state == IsViewable && a.height < SH / 4) alt = a.height;
+            }
+            if (ch.res_name) XFree(ch.res_name);
+            if (ch.res_class) XFree(ch.res_class);
+        }
+        if (!alt && nivel < 3) alt = barra_em(f[i], nivel + 1);
+    }
+    if (f) XFree(f);
+    return alt;
+}
+static int altura_barra_icewm(void) { return barra_em(raiz, 1); }
 static void define_dock(void) {
     Atom tipo = XInternAtom(d, "_NET_WM_WINDOW_TYPE", False), dock = XInternAtom(d, "_NET_WM_WINDOW_TYPE_DOCK", False);
     XChangeProperty(d, win, tipo, XA_ATOM, 32, PropModeReplace, (unsigned char *)&dock, 1);
-    long strut[12] = {0, 0, 0, H, 0, 0, 0, 0, 0, 0, 0, SW - 1};
+    long strut[12] = {0, 0, 0, H + BASE, 0, 0, 0, 0, 0, 0, 0, SW - 1};
     XChangeProperty(d, win, XInternAtom(d, "_NET_WM_STRUT_PARTIAL", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)strut, 12);
     XChangeProperty(d, win, XInternAtom(d, "_NET_WM_STRUT", False), XA_CARDINAL, 32, PropModeReplace, (unsigned char *)strut, 4);
     XWMHints h = {0}; h.flags = InputHint; h.input = False; XSetWMHints(d, win, &h);   /* nunca pega o foco */
@@ -296,11 +319,11 @@ int main(int argc, char **argv) {
     int ev, er, maj, mi; if (!XTestQueryExtension(d, &ev, &er, &maj, &mi)) { fprintf(stderr, "sem XTest\n"); return 1; }
     tema_carrega(); idioma_inicia("brisa-teclado");
     scr = DefaultScreen(d); raiz = RootWindow(d, scr); SW = DisplayWidth(d, scr); SH = DisplayHeight(d, scr);
-    retrato = SW < 600; W = SW; H = altura_modelo();
-    win = XCreateSimpleWindow(d, raiz, 0, SH - H, W, H, 0, 0, BlackPixel(d, scr));
+    retrato = SW < 600; W = SW; H = altura_modelo(); BASE = altura_barra_icewm();
+    win = XCreateSimpleWindow(d, raiz, 0, SH - H - BASE, W, H, 0, 0, BlackPixel(d, scr));
     define_dock();
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask);
-    XMapRaised(d, win); XMoveWindow(d, win, 0, SH - H);
+    XMapRaised(d, win); XMoveWindow(d, win, 0, SH - H - BASE);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     monta();
     signal(SIGCHLD, SIG_IGN);

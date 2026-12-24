@@ -664,11 +664,677 @@ Máquina: `logs/jogos-teste-20261220-1646` (TH 96%, Heroes 95%, Diablo 100%; den
 `scripts/testes/jogos/alternador-fecha.sh` (4/5; o "fecha" precisa do dedo de verdade).
 | # | Teste | Como | ✅/❌ |
 |---|---|---|---|
-| TH1 | Pôr um objeto no chão sem o "mouse travar" | Comprar uma planta, tocar no chão | |
-| TH2 | Arrastar e tocar não dão zoom; zoom só com a pinça | Arrastar o mapa com 1 dedo; pinça com 2 | |
-| TH3 | Cancelar a colocação | Com o objeto no cursor, tocar com 2 dedos ao mesmo tempo | |
-| TH4 | O tempo anda dentro da partida (REV 4) | Pacientes chegam, o relógio avança | |
-| DI1 | Controle acima do painel; botões do painel acessíveis | Jogar na cidade; tocar Personagem/Inventário | |
-| HE1 | Iniciar um mapa sem o jogo fechar; música toca | Novo jogo, mapa pequeno | |
+| TH1 | Pôr um objeto no chão sem o "mouse travar" | Comprar uma planta, tocar no chão | ✅ |
+| TH2 | Arrastar e tocar não dão zoom; zoom só com a pinça | Arrastar o mapa com 1 dedo; pinça com 2 | ✅ |
+| TH3 | Cancelar a colocação | Com o objeto no cursor, tocar com 2 dedos ao mesmo tempo | ✅ |
+| TH4 | O tempo anda dentro da partida (REV 4) | Pacientes chegam, o relógio avança | ✅ |
+| DI1 | Controle acima do painel; botões do painel acessíveis | Jogar na cidade; tocar Personagem/Inventário | ✅ |
+| HE1 | Iniciar um mapa sem o jogo fechar; música toca | Novo jogo, mapa pequeno | ✅ (funciona; pesado e tela pequena) |
 | AL1 | ✕ do alternador fecha um jogo aberto (sem travar a tela) | Com o TH aberto, segurar Home → ✕ no cartão; o TH pergunta "sair?" e fecha sozinho em ~1–6 s | |
+| HE2 | Mapa maior que antes (zoom 125%); pinça aproxima/afasta | Novo jogo, mapa pequeno; dois dedos no mapa | |
+| HE3 | Letras maiores e legíveis (fontes 1,2x) | Ler a barra de recursos, nomes de cidades e janelas | |
+| HE4 | ✕ do alternador fecha o jogo sozinho em ~2 s, sem pergunta e sem travar (REV 5) | Segurar Home → ✕ no cartão do Heroes; abrir outro jogo depois | |
+| HE5 | A tela não apaga com o Heroes em tela cheia | Jogar/parar sem tocar por mais de 1 min | |
 Conhecido: no 1º início do TH o toque em "Próxima dica" às vezes não pega; o Heroes demora mais de 20 s na 1ª abertura.
+Heroes REV 5 (21/12, build 20261221-1904): fechar pelo ✕ sai direto (o "sair?" do menu do jogo continua). Máquina: `vcmi-fecha`
+2 s a quente (6 s na 1ª vez após o boot, no limite do alternador: conhecido, ajuste do alternador no `docs/08`), GPU limpa com o Impérios
+logo depois; `vcmi-humano` 5 turnos sem queda (jogo pronto em 70 s logo após o boot), fecha em 4 s. Tela apagando com o jogo em
+tela cheia: corrigido no build 20261221-1752 (`standby-inibe-teste` 8/8). Heroes: zoom do mapa 125% e fontes 1,2x (REV 4); a escala
+80% e a IA mais leve voltam depois de passarem no teste novo (`vcmi-humano`: REV 4 com 5 turnos, sem queda).
+
+Alan, 21/12: TH e Diablo CONCLUÍDOS. Heroes funciona, mas está pesado e com a tela pequena; nos três a tela apagava com o jogo em tela cheia (inibição em andamento).
+
+## Rodada 21/12 — Brisa Heroes Remoto 0.1 (HR): o Heroes III roda no servidor, o tablet só mostra
+Máquina: `heroes-remoto-teste` no tablet **20/20** (`logs/heroes-remoto/tablet-20261221-1648/`) + cliente no PC 7/7. Conecta em ~3 s
+com o VPU, 13–15 q/s, CPU do app 35%, RAM 21 MB, RTT 10–40 ms; o servidor congela o jogo 60 s depois que o tablet sai (CPU ~1%).
+Já instalado pela loja (Jogos → **Heroes III Remoto**; o Heroes III local continua lá, separado). Confirmação automática 20/20 às 17:25.
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| HR1 | Abrir e conectar | Menu → Jogos → Heroes III Remoto; o menu do Heroes aparece em ~3 s, tela cheia, com ≡ no canto | |
+| HR2 | Tocar = clique; arrastar = rolar o mapa | Novo jogo (mapa pequeno); tocar no herói e num destino; arrastar o mapa com 1 dedo | |
+| HR3 | Segurar = informação | Segurar o dedo num monstro/cidade: a janela de informação fica aberta enquanto o dedo está na tela | |
+| HR4 | Sensação: atraso do toque, nitidez das letras | Jogar uns 3 turnos | |
+| HR5 | Sair e voltar na mesma partida | ≡ → Sair; abrir de novo: a partida está onde ficou | |
+| HR6 | Som | A música e os efeitos tocam no tablet | |
+| HR7 | (0.2) Sair por dentro do jogo fecha o app | Menu do Heroes → Quit → ✓: o app do tablet fecha sozinho em ~2 s; abrir de novo mostra o menu do jogo | |
+Conhecido: interface em inglês (dados do Complete em inglês); letras do tamanho do Heroes original em 800×480 (lupa fica para a 0.2);
+pinça para zoom ainda não (o zoom fica no ≡ → Zoom −/+).
+
+### Resultado do Alan — 21/12 (noite)
+- **Brisa Monitor:** ✅ concluído ("ficou ótimo"); melhorias depois.
+- **Seven Kingdoms:** ✅ concluído (leve, toques ok, menus ok). Desinstalado do tablet.
+- **Heroes III (local):** ✅ concluído (funciona, lento no A13; mantido para o A20). Desinstalado do tablet; dados em /root/Jogos/Heroes3 mantidos.
+- **Freeciv:** ❌ travou ao tocar em "Novo jogo" e depois fechou sozinho.
+- **StarCraft:** ❌ abriu e travou no carregamento; fechou sozinho depois → criar caderno de testes automatizados.
+- **Heroes III Remoto:** ✅ funciona bem; ❌ "Sair" dentro do jogo reinicia o jogo em vez de fechar o app do tablet.
+- **Brisa Impérios 0.5:** ❌ construção parada pela metade não pôde ser retomada; não achou Pedra (só Ouro); ícones dos recursos
+  não aparecem; com aldeão selecionado, tocar num prédio pronto deve selecionar o prédio (esquecer o aldeão) e num prédio em
+  obra o aldeão vai ajudar a construir (mais rápido); tocar num prédio deve abrir um menu mais visual.
+
+## Rodada 22/12 (manhã) — Freeciv REV 3 (FC) e StarCraft REV 4 (SC): correções do resultado de 21/12
+
+**Freeciv** (causa: segurar o dedo fora do mapa, ou na espera do servidor quando o mapa ainda não existe, dava tile nulo →
+SIGSEGV; patch `0004-toque-segurar-fora-do-mapa`). Máquina: `scripts/testes/jogos/freeciv-dentro.sh` (menu → Iniciar Novo Jogo
+→ segurar/arrastar na espera e na passagem → mapa → segurar fora do mapa → 3 turnos conferidos pelos salvamentos → fecha;
+core/OOM/GPU): **binário corrigido 14/14 e 16/16**; original 1 queda em 3 (mesma assinatura do core do Alan).
+
+| Nº | O que testar | Como | ✅/❌ |
+|---|---|---|---|
+| FC7 | "Novo jogo" não trava nem fecha | Menu → Iniciar Novo Jogo; enquanto espera, tocar/segurar na tela; depois Iniciar | |
+| FC8 | Segurar o dedo na área preta ao redor do mapa e arrastar não derruba o jogo | No mapa | |
+
+Conhecido: depois de "Iniciar Novo Jogo" a tela fica parada **30–100 s** sem aviso (o servidor local está subindo; não é
+travamento); CPU ~38% com o jogo parado (não é a animação do cursor: desligada, continua igual); o 1º toque às vezes não pega.
+
+**StarCraft** (duas causas. 1) Os dados extraídos no PC sem o ImageMagick não têm os recortes do painel `ui/?console_left/middle/right.png`;
+ao carregar a partida o Stratagus fechava com "Can't load the graphic" e caía. Agora o `jogo-starcraft` gera os recortes que
+faltarem com o `starcraft-dados --consoles`, só criando, sem trocar nada. 2) Carregada, a partida andava a ~1 ciclo/s
+(o normal é 19): a névoa "enhanced" do Stargus (desfoque bilinear em software a cada quadro) tomava quase toda a CPU,
+medido com amostras do gdbserver (`scripts/testes/jogos/amostra-cpu.sh`); a REV 4 usa a névoa "fast", por ladrilho, como
+no StarCraft original: **~5,5 ciclos/s**, 7× mais rápido). **Caderno automatizado** pedido pelo Alan:
+`scripts/testes/jogos/starcraft-dentro.sh` (roda no tablet: `sh /tmp/jogos-teste-bin/starcraft-dentro.sh`, relatório
+PASSOU/FALHOU por passo):
+
+| Passo (máquina) | O que confere |
+|---|---|
+| abrir | o jogo abre em tela cheia (RAM) |
+| single_player, skirmish | os toques nos menus mudam a tela |
+| partida_carregada | tecla Start → partida carregada (memória parada + tela do jogo), tempo e **pico de RAM** |
+| memoria | memória livre e swap depois de carregar |
+| selecionar, minimapa, mover | tocar no Centro de Comando, rolar pelo minimapa, arrastar (seleção) e segurar (mover) |
+| cpu_jogo | CPU do jogo (informativo) |
+| menu_do_jogo, salvar, vivo_apos_salvar | MENU → Save Game → nome de teste `kumquat` (a pasta de saves inteira é guardada antes e devolvida no fim: os saves do Alan não são tocados) |
+| sair | MENU → End Mission → Exit Program fecha o jogo (sem SIGKILL) |
+| ritmo | fotos do contador "Cycle" do painel a 60 s (informativo) |
+| sem_core, sem_oom, gpu | nenhum core novo, o OOM não agiu, GPU limpa |
+
+| Nº | O que testar | Como | ✅/❌ |
+|---|---|---|---|
+| SC9 | Partida avulsa carrega e dá para jogar | Single Player → Skirmish → Start; esperar (ver abaixo) | |
+| SC10 | Salvar e sair pelo menu do jogo | MENU → Save Game; MENU → End Mission → Exit Program | |
+
+**Máquina (22/12): 17/17 três vezes com o lançador de teste e 17/17 com a REV 4 da loja no build `20261222-0051`** (carregar 93–100 s, pico RSS ~390 MB com
+~85 MB de swap, salvar/sair pelo menu ok, sem core/OOM/GPU).
+
+Conhecido: carregar a partida leva **~1,5 min** (tela parada); o jogo anda a **~30% da velocidade normal** (~5,5 de 19 ciclos/s:
+o Stratagus desenha tudo em software; tentei a tela em RGBA para poupar conversões e não mudou nada, ficou fora); CPU 80–100%;
+a memória fica no limite (livre ~10 MB, swap ~85 MB). Na 1ª abertura o lançador cria os recortes do painel (uma vez só).
+
+## Rodada 22/12 (manhã) — Brisa Notas (NT), Brisa Tarefas (TF) e Brisa Senhas 0.1 alfa (SE)
+Máquina (21/12, no tablet, ao vivo de `/tmp`, com retrato): **notas-teste 30/30, tarefas-teste 26/26** (rodada 6,
+`logs/teste-notas-tarefas-tablet-20261221-2124/`); **senhas-teste 27/27** (`logs/teste-notas-tarefas-tablet-20261221-2140/`; PC 23/23 nas duas orientações; cofre do tablet
+conferido no KeePassXC). Os três já estão na loja (Escritório: Notas, Tarefas; Segurança: Senhas).
+O toque longo de verdade (segurar o dedo) nos três só chega com a imagem nova (brisa-texto com os apps na lista de nativos).
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| NT1 | Instalar e abrir | Loja → Escritório → Notas → Instalar; abrir pelo menu | |
+| NT2 | Criar e salvar sozinho | + ; escrever uma lista com acentos (ç, ã, é); voltar: a nota aparece com o título da 1ª linha | |
+| NT3 | Busca sem acento | Na lista, digitar "acucar" acha a nota com "Açúcar" | |
+| NT4 | Cursor pelo toque e teclado | Tocar no meio de uma linha, digitar: entra no lugar; o cursor fica acima do teclado | |
+| NT5 | Segurar = selecionar | Segurar numa palavra: seleciona, arrastar estende; Copiar/Colar/Apagar | |
+| NT6 | Lixeira | Apagar uma nota → Desfazer; apagar de novo → Lixeira → Restaurar | |
+| NT7 | Sensação | Tamanho das letras, rolagem com o dedo, retrato | |
+| TF1 | Nova lista | Loja → Escritório → Tarefas; "+ Nova lista" Compras; escrever itens com Enter | |
+| TF2 | ✓ grande | Marcar/desmarcar itens: o feito risca e desce; desmarcar volta | |
+| TF3 | Reordenar | Arrastar a alça ≡ de um item para o topo | |
+| TF4 | Limpar feitos | "Limpar feitos" + Desfazer | |
+| TF5 | Várias listas | Criar "Casa"; ⋯ → Renomear; ⋯ → Apagar → Desfazer | |
+| SE1 | Criar cofre | Loja → Segurança → Senhas; criar senha-mestra (2×); ~4 s para abrir | |
+| SE2 | Guardar uma senha | + ; Título, Usuário, Senha (ou Gerar → Usar na entrada); Salvar | |
+| SE3 | Copiar e limpar | Abrir a entrada → Copiar (senha); colar em outro app; depois de 30 s colar de novo: vazio (ou um espaço) | |
+| SE4 | Tranca sozinho | Apagar a tela (Power) com o cofre aberto: ao acender pede a senha; 5 min sem toque também tranca | |
+| SE5 | Gerador | Gerar: tamanho −/+, ligar/desligar A-Z, a-z, 0-9, #$% | |
+| SE6 | KeePassXC | Copiar `/root/Senhas/senhas.kdbx` para o PC e abrir no KeePassXC com a senha-mestra (e o contrário) | |
+| SE7 | Senha errada | Trancar; senha errada não abre, avisa | |
+Conhecido (alfa): cofres do KeePassXC com Argon2 pesado (64 MiB, muitas passadas) demoram para abrir no A13; KDBX 3.1 abre só para
+leitura; um cofre só (`/root/Senhas/senhas.kdbx`, ou `senhas arquivo.kdbx`); sem arquivo-chave; os campos de senha dos outros apps
+ainda não chamam o `senhas escolher`.
+
+## Rodada 22/12 (manhã) — Loja 4.0 (LJ)
+Máquina: `loja-teste` (30 passos, numa loja só do teste em `/tmp`, sem tocar a loja de verdade): **PC 27/27 paisagem + 30/30
+retrato** (`logs/teste-loja-pc-*.txt`); **tablet 29/30 (97%)**, a falha era do próprio teste; **na imagem instalada: 30/30 (100%)** (`logs/teste-loja-tablet-20261221-2301/`). Build no tablet: `20261221-2227`. Prévias antes/depois em `previas/loja4/`.
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| LJ1 | Visual novo | Abrir a Loja: chips no alto, faixa Novidades, cartões menores em 2 colunas. Gostou? Legível? | |
+| LJ2 | Busca enquanto digita | Tocar em "Buscar apps": o teclado abre e o campo continua à vista; digitar "doom" | |
+| LJ3 | Erro de digitação e acento | Buscar "dood" (aparece DOOM como aproximado) e "dóóm" | |
+| LJ4 | Busca por categoria/função | Buscar "emuladores", "navegador", "musica" | |
+| LJ5 | Chips | Arrastar a fileira de chips de lado; tocar em Jogos, Instalados, Atualizações, Início | |
+| LJ6 | Página do app | Tocar num cartão: descrição, versão, tamanho, Instalar/Abrir/Remover; Voltar | |
+| LJ7 | Instalar com progresso | Instalar um app pequeno (ex.: Calculadora): o botão mostra a % do download; depois vira "Abrir" | |
+| LJ8 | Abrir e Remover | "Abrir" no cartão abre o app; na página do app, Remover desinstala | |
+| LJ9 | Retrato | Girar a tela: 1 coluna, busca no alto (2ª fileira), chips | |
+| LJ10 | Sensação | Rolar a lista com o dedo; toques nos cartões e botões (área de toque ok?) | |
+Conhecido: o toast de aviso fica por 6 s sobre o pé da lista (só informa; a lista rola por baixo).
+
+## Rodada 22/12 (manhã) — Brisa Info: Tempo (TE), Rádio e podcasts (RA), Notícias (NO), Conversor (CO) — alfa 0.1
+Servidor novo `brisa-info` (SERVIDOR-CASA, porta 8099, `docs/33`). Apps na loja (não vão na imagem). Máquina no PC (Xvfb,
+paisagem + retrato): tempo-teste 15/15, radio-teste 22/22, noticias-teste 17/17, conversor-teste 18/18 (100%); no tablet: tempo 16/16, noticias 18/18,
+radio 21/22 (R18 = tempo de espera do teste), conversor 19/19 (`logs/teste-info-tablet-*`). Instalar pela Loja se ainda não estiverem: Utilitários → Tempo e Conversor; Multimídia → Rádio e podcasts;
+Internet → Notícias. Som do tablet deixado em 25%.
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| TE1 | Abrir e cidade | Tempo: mostra a cidade automática (Chapecó), agora, 8 horas e 6 dias com ícones | |
+| TE2 | Trocar a cidade | Tocar na cidade → digitar (ex.: "Florianópolis") → escolher; fechar e abrir: lembra | |
+| TE3 | Legibilidade e ícones | Os ícones (sol, nuvem, chuva, lua) e os números estão claros, em paisagem e retrato | |
+| RA1 | Rádio | Aba Rádios → tocar uma rádio: começa em poucos segundos; ■ para | |
+| RA2 | Buscar rádio | 🔍 → digitar o nome de uma rádio conhecida → tocar | |
+| RA3 | Podcast | Aba Podcasts → NerdCast → episódio mais novo; −15/+30; ⏸ e ▶ continuam do mesmo ponto | |
+| RA4 | Continua de onde parou | Fechar o app no meio de um episódio; abrir de novo e tocar o mesmo: volta ao ponto | |
+| RA5 | Seguir podcast | Podcasts → 🔍 → buscar um podcast → tocar = seguir; dentro dele, "Deixar de seguir" | |
+| NO1 | Manchetes | Notícias: lista com várias fontes; tocar abre o resumo em texto grande | |
+| NO2 | Tamanho do texto | A− / A+ dentro da notícia; fecha e abre: o tamanho fica | |
+| NO3 | Fonte | Botão da fonte → escolher só uma (ex.: BBC Brasil) → voltar para Todas | |
+| CO1 | Medidas | Conversor: Comprimento pé → metro, digitar pelo teclado da tela; ⇅ troca | |
+| CO2 | Categorias | Tocar no nome da categoria: Massa, Temperatura, Volume (xícara/colher), Área (alqueire), Velocidade, Dados | |
+| CO3 | Moedas | Moedas: dólar/euro em reais com a cotação do dia; sem Wi-Fi usa a última guardada | |
+Conhecido: temperatura na tela inicial ainda não (o Tempo já grava `/tmp/tempo-agora`, falta o lançador ler, `docs/33`);
+toque longo (copiar/colar) não aparece nos campos de busca desses apps; fontes de notícias só se mudam no servidor.
+
+## Rodada 22/12 (manhã) — Avisos (AV), Luz noturna (LN), Bloqueio com PIN (BQ), Contatos (CT), Gravador (GV) — alfa 0.1
+Máquina: `scripts/teste-c-pc.sh <app>` (Xvfb no SERVIDOR-CASA) — avisos 15/15, luz 10/10, bloqueio 19/19, contatos 18/18,
+gravador 11/11, nas duas orientações; **tablet: avisos 17/17, luz 11/11 (registros de verdade), bloqueio 21/21, contatos 20/20,
+gravador 14/15** (`scripts/teste-c-tablet.sh`; detalhes no `docs/03`, 21/12). Build `20261221-2303`.
+Os testes também ficam no tablet: `avisos-teste`, `luz-noturna-teste`, `bloqueio-teste`, `contatos-teste`, `gravador-teste`.
+**Se o PIN travar você fora:** `scripts/ssh-tablet.sh 'bloqueio-tela --desliga'` (apaga o PIN e fecha a tela de bloqueio).
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| AV1 | Central de avisos | Menu → Utilitários → Avisos: abre vazia; por SSH `aviso "teste de aviso"`: aparece um balão no alto por ~5 s | |
+| AV2 | Lista | Abrir Avisos: o aviso novo com ponto azul; tocar expande; Limpar pede confirmação | |
+| LN1 | Tom quente | Configurações → Tela → Luz noturna → "ligada agora": a tela fica amarelada em ~2 s; "desligada" volta. **A captura não mostra: só a olho** | |
+| LN2 | Intensidade | Com a luz ligada, Intensidade −/+ (10–100%): o tom muda na hora. Gostou do tom em 50%? | |
+| LN3 | Horário | "pelo horário", Começa às = hora atual − 30 min: a tela esquenta; Termina às = antes de agora: volta | |
+| LN4 | Brilho à noite | Pelo horário, Brilho à noite 30%: dentro do horário o brilho cai; ao sair, volta ao de antes | |
+| BQ1 | Ligar o PIN | Configurações → Tela → Bloqueio → chave: pede o PIN novo 2 vezes (4 a 8 dígitos) | |
+| BQ2 | Acordar | Apagar a tela (Power) e acender: teclado numérico grande; PIN certo abre na hora | |
+| BQ3 | PIN errado | Errar 5 vezes: espera de 30 s com contagem, o teclado não aceita números; depois o certo abre | |
+| BQ4 | Trocar / desligar | "Trocar o PIN" pede o atual e o novo; desligar a chave pede o atual | |
+| BQ5 | Primeiro toque | Ao acordar com um toque na tela: o toque que acende não deve digitar número (observar) | |
+| CT1 | Criar | Loja → Escritório → Contatos; "+": nome com acento, celular, e-mail; Salvar mostra a ficha | |
+| CT2 | Busca | Buscar "joao" acha "João"; buscar parte do número acha pelo telefone | |
+| CT3 | Ficha | Copiar o número e colar em outro app; tocar no e-mail (abre o e-mail, ou avisa que copiou) | |
+| CT4 | Importar | Copiar para `/root/Contatos` um `.vcf` exportado do celular: ao abrir, um contato por arquivo | |
+| CT5 | Editar / apagar | Editar a empresa; apagar (pede confirmação) | |
+| GV1 | Gravar | Loja → Multimídia → Gravador: tocar no botão vermelho, falar ~10 s perto do tablet, tocar de novo | |
+| GV2 | Ouvir | Tocar na gravação → Ouvir (volume baixo): a voz está audível? Pausar/Continuar | |
+| GV3 | Tela apagada | Gravar, deixar a tela apagar (ou Power), falar, acender e parar: a gravação tem tudo | |
+| GV4 | Renomear / apagar | Renomear com o teclado; apagar com confirmação | |
+Conhecido (alfa): a barra/cortina ainda não mostra o número de avisos não lidos (`aviso --nao-lidos` já conta); alarmes, bateria,
+backup, Monitor e Loja ainda não chamam o `aviso`; o ganho do microfone é fixo (Mic1 Boost 5; `GRAVADOR_GANHO=0..7` para testar);
+a luz noturna não aparece na `captura` (é aplicada depois da imagem).
+
+## Rodada 22/12 (manhã) — Copiados (CP), Código QR (QR), Compartilhar (CM), Livros (LV) — alfa 0.1
+Máquina: `scripts/teste-c-lote2-pc.sh <app>` (Xvfb no SERVIDOR-CASA): Copiados 20/20, QR 25/25, Compartilhar 24/24, Livros 22/22,
+todos 100% em paisagem e retrato. **Tablet (build `20261222-0148`):** Compartilhar 25/25, Livros 23/23, QR 27/27 (100%),
+Copiados 20/21 (95%: C7, ver "conhecido"). Detalhes no `docs/03` (21/12, C13/C12/C4/C5); script `scripts/teste-c-lote2-tablet.sh`.
+Os testes também ficam no tablet: `copiados-teste`, `qr-teste`, `compartilhar-teste`, `livros-teste`.
+Copiados vem na imagem (brisa-texto 2.3); QR, Compartilhar e Livros vêm da loja.
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| CP1 | Histórico | Copiar 3 textos diferentes (toque longo → Copiar, em apps diferentes); Menu → Utilitários → Copiados: os 3, o último em cima, com "agora/há X min" | |
+| CP2 | Voltar um antigo | Tocar no 3º: o painel fecha e "Copiado"; colar num campo: sai o texto antigo | |
+| CP3 | Apagar / limpar | 🗑 num item; "Limpar tudo" pede confirmação. Reiniciar o tablet: o histórico some (nunca vai para o disco) | |
+| CP4 | Senhas | Copiar uma senha no Senhas: ela **não** aparece no Copiados | |
+| QR1 | Texto / link | Loja → Utilitários → Código QR; digitar um link (sem https): o celular lê e abre o site | |
+| QR2 | Wi-Fi | Aba Wi-Fi → escolher a rede salva: o celular lê e **conecta**? (o tablet só guarda o PSK derivado, 64 hex, não a senha digitada: o QR leva esse PSK; Android costuma aceitar, iPhone pode recusar — anotar qual celular) | |
+| QR3 | Ampliar | Tocar no QR: fica grande na tela toda; tocar de novo volta | |
+| CM1 | Ligar | Loja → Utilitários → Compartilhar → Ligar: aparece endereço, código de 6 dígitos, QR e "desliga às HH:MM" | |
+| CM2 | Celular entra | Ler o QR com o celular (mesma Wi-Fi): abre a página já logado; pelo endereço digitado, pede o código | |
+| CM3 | Mandar | Do celular, enviar uma foto e um PDF: o app mostra "recebido"; os arquivos estão em Arquivos → Compartilhado | |
+| CM4 | Baixar | Pôr um arquivo em `/root/Compartilhado` (Arquivos) e baixar no celular pela lista | |
+| CM5 | Desligar | Desligar pelo botão (o celular perde o acesso); ou esperar 15 min sem uso: desliga sozinho | |
+| LV1 | Estante | Mandar um EPUB pelo Compartilhar e movê-lo para `/root/Livros` (ou pôr pelo NAS); Loja → Escritório → Livros: aparece na estante | |
+| LV2 | Ler | Abrir: tela cheia; tocar na borda direita/esquerda e arrastar viram a página. Virar é rápido o bastante? Texto legível? | |
+| LV3 | Letra | Tocar no meio → A+ / A−: o texto repagina e fica no mesmo trecho. Tamanho bom no padrão (20)? | |
+| LV4 | Lembrar | Voltar à estante (mostra o % lido), fechar e abrir de novo: continua na mesma página | |
+| LV5 | Quadrinho | Um CBZ: as páginas cabem na tela, borda escura em volta | |
+Conhecido (alfa): o Livros não tem sumário nem busca; páginas de EPUB com fontes CJK aparecem em "tofu" (a libmupdf foi compilada sem
+essas fontes, para ficar leve); o Compartilhar aceita só IPs de rede privada (celular na mesma Wi-Fi), em HTTP simples (sem
+criptografia: o código protege o acesso, não o conteúdo na rede); QR de Wi-Fi com PSK em hex (ver QR2); Copiados: uma cópia feita
+logo depois de um texto enorme (> 64 KB) pode demorar a aparecer no topo (teste C7 no tablet).
+
+## Rodada 22/12 (madrugada) — Brisa Impérios 0.6 (IM): retorno sobre a 0.5
+
+Pela loja (`brisa-imperios 0.6-1`, Jogos). **Teste automático no tablet (rodada 14): 206/208 (99%)**: simulação 85/85,
+menu 56/58, toque 35/35, telas 30/30; 0,75× 27 q/s, 1,7× 30 q/s, 100 unidades 25,7 q/s. Conhecido: fechar pelo SIGTERM na
+abertura e no menu levou 2,6 s e 1,1 s (metas 1,6/1,0 s; na 0.5 eram 0,8/0,7 s), sai limpo com o GL desmontado.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| IM1 | Fundar uma casa, tocar ⏹ Parar no meio, depois tocar na obra com a aldeã selecionada | ela volta a construir (o toque vale pela obra mesmo com a aldeã em cima) | |
+| IM2 | Tocar num prédio em obra (sem aldeã selecionada) | seleciona e abre o painel com "Em obra: N%" | |
+| IM3 | Selecionar 2–3 aldeãs e tocar na obra | todas vão construir, mais rápido | |
+| IM4 | Com aldeã selecionada, tocar no centro (pronto) | seleciona o centro e esquece a aldeã (fazenda pronta continua mandando trabalhar) | |
+| IM5 | Começo da partida: achar a pedra e o ouro | pedra = monte claro sem veios, à esquerda da vila; ouro = rochas com veios amarelos fortes | |
+| IM6 | Barra de cima e custos | ícones de madeira, comida, pedra e ouro (em vez de quadradinhos) | |
+| IM7 | Tocar no centro: painel | retrato, vida, fila com progresso, cartões grandes Aldeã / Era II com custo; tocar no cartão treina | |
+| IM8 | Opinião geral do painel (tamanho, legibilidade) | — | |
+
+### Resultado do Alan (22/12, tarde)
+"Os demais itens eu dei uma testada e acho que está bom. Vamos considerar OK." → **rodada 22/12 (manhã) aprovada**: LJ, NT, TF, SE,
+TE, RA, NO, CO, AV, LN, BQ, CT, GV, CP, QR, CM, LV, IM, FC, SC ✅ (alfa 0.1; os "conhecidos" de cada seção continuam valendo).
+Exceção: **Brisa Monitor** → repaginar (Monitor 2.0, ver `docs/26` e `docs/08`): Wake-on-LAN, modo painel em tela cheia
+(dashboard rotativo com gráfico de disponibilidade), edição fácil de cada ativo (o que monitorar) e reconhecer alerta por um tempo.
+Queda de energia em 22/12 (~14:35): tablet reiniciou com o Monitor aberto; servidor e contêineres voltaram sozinhos.
+
+## Rodada 22/12 (tarde) — Brisa Monitor 2.0 (MO16–MO27): retorno sobre a 0.2
+
+Pela loja (`brisa-monitor 2.0-5`, Diagnóstico). Desenho em `docs/26` §10 e WOL pelo FortiGate em `docs/35`; prévias em `previas/monitor2/`.
+**Teste automático `monitor-teste`** (toque virtual, área isolada, nenhuma máquina real ligada; WOL conferido por ouvinte UDP em
+127.0.0.1): **PC (Xvfb) 25/25 em paisagem e 25/25 em retrato**; relé de WOL testado em 127.0.0.1 (pacote válido repetido,
+inválido ignorado). **Tablet (2.0-5, rodada final 22/12 18:10): 27/27 (100%)**, com M23–M25 (Ligar por ativo); antes (2.0-4, 17:21): 23/24 (96%) + parte de rede N1–N39 **39/39** (rodada anterior, mesmo binário) =
+62/63; repouso 2 tiques de CPU em 15 s, RSS 5,7 MB, SIGTERM 124 ms; retrato ok. Conhecido: M16 (o teste leu o painel já
+na 2ª página e não "viu" o resumo; a captura mostra o painel girando normalmente: falha de tempo do teste, não do app).
+Substitui MO8–MO15 da 0.2 (o painel agora é por toque; "Sair" = tocar em qualquer lugar).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| MO16 | Abrir o Monitor | visual novo (cabeçalho, chips com contagem, cartões com ícone de estado e etiqueta); tudo legível | ✅ (23/12) |
+| MO17 | Tocar num ativo → **Editar** → mudar o grupo e digitar um MAC → **Salvar** | o campo fica acima do teclado; volta ao ativo com os dados novos; continua depois de fechar e abrir | ✅ (23/12) |
+| MO18 | **+** → Novo ativo com IP errado (ex.: 10.10.20) | aviso vermelho; corrigido, o ativo entra na lista | ✅ (23/12) |
+| MO19 | Editar um ativo que veio do NetBox e depois ⋯ → **Importar do NetBox** | a mudança continua; "Voltar aos dados do NetBox" desfaz | ✅ (23/12) |
+| MO20 | Ativo fora do ar → **Reconhecer** → 30 min | sai da faixa vermelha e da contagem; cartão roxo "RECONHECIDO"; sem novo aviso | ✅ (23/12) |
+| MO21 | Desligar algo de teste (ou tirar o cabo de um aparelho) e religar | Central de avisos: "X fora do ar" (balão) e depois "X voltou (fora por N)" | ✅ (23/12) |
+| MO22 | **Ligar** num ativo com MAC | aviso "Pedido de ligar enviado…"; cartão "LIGANDO…". Só liga de verdade com o broadcast dirigido ou o relé (`docs/26` §10.3) | ✅ (23/12) |
+| MO23 | Página do ativo | gráfico de 24 h (barras por hora), Saúde (CPU/RAM/disco) nos do Proxmox | ✅ (23/12) |
+| MO24 | Botão **Painel** (quadradinhos) | tela cheia escura; resumo com relógio e blocos; depois cada ativo, girando a cada ~8 s | ✅ (23/12) |
+| MO25 | Painel aberto por 5 min fora do carregador | a tela não apaga; tocar em qualquer lugar volta à lista | ✅ (23/12) |
+| MO26 | Girar o tablet (retrato) | lista, ativo, formulário e painel se arrumam | ✅ (23/12) |
+| MO27 | Opinião geral (painel como quiosque com `@painel=1`?) | — | ✅ (23/12) |
+| MO28 | Depois do ARP estático do `docs/35`: Editar um físico → "Destino do Ligar (wol=)" = 192.168.21.250 → Salvar | linha com `wol=192.168.21.250` (e `wol_porta=9` se quiser só a 9) | |
+| MO29 | Desligar um físico de teste e tocar **Ligar** | "LIGANDO…"; em até 3 min: "X respondeu depois do Ligar (N s)" ou "X não respondeu ao Ligar em 3 min" (tela e Central de avisos) | |
+
+## Rodada 22/12 (tarde) — Menu iniciar 3.0 (MN)
+
+Build `20261222-1528` (também nos `1551`/`1634`). Prévias antes/depois em `previas/menu3/`. **Tablet ainda no `0148`** (download do 18 falhando: Wi-Fi a 36 KB/s); o teste ao vivo foi com o mesmo código rodando de /tmp. **Teste automático `menu-teste`** (na imagem;
+`scripts/teste-menu-tablet.sh`): tablet ao vivo **33/34 (97%)**, PC 30/30 + 33/33; abrir a janela: 588 ms (2.1) → 281 ms;
+repouso 0% de CPU, 5,4 MB; Enter na busca abriu a Calculadora de verdade em 0,5 s. O que a máquina não mede fica aqui.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| MN1 | Abrir o menu (⊞ da barra) | abre no Início: Recentes (vazio na 1ª vez), Favoritos e Todos os apps; parece mais rápido que antes | ✅ (23/12) |
+| MN2 | Tocar em "Buscar apps" e digitar "nave" | teclado abre, o campo continua à vista em cima; os resultados aparecem enquanto digita | ✅ (23/12) |
+| MN3 | Buscar com erro e sem acento ("musica", "configuracoes", "calculdora") | acha Tocador de música, Configurações, Calculadora ("resultados aproximados" no erro) | ✅ (23/12) |
+| MN4 | Digitar um nome e tocar Enter no teclado | abre o 1º resultado e o menu fecha | ✅ (23/12) |
+| MN5 | Reabrir o menu depois de usar 2–3 apps por ele | "Recentes" no topo, do mais recente ao mais antigo | ✅ (23/12) |
+| MN6 | Chips: arrastar de lado e tocar numa categoria | lista só daquela categoria; Início volta tudo | ✅ (23/12) |
+| MN7 | Segurar o dedo num app / tocar na ★ | entra (ou sai) dos Favoritos, com aviso embaixo; não abre o app | ✅ (23/12) |
+| MN8 | Botões do cabeçalho: sacola, engrenagem, ⏻ | abrem Loja, Configurações e o menu do Power (Desligar/Reiniciar/Cancelar) | ✅ (23/12) |
+| MN9 | Girar para retrato e abrir | 4 colunas, busca em linha própria, alvos confortáveis | ✅ (23/12) |
+| MN10 | Opinião geral (visual, tamanho dos ícones e textos, tema escuro) | — | ✅ (23/12) |
+
+Conhecido: buscar "navegador" mostra primeiro apps que citam "navegador" na descrição (Compartilhar) e o NetSurf depois
+(o .desktop dele não tem descrição; entra por sinônimo do Exec); Recentes só contam o que foi aberto pelo menu.
+
+## Rodada 22/12 (tarde) — apps da loja alfa → beta: 🔑 Senhas nos campos (SN), Gravador (GV), Freeciv (FC), Brisa Info (TE/RA/NO), Livros (LV), QR (QR)
+Máquina (Xvfb no SERVIDOR-CASA, paisagem e retrato): `chave-teste` 32/32 (`scripts/teste-chave-pc.sh`), `qr-teste` 28/28,
+`gravador-teste` 12/12, Tempo 17/17, Rádio 24/24, Notícias 19/19 (`scripts/teste-info-pc.sh`), Livros 26/26
+(`scripts/teste-c-lote2-pc.sh livros`). Tablet (rodada final, `scripts/teste-alfa-beta-tablet.sh` + `scripts/teste-freeciv-tablet.sh`):
+chave 32/32, Livros 27/27, Rádio 23/24 (R18 = servidor). **Build `20261222-1634` no tablet** (sistema + 15 apps pela rede). Pela loja: vpn REV 8, backup 3, ponte 3, vnc 4, qr 2, senhas 2, gravador 2, tempo 2, radio 2,
+noticias 2, livros 3; Arquivos e Configurações na imagem.
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| SN1 | 🔑 no Wi-Fi | Configurações → Wi-Fi → rede com senha: tocar na 🔑 ao lado do olho; escolher a senha no Senhas: o campo vem preenchido (mascarado) e conecta | ✅ (23/12) |
+| SN2 | 🔑 nos outros | VPN Fortinet, Backup no NAS (destino SMB), Ponte (novo servidor), Arquivos (NAS), VNC: a 🔑 aparece e preenche; cancelar no Senhas não muda o campo | ✅ (23/12) |
+| SN3 | Sem Senhas | (se quiser) remover o Senhas pela loja: a 🔑 some dos campos | ✅ (23/12) |
+| QR4 | Wi-Fi com a senha original | Código QR → Wi-Fi → rede salva → 🔑 → escolher a senha dessa rede no Senhas: nota "Senha original (do Senhas)"; o **iPhone** também conecta pelo QR. Senha errada: aviso e o QR continua com o PSK | ✅ (23/12) |
+| GV5 | Ganho do microfone | Gravador → "Microfone: N de 7" − / +: o medidor sobe com o ganho? Falar **perto** do tablet: a gravação fica audível em 6–7? (medição: o sinal que chega do microfone é muito fraco, ver "conhecido") | ✅ aceito (23/12: microfone fraco é físico; fica assim) |
+| TE6 | Toque longo (Tempo) | Tempo → cidade → digitar; segurar o dedo no texto: seleção + Copiar/Colar/Selecionar tudo; colar outro nome refaz a busca | ✅ (23/12) |
+| RA5 | Toque longo (Rádio) | Rádio → lupa → o mesmo de TE6 | ✅ (23/12) |
+| NO5 | Escolher fontes | Notícias → Fontes: desmarcar ✓ de algumas; Voltar: "Todas" vem sem elas; continua assim depois de fechar e abrir | ❌ (23/12: cliques fantasmas ao arrastar a lista abrem notícias) |
+| LV6 | Sumário | Livros → abrir um EPUB → tocar no meio → ☰: o índice do livro (capítulo atual marcado); tocar num item vai até ele | ✅ (23/12) |
+| LV7 | Buscar | Barra → lupa → digitar uma palavra → Buscar: a lista enche aos poucos (sem travar), com o trecho; tocar abre a página com a palavra em amarelo | ✅ (23/12) |
+Conhecido: Freeciv sem as melhorias desta rodada (aviso "Carregando" e CPU parada): os patches travavam o menu no tablet e
+voltaram para depuração; microfone do Gravador muito fraco também com o ganho máximo (só MIC1 responde ao tom, +3 dB; parece físico, `docs/03`);
+Livros: busca só em EPUB/FB2 (CBZ é imagem); a busca percorre o livro inteiro (livro grande leva alguns segundos, com contador).
+
+## Rodada 22/12 (tarde) — pendências de sistema (SI): volume, temperatura, avisos, alternador, acentos, loja, Copiados, boot
+Testes automáticos (`scripts/testes/sistema/`): **servidor** — alternador 5/5, acentos 5/5, lançador 12/12 (paisagem) e 12/12
+(retrato), sistema 17/17 (S96audio, aviso, despertador, backup, lojactl com espelho de mentira, ativar do boot); **tablet**
+(`0148` + binários de `/tmp`) — alternador 5/5, acentos 5/5; C7 do Copiados reproduzido com o brisa-texto antigo (FALHOU).
+Rodadas no tablet: `1634` (`sistema-tablet-final.sh`): boot S06loja 31,8 → 11,5 s, X aos 59 s (no `1739`: **35 s**), volume 25%,
+lançador 10/12, copiados 19/20; L11 era critério do teste; L12 e C7 corrigidos (barra redesenhava com o status da bateria
+oscilando; a calibração do teste tocava num item do painel). Rodada final de L12/C7: ver o fim desta seção.
+
+| # | Como testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| SI1 | Pôr o volume em ~30% (botões), reiniciar | volta em ~30% (não mais 80%) | ❌ (23/12: voltou alto; arquivo 71 = volume do alarme) → **corrigido, aguarda build no tablet**: o arquivo é gravado só pelo comando `volume` (botões em qualquer interface, cortinas, Configurações); o `stop` do S96audio não grava mais; o alarme nunca grava. Teste `volume-alarme-teste.sh` V1–V6: servidor 6/6, tablet 5/6 (V2 era critério: passo de 5% arredonda 8→17 no codec; corrigido). **Retestar:** pôr ~30% pelos botões, reiniciar → ~30% → ✅ reteste (23/12, build 1451) |
+| SI2 | Abrir o Tempo uma vez; voltar à tela inicial | "NN°C" ao lado do relógio; tocar abre o Tempo; atualiza sozinho a cada ~30 min sem o app | ✅ (23/12) |
+| SI3 | `aviso "teste"` por SSH (ou esperar um aviso do sistema) | sino com o número na barra; cortina com "Avisos (N)"; tocar abre a central e o número some | ✅ (23/12) |
+| SI4 | Criar alarme "uma vez" para daqui a 2 min, desligar o tablet antes e ligar depois | aviso "Alarme perdido: HH:MM · rótulo" na central (uma vez só) | ❌ (23/12: aviso apareceu, sem som; pedir toque em laço até parar, máx. 10 min) → **corrigido, aguarda build**: o perdido era só aviso por desenho; agora o perdido há **até 10 min** toca de verdade (tela + som em laço) e o alarme toca até Parar/Soneca por **no máximo 10 min** (antes 5), no volume do alarme, devolvendo o volume ao parar (também no desligar). O alarme que caía entre o boot e o despertador subir sumia sem aviso: agora toca. Teste A1–A6: servidor 6/6 (com o "daqui a 1 min"), tablet 5/5 (sem o de 1 min). **Retestar:** (a) alarme para daqui a 2 min com o tablet ligado: toca até Parar; (b) desligar antes, ligar logo depois da hora: toca; (c) ligar > 10 min depois: só o aviso "Alarme perdido" → ✅ reteste (23/12, build 1451) |
+| SI5 | Bateria < 15% (ou backup terminado/falho, atualização automática da loja) | aviso na central (o balão da bateria continua) | ✅ (23/12) |
+| SI6 | Fechar um jogo GL (Heroes, Freeciv) pelo ✕ do alternador logo após o boot | fecha sem travar a GPU; o próximo jogo GL abre normal | ❌ (23/12: sem ✕ achado; Sair do menu travou) → **corrigido no Freeciv REV 5, aguarda build no tablet** (FC13–FC16). O ✕ fica no alternador: **segurar Home** → cartão "freeciv" → ✕ (o jogo é tela cheia, sem barra). Teste: PC `freeciv-sair-pc.sh` 9/9 ×3; tablet `teste-freeciv-sair-tablet.sh` 11/12 (o Sair do menu inicial não pegou no 1º toque do teste; reconferir) → ✅ reteste (23/12, build 1451) |
+| SI7 | Digitar "ação é ç" no Calendário, Backup, Configurações (nome de rede) | acentos gravados certos (antes saíam bytes quebrados) | ✅ (23/12) |
+| SI8 | Loja: cartões de apps pequenos | tamanho em KB (nada de "0 KB"); app em dia não mostra "Atualizar" | ✅ (23/12) |
+| SI9 | Copiados: copiar um texto enorme e logo depois um curto; abrir Copiados | o curto aparece no topo | ✅ (23/12) |
+| SI10 | Tempo do boot (ligar até a tela inicial) | bem mais rápido que antes (~38 s a menos no 2º boot após a atualização) | ✅ (23/12) |
+
+## Rodada 22/12 (tarde) — Interfaces (IF): Clássica, Completa, Retrô e tela de entrada com PIN
+
+Prévias em `previas/interfaces/`. **Teste automático `interface-teste`** (na imagem; relatório `/tmp/interface-teste.txt`):
+tablet **32/32** nas trocas (Clássica → Completa → Retrô → Completa: troca em 120–240 ms sem derrubar o X, WM e casca
+certos, menu e app por cada interface, app aberto atravessa as trocas, teclado na Retrô com o app acima, retrato,
+sem órfãos, GPU limpa; repouso casca+WM 2–6 tiques em 10 s, RSS 11,9 MB na Retrô × 13,3 MB na Completa) e **13/13** na
+tela de entrada (4 combinações, PIN errado não troca, PIN certo aplica a Retrô, `--desliga`). PC 100% (fora o repouso,
+que no servidor compartilhado conta os forks da máquina toda). O tablet termina sempre na Completa, sem PIN e sem tela
+de entrada. O que a máquina não mede fica aqui.
+
+**Imagem `1739` (rodada do coordenador): 41/45** — T1e/T2e/T3e/T2r falharam por causa do teste (espera fixa pela troca
+de categoria do menu; repouso medido na partida do lançador), corrigido. **Imagem `20261222-1907` (atual): `interface-teste`
+45/45 (100%) e `bloqueio-teste` 21/21**: menu da Clássica em 430 ms; repouso 2/3/5/2 tiques em 10 s; na Retrô o
+teclado (Brisa Teclados 0.1-4) fica **acima** da barra de tarefas (y 204–434, barra em 434; app 0–204).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| IF1 | Configurações → Tela → INTERFACE: tocar "Usar" na Clássica | em ~1 s a tela inicial vira a da BETA 0.6 (barra em cima, cartões grandes); o app aberto continua | ✅ (23/12) |
+| IF2 | Na Clássica: ⊞ da barra, categorias, abrir um app; puxar a barra para baixo (cortina) | menu da 0.6 com categorias; cortina com Wi-Fi, brilho, volume e atalhos | ✅ (23/12) |
+| IF3 | Voltar para a Completa (Configurações ou menu) | tudo como antes; nada duplicado | ✅ (23/12) |
+| IF4 | Escolher a **Retrô** | barra de tarefas cinza embaixo com "Iniciar", relógio, ícones grandes na área de trabalho, janelas com título azul e botões grandes | ✅ (23/12) |
+| IF5 | Na Retrô: Iniciar → Programas → uma categoria → um app; botões da janela (minimizar, restaurar, ✕); trocar de app pela barra | tudo pelo toque, sem precisar de precisão; a janela nasce maximizada | ✅ (23/12) |
+| IF6 | Na Retrô: abrir o teclado (botão da barra ou campo de texto) | o teclado abre **acima da barra de tarefas** (ela continua visível) e o app encolhe acima dele | ✅ (23/12) |
+| IF7 | Na Retrô: Iniciar → Interface → Completa | volta à Completa com os apps abertos | ✅ (23/12) |
+| IF8 | Configurações → Tela → TELA DE ENTRADA: ligar "Mostrar tela de entrada" e reiniciar | ao ligar aparece relógio, nome, a escolha de interface e o botão **Entrar**; escolher Retrô + Entrar | ✅ (23/12) |
+| IF9 | Ligar também "Pedir PIN" (definir um PIN) e reiniciar | a tela de entrada pede o PIN; trocar a interface só vale com o PIN certo; ao acender a tela pede o PIN de novo | ✅ (23/12) |
+| IF10 | Desligar as duas chaves | volta a entrar direto, sem tela de entrada | ✅ (23/12) |
+| IF11 | Girar para retrato em cada interface | tudo se arruma na largura nova | ✅ (23/12) |
+| IF12 | Opinião geral (visual da Retrô e da Clássica, nomes, descrições) | — | ✅ (23/12) |
+
+Conhecido: Sob Medida aparece como "em breve" (outra frente);
+recuperação por SSH: `scripts/ssh-tablet.sh 'bloqueio-tela --desliga'` (apaga o PIN e desliga a tela de entrada).
+
+Rodada final no `1823` (22/12, 18:40): C1–C7 7/7 (C7 corrigido: era a calibração do teste); L11 ok; **L12 conhecido** (8 tiques em
+30 s com o sistema ocupado; antes 13 em 25 s). Lançador no total 11/12 (92%), copiados 20/20, alternador 5/5, acentos 5/5;
+servidor 100%. `brisa-monitor 2.0-5` no tablet.
+
+## Rodada 23/12 — Backup repaginado (BK) e Diagnóstico A6 no Sobre 3.0 (DG)
+
+**Backup no NAS 3.0** (loja, `backup` REV 4): visual da Loja 4.0/Monitor 2.0; estado do último backup (quando, tamanho,
+resultado), botão grande **Fazer backup agora** com progresso (arquivos feitos/total, nome do arquivo, Cancelar), "O que
+entra" com o tamanho de cada item, **Backup automático** (Desligado/Diário/Semanal; serviço `backup-nas --agenda`, só com
+Wi-Fi e bateria ≥ 30% ou na tomada), **Restaurar** com lista e confirmação, 🔑 Senhas no destino, aviso na central no fim
+(ok/falha/restaurado). Fechar o app não para o backup. Teste: `backup-nas-teste` (`scripts/teste-backup-pc.sh`, `scripts/teste-a6-tablet.sh backup`).
+
+**Sobre o tablet 3.0** (loja, `sobre` REV 3): aba nova **Testes** (categoria Diagnóstico, sem app novo): **Processador**
+(10 s de carga: pontos, frequência mín–máx, temperatura antes → depois, "limitou a frequência"?), **GPU** (`sobre-gpu`, 8 s
+em tela cheia pelo GLES2 do lima: q/s, quadros, erros do lima no log; sai desmontando o GL, inclusive no SIGTERM) e **Toque**
+(15 alvos em tela cheia, erro médio/pior/por região, deriva ao soltar, CSV em `~/.estacao/toque-x.csv` para o A13;
+**Desenhar** livre). "Calibrar…" abre o Teste de toque (calibração) quando instalado. Teste: `sobre-teste`
+(`scripts/teste-sobre-pc.sh`, `scripts/teste-a6-tablet.sh sobre`).
+
+Resultados automáticos: servidor (Xvfb, paisagem e retrato) **backup 18/18** e **sobre 15/15** nas duas orientações;
+tablet (ao vivo de `/tmp`, 23/12 08:00): **backup 18/19 (95%)** e **sobre 17/17 (100%)**, paisagem e retrato. Conhecido: B17
+(repouso do backup) deu 5 tiques em 10 s com a tela apagada (CPU a 432 MHz; na rodada anterior, 0); no tablet o teste rodou com a
+tela apagada, então CPU 432 MHz e GPU ~17 q/s — com a tela acesa os números sobem. O toque virtual erra ~13 px pelo X (calibração
+do harness); o teste confere que o app mede exatamente o que o X entrega (diferença 0,0 px).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| BK1 | Abrir **Backup no NAS** | cabeçalho escuro com o destino; cartão de estado claro (em dia / antigo / falhou / nenhum) | |
+| BK2 | "O que entra": tocar nos itens | marca/desmarca; cada item com o tamanho; "Senhas ficam fora" | |
+| BK3 | **Fazer backup agora** | progresso com arquivos e nome; no fim "Backup em dia" e aviso na central | |
+| BK4 | Fechar o app no meio de um backup e abrir de novo | o backup continua; a tela volta acompanhando | |
+| BK5 | **Cancelar** no meio | para em ~1 s; estado "Último backup cancelado"; nada pela metade no NAS | |
+| BK6 | Backup automático **Diário** | mostra "Próximo: …"; no dia seguinte (com Wi-Fi) o backup sai sozinho e avisa | |
+| BK7 | **Restaurar um backup…** → escolher → Cancelar; depois de verdade | a confirmação aparece; Cancelar não mexe; de verdade restaura e avisa | |
+| BK8 | Destino: trocar o tipo, 🔑 Senhas, olho, Testar e salvar | campos acima do teclado; a 🔑 preenche; senha escondida (olho mostra) | |
+| BK9 | Girar para retrato | tudo em uma coluna, alvos grandes | |
+| DG1 | Sobre o tablet → aba **Testes** (abas em 2 linhas no retrato) | três cartões: Processador, GPU, Toque | |
+| DG2 | Processador → **Testar (10 s)** | gráfico ao vivo (MHz e °C); no fim pontos, frequência e temperatura | |
+| DG3 | GPU → **Testar (8 s)**, duas vezes seguidas; depois abrir um jogo GL | engrenagens em tela cheia; q/s; "Erros do lima: nenhum"; o jogo abre normal | |
+| DG4 | Tocar na tela durante o teste da GPU | encerra na hora ("interrompido"); a GPU continua boa | |
+| DG5 | Toque → **Alvos** (15 alvos) | erro médio e por região; setas mostram para onde o toque puxa; Repetir/Voltar | |
+| DG6 | Toque → **Desenhar** | o traço segue o dedo sem atraso; Limpar/Voltar | |
+| DG7 | Opinião: textos, cores, utilidade dos números | — | |
+
+## Rodada 23/12 — Calibrador do toque 2.0 seguro (CT)
+
+Pedido do Alan (23/12): o calibrador abriu por acidente, não tinha como cancelar e gravou no SD uma matriz ruim (resíduos
+até 570 px). Agora funciona como a troca de resolução de um PC: tela inicial **Começar / Cancelar** (abrir não muda nada),
+**Cancelar** sempre visível, **20 s sem toque** cancela, **Home** cancela, resultado ruim é **recusado** ("Toques imprecisos —
+Refazer / Cancelar"; limites média 15 px / máximo 30 px), resultado bom pede **"O toque está certo? Salvar / Refazer /
+Cancelar"** com 15 s (sem resposta volta à anterior). Só o **Salvar** grava no SD, guardando a anterior em
+`/mnt/sd/calibracao-toque.conf.anterior`. Os botões flutuantes não ficam mais escondidos por um `/tmp/calibrando` órfão.
+
+**Teste automático `calibra-teste`** (na imagem; relatório `/tmp/calibra-teste.txt`; nunca toca no `silead_ts` nem no SD:
+calibra o dispositivo virtual do teste). Resultados: ver `docs/03` (23/12). O que a máquina não mede fica aqui.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| CT1 | Configurações → Toque e teclado → Calibrar | abre a tela "Calibrar o toque" com **Começar** e **Cancelar**; o toque continua certo | ✅ (23/12) |
+| CT2 | Na tela inicial, não tocar em nada por 20 s | fecha sozinho; toque igual a antes | ✅ (23/12) |
+| CT3 | Começar, tocar em 2–3 alvos e tocar em **Cancelar** | volta à tela anterior com o toque de antes | ✅ (23/12) |
+| CT4 | Começar, tocar em 2–3 alvos e apertar o botão **Home** | cancela (não abre o alternador); toque de antes; os botões flutuantes voltam | ✅ (23/12) |
+| CT5 | Começar e tocar de propósito longe dos alvos | "Toques imprecisos" com os números; nada mudou; Refazer volta ao alvo 1 | ✅ (23/12) |
+| CT6 | Calibrar com cuidado | "O toque está certo?" com contagem de 15 s; tocar em pontos mostra a marca sob o dedo | ✅ (23/12) |
+| CT7 | Na confirmação, não responder | depois de 15 s volta à calibração anterior (nada gravado) | ✅ (23/12) |
+| CT8 | Calibrar de novo e tocar em **Salvar** | "Calibração salva"; depois de reiniciar o tablet o toque continua certo | ✅ (23/12) |
+| CT9 | Retrato (Configurações → Tela → Orientação) e calibrar | alvos e botões cabem na tela; o toque fica certo nas duas orientações | ✅ (23/12) |
+| CT10 | Opinião: textos, tamanho dos botões, prazos de 20 s e 15 s | — | ✅ (23/12) |
+
+## Rodada 23/12 — Freeciv REV 4 (FC): aviso "Carregando", CPU parada menor, som leve
+
+Máquina: PC `scripts/testes/jogos/freeciv-pc.sh` (servidor, Xvfb) **11/11 ×3**; tablet `scripts/teste-freeciv-tablet.sh`
+(freeciv-dentro) **17/17**; abertura e CPU por fio `scripts/teste-freeciv-inicio-tablet.sh`. Medido (REV 3 → REV 4): menu
+parado 41% → 2%, mapa parado 37% → 8%. Conhecido: SIGTERM com o dedo segurando um diálogo não fecha (já era assim no REV 3).
+
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| FC9 | Ao tocar em "Iniciar Novo Jogo" aparece "Carregando a partida… (cerca de 1 minuto)" até a sala abrir | Menu | |
+| FC10 | Parado no mapa a seleção da unidade pisca mais devagar; ao tocar volta ao normal na hora, sem atraso no toque | Mapa, 5 s sem tocar | |
+| FC11 | Música vem desligada; efeitos de som tocam (ex.: fundar cidade); Opções → Som → música liga e toca | Jogo, volume 25% | |
+| FC12 | Jogo responde normal ao toque depois de ficar parado (menu e mapa); Monitor mostra o Freeciv parado com CPU baixa | Monitor | |
+
+**Freeciv REV 5 (23/12, patch `0008-saida-limpa`):** Máquina: PC `scripts/testes/jogos/freeciv-sair-pc.sh` **9/9 ×3** (REV 4: 6/8);
+tablet `scripts/teste-freeciv-sair-tablet.sh` **11/12**, sem erro da lima (falhou só o Sair do menu inicial no teste, provável
+toque perdido; o teste agora repete o toque). Conhecido: no alternador o cartão aparece como "<unnamed>" com ícone genérico.
+
+| # | Teste | Como | ✅/❌ |
+|---|---|---|---|
+| FC13 | **Sair do menu inicial** fecha o jogo (antes só sumia o menu e ficava uma tela vazia) | Menu inicial → Sair | ✅ (23/12) |
+| FC14 | Na partida, Opções (botão no canto superior esquerdo ou Esc) → **Sair** fecha em ~2 s e volta ao lançador; abrir outro jogo GL depois funciona | Partida | ✅ (23/12) |
+| FC15 | **Segurar Home** → alternador → ✕ do cartão "freeciv" fecha o jogo em ~1 s | Partida aberta | ✅ (23/12) |
+| FC16 | Segurando um diálogo (ex.: Pesquisa) com o dedo, fechar pelo ✕ do alternador: fecha | Partida | ✅ (23/12) |
+
+## Rodada 23/12 — Clássica 1.1, tema por interface, Planos de fundo e o risco do PIN (IF13–IF22)
+
+Pedidos do Alan no caderno IF (23/12). Prévias em `previas/tema-classico/` (`completa/`, `classica/`, `retro/`: 7 apps em
+cada tema; `classica-1.1/`: tela inicial com e sem fundo, retrato, cortina, Retrô com fundo, seletor; `pin/`: antes e
+depois). **Testes automáticos:** `scripts/teste-tema-pc.sh` (servidor, Xvfb isolado) e `scripts/teste-tema-tablet.sh`
+(rodada curta no tablet, de `/tmp`). Resultados no `docs/34` §10. Entra no build da imagem (Clássica, tema, PIN) e na loja
+(`fundos`, só no NAS); **não publicado** até o OK do coordenador.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| IF13 | Escolher a **Clássica** | relógio grande no meio (hora + "quarta-feira, 23 de dezembro") e os atalhos numa **dock** azul-marinho embaixo; a barra de cima igual | ✅ (23/12) |
+| IF14 | Na Clássica, abrir Configurações, Loja, Arquivos, Calendário, Relógio | todos no **visual clássico** (cantos menores, contorno fino, azul-marinho), sem reabrir: quem estava aberto muda na hora | ✅ (23/12) |
+| IF15 | Voltar para a **Completa** | os apps voltam ao visual de sempre (idêntico ao de antes, medido pixel a pixel) | ✅ (23/12) |
+| IF16 | Escolher a **Retrô** com um app aberto | o app fica cinza/azul como o IceWM (cantos retos, relevo); a área de trabalho com o plano de fundo | ✅ (23/12) |
+| IF17 | Loja → instalar **Planos de fundo** (Utilitários) → Configurações → Tela → Papel de parede → Escolher | 12 imagens em 2 páginas (◀ 1/2 ▶); tocar numa: vira o fundo na hora; aviso com o crédito nas do Hubble | ✅ (23/12) |
+| IF18 | Com o pacote instalado e **sem** papel de parede escolhido | Clássica e Retrô usam o padrão (Recife Cósmico, Hubble); a Completa segue com o degradê | ✅ (23/12) |
+| IF19 | Girar para **retrato** com um fundo do pacote | a versão retrato própria (não um pedaço esticado), relógio e dock arrumados | ✅ (23/12) |
+| IF20 | Configurações → Tela → Bloqueio/Trocar o PIN | **sem o risco** do fim do texto até a 1ª bolinha | ✅ (23/12) |
+| IF21 | Tela de entrada com PIN (ao ligar ou ao acender a tela) | **sem o risco** | ✅ (23/12) |
+| IF22 | Opinião: o tema clássico combina com a Clássica? A Retrô ficou boa com fundo? | — | ✅ (23/12) |
+
+Conhecido: apps de terceiros (GTK, SDL, jogos) não mudam de tema; o modo escuro tem versão clássica e retrô (mesma chave).
+
+## Rodada 23/12 — rede pelo cabo USB, Wi-Fi de reserva (CB1–CB5)
+
+Pedido do Alan (23/12): "tente primeiro pelo cabo, se estiver conectado, e depois pelo Wi-Fi". Kernel #3 (kexec) com gadget
+configfs: console ACM (`/dev/ttyACM0`, como antes) + rede CDC-ECM (tablet 192.168.7.2, notebook 192.168.7.1, perfil
+`brisa-cabo` do NetworkManager). **Teste automático:** `scripts/teste-cabo.sh` (C1–C10; resultado no `docs/03` 23/12).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| CB1 | Com o cabo no notebook: `scripts/ssh-tablet.sh 'echo $SSH_CLIENT'` | começa com `192.168.7.1` (entrou pelo cabo) | ✅ (23/12, Alan) |
+| CB2 | Tirar o cabo e repetir | responde pelo Wi-Fi (`192.168.23.x`) em ~2 s, sem travar | ✅ (23/12, Alan) |
+| CB3 | Recolocar o cabo e esperar ~30 s | volta a entrar pelo cabo; o notebook mostra a conexão "brisa-cabo" | ✅ (23/12, Alan) |
+| CB4 | Console de emergência: `screen /dev/ttyACM0 115200` (ou o `stream-cmd.py`) | prompt do tablet, como antes | ✅ (23/12, Alan) |
+| CB5 | Com o cabo, um build novo pelo `18` | o log diz "caminho: CABO" e a atualização fica bem mais rápida que pelo Wi-Fi do quarto | |
+
+Conhecido: no 1º boot com o kernel #3 a atualização veio pelo Wi-Fi (o sistema anterior não tinha o `LOJA_ESPELHOS`); num
+boot degradado (kernel da NAND) não existe `usb0` e tudo segue pelo Wi-Fi.
+
+## Rodada 23/12 — Alternador 1.3 (nomes) e Brisa Sob Medida 0.1 (AN, SM)
+
+**Teste automático:**
+
+- `alternador-teste nomes`: tablet **10/10** (29/29 apps da loja certos, Freeciv incluído);
+- regressão A1–A5: 5/5;
+- `sobmedida-teste`: PC 20/20 em paisagem e em retrato;
+- tablet: resultado no `docs/03`;
+- `interface-teste` agora percorre também a Sob Medida.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| AN1 | Abrir o Freeciv e segurar Home | o cartão diz "Freeciv", com o ícone do jogo (não "<unnamed>") | ✅ (23/12) |
+| AN2 | Abrir 3 apps da loja (ex.: Calculadora, Notícias, um jogo SDL) e segurar Home | nome e ícone de cada um iguais aos do menu | ✅ (23/12) |
+| SM1 | Configurações → Tela → Interface → Sob Medida | troca em < 5 s, sem derrubar o X; os apps abertos continuam | ✅ (23/12) |
+| SM2 | Tela inicial | relógio grande, widgets (bateria, Wi-Fi, alarme) e dock legíveis, sem nada cortado | ✅ (23/12) |
+| SM3 | Arrastar de baixo para cima | a gaveta de apps sobe seguindo o dedo, sem engasgar | ✅ (23/12) |
+| SM4 | Na gaveta: tocar numa categoria, rolar, abrir um app | troca de categoria, rola e abre; a gaveta fecha | ✅ (23/12) |
+| SM5 | Na gaveta, segurar um app → "Pôr na dock" | o app aparece na dock | ✅ (23/12) |
+| SM6 | Segurar o fundo (num espaço vazio) | abre "Personalizar a tela inicial" | ✅ (23/12) |
+| SM7 | No editor: desligar Widgets, subir a Dock, relógio G, cor verde, Salvar | a tela muda na hora e continua assim depois de reiniciar o tablet | ✅ (23/12) |
+| SM8 | Editor → Padrão → Salvar | volta ao desenho original | ✅ (23/12) |
+| SM9 | Dois dedos na tela, ou puxar a barra de cima para baixo | abre a cortina (brilho, volume, 8 botões); tocar fora fecha | ✅ (23/12) |
+| SM10 | Arrastar da borda esquerda | abre o alternador | ✅ (23/12) |
+| SM11 | Girar para retrato (Configurações → Tela → Orientação) | a Sob Medida se refaz no retrato, sem cortar nada | ✅ (23/12) |
+| SM12 | Sensação geral: toque, legibilidade, gosto das cores | (opinião) | ✅ (23/12) |
+
+Conhecido: a 0.1 não tem blocos em posição livre nem widgets de terceiros. A cor de destaque vale só na casca.
+
+## Rodada 23/12 — Energia e bateria (EN), cliques fantasmas nas listas (NO6), calibrador "cobre a tela" (CT11)
+
+Pedidos do Alan (23/12). **Testes automáticos:** `energia-teste` (18/18 no servidor, paisagem e retrato), passos NO6a/b,
+R2b, K6b, L2b, M3b, LJ6 nos testes dos apps (todos 100% no servidor; a lógica antiga abria nos 4 gestos), `calibra-teste`
+25/25 (C22–C24). Resultados no `docs/03` (23/12 tarde).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| EN1 | Configurações → **Energia e bateria** | no topo: %, estado (na bateria/carregando), estimativa ("dura ~…"/"cheia em ~…") e curva de 24 h | ✅ (23/12) |
+| EN2 | Aviso de bateria baixa: mudar para 15 % | grava; o aviso aparece com 15 % (o desligamento continua em 3 %) | ✅ (23/12) |
+| EN3 | Brilho, Apagar a tela após, Manter a tela acesa | funcionam aqui; o ☕ da cortina acompanha | ✅ (23/12) |
+| EN4 | Modo economia e Economia do Wi-Fi | alternam aqui; não aparecem mais repetidos em Tela/Wi-Fi/Sistema (lá só "Energia ›") | ✅ (23/12) |
+| EN5 | Tela → "Energia ›", Wi-Fi → "Energia ›", Sistema → "Energia e desligar" | os três levam para Energia e bateria | ✅ (23/12) |
+| EN6 | Na cortina, **segurar** ☕ ou Economia | abre Configurações → Energia e bateria | ✅ (23/12) |
+| EN7 | Retrato | tudo cabe, rola; curva abaixo do cartão | ✅ (23/12) |
+| EN8 | Opinião: estimativa confiável? (depende do `bateria.csv`) | — | ✅ (23/12) |
+| NO6 | Notícias: arrastar a lista devagar, de lado, em diagonal, segurar o dedo num item, rolar até o fim | nada abre; só toque curto e parado abre | ✅ (23/12) |
+| NO7 | Mesmo gesto em Rádio, Livros, Loja, Menu, Contatos, Monitor (e Tempo, Senhas, Notas, Tarefas…) | idem; toque normal continua abrindo de primeira (inclusive na parte de baixo da tela) | ✅ (23/12) |
+| CT11 | Calibrar com cuidado (alvos agora mais perto das bordas) e Salvar | os 4 cantos e as bordas alcançáveis (barra, botões de canto); o meio continua certo | ✅ (23/12) |
+
+Conhecido: o limiar é 12 px (24 px na faixa de baixo); se ainda houver fantasma, o próximo passo é o toque duplo como opção.
+
+## Rodada 23/12 — Navegador Brisa 0.8 (antiga Tela Remota): campo local (NV-R1), modo página (NV-R4), leitura (NV-R2), despacho (NV-R3), navegador padrão (NP)
+
+Teste automático: `tela-teste` (fases r1, r4, r2, r3) no PC (`scripts/teste-tela-pc.sh`, Xvfb, paisagem e retrato) e no tablet
+(`scripts/teste-tela-tablet.sh`), mais `despacho-teste` (classificador). Resultados no `docs/24` (Andamento) e no `docs/03`.
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| NV1 | Abrir o **Navegador Brisa** (menu → Internet) | abre no **modo página**: a página aparece como imagem e rola no dedo, liso, sem atraso de rede | |
+| NV2 | Rolar uma página longa (notícia, Wikipedia) até o fim, com e sem inércia | os pedaços de baixo chegam sozinhos; "Carregando…" só por instantes | |
+| NV3 | Tocar num link | realce azul rápido e a página nova chega no modo página | |
+| NV4 | Tocar num campo (busca do DuckDuckGo, login) | o **campo local** abre exatamente por cima do campo, com o texto que já estava lá; o teclado sobe | |
+| NV5 | Digitar com acentos, apagar, Enter | o texto vai a cada palavra/pausa; Enter envia o formulário | |
+| NV6 | Campo de senha | bolinhas, olho mostra; nada da senha aparece em lugar nenhum | |
+| NV7 | Botão ▶ (barra) | liga o **ao vivo** (vídeo da página); o botão vira 📄 e volta ao modo página | |
+| NV8 | Página com vídeo tocando com som | passa sozinha para o ao vivo; quando o vídeo acaba, volta ao modo página | |
+| NV9 | ⋮ → **Modo leitura** numa notícia | só o texto do artigo, letra grande, fundo de papel, imagens reduzidas; ◀ volta à página | |
+| NV10 | No modo leitura: ⋮ → Texto maior / menor | a letra muda e fica lembrada | |
+| NV11 | Tocar num vídeo do YouTube (resultado de busca, link) | abre no **Vídeos** pelo Brisa YT; o navegador fica na página | |
+| NV12 | Tocar num link de PDF/EPUB | "Baixando… N KB" na barra; abre no MuPDF/Livros; arquivo em `/mnt/cartao/Downloads` (ou `/tmp/Downloads`) | |
+| NV13 | Retrato | barra cabe (✕ ◀ endereço ▶/📄 ⌨ ⋮), página e leitura na largura | |
+| NV14 | Opinião: o modo página é bom para o dia a dia? O que ainda pede o ao vivo? | — | |
+| NP1 | Configurações → Apps padrão → **Navegador padrão** | lista: Navegador do Brisa (pelo servidor), NetSurf e os outros instalados; escolher grava | |
+| NP2 | Com o **NetSurf** como padrão: abrir um link de outro app (Notícias, QR, Avisos) | abre no NetSurf | |
+| NP3 | Com o **Navegador Brisa** como padrão: idem, com o navegador já aberto | a janela aberta vai para o endereço (não abre outra) | |
+| NP4 | Wi-Fi desligado (ou servidor fora): abrir o Navegador Brisa | aviso "Sem conexão com o servidor" + botão **Abrir em outro navegador** → abre o NetSurf (ou o padrão que funciona sem rede) | |
+| NP5 | NetSurf, Dillo, Links, Lynx | continuam no menu e na loja, como antes | |
+| NP6 | Arquivos: abrir um `.html` do cartão | abre no navegador que funciona sem rede (o nosso não lê arquivo local) | |
+
+Conhecido: o modo página não mostra animações nem atualiza sozinho o que a página muda sem toque (use ⟳ ou o ao vivo);
+páginas acima de ~30 mil px param no corte ("o resto só no modo ao vivo"); o modo leitura não tem links clicáveis.
+
+## Rodada 23/12 (noite) — hora/data abre Relógio/Calendário em todas as interfaces (HO), Clássica: hora da barra (HO), busca da gaveta da Sob Medida (SM13–SM16), alarme 100% e laço contínuo (DP)
+
+Testes automáticos: `scripts/testes/hora-alarme/hora-alarme-pc.sh` (servidor, Xvfb: `hora-alarme-teste.sh` AL/CL/TR **14/14** +
+`sobmedida-teste` **23/23**, com S23–S25 novos) e `hora-alarme-tablet.sh` (tablet, parte do alarme, som baixo: **6/6**, sem
+underrun). Ainda **não estão na imagem nem na loja** (aguardam publicação): Clássica 1.2, Sob Medida 0.2, Configurações (chave
+nova), IceWM (relógio da Retrô), `volume temp`, Relógio 1.3 (loja).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| HO1 | **Completa:** tocar na hora grande e na data | hora → Relógio, data → Calendário (como já era) | ✅ (24/12) |
+| HO2 | **Clássica:** tocar na hora e na data da **barra de cima**, e na hora e na data do **relógio grande** | hora → Relógio, data → Calendário (antes não abria nada) | ✅ (24/12) |
+| HO3 | **Clássica:** esperar o minuto virar olhando a barra e o relógio grande | os dois viram **juntos** (medido: 0 ms entre eles, ~30 ms depois do :00) | ✅ (24/12) |
+| HO4 | **Clássica:** Configurações → Tela → BRISA CLÁSSICA → **Mostrar a hora na barra** (desligar/ligar) | desligado: a hora some da barra e a data vai para o lugar (tocar nela continua abrindo o Calendário); ligado: volta. Padrão: ligado | ✅ (24/12) |
+| HO5 | **Retrô:** relógio da barra de tarefas agora mostra **data e hora** (`23/12 14:30`); tocar na data e na hora | data → Calendário, hora → Relógio | ✅ (24/12) |
+| HO6 | **Sob Medida:** tocar na hora e na data do relógio grande; na gaveta aberta, na hora e na data da barra | hora → Relógio, data → Calendário | ✅ (24/12) |
+| SM13 | **Sob Medida → gaveta:** campo **Buscar apps** entre "Apps" e o ✕; tocar nele | borda azul, cursor, o teclado sobe; o campo fica visível acima dele | ✅ (24/12) |
+| SM14 | Digitar "conf", "jog", "navegador", com e sem acento | a grade filtra a cada letra (como a busca do Menu 3.0); sem resultado: "Nenhum app encontrado" | ✅ (24/12) |
+| SM15 | ⌫, o (x) dentro do campo, Enter; tocar numa categoria durante a busca | ⌫ apaga; (x) limpa e mantém o teclado; Enter esconde o teclado e mantém o filtro; categoria limpa a busca | ✅ (24/12) |
+| SM16 | Abrir um app pela busca; fechar a gaveta (✕ ou arrastando) e reabrir | o app abre e o teclado some; a gaveta reabre sem busca, com a lista inteira | ✅ (24/12) |
+| DP1 | Relógio → alarme para daqui a 1–2 min, com o volume do sistema em ~25% | toca a **100%** (ajuste novo `relogio_volume_toque`; o antigo 70% do tablet fica ignorado) | ✅ (24/12) |
+| DP2 | Ouvir 20–30 s do alarme | **laço contínuo**: bip-bip, bip-bip… no ritmo regular, sem o buraco de ~0,8 s entre as repetições | ✅ (24/12) |
+| DP3 | **Parar** e, em outro alarme, **Soneca** | o som para na hora e o volume volta ao de antes (25%); o volume lembrado não muda | ✅ (24/12) |
+| DP4 | Opinião: o ritmo do bip ficou bom? (a pausa entre os pares é a do próprio som, 180 ms) | — | ✅ (24/12) |
+
+Conhecido: a rodada no tablet foi só do alarme (o Alan estava usando a Completa; não troquei a interface). Clássica, Retrô e
+busca da Sob Medida foram medidas no servidor; o relógio da Retrô foi testado com um xclock no lugar do relógio do IceWM.
+
+**Decisões do Alan (23/12, noite):** Relógio e alarme **na imagem**; **"Abrir com dois toques"** global, ligado por padrão.
+Testes automáticos: Loja D1–D7 (`loja-teste`, servidor paisagem e retrato), Menu MD1–MD4 (`menu-teste`, idem), migração do
+pacote da loja num `lojactl ativar` isolado (`LOJA_BASE`/`LOJA_SISTEMA`). **Só valem depois de publicar** (a imagem do tablet
+ainda é a 1451).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| RL1 | Depois da atualização: Menu → Utilitários → **Relógio** | um ícone só do Relógio (o da Loja sumiu sozinho no boot: "agora faz parte do sistema") e a Loja não lista mais o Relógio | ✅ (24/12) |
+| RL2 | Os alarmes que já existiam | continuam lá, com o mesmo horário e ligados/desligados como antes | ✅ (24/12) |
+| RL3 | Na **Clássica**, na **Retrô** e na **Sob Medida**: criar um alarme para daqui a 2 min e esperar com o app fechado | toca (antes só a Completa subia o despertador) | ✅ (24/12) |
+| DT1 | Configurações → Toque e teclado → **Abrir com dois toques** | aparece ligado | ✅ (24/12) |
+| DT2 | Loja: tocar uma vez num app | o cartão fica realçado com "toque de novo para abrir"; nada abre | ✅ (24/12) |
+| DT3 | Loja: tocar de novo no mesmo app | abre a página do app | ✅ (24/12) |
+| DT4 | Loja: os gestos do NO6 (arrastar devagar, de lado, em diagonal, segurar o dedo) | nada abre e nada fica marcado | ✅ (24/12) |
+| DT5 | Menu (⊞): tocar uma vez num app e depois de novo | o 1º realça o ícone e o 2º abre | ✅ (24/12) |
+| DT6 | Desligar a opção e repetir DT2 e DT5 | abre com um toque, como antes | ✅ (24/12) |
+| DT7 | Opinião: o realce e o "toque de novo" ficaram claros? Os cliques fantasmas na Loja sumiram? | — | ✅ (24/12) |
+
+Conhecido: a opção vale para a Loja e o Menu iniciar. O Arquivos continua com a opção própria (Opções → dois toques, já ligada).
+O lançador da Completa e a gaveta da Sob Medida ainda abrem com um toque.
+
+### Tema clássico anos 90 — C98 (23/12, `docs/34` §12)
+
+Todos os nossos apps, a loja e os menus ganham o estilo da época **quando a interface é a Clássica**: cinza C0C0C0, relevo
+3D, barras azul-marinho em degradê, campos brancos afundados, cantos retos. As outras interfaces não mudam: Completa, Sob
+Medida e Retrô deram **276/276 prévias idênticas pixel a pixel** (`scripts/teste-tema98-pc.sh`). No tablet, a Completa
+antes × novo saiu igual no ARM (`scripts/teste-tema98-tablet.sh`). Prévias em `previas/tema-classico-98/`. **Ainda não está
+na imagem do tablet**: só depois de publicar (o build de conferência rodou no servidor).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| C98-1 | Trocar para a **Clássica** e abrir Configurações | cinza com relevo, coluna da esquerda numa lista branca afundada, seleção azul-marinho; o lado direito **mais compacto** (linhas de 44 px, botões de 30 px, título menor) | |
+| C98-2 | Configurações → Tela: tocar nos botões, no − / + de "Tamanho do texto" e na caixa de "Modo escuro" | tudo responde de primeira, mesmo com o desenho menor (a zona de toque é a linha inteira, ≥ 44 px); a caixa de marcar faz o papel do interruptor | |
+| C98-3 | Segurar o dedo num botão ou cartão (Loja, Configurações, Calendário) | o botão "afunda" (relevo invertido) enquanto o dedo está nele | |
+| C98-4 | Loja na Clássica: barra de cima, busca, abas e cartões | barra em degradê azul, busca branca afundada, cartões e botões cinza em relevo | |
+| C98-5 | Menu de apps (⊞) da Clássica | categorias numa lista branca, apps em placas cinza em relevo | |
+| C98-6 | Arquivos, Relógio, Calendário, Sobre, Avisos, Backup na Clássica | mesmo estilo, nada cortado nem sobreposto | |
+| C98-7 | Modo escuro ligado na Clássica | versão escura do mesmo estilo (cinza-escuro, campos quase pretos), texto legível | |
+| C98-8 | Girar para retrato na Clássica (Configurações e Loja) | coluna de ícones mais estreita, linhas e botões compactos, nada cortado | |
+| C98-9 | Voltar para a **Completa** (e a Sob Medida) | tudo **exatamente** como antes (medido: 0 pixels diferentes) | |
+| C98-10 | Opinião: o estilo ficou "anos 90" o bastante? E o tamanho do texto no lado direito das Configurações? | — | |
+
+Conhecido: a barra de cima, a dock e a cortina da Clássica continuam azul-marinho (o `brisa-classica` estava sendo mexido
+por outra frente); barra cinza em relevo fica para o próximo passo. Notas, Tarefas e Contatos usam campos próprios (ainda
+cinza, não brancos).
+
+**C98, fechamento (23/12, noite):** a barra, a dock e a cortina da Clássica também ficaram cinza em relevo, e Notas,
+Tarefas e Contatos ganharam campos brancos afundados (Completa, Sob Medida e Retrô: 256/256 idênticas).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| C98-11 | Barra de cima da Clássica: ⊞, hora, data, ⌨, Wi-Fi, bateria | barra cinza com relevo; ⊞ e ⌨ como botões (o ⌨ fica afundado com o teclado aberto); hora e data continuam abrindo Relógio/Calendário | |
+| C98-12 | Puxar a cortina: ligar/desligar ladrilhos, arrastar brilho e volume | janela cinza; ladrilho ligado fica afundado; trilho branco afundado com barra azul-marinho e cursor em relevo | |
+| C98-13 | Dock e Notas/Tarefas/Contatos (buscar, criar, editar) | dock cinza em relevo (o ícone afunda ao tocar); campos brancos afundados, cursor e teclado como antes | |

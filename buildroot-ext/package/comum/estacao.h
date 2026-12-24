@@ -52,13 +52,73 @@ static const Tema TEMA_CLARO  = {"#e1edf7", "#c7dbef", "#ffffff", "#cfe0f2", "#1
                                  "#1f3b57", "#ffffff", "#d5e2ef", "#2d6cdf", "#c0504d", "#2e9e5b", "#000000", 0};
 static const Tema TEMA_ESCURO = {"#1a2532", "#0e151d", "#243445", "#31475e", "#e6eef6", "#9fb3c8",
                                  "#0b1219", "#e6eef6", "#16212c", "#3b82f6", "#d9534f", "#34b36b", "#000000", 1};
+/* 23/12 (pedido do Alan, docs/34 §10): tema por interface. Na Clássica, todos os nossos apps ganham o estilo dela
+   (barra azul-marinho, cartões brancos com contorno fino, cantos pequenos, azul mais sóbrio); na Retrô, o cinza/azul do
+   IceWM (brisa-retro: C3C7CB / 0A3D6B), cantos quase retos e relevo de 1 px. A Completa (e a Sob Medida) ficam com o
+   tema de sempre. Escolha no tema_carrega(), pela chave interface= (EST_INTERFACE= no ambiente: prévias e testes). */
+/* 23/12 (C98, docs/34 §12): a Clássica passou ao estilo genérico dos anos 90 — superfície cinza C0C0C0, relevo 3D de
+   2 px, barra/seleção azul-marinho 000080 (degradê até 1084D0) com texto branco, campos brancos afundados, cantos
+   retos. Só o estilo da época: nenhum logotipo, ícone ou fonte de terceiros (a fonte segue a do sistema). */
+static const Tema TEMA_CLASSICO = {"#c0c0c0", "#c0c0c0", "#c0c0c0", "#b4b4b4", "#000000", "#3c3c3c",
+                                   "#000080", "#ffffff", "#ffffff", "#000080", "#a00000", "#006f00", "#000000", 0};
+static const Tema TEMA_CLASSICO_ESCURO = {"#3a3a3a", "#3a3a3a", "#4a4a4a", "#404040", "#f0f0f0", "#c4c4c4",
+                                          "#000080", "#ffffff", "#262626", "#1c4fa8", "#ff7a70", "#5fd47a", "#000000", 1};
+/* relevo 3D (Clássica): externo claro, interno claro, interno escuro, externo escuro */
+typedef struct { const char *luz, *luz2, *sombra2, *sombra, *campo; } EstRelevo;
+static const EstRelevo EST_REL_CLARO = {"#ffffff", "#dfdfdf", "#808080", "#0a0a0a", "#ffffff"};
+static const EstRelevo EST_REL_ESCURO = {"#8c8c8c", "#5e5e5e", "#262626", "#0a0a0a", "#1e1e1e"};
+static EstRelevo EST_REL;
+/* métricas do tema (C98): os apps leem as medidas daqui em vez de constantes. EST_MET_PADRAO = os números de sempre
+   (Completa, Sob Medida, Retrô: saem idênticas pixel a pixel); EST_MET_CLASSICO = mais compacto. O desenho pode ficar
+   menor, mas a ZONA de toque continua ≥ 44 px (est_zona_alvo). */
+typedef struct {
+    int lateral, lateral_ret;   /* largura da coluna lateral: paisagem (com rótulos) / retrato (só ícones) */
+    int item_lat;               /* altura máxima do item da coluna lateral (zona contínua) */
+    int ic_lat; double fonte_lat;   /* ícone e fonte do item da coluna lateral */
+    int linha, linha_ret;       /* linha com controle (paisagem / retrato) */
+    int linha_info;             /* linha de informação */
+    int botao_h; double botao_f;    /* altura desenhada dos botões da linha; fator da largura */
+    int margem, pad, espaco;    /* margem do conteúdo, recuo dentro do cartão, espaço depois de um grupo */
+    int cab_h, cab_ic, cab_pad; /* cabeçalho de seção: altura total, ícone, recuo de cima */
+    double titulo, desc, rotulo, sub, grupo;   /* fontes: título da seção, descrição, rótulo da linha, subtítulo, título do grupo */
+    int grupo_h;                /* altura do título do grupo */
+} EstMetricas;
+static const EstMetricas EST_MET_PADRAO = {200, 66, 44, 26, 13.5, 58, 74, 40, 38, 1.0, 18, 14, 16, 68, 42, 10,
+                                           19, 12, 14.5, 11.5, 11.5, 22};
+static const EstMetricas EST_MET_CLASSICO = {176, 60, 44, 20, 12, 44, 62, 30, 30, 0.78, 10, 10, 10, 40, 28, 6,
+                                             15, 10.5, 12.5, 10.5, 11, 18};
+static EstMetricas EST_M;
+static const Tema TEMA_RETRO = {"#c3c7cb", "#c3c7cb", "#dde0e3", "#b3b8bd", "#101214", "#3e454c",
+                                "#0a3d6b", "#ffffff", "#b9bec3", "#0a3d6b", "#a33a35", "#2b7a3d", "#000000", 0};
+static const Tema TEMA_RETRO_ESCURO = {"#2b3036", "#2b3036", "#3a4047", "#4a5159", "#e8eaec", "#aab1b8",
+                                       "#0a3d6b", "#ffffff", "#33393f", "#2f6aa3", "#c4524c", "#3c9a52", "#000000", 1};
 static Tema T;
+/* estilo do desenho: 0 moderno (Completa), 1 clássico, 2 retrô. EST_RAIO multiplica todos os cantos (est_ret) */
+static int EST_ESTILO; static double EST_RAIO = 1.0;
 /* tamanho do texto global (Configurações → Tela; chave fonte=90|100|115|125, em %): aplicado no
    est_texto, então vale para todos os nossos apps, ao vivo (o tema é relido a cada redesenho) */
 static double EST_FONTE = 1.0;
+/* tema, fonte e interface numa leitura só do estacao.conf (antes: 2 aberturas; 23/12: 1, com a interface junto) */
 static __attribute__((unused)) void tema_carrega(void) {
-    T = strcmp(conf_le("tema", "claro"), "escuro") ? TEMA_CLARO : TEMA_ESCURO;
-    int f = conf_le_int("fonte", 100); if (f < 80 || f > 140) f = 100; EST_FONTE = f / 100.0;
+    char l[320], tema[24] = "claro", itf[24] = "completa"; int f = 100;
+    FILE *fp = fopen(est_conf_arq(), "r");
+    if (fp) {
+        while (fgets(l, sizeof l, fp)) {
+            l[strcspn(l, "\r\n")] = 0;
+            if (!strncmp(l, "tema=", 5)) snprintf(tema, sizeof tema, "%s", l + 5);
+            else if (!strncmp(l, "fonte=", 6)) f = atoi(l + 6);
+            else if (!strncmp(l, "interface=", 10)) snprintf(itf, sizeof itf, "%s", l + 10);
+        }
+        fclose(fp);
+    }
+    const char *ei = getenv("EST_INTERFACE"); if (ei && *ei) snprintf(itf, sizeof itf, "%s", ei);
+    int escuro = !strcmp(tema, "escuro");
+    EST_M = EST_MET_PADRAO; EST_REL = escuro ? EST_REL_ESCURO : EST_REL_CLARO;
+    if (!strcmp(itf, "classica")) { T = escuro ? TEMA_CLASSICO_ESCURO : TEMA_CLASSICO; EST_ESTILO = 1; EST_RAIO = 0.01; EST_M = EST_MET_CLASSICO; }
+    else if (!strcmp(itf, "retro")) { T = escuro ? TEMA_RETRO_ESCURO : TEMA_RETRO; EST_ESTILO = 2; EST_RAIO = 0.2; }
+    else { T = escuro ? TEMA_ESCURO : TEMA_CLARO; EST_ESTILO = 0; EST_RAIO = 1.0; }
+    if (f < 80 || f > 140) f = 100;
+    EST_FONTE = f / 100.0;
 }
 
 /* ---- desenho ---- */
@@ -68,19 +128,85 @@ static __attribute__((unused)) void est_cor(cairo_t *c, const char *s, double a)
     cairo_set_source_rgba(c, ((v >> 16) & 255) / 255.0, ((v >> 8) & 255) / 255.0, (v & 255) / 255.0, a);
 }
 static __attribute__((unused)) void est_ret(cairo_t *c, double x, double y, double w, double h, double r) {
+    if (EST_RAIO < 0.05) { cairo_rectangle(c, x, y, w, h); return; }   /* Clássica (C98): cantos retos */
+    if (EST_RAIO != 1.0) { r *= EST_RAIO; double m = (w < h ? w : h) / 2; if (r > m) r = m; if (r < 0.5) r = 0.5; }
     cairo_new_sub_path(c);
     cairo_arc(c, x + w - r, y + r, r, -M_PI / 2, 0); cairo_arc(c, x + w - r, y + h - r, r, 0, M_PI / 2);
     cairo_arc(c, x + r, y + h - r, r, M_PI / 2, M_PI); cairo_arc(c, x + r, y + r, r, M_PI, 3 * M_PI / 2);
     cairo_close_path(c);
 }
 static __attribute__((unused)) void est_fundo(cairo_t *c, int w, int h) {
+    if (EST_ESTILO == 1) { est_cor(c, T.fundo1, 1); cairo_paint(c); return; }   /* C98: superfície lisa (sem degradê) */
     unsigned a = strtoul(T.fundo1 + 1, NULL, 16), b = strtoul(T.fundo2 + 1, NULL, 16);
     cairo_pattern_t *g = cairo_pattern_create_linear(0, 0, 0, h);
     cairo_pattern_add_color_stop_rgb(g, 0, ((a >> 16) & 255) / 255.0, ((a >> 8) & 255) / 255.0, (a & 255) / 255.0);
     cairo_pattern_add_color_stop_rgb(g, 1, ((b >> 16) & 255) / 255.0, ((b >> 8) & 255) / 255.0, (b & 255) / 255.0);
     cairo_set_source(c, g); cairo_paint(c); cairo_pattern_destroy(g); (void)w;
 }
+/* relevo de 1 px (Retrô): claro em cima/à esquerda, escuro embaixo/à direita (afundado = invertido) */
+static __attribute__((unused)) void est_relevo(cairo_t *c, double x, double y, double w, double h, int afundado) {
+    cairo_new_path(c); cairo_set_line_width(c, 1);
+    est_cor(c, afundado ? "#5d646b" : "#ffffff", T.escuro ? 0.35 : 0.9);
+    cairo_move_to(c, x + 0.5, y + h - 0.5); cairo_line_to(c, x + 0.5, y + 0.5); cairo_line_to(c, x + w - 0.5, y + 0.5); cairo_stroke(c);
+    est_cor(c, afundado ? "#ffffff" : "#5d646b", T.escuro ? 0.6 : 0.9);
+    cairo_move_to(c, x + w - 0.5, y + 0.5); cairo_line_to(c, x + w - 0.5, y + h - 0.5); cairo_line_to(c, x + 0.5, y + h - 0.5); cairo_stroke(c);
+}
+/* relevo 3D de 2 px (Clássica, C98), em pixels inteiros (nítido). modo: 0 elevado (botão, placa), 1 apertado (botão
+   afundado), 2 campo (caixa de texto/lista: branco afundado), 3 moldura gravada (grupo) */
+static __attribute__((unused)) void est_relevo3d(cairo_t *c, double x, double y, double w, double h, int modo) {
+    x = floor(x + 0.5); y = floor(y + 0.5); w = floor(w + 0.5); h = floor(h + 0.5);
+    if (w < 4 || h < 4) return;
+    const char *q[4];   /* externo cima/esq, externo baixo/dir, interno cima/esq, interno baixo/dir */
+    if (modo == 1)      { q[0] = EST_REL.sombra;  q[1] = EST_REL.luz; q[2] = EST_REL.sombra2; q[3] = EST_REL.luz2; }
+    else if (modo == 2) { q[0] = EST_REL.sombra2; q[1] = EST_REL.luz; q[2] = EST_REL.sombra;  q[3] = EST_REL.luz2; }
+    else if (modo == 3) { q[0] = EST_REL.sombra2; q[1] = EST_REL.luz; q[2] = EST_REL.luz;     q[3] = EST_REL.sombra2; }
+    else                { q[0] = EST_REL.luz;     q[1] = EST_REL.sombra; q[2] = EST_REL.luz2; q[3] = EST_REL.sombra2; }
+    cairo_new_path(c);
+    for (int k = 0; k < 2; k++) {
+        double a = x + k, b = y + k, l = w - 2 * k, m = h - 2 * k;
+        est_cor(c, q[2 * k], 1); cairo_rectangle(c, a, b, l - 1, 1); cairo_rectangle(c, a, b, 1, m - 1); cairo_fill(c);
+        est_cor(c, q[2 * k + 1], 1); cairo_rectangle(c, a, b + m - 1, l, 1); cairo_rectangle(c, a + l - 1, b, 1, m); cairo_fill(c);
+    }
+}
+/* cor do rótulo de um botão no estilo C98 (face cinza): a cor do app vira cor do texto; cinzas/claras viram o texto
+   do tema (legível sobre o cinza) */
+static __attribute__((unused)) const char *est_98_txt(const char *cor) {
+    unsigned v = (cor && cor[0] == '#') ? strtoul(cor + 1, NULL, 16) : 0x808080;
+    int r = (v >> 16) & 255, g = (v >> 8) & 255, b = v & 255, mx = r > g ? (r > b ? r : b) : (g > b ? g : b), mn = r < g ? (r < b ? r : b) : (g < b ? g : b);
+    double l = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+    if (mx - mn < 48 || (!T.escuro && l > 0.62) || (T.escuro && l < 0.38)) return T.texto;
+    return cor;
+}
+/* botão C98: face do tema, relevo (afunda com apertado), botão principal (destaque/ok) com moldura preta */
+static __attribute__((unused)) void est_botao98(cairo_t *c, double x, double y, double w, double h, const char *rot, const char *cor, double tam, int negrito, int apertado) {
+    x = floor(x + 0.5); y = floor(y + 0.5); w = floor(w + 0.5); h = floor(h + 0.5);
+    int principal = cor && (!strcmp(cor, T.destaque) || !strcmp(cor, T.ok));
+    est_cor(c, T.cartao, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c);
+    if (principal) {   /* moldura preta de 1 px do botão principal */
+        est_cor(c, EST_REL.sombra, 1); cairo_rectangle(c, x, y, w, 1); cairo_rectangle(c, x, y + h - 1, w, 1);
+        cairo_rectangle(c, x, y, 1, h); cairo_rectangle(c, x + w - 1, y, 1, h); cairo_fill(c);
+        est_relevo3d(c, x + 1, y + 1, w - 2, h - 2, apertado);
+    }
+    else est_relevo3d(c, x, y, w, h, apertado);
+    double d = apertado ? 1 : 0;
+    est_cor(c, est_98_txt(cor), 1);
+    cairo_select_font_face(c, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    {   /* mesmo corte de tamanho do est_texto */
+        double t = tam * EST_FONTE; cairo_set_font_size(c, t); cairo_text_extents_t te; cairo_text_extents(c, rot, &te);
+        while (te.x_advance > w - 12 && t > 8) { t -= 0.5; cairo_set_font_size(c, t); cairo_text_extents(c, rot, &te); }
+        cairo_move_to(c, floor(x + (w - te.x_advance) / 2 + d), floor(y + h / 2 + t * 0.36 + d + 0.5)); cairo_show_text(c, rot); cairo_new_path(c);
+    }
+}
 static __attribute__((unused)) void est_cartao(cairo_t *c, double x, double y, double w, double h, int apertado) {
+    if (EST_ESTILO == 2) {   /* Retrô: placa lisa com relevo */
+        est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c);
+        est_relevo(c, x, y, w, h, apertado); return;
+    }
+    if (EST_ESTILO == 1) {   /* Clássica C98: placa cinza com relevo de 2 px (apertada = afundada) */
+        est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); cairo_rectangle(c, floor(x + 0.5), floor(y + 0.5), floor(w + 0.5), floor(h + 0.5)); cairo_fill(c);
+        est_relevo3d(c, x, y, w, h, apertado ? 1 : 0);
+        return;
+    }
     est_cor(c, T.sombra, T.escuro ? 0.35 : 0.09); est_ret(c, x + 1, y + 3, w, h, 14); cairo_fill(c);
     est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); est_ret(c, x, y, w, h, 14); cairo_fill(c);
 }
@@ -91,15 +217,35 @@ static __attribute__((unused)) double est_texto(cairo_t *c, const char *s, doubl
     cairo_set_font_size(c, tam); cairo_text_extents_t te; cairo_text_extents(c, s, &te);
     while (maxw > 0 && te.x_advance > maxw && tam > 8) { tam -= 0.5; cairo_set_font_size(c, tam); cairo_text_extents(c, s, &te); }
     double x0 = alinh == 1 ? x - te.x_advance / 2 : alinh == 2 ? x - te.x_advance : x;
-    cairo_move_to(c, x0, y); cairo_show_text(c, s); return te.x_advance;
+    /* 23/12: sem o new_path, o ponto corrente que o show_text deixa no fim do texto virava um RISCO até o próximo
+       cairo_arc (bolinhas do PIN no bloqueio-tela). Vale para todos os apps. */
+    cairo_move_to(c, x0, y); cairo_show_text(c, s); cairo_new_path(c); return te.x_advance;
 }
 /* botão arredondado com rótulo centralizado */
 static __attribute__((unused)) void est_botao(cairo_t *c, double x, double y, double w, double h, const char *rot, const char *cor, double tam) {
+    if (EST_ESTILO == 1) { est_botao98(c, x, y, w, h, rot, cor, tam, 1, 0); return; }
     est_cor(c, cor, 1); est_ret(c, x, y, w, h, 12); cairo_fill(c);
+    if (EST_ESTILO == 2) est_relevo(c, x, y, w, h, 0);
     est_cor(c, "#ffffff", 1); est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 10);
 }
 /* cabeçalho padrão com título e botão ✕ (área de toque: x > w-72) */
+/* barra de título C98: degradê azul-marinho 000080 → 1084D0 (um padrão linear por desenho: barato) */
+static __attribute__((unused)) void est_barra98(cairo_t *c, double x, double y, double w, double h) {
+    cairo_pattern_t *g = cairo_pattern_create_linear(x, 0, x + w, 0);
+    cairo_pattern_add_color_stop_rgb(g, 0, 0, 0, 0x80 / 255.0); cairo_pattern_add_color_stop_rgb(g, 1, 0x10 / 255.0, 0x84 / 255.0, 0xd0 / 255.0);
+    cairo_set_source(c, g); cairo_rectangle(c, x, y, w, h); cairo_fill(c); cairo_pattern_destroy(g);
+}
 static __attribute__((unused)) void est_cabecalho(cairo_t *c, int w, const char *titulo, int alt) {
+    if (EST_ESTILO == 1) {   /* C98: barra em degradê, título branco, ✕ cinza em relevo (mesma zona: x > w-72) */
+        est_barra98(c, 0, 0, w, alt);
+        est_cor(c, T.barra_txt, 1); est_texto(c, titulo, 12, alt / 2.0 + 6, 15, 1, 0, w - 90);
+        double bw = 40, bh = alt - 12 < 34 ? alt - 12 : 34, bx = w - bw - 8, by = (alt - bh) / 2.0;
+        est_cor(c, T.cartao, 1); cairo_rectangle(c, floor(bx), floor(by), bw, floor(bh)); cairo_fill(c); est_relevo3d(c, bx, by, bw, bh, 0);
+        est_cor(c, T.texto, 1); cairo_set_line_width(c, 2.5); cairo_set_line_cap(c, CAIRO_LINE_CAP_SQUARE);
+        double cx = floor(bx + bw / 2) + 0.5, cy = floor(by + bh / 2) + 0.5;
+        cairo_move_to(c, cx - 6, cy - 6); cairo_line_to(c, cx + 6, cy + 6); cairo_move_to(c, cx + 6, cy - 6); cairo_line_to(c, cx - 6, cy + 6); cairo_stroke(c);
+        return;
+    }
     est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, w, alt); cairo_fill(c);
     est_cor(c, T.barra_txt, 1); est_texto(c, titulo, 18, alt / 2.0 + 7, 19, 1, 0, w - 110);
     est_cor(c, T.perigo, 1); est_ret(c, w - 60, (alt - 36) / 2.0, 52, 36, 10); cairo_fill(c);
@@ -109,7 +255,7 @@ static __attribute__((unused)) void est_cabecalho(cairo_t *c, int w, const char 
 }
 /* faixa de ferramentas sem título/✕ (apps normais: o título e o ✕ ficam na barra do Matchbox) */
 static __attribute__((unused)) void est_faixa(cairo_t *c, int w, const char *txt, int alt) {
-    est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, w, alt); cairo_fill(c);
+    if (EST_ESTILO == 1) est_barra98(c, 0, 0, w, alt); else { est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, w, alt); cairo_fill(c); }
     if (txt && *txt) { est_cor(c, T.barra_txt, 1); est_texto(c, txt, 14, alt / 2.0 + 6, 14, 1, 0, w - 28); }
 }
 /* ---- ícones vetoriais (08/12): mesma linguagem visual da Loja 3.0 em todos os apps ----
@@ -274,16 +420,17 @@ static __attribute__((unused)) void est_item_lateral(cairo_t *c, double x, doubl
         if (cont >= 0 && cont > 0 && destaca) { est_cor(c, T.ok, 1); cairo_arc(c, cx + t / 2, ic - t / 2, 5, 0, 2 * M_PI); cairo_fill(c); }
         return;
     }
-    est_cor(c, sel ? "#ffffff" : cor, sel ? 0.22 : 1); est_ret(c, x + 8, ic - 13, 26, 26, 8); cairo_fill(c);
-    est_glifo(c, icone, x + 21, ic, 17, "#ffffff", 1);
-    double lw = w - 50 - (cont >= 0 ? 36 : 6);
+    double it = EST_M.ic_lat;   /* C98: ícone e fonte do tema (padrão 26 / 13,5: os números de sempre) */
+    est_cor(c, sel ? "#ffffff" : cor, sel ? 0.22 : 1); est_ret(c, x + 8, ic - it / 2, it, it, 8 * it / 26); cairo_fill(c);
+    est_glifo(c, icone, x + 8 + it / 2, ic, 17 * it / 26, "#ffffff", 1);
+    double lw = w - (it + 24) - (cont >= 0 ? 36 : 6);
     est_cor(c, sel ? "#ffffff" : T.texto, 1);
     {   /* rótulo cortado com "…" */
         char b[64], t[72]; snprintf(b, sizeof b, "%s", rot); snprintf(t, sizeof t, "%s", b);
         cairo_select_font_face(c, "DejaVu Sans", 0, sel ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
-        cairo_set_font_size(c, 13.5 * EST_FONTE); cairo_text_extents_t te; cairo_text_extents(c, t, &te); size_t l = strlen(b);
+        cairo_set_font_size(c, EST_M.fonte_lat * EST_FONTE); cairo_text_extents_t te; cairo_text_extents(c, t, &te); size_t l = strlen(b);
         while (te.x_advance > lw && l > 1) { do l--; while (l > 0 && (b[l] & 0xC0) == 0x80); b[l] = 0; snprintf(t, sizeof t, "%s…", b); cairo_text_extents(c, t, &te); }
-        cairo_move_to(c, x + 42, ic + 5); cairo_show_text(c, t);
+        cairo_move_to(c, x + it + 16, ic + 5); cairo_show_text(c, t);
     }
     if (cont >= 0) {
         char n[12]; snprintf(n, sizeof n, "%d", cont);
@@ -302,12 +449,81 @@ static __attribute__((unused)) const char *est_cor_de(const char *s) {
 }
 /* botão em pílula: estilo 0 cheio, 1 contorno (ação secundária) */
 static __attribute__((unused)) void est_pilula(cairo_t *c, double x, double y, double w, double h, const char *rot, const char *cor, int contorno, double tam) {
+    if (EST_ESTILO == 1) { est_botao98(c, x, y, w, h, rot, cor, tam, !contorno, 0); return; }   /* C98: botão retangular em relevo */
     if (contorno) {
         est_cor(c, cor, T.escuro ? 0.16 : 0.08); est_ret(c, x, y, w, h, h / 2); cairo_fill(c);
         est_cor(c, cor, 1); cairo_set_line_width(c, 1.6); est_ret(c, x + 0.8, y + 0.8, w - 1.6, h - 1.6, h / 2 - 1); cairo_stroke(c);
         est_cor(c, cor, 1);
-    } else { est_cor(c, cor, 1); est_ret(c, x, y, w, h, h / 2); cairo_fill(c); est_cor(c, "#ffffff", 1); }
+    } else { est_cor(c, cor, 1); est_ret(c, x, y, w, h, h / 2); cairo_fill(c); if (EST_ESTILO == 2) est_relevo(c, x, y, w, h, 0); est_cor(c, "#ffffff", 1); }
     est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 16);
+}
+/* ---- controles comuns que mudam com o estilo (C98, 23/12): o app chama sempre o mesmo; o tema decide o desenho ---- */
+/* campo de texto/lista: no padrão, a caixa do app (cor e canto que ele já usava: sai igual; cor NULL = o est_cartao de
+   sempre); na Clássica, branco afundado */
+static __attribute__((unused)) void est_campo(cairo_t *c, double x, double y, double w, double h, double r, const char *cor) {
+    if (EST_ESTILO == 1) {
+        est_cor(c, EST_REL.campo, 1); cairo_rectangle(c, floor(x + 0.5), floor(y + 0.5), floor(w + 0.5), floor(h + 0.5)); cairo_fill(c);
+        est_relevo3d(c, x, y, w, h, 2); return;
+    }
+    if (!cor) { est_cartao(c, x, y, w, h, 0); return; }
+    est_cor(c, cor, 1); est_ret(c, x, y, w, h, r); cairo_fill(c);
+}
+/* liga/desliga: interruptor deslizante (54×32, x = borda esquerda) no padrão; caixa de marcar na Clássica */
+static __attribute__((unused)) void est_interruptor(cairo_t *c, double x, double cy, int ligado) {
+    if (EST_ESTILO == 1) {
+        double t = 22, bx = x + 54 - t, by = floor(cy - t / 2);
+        est_cor(c, EST_REL.campo, 1); cairo_rectangle(c, bx, by, t, t); cairo_fill(c); est_relevo3d(c, bx, by, t, t, 2);
+        if (ligado) {
+            est_cor(c, T.texto, 1); cairo_set_line_width(c, 2.6); cairo_set_line_cap(c, CAIRO_LINE_CAP_SQUARE); cairo_set_line_join(c, CAIRO_LINE_JOIN_MITER);
+            cairo_move_to(c, bx + 6, by + 11); cairo_line_to(c, bx + 9.5, by + 15); cairo_line_to(c, bx + 16, by + 7); cairo_stroke(c);
+        }
+        return;
+    }
+    est_cor(c, ligado ? T.ok : (T.escuro ? "#4a5d72" : "#b8c6d4"), 1); est_ret(c, x, cy - 16, 54, 32, 16); cairo_fill(c);
+    est_cor(c, "#000000", 0.15); cairo_arc(c, ligado ? x + 38 : x + 16, cy + 1.5, 12.5, 0, 2 * M_PI); cairo_fill(c);
+    est_cor(c, "#ffffff", 1); cairo_arc(c, ligado ? x + 38 : x + 16, cy, 12.5, 0, 2 * M_PI); cairo_fill(c);
+}
+/* "− valor +" de x até xd (xd = borda direita), centrado em cy: pílula com dois círculos no padrão; na Clássica, campo
+   afundado com dois botões em relevo (altura EST_M.botao_h) */
+static __attribute__((unused)) void est_ajuste(cairo_t *c, double x, double xd, double cy, double sw, const char *val) {
+    if (EST_ESTILO == 1) {
+        double h = EST_M.botao_h, bw = h + 4, y = floor(cy - h / 2);
+        est_campo(c, x, y, sw, h, 0, NULL);
+        for (int k = 0; k < 2; k++) {
+            double bx = k ? xd - bw : x; est_botao98(c, bx, y, bw, h, "", NULL, 12, 0, 0);
+            double mx = floor(bx + bw / 2) + 0.5, my = y + h / 2;
+            est_cor(c, T.texto, 1); cairo_set_line_width(c, 2); cairo_set_line_cap(c, CAIRO_LINE_CAP_BUTT);
+            cairo_move_to(c, mx - 5.5, my); cairo_line_to(c, mx + 5.5, my);
+            if (k) { cairo_move_to(c, mx, my - 5.5); cairo_line_to(c, mx, my + 5.5); }
+            cairo_stroke(c);
+        }
+        est_cor(c, T.texto, 1); est_texto(c, val, x + sw / 2, cy + 4.5, 12.5, 1, 1, sw - 2 * bw - 8); return;
+    }
+    est_cor(c, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(c, x, cy - 19, sw, 38, 19); cairo_fill(c);
+    for (int k = 0; k < 2; k++) {
+        double bx = k ? xd - 19 : x + 19;
+        est_cor(c, T.destaque, 1); cairo_arc(c, bx, cy, 15, 0, 2 * M_PI); cairo_fill(c);
+        est_cor(c, "#ffffff", 1); cairo_set_line_width(c, 2.6); cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND);
+        cairo_move_to(c, bx - 6, cy); cairo_line_to(c, bx + 6, cy);
+        if (k) { cairo_move_to(c, bx, cy - 6); cairo_line_to(c, bx, cy + 6); }
+        cairo_stroke(c);
+    }
+    est_cor(c, T.texto, 1); est_texto(c, val, x + sw / 2, cy + 5, 14, 1, 1, sw - 84);
+}
+/* coluna lateral (fundo + divisa): no padrão, a cor lateral com a sombra de 3 px; na Clássica, lista branca afundada */
+static __attribute__((unused)) void est_lateral(cairo_t *c, double x, double y, double w, double h, int divisa) {
+    if (EST_ESTILO == 1) {
+        est_cor(c, T.fundo1, 1); cairo_rectangle(c, x, y, w + (divisa ? 3 : 0), h); cairo_fill(c);
+        est_campo(c, x + 4, y + 4, w - 6, h - 8, 0, NULL); return;
+    }
+    est_cor(c, T.lateral, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c);
+    if (divisa) { est_cor(c, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(c, x + w, y, 3, h); cairo_fill(c); }
+}
+/* placa com sombra própria do app (raio r, sombra deslocada 1,3 com alfa claro/escuro); na Clássica, a placa em relevo */
+static __attribute__((unused)) void est_placa(cairo_t *c, double x, double y, double w, double h, double r, int apertado, double a_claro, double a_escuro) {
+    if (EST_ESTILO == 1) { est_cartao(c, x, y, w, h, apertado); return; }
+    est_cor(c, "#000000", T.escuro ? a_escuro : a_claro); est_ret(c, x + 1, y + 3, w, h, r); cairo_fill(c);
+    est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); est_ret(c, x, y, w, h, r); cairo_fill(c);
 }
 #ifdef _X11_XLIB_H_
 #include <X11/Xutil.h>
@@ -323,6 +539,18 @@ static __attribute__((unused)) void est_janela_app(Display *dp, Window w, const 
     XChangeProperty(dp, w, nome, utf8, 8, PropModeReplace, (const unsigned char *)titulo, strlen(titulo));
     XClassHint ch = {(char *)classe, (char *)classe}; XSetClassHint(dp, w, &ch);
     est_wm_delete = XInternAtom(dp, "WM_DELETE_WINDOW", False); XSetWMProtocols(dp, w, &est_wm_delete, 1);
+}
+/* 23/12 (tema por interface, docs/34 §10): pede um Expose a todas as janelas da lista do WM. Os nossos apps relêem o
+   tema a cada redesenho, então trocam de estilo na hora. A casca nova chama uma vez ao subir (troca de interface). */
+static __attribute__((unused)) int est_ignora_erro_x(Display *dp, XErrorEvent *e) { (void)dp; (void)e; return 0; }
+static __attribute__((unused)) void est_redesenha_todas(Display *dp) {
+    Atom t; int f; unsigned long n = 0, resto; unsigned char *p = NULL;
+    if (XGetWindowProperty(dp, DefaultRootWindow(dp), XInternAtom(dp, "_NET_CLIENT_LIST", False), 0, 1024, False, XA_WINDOW,
+                           &t, &f, &n, &resto, &p) != Success || !p) return;
+    Window *w = (Window *)p;
+    XSync(dp, False); int (*antes)(Display *, XErrorEvent *) = XSetErrorHandler(est_ignora_erro_x);   /* janela que sumiu no meio */
+    for (unsigned long i = 0; i < n; i++) XClearArea(dp, w[i], 0, 0, 0, 0, True);
+    XSync(dp, False); XSetErrorHandler(antes); XFree(p);
 }
 /* pega o foco do teclado para a janela (29/11): chamar ao abrir um campo de texto. Sem isso o X podia
    ficar em "PointerRoot" e as teclas do teclado virtual iam para o próprio teclado (sob o dedo). */
@@ -421,6 +649,29 @@ static __attribute__((unused)) int est_tecla_colar(XKeyEvent *k) {
     KeySym ks = XLookupKeysym(k, 0);
     return (ks == XK_Insert && (k->state & ShiftMask)) || ((ks == XK_v || ks == XK_V) && (k->state & ControlMask));
 }
+/* 22/12 (docs/08 "Acentos do teclado virtual em Latin-1"): XLookupString em UTF-8. Sem locale UTF-8 o X devolve as letras
+   acentuadas do teclado virtual (ç ã é...) em Latin-1 (1 byte) e os campos gravavam bytes inválidos. Mesmo uso do
+   XLookupString (b, n = tamanho do buffer, &ks): devolve os bytes em UTF-8 (até 4) e termina com \0 se couber. */
+static __attribute__((unused)) int est_lookup(XKeyEvent *k, char *b, int n, KeySym *ks) {
+    KeySym s = 0; char t[16]; int r = XLookupString(k, t, sizeof t - 1, &s, NULL); if (ks) *ks = s;
+    unsigned cp = 0;
+    if (r == 1 && (unsigned char)t[0] >= 0xa0) cp = (unsigned char)t[0];                  /* Latin-1 = Unicode */
+    else if (r <= 0 && s >= 0x1000100 && s <= 0x110ffff) cp = (unsigned)(s - 0x1000000);  /* keysym Unicode */
+    else if (r <= 0 && s == 0x20ac) cp = 0x20ac;                                          /* EuroSign */
+    if (cp) {
+        char u[4]; int m;
+        if (cp < 0x800) { u[0] = (char)(0xC0 | cp >> 6); u[1] = (char)(0x80 | (cp & 63)); m = 2; }
+        else if (cp < 0x10000) { u[0] = (char)(0xE0 | cp >> 12); u[1] = (char)(0x80 | ((cp >> 6) & 63)); u[2] = (char)(0x80 | (cp & 63)); m = 3; }
+        else { u[0] = (char)(0xF0 | cp >> 18); u[1] = (char)(0x80 | ((cp >> 12) & 63)); u[2] = (char)(0x80 | ((cp >> 6) & 63)); u[3] = (char)(0x80 | (cp & 63)); m = 4; }
+        if (m > n) return 0;
+        memcpy(b, u, m); if (m < n) b[m] = 0;
+        return m;
+    }
+    if (r > n) r = n;
+    if (r > 0) memcpy(b, t, r);
+    if (r >= 0 && r < n) b[r] = 0;
+    return r;
+}
 /* 19/12 (Copiar/Colar 2.0): até 64 KB; quebra de linha vira espaço (campos de uma linha) */
 static __attribute__((unused)) int est_cola(Display *dp, Window w, char *dest, size_t n) {
     Atom clip = XInternAtom(dp, "CLIPBOARD", False), utf8 = XInternAtom(dp, "UTF8_STRING", False), prop = XInternAtom(dp, "_EST_COLA", False);
@@ -496,6 +747,15 @@ static __attribute__((unused)) int est_wifi_livre(void) {
 }
 /* roda um comando e lê a saída com PRAZO (segundos). Estourou: mata o grupo do comando e devolve o que leu,
    sem esperar por ele (um processo preso no kernel não morre, mas o app segue). Retorna bytes lidos ou -1. */
+/* est_inibe_tela(1) (21/12): pede ao standby-tela que não apague/escureça a tela enquanto este processo viver
+   (vídeo, jogo em janela, alarme tocando...); est_inibe_tela(0) devolve. Arquivo /tmp/inibe-tela/<pid>: se o app
+   morrer sem devolver, o standby-tela apaga o arquivo sozinho. Janela em tela cheia já inibe sem isto. */
+#include <sys/stat.h>
+static __attribute__((unused)) void est_inibe_tela(int sim) {
+    char p[64]; snprintf(p, sizeof p, "/tmp/inibe-tela/%d", (int)getpid());
+    if (sim) { mkdir("/tmp/inibe-tela", 01777); FILE *f = fopen(p, "w"); if (f) fclose(f); }
+    else unlink(p);
+}
 #include <poll.h>
 #include <time.h>
 static __attribute__((unused)) int est_le_cmd(const char *cmd, char *out, size_t n, int prazo) {
@@ -531,6 +791,73 @@ static __attribute__((unused)) int zona_em(int x, int y) {
         if (x >= est_z[i].x && x < est_z[i].x + est_z[i].w && y >= est_z[i].y && y < est_z[i].y + est_z[i].h) return est_z[i].id;
     return -1;
 }
+/* ---- toque × rolagem (23/12, NO6: "ao arrastar a lista, as notícias abrem sozinhas") ----
+ * Numa lista rolável, só abre o toque CURTO e PARADO, ao soltar. O dedo que andou mais de EST_CLIQUE_PX (12 px) em
+ * qualquer direção, ou ficou mais de EST_CLIQUE_MS (400 ms) na tela, é rolagem e NUNCA abre. Antes cada app aceitava
+ * "dedo escorregou" até 30–40 px e só olhava o eixo da rolagem: um deslize de lado ou um arrasto curto abria o item.
+ * Faixa de baixo da tela (EST_CLIQUE_FAIXA = 90 px; o sensor deriva 10–30 px entre apertar e soltar, docs/03): 24 px.
+ * Emenda (como no Arquivos, 16/12): o touch às vezes "solta" e "aperta" de novo no meio do arrasto; um aperto até
+ * EST_CLIQUE_EMENDA (300 ms) depois de um gesto que NÃO foi clique (rolagem ou dedo parado demais) é o mesmo gesto e
+ * não abre nada, mesmo que o pedaço novo seja curto e parado (era o "abre sozinho" no fim de uma rolagem).
+ * Tempos = relógio do X (e.xbutton.time), em ms. Variáveis de ambiente trocam os limites (testes).
+ * Uso:  ButtonPress   est_gesto_inicia(&g, x, y, y_raiz, altura_da_tela, e.xbutton.time);
+ *       MotionNotify  est_gesto_move(&g, x, y);              (est_gesto_rolou(&g) = já passou do limiar)
+ *       ButtonRelease if (est_toque_eh_clique(&g, x, y, e.xbutton.time)) abre o item;   */
+typedef struct { int x0, y0, lim; long maxd2; unsigned long t0; int ativo, emenda; } EstGesto;
+static unsigned long est_gesto_ult_rolagem;   /* fim (Time do X) do último gesto que não foi clique; 0 = nenhum */
+static __attribute__((unused)) int est_clique_cfg(const char *k, int def) { const char *e = getenv(k); return e && *e ? atoi(e) : def; }
+static __attribute__((unused)) void est_gesto_inicia(EstGesto *g, int x, int y, int y_raiz, int alt_tela, unsigned long t) {
+    g->x0 = x; g->y0 = y; g->maxd2 = 0; g->t0 = t; g->ativo = 1;
+    g->emenda = est_gesto_ult_rolagem && ((t - est_gesto_ult_rolagem) & 0xffffffffUL) < (unsigned long)est_clique_cfg("EST_CLIQUE_EMENDA", 300);
+    g->lim = est_clique_cfg("EST_CLIQUE_PX", 12);
+    if (alt_tela > 0 && y_raiz >= alt_tela - est_clique_cfg("EST_CLIQUE_FAIXA", 90)) g->lim = est_clique_cfg("EST_CLIQUE_BAIXO_PX", 24);
+}
+static __attribute__((unused)) void est_gesto_move(EstGesto *g, int x, int y) {
+    if (!g->ativo) return;
+    long dx = x - g->x0, dy = y - g->y0, d2 = dx * dx + dy * dy; if (d2 > g->maxd2) g->maxd2 = d2;
+}
+static __attribute__((unused)) int est_gesto_rolou(const EstGesto *g) { return g->ativo && g->maxd2 > (long)g->lim * g->lim; }
+static __attribute__((unused)) int est_toque_eh_clique(EstGesto *g, int x, int y, unsigned long t) {
+    if (!g->ativo) return 0;
+    est_gesto_move(g, x, y); g->ativo = 0;
+    unsigned long dur = t - g->t0;   /* Time do X é 32 bits sem sinal: a diferença sobrevive à volta */
+    int parado = g->maxd2 <= (long)g->lim * g->lim, curto = (dur & 0xffffffffUL) <= (unsigned long)est_clique_cfg("EST_CLIQUE_MS", 400);
+    if (!parado || !curto || g->emenda) { est_gesto_ult_rolagem = t ? t : 1; return 0; }
+    est_gesto_ult_rolagem = 0; return 1;
+}
+#ifdef _X11_XLIB_H_
+/* atalhos com o evento do X (altura da tela pelo próprio evento) */
+static __attribute__((unused)) void est_gesto_aperta(EstGesto *g, const XButtonEvent *b) {
+    est_gesto_inicia(g, b->x, b->y, b->y_root, HeightOfScreen(DefaultScreenOfDisplay(b->display)), b->time);
+}
+static __attribute__((unused)) int est_gesto_clique(EstGesto *g, const XButtonEvent *b) { return est_toque_eh_clique(g, b->x, b->y, b->time); }
+#endif
+/* ---- Abrir com dois toques (23/12, Alan) ----
+ * Opção global "dois_toques" do estacao.conf (Configurações → Toque e teclado), LIGADA por padrão; EST_DOIS_TOQUES=0|1
+ * troca (testes). Modelo do Arquivos: o 1º toque num item o MARCA (o app realça e escreve "toque de novo para abrir"), o 2º
+ * toque no MESMO item abre. Junto do est_toque_eh_clique: primeiro ele decide se foi toque; depois este, se abre.
+ *   static EstMarca mc = EST_MARCA_VAZIA;            item = chave estável (ex.: índice na lista completa; < 0 = nenhum)
+ *   no toque que abriria:   if (!est_toque_abre(&mc, item)) { desenha(); return; }     (só marcou)
+ *   desenho do item:        if (est_marcado(&mc, item)) realce
+ *   aba/filtro/fechar:      est_marca_limpa(&mc);   SIGHUP/recarregar: est_dois_toques_rele() */
+typedef struct { int item; } EstMarca;
+#define EST_MARCA_VAZIA { -1 }
+static int est_dois_toques_v = -1;
+static __attribute__((unused)) int est_dois_toques(void) {
+    if (est_dois_toques_v < 0) {
+        const char *e = getenv("EST_DOIS_TOQUES");
+        est_dois_toques_v = e && *e ? atoi(e) != 0 : conf_le_int("dois_toques", 1) != 0;
+    }
+    return est_dois_toques_v;
+}
+static __attribute__((unused)) void est_dois_toques_rele(void) { est_dois_toques_v = -1; }
+static __attribute__((unused)) int est_toque_abre(EstMarca *m, int item) {
+    if (!est_dois_toques() || item < 0) { m->item = -1; return 1; }
+    if (m->item == item) { m->item = -1; return 1; }
+    m->item = item; return 0;
+}
+static __attribute__((unused)) int est_marcado(const EstMarca *m, int item) { return item >= 0 && m->item == item && est_dois_toques(); }
+static __attribute__((unused)) void est_marca_limpa(EstMarca *m) { m->item = -1; }
 #ifdef _X11_XLIB_H_
 /* ---- Copiar/Colar/Selecionar 2.1 (19/12) ----
  * Um mecanismo só no sistema: o daemon brisa-texto (área de transferência única + gesto de toque longo).
@@ -755,7 +1082,11 @@ static __attribute__((unused)) void est_mt_desenha(cairo_t *c, int w, int h) {
 }
 /* texto → área de transferência sem processo novo: grava na propriedade _ESTACAO_AREA_TRANSF da raiz e avisa o
    brisa-texto (dono da seleção _BRISA_TEXTO) com uma ClientMessage. Sem o daemon: cai no "brisa-texto --copia". */
-static __attribute__((unused)) void est_copia_dp(Display *dp, const char *txt) {
+static void est_copia_dp_(Display *dp, const char *txt, int secreto);
+static __attribute__((unused)) void est_copia_dp(Display *dp, const char *txt) { est_copia_dp_(dp, txt, 0); }
+/* texto secreto (21/12, C13): vira o texto atual, mas o brisa-texto 2.3+ NÃO o guarda no histórico do copiar (senhas) */
+static __attribute__((unused)) void est_copia_secreta_dp(Display *dp, const char *txt) { est_copia_dp_(dp, txt, 1); }
+static __attribute__((unused)) void est_copia_dp_(Display *dp, const char *txt, int secreto) {
     Window dono = dp ? XGetSelectionOwner(dp, XInternAtom(dp, "_BRISA_TEXTO", False)) : None;
     if (dono != None) {
         Window raiz = DefaultRootWindow(dp);
@@ -763,13 +1094,13 @@ static __attribute__((unused)) void est_copia_dp(Display *dp, const char *txt) {
                         PropModeReplace, (const unsigned char *)txt, (int)strlen(txt));
         XEvent e; memset(&e, 0, sizeof e);
         e.xclient.type = ClientMessage; e.xclient.window = dono; e.xclient.format = 32;
-        e.xclient.message_type = XInternAtom(dp, "_BRISA_TEXTO_COPIA", False);
+        e.xclient.message_type = XInternAtom(dp, "_BRISA_TEXTO_COPIA", False); e.xclient.data.l[0] = secreto;
         XSendEvent(dp, dono, False, NoEventMask, &e); XFlush(dp);
         return;
     }
     char arq[64]; snprintf(arq, sizeof arq, "/tmp/est-copia-%d", (int)getpid());
     FILE *f = fopen(arq, "w"); if (!f) return; fputs(txt, f); fclose(f);
-    char cmd[160]; snprintf(cmd, sizeof cmd, "brisa-texto --copia < %s; rm -f %s", arq, arq); est_executa(cmd);
+    char cmd[160]; snprintf(cmd, sizeof cmd, "brisa-texto --copia%s < %s; rm -f %s", secreto ? " --secreto" : "", arq, arq); est_executa(cmd);
 }
 static __attribute__((unused)) void est_copia(const char *txt) {   /* compatível (sem Display: abre um rápido) */
     Display *dp = XOpenDisplay(NULL); est_copia_dp(dp, txt); if (dp) XCloseDisplay(dp);
@@ -815,10 +1146,51 @@ static __attribute__((unused)) int est_mt_toque(int z, Display *dp, Window w, ch
 static int est_ver_senha;
 static __attribute__((unused)) void est_olho(cairo_t *c, double x, double y, double s) {   /* x,y = canto; s = lado */
     double cx = x + s / 2, cy = y + s / 2, r = s * 0.30;
-    est_cor(c, T.texto2, 1); cairo_set_line_width(c, 2);
+    est_cor(c, T.texto2, 1); cairo_set_line_width(c, 2); cairo_new_path(c);   /* sem o traço desde o fim do texto (22/12) */
     cairo_save(c); cairo_translate(c, cx, cy); cairo_scale(c, 1, 0.6); cairo_arc(c, 0, 0, r * 1.3, 0, 2 * M_PI); cairo_restore(c); cairo_stroke(c);
     cairo_arc(c, cx, cy, r * 0.45, 0, 2 * M_PI); cairo_fill(c);
     if (!est_ver_senha) { cairo_move_to(c, cx - r * 1.3, cy + r * 1.0); cairo_line_to(c, cx + r * 1.3, cy - r * 1.0); cairo_stroke(c); }
+}
+/* 🔑 Senhas integrado (22/12): ao lado do olho, os campos de senha ganham a chave. Tocar chama "senhas escolher"
+   (Brisa Senhas, da loja) e a senha escolhida chega PELO CANO (nunca por arquivo) direto no campo do app.
+   est_tem_senhas(): 1 se o Senhas está instalado (comando no PATH; relido a cada 10 s): sem ele o app não mostra a chave.
+   est_chave(cr, x, y, s): desenha a chave (x,y = canto, s = lado; o app registra a zona).
+   est_senha_do_cofre(dp, w, campo, n): espera o usuário escolher; 1 = preencheu; 0 = cancelou (campo intacto).
+   Teste automático: com EST_CHAVE_ESTADO=<arq> a chave grava onde foi desenhada ("chave=cx cy") e o resultado vai
+   para <arq>.res ("preencheu=<letras>" ou "cancelou") — só o tamanho, nunca a senha. */
+static __attribute__((unused)) int est_tem_senhas(void) {
+    static int tem = -1; static time_t quando; time_t ag = time(NULL);
+    if (tem >= 0 && ag - quando < 10) return tem;
+    quando = ag; tem = 0;
+    const char *p = getenv("PATH"); if (!p || !*p) p = "/usr/bin:/bin";
+    while (*p && !tem) {
+        size_t n = strcspn(p, ":"); char a[320];
+        if (n && n < 300) { snprintf(a, sizeof a, "%.*s/senhas", (int)n, p); tem = !access(a, X_OK); }
+        p += n; if (*p == ':') p++;
+    }
+    return tem;
+}
+static __attribute__((unused)) void est_chave(cairo_t *c, double x, double y, double s) {
+    double cx = x + s * 0.34, cy = y + s / 2, r = s * 0.15;
+    est_cor(c, T.texto2, 1); cairo_set_line_width(c, 2.2); cairo_new_path(c);
+    cairo_arc(c, cx, cy, r, 0, 2 * M_PI); cairo_stroke(c);   /* argola */
+    cairo_move_to(c, cx + r, cy); cairo_line_to(c, x + s * 0.84, cy);   /* haste e dentes */
+    cairo_move_to(c, x + s * 0.72, cy); cairo_line_to(c, x + s * 0.72, cy + s * 0.13);
+    cairo_move_to(c, x + s * 0.82, cy); cairo_line_to(c, x + s * 0.82, cy + s * 0.17); cairo_stroke(c);
+    const char *e = getenv("EST_CHAVE_ESTADO");
+    if (e && *e) { FILE *f = fopen(e, "w"); if (f) { fprintf(f, "chave=%.0f %.0f\n", x + s / 2, y + s / 2); fclose(f); } }
+}
+static __attribute__((unused)) int est_senha_do_cofre(Display *dp, Window w, char *campo, size_t n) {
+    if (!est_tem_senhas() || n < 2) return 0;
+    char s[512]; int r = est_le_cmd("exec senhas escolher 2>/dev/null", s, sizeof s, 900);
+    size_t l = r > 0 ? strcspn(s, "\n") : 0; s[l] = 0;   /* uma linha só: a senha */
+    if (l && l < n) { memcpy(campo, s, l + 1); est_ver_senha = 0; }
+    memset(s, 0, sizeof s);
+    if (dp) { XRaiseWindow(dp, w); est_foca(dp, w); }
+    const char *e = getenv("EST_CHAVE_ESTADO");
+    if (e && *e) { char a[300]; snprintf(a, sizeof a, "%s.res", e); FILE *f = fopen(a, "a");
+        if (f) { if (l && l < n) fprintf(f, "preencheu=%d\n", (int)l); else fprintf(f, "cancelou\n"); fclose(f); } }
+    return l && l < n;
 }
 /* tecla com seleção: apaga a seleção (o caractere digitado vai depois, no fim, como sempre). 1 = apagou */
 static __attribute__((unused)) int est_mt_substitui(char *campo) {
@@ -844,8 +1216,12 @@ static __attribute__((unused)) void est_realca(cairo_t *c, cairo_surface_t *s, i
     for (int i = est_nz - 1; i >= 0; i--) {
         EstZona *z = &est_z[i];
         if (x >= z->x && x < z->x + z->w && y >= z->y && y < z->y + z->h) {
-            cairo_save(c); cairo_set_source_rgba(c, 0, 0, 0, 0.28);
-            est_ret(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12, 12); cairo_fill(c); cairo_restore(c);
+            cairo_save(c);
+            if (EST_ESTILO == 1) {   /* C98: o que está sob o dedo "afunda" (relevo invertido) */
+                cairo_set_source_rgba(c, 0, 0, 0, 0.12); cairo_rectangle(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12); cairo_fill(c);
+                est_relevo3d(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12, 1);
+            } else { cairo_set_source_rgba(c, 0, 0, 0, 0.28); est_ret(c, z->x + 6, z->y + 6, z->w - 12, z->h - 12, 12); cairo_fill(c); }
+            cairo_restore(c);
             cairo_surface_flush(s); return;
         }
     }

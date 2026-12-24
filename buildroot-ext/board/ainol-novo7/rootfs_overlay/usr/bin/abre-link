@@ -1,0 +1,11 @@
+#!/bin/sh
+# abre-link URL — comando ÚNICO para qualquer app abrir um link (23/12, pedido do Alan): usa o navegador padrão
+# (Configurações → Apps padrão → Navegador padrão). Nunca chamar um navegador fixo.
+# Endereço sem esquema ganha https://. Sem URL: abre o navegador padrão na página inicial dele.
+u="$1"
+case "$u" in
+  "") exec navegador ;;
+  *://*|mailto:*|tel:*|file:*) ;;
+  *) u="https://$u" ;;
+esac
+exec navegador "$u"

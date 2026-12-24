@@ -25,21 +25,32 @@ L0=$(wc -c < "$LOG" 2>/dev/null || echo 0)
 nov() { if [ "$(wc -c < "$LOG" 2>/dev/null || echo 0)" -lt "$L0" ]; then cat "$LOG"; else tail -c +$((L0 + 1)) "$LOG"; fi; }   # só o desta rodada (o VCMI pode recriar o arquivo)
 cd /
 t0=$(date +%s)
-jogo-heroes3 --testmap "$MAPA" > /tmp/vcmi-dentro.out 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
-# mapa carregado e turnos andando: "PlayerStartsTurn" no log; aborto: "Disaster happened"
-r=; while [ $(( $(date +%s) - t0 )) -lt 150 ]; do
+VCMI_LOG_TRACE=1 jogo-heroes3 --testmap "$MAPA" > /tmp/vcmi-dentro.out 2>&1 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- &
+# mapa carregado e turnos andando. 21/12: conta só "Applied on gameState(): 16PlayerStartsTurn" (cada turno de
+# jogador gera 3 linhas com PlayerStartsTurn; antes 3 linhas = 1 turno, e o "3 turnos" era na verdade o carregamento).
+# Mede: carregamento (até o 1º turno) e a média dos turnos seguintes (todos os jogadores são IA no --testmap).
+turnos() { nov 2>/dev/null | grep -c 'Applied on gameState(): 16PlayerStartsTurn'; }
+r=; t1=; while [ $(( $(date +%s) - t0 )) -lt ${VCMI_PRAZO:-300} ]; do
   sleep 2
   nov 2>/dev/null | grep -q "Disaster happened" && { r=aborto; break; }
   [ -z "$(pidof vcmiclient)" ] && { r=morreu; break; }
-  [ "$(nov 2>/dev/null | grep -c 'PlayerStartsTurn')" -ge 3 ] && { r=ok; break; }
+  n=$(turnos); [ -z "$t1" ] && [ "$n" -ge 1 ] && t1=$(date +%s)
+  [ "$n" -ge 4 ] && { r=ok; break; }
 done
 tm=$(( $(date +%s) - t0 ))
 case "$r" in
-  ok) passo mapa ok "\"$MAPA\" carregado, 3 turnos de IA em ${tm} s" ;;
+  ok) passo mapa ok "\"$MAPA\": carregou em $((t1 - t0)) s; 3 turnos de jogador em $(( $(date +%s) - t1 )) s" ;;
   aborto) passo mapa falha "abortou: $(nov | grep -A1 'Disaster happened' | tail -1 | cut -c1-160)" ;;
-  *) passo mapa falha "${r:-sem turnos em 150 s} ($(nov | grep -m1 'ERROR' | cut -c1-160))" ;;
+  *) passo mapa falha "${r:-só $(turnos) turno(s) em ${VCMI_PRAZO:-300} s}${t1:+, carregou em $((t1 - t0)) s} ($(nov | grep -m1 'ERROR' | cut -c1-160))" ;;
 esac
+echo "  MEDIDA turnos carga_s=${t1:+$((t1 - t0))} total_s=$tm turnos=$(turnos) log_linhas=$(nov | grep -c .)"
 nov | grep -q "Cannot open dynamic library" && passo ia falha "$(nov | grep -m1 'Cannot open dynamic library' | cut -c40-200)" || passo ia ok "IAs carregadas"
+# perfil da IA (21/12): tempos que o Nullkiller escreve no log (trace ligado só no teste, VCMI_LOG_TRACE=1)
+nov | awk '/Behavior .*Time taken/ { n = $NF; sub(/[^0-9].*/, "", n); b[$0 ~ /Behavior/ ? "comport" : "x"] += n; nb++ }
+  /AI state updated in/ { for (i = 1; i <= NF; i++) if ($i == "in") { e += $(i + 1); ne++ } }
+  /Decision made in/ { d += $NF; nd++ }
+  END { printf "  MEDIDA ia estado=%d ms em %d, decisoes=%d ms em %d, comportamentos=%d ms em %d\n", e, ne, d, nd, b["comport"], nb }'
+
 # música (MP3 pela SDL2_mixer com dr_mp3): saída de som rodando e nenhum "Cannot open Music"
 st=$(cat /proc/asound/card*/pcm*p/sub0/status 2>/dev/null | grep -m1 state | tr -s ' ' | cut -d' ' -f2)
 mu=$(nov | grep -m1 -iE 'Cannot open Music|Unable to play music|Mix_LoadMUS' | cut -c1-160)

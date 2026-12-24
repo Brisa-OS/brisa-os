@@ -1,0 +1,53 @@
+Brisa OS: aviso "Carregando a partida…" enquanto o servidor local sobe.
+
+No A13 o freeciv-server leva 30–100 s para subir depois de "Iniciar Novo Jogo" e o cliente fica esperando
+(client_start_server), com a tela parada, o que parecia travamento (22/12).
+
+--- a/client/gui-sdl2/pages.c	2026-12-22 15:09:12.771033994 -0300
++++ b/client/gui-sdl2/pages.c	2026-12-22 15:09:38.828401708 -0300
+@@ -55,11 +55,45 @@
+ /**********************************************************************//**
+   User interacted with the Start New Game button.
+ **************************************************************************/
++/* Brisa OS (22/12): o servidor local leva 30–100 s para subir no A13 e o cliente fica parado esperando (a tela
++ * congelava sem aviso e parecia travado). Antes de esperar, desenha um aviso no meio da tela. */
++static void brisa_mostra_carregando(void)
++{
++  const char *lg = getenv("LANGUAGE");
++  bool pt = lg == NULL || !strncmp(lg, "pt", 2);
++  utf8_str *pstr = create_utf8_from_char_fonto(pt ? "Carregando a partida… (cerca de 1 minuto)"
++                                                  : "Loading the game… (about 1 minute)", FONTO_HEADING);
++  SDL_Surface *txt, *fundo;
++  SDL_Rect r;
++
++  pstr->fgcol = (SDL_Color){255, 255, 255, 255};
++  txt = create_text_surf_from_utf8(pstr);
++  FREEUTF8STR(pstr);
++  if (txt == NULL) {
++    return;
++  }
++  fundo = create_filled_surface(txt->w + adj_size(48), txt->h + adj_size(32), SDL_SWSURFACE,
++                                &(SDL_Color){24, 36, 52, 235});
++  r.x = (main_window_width() - fundo->w) / 2;
++  r.y = (main_window_height() - fundo->h) / 2;
++  r.w = fundo->w;
++  r.h = fundo->h;
++  screen_blit(fundo, NULL, &r, 255);
++  r.x += adj_size(24);
++  r.y += adj_size(16);
++  screen_blit(txt, NULL, &r, 255);
++  FREESURFACE(txt);
++  FREESURFACE(fundo);
++  update_main_screen();
++  SDL_PumpEvents();
++}
++
+ static int start_new_game_callback(struct widget *pwidget)
+ {
+   if (PRESSED_EVENT(main_data.event)) {
+     popdown_start_menu();
+     if (!is_server_running()) {
++      brisa_mostra_carregando();
+       client_start_server();
+ 
+       /* Saved settings are sent in client/options.c

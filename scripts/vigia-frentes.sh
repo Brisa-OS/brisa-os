@@ -3,8 +3,9 @@
 #   parado > 15 min  -> ALERTA (o Claude avisa o Alan)
 #   parado > 30 min  -> REINICIO: mata o processo travado, salva os logs em
 #                       logs/travamentos/<data>/ para análise (docs/30-aprendizado.md)
-# Vigia: (1) a trava de testes do tablet (/tmp/tablet-teste.lock) e (2) o build
-# do Buildroot no notebook (~/build/ainol-a13/build.lock + logs/build-*.log).
+# Vigia: (1) a trava de testes do tablet (/tmp/tablet-teste.lock), (2) o build
+# do Buildroot no notebook (~/build/ainol-a13/build.lock + logs/build-*.log) e (3, 22/12) o build
+# no servidor SERVIDOR-CASA (scripts/03s-build-servidor.sh vigia-estado: unidade systemd + log em /srv/build/logs).
 # "Parado" = o mesmo dono da trava e nenhum sinal de progresso (arquivos de
 # log/relatório em /tmp do tablet sem mudar e carga < 0,5; no build, o log sem crescer).
 # Uso: scripts/vigia-frentes.sh [intervalo_s]   (rodar em segundo plano, saída = eventos)
@@ -18,8 +19,15 @@ evento() { echo "$(date '+%H:%M') $*"; }
 estado_tablet() {
   # imprime: dono_pid assinatura carga
   timeout 40 $T '
-    ino=$(stat -c %i /tmp/tablet-teste.lock 2>/dev/null)
+    ino=$(ls -i /tmp/tablet-teste.lock 2>/dev/null | awk "{print \$1}")   # o tablet não tem stat (21/12)
     dono=$(grep "FLOCK.*:$ino " /proc/locks 2>/dev/null | grep -v -- "->" | awk "{print \$5}" | head -1)
+    # o pid do /proc/locks é quem pegou a trava; se morreu, a trava está num filho que herdou o fd (ex.: daemon)
+    if [ -n "$dono" ] && [ ! -d /proc/$dono ]; then
+      # (21/12) quem está NA FILA (linhas "->" do /proc/locks) também tem o fd: o dono é quem tem o fd e não está esperando
+      esperam=" $(grep "FLOCK.*:$ino " /proc/locks | grep -- "->" | awk "{print \$6}" | tr "\n" " ") "
+      for d in /proc/[0-9]*; do p=${d#/proc/}; case "$esperam" in *" $p "*) continue;; esac
+        for f in $d/fd/*; do [ "$(readlink $f 2>/dev/null)" = /tmp/tablet-teste.lock ] && { dono=$p; break 2; }; done; done
+    fi
     ass=$(ls -l --full-time /tmp/*.log /tmp/*.txt /tmp/*.out /tmp/*.fim /tmp/jogos-teste 2>/dev/null | grep -v vigia | md5sum | cut -c1-8)
     read c _ < /proc/loadavg
     g=$(dmesg | grep -c "job timeout")
@@ -41,7 +49,7 @@ salva_e_mata_tablet() {
   timeout 60 $T "
     mata() { for p in \$(grep -l \"^[0-9]* ([^)]*) [A-Z] \$1 \" /proc/[0-9]*/stat 2>/dev/null | cut -d/ -f3); do mata \$p; done; kill \$1 2>/dev/null; }
     mata $dono; sleep 3
-    ino=\$(stat -c %i /tmp/tablet-teste.lock)
+    ino=\$(ls -i /tmp/tablet-teste.lock | awk '{print \$1}')
     for p in \$(grep \"FLOCK.*:\$ino \" /proc/locks | grep -v -- '->' | awk '{print \$5}'); do kill -9 \$p; done
     echo liberado" >> "$dir/estado.txt" 2>&1
   echo "$dir"
@@ -51,11 +59,20 @@ estado_build() {
   local dono log
   dono=$(pgrep -f "flock .*build.lock" | head -1)
   [ -z "$dono" ] && { echo "0 - "; return; }
+  # (22/12) só é "build parado" se houver um make do Buildroot rodando: sem make, a trava está com quem espera
+  # (flock na fila, 16/18 esperando o tablet) e o log mais novo pode ser de horas atrás (matou um build na fila às 15:09)
+  pgrep -f "make.*br-out" >/dev/null || { echo "0 - "; return; }
+  # (21/12) 16+18 seguram a trava do build enquanto esperam a trava do TABLET (o 18 tem prazo próprio de 75 min):
+  # não é build parado; quem vigia a espera é a parte do tablet
+  pgrep -af "flock .*build.lock" | grep -q "18-atualiza-tablet-rede" && ! pgrep -f "make.*br-out" >/dev/null && { echo "0 - "; return; }
   log=$(ls -t logs/build-*.log 2>/dev/null | head -1)
   echo "$dono $(stat -c %Y:%s "$log" 2>/dev/null) $log"
 }
 
-evento "vigia-frentes: aviso ${AVISO} min, reinício ${REINICIA} min, a cada ${INT} s"
+# (22/12) build no servidor: "dono assinatura log"; dono 0 = nenhuma unidade ativa ou nenhum make rodando (fila da trava)
+estado_build_srv() { timeout 40 scripts/03s-build-servidor.sh vigia-estado 2>/dev/null || echo "0 - -"; }
+
+evento "vigia-frentes (com servidor): aviso ${AVISO} min, reinício ${REINICIA} min, a cada ${INT} s"
 declare -A ultimo
 while :; do
   t=$(agora)
@@ -116,9 +133,35 @@ while :; do
     fi
     ultimo[b_ass]=$bass
   fi
+  # --- build no servidor (22/12) ---
+  read sdono sass slog <<<"$(estado_build_srv)"
+  if [ "$sdono" != 0 ] && [ -n "$sdono" ] && [ "$sass" != - ]; then
+    if [ "$sass" = "${ultimo[s_ass]}" ]; then
+      : "${desde[s]:=$t}"; min=$(( (t - ${desde[s]}) / 60 ))
+      if [ $min -ge $REINICIA ]; then
+        dir=logs/travamentos/$(date +%Y%m%d-%H%M)-build-servidor; mkdir -p "$dir"
+        scripts/03s-build-servidor.sh estado 80 > "$dir/estado.txt" 2>&1
+        timeout 60 ssh -o BatchMode=yes admin@192.168.21.22 'sudo systemctl stop "$(cat /srv/build/logs/atual)"' >> "$dir/estado.txt" 2>&1
+        evento "REINICIO build-servidor: log sem crescer há ${min} min — unidade parada, logs em $dir (relançar o 03s)"
+        unset 'desde[s]' 'avisado[s]'
+      elif [ $min -ge $AVISO ] && [ -z "${avisado[s]}" ]; then
+        evento "ALERTA build-servidor: $slog sem crescer há ${min} min"; avisado[s]=1
+      fi
+    else
+      [ -n "${avisado[s]}" ] && evento "OK build-servidor: voltou a andar"
+      unset 'desde[s]' 'avisado[s]'
+    fi
+    ultimo[s_ass]=$sass
+  else
+    unset 'desde[s]' 'avisado[s]'
+  fi
   # --- ociosidade: nenhum log novo em logs/ (recursivo), sem trava no tablet e sem build ---
-  rec=$(find logs -newermt "-${AVISO} minutes" -type f 2>/dev/null | head -1)
-  if [ -z "$rec" ] && { [ -z "$dono" ] || [ "$dono" = 0 ]; } && { [ -z "$bdono" ] || [ "$bdono" = 0 ]; }; then
+  rec=$(find logs projetos docs buildroot-ext -mmin -${AVISO} -type f 2>/dev/null | head -1)
+  # atividade no tablet sem a trava (relatórios em /tmp mudando) também conta
+  [ -n "$ass" ] && [ "$ass" != "${ultimo[oc_ass]}" ] && ultimo[oc_t]=$t
+  [ -n "$ass" ] && ultimo[oc_ass]=$ass
+  tab_rec=$(( t - ${ultimo[oc_t]:-0} < AVISO*60 ))
+  if [ -z "$rec" ] && [ "$tab_rec" = 0 ] && { [ -z "$dono" ] || [ "$dono" = 0 ]; } && { [ -z "$bdono" ] || [ "$bdono" = 0 ]; } && { [ -z "$sdono" ] || [ "$sdono" = 0 ]; }; then
     [ -z "${avisado[ocioso]}" ] && evento "ALERTA ocioso: nada rodando e nenhum log novo há ${AVISO} min — conferir as frentes"
     avisado[ocioso]=1
   else

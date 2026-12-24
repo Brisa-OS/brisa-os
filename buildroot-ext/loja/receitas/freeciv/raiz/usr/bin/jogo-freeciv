@@ -12,6 +12,13 @@ L=pt_BR
 while IFS='=' read -r k v; do [ "$k" = idioma ] && case "$v" in en*) L=en ;; esac; done 2>/dev/null < /mnt/sd/estacao.conf
 export LC_ALL=C.UTF-8 LANGUAGE=$L
 export SDL_VIDEO_X11_WMCLASS=freeciv   # classe da janela: o "unico" da Loja
+# 23/12 (REV 4, patch 0007): a música custa ~36% da CPU do A13 e passou a vir desligada; num rc criado antes
+# (com o padrão antigo) ela é desligada uma vez só. Para ouvir: Opções → Som no jogo.
+RC=$HOME/.freeciv/freeciv-client-rc-3.2
+if [ -f "$RC" ] && [ ! -f "$HOME/.freeciv/.brisa-som-leve" ]; then
+	sed -i 's/^sound_enable_menu_music=TRUE/sound_enable_menu_music=FALSE/; s/^sound_enable_game_music=TRUE/sound_enable_game_music=FALSE/' "$RC"
+fi
+mkdir -p "$HOME/.freeciv" && : > "$HOME/.freeciv/.brisa-som-leve"
 freeciv-sdl2 "$@" -- --fullscreen
 r=$?
 [ -n "$A" ] && [ "$A" != normal ] && gira-tela "$A"

@@ -6,4 +6,4 @@ DESCRICAO_en="Connects the FortiGate SSL VPN (like FortiClient) with touch butto
 CATEGORIA="Internet"
 EXEC="vpn-fortinet"
 ICONE="vpn/icone.png"
-REV="7"
+REV="8"

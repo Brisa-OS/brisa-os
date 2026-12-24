@@ -7,6 +7,6 @@ DESCRICAO_en="Real-time strategy (Blizzard, 1998) with Stratagus + Stargus, a fr
 CATEGORIA="Jogos"
 EXEC="jogo-starcraft"
 ICONE="starcraft/icone.png"
-REV="2"
+REV="4"
 JANELA="stratagus"
 DESENVOLVEDOR="Projetos Stratagus e Stargus (código aberto; não é da Blizzard), empacotado pelo Brisa OS"

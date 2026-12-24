@@ -1,0 +1,18 @@
+#!/bin/sh
+# brisa-retro-wm — sobe o IceWM da interface Retrô (F2 do docs/34-interfaces.md, 22/12/2026).
+# Configuração do sistema em /usr/share/icewm (preferences, winoptions, toolbar, menu, tema brisa-retro). Aqui só se
+# monta o que depende do idioma: o botão Iniciar ("Iniciar"/"Start") numa cópia do tema em /tmp/icewm-brisa
+# (ICEWM_PRIVCFG; ligações simbólicas, nada é copiado). O menu Iniciar é gerado na hora pelo menu-classico --icewm.
+P=/tmp/icewm-brisa; S=/usr/share/icewm/themes/brisa-retro
+# teste ao vivo (Fluxo 1, binários em /tmp): BRISA_ICEWM_SHARE=<pasta completa como /usr/share/icewm> usa ela direto
+if [ -n "$BRISA_ICEWM_SHARE" ]; then export ICEWM_PRIVCFG=$BRISA_ICEWM_SHARE; exec icewm; fi
+[ -r /usr/lib/estacao/idioma.sh ] && . /usr/lib/estacao/idioma.sh
+rm -rf $P; mkdir -p $P
+if [ "${IDIOMA:-pt}" != pt ] && [ -r $S/taskbar/start-en.png ]; then
+  mkdir -p $P/themes/brisa-retro/taskbar
+  for f in $S/*; do [ -f "$f" ] && ln -s "$f" $P/themes/brisa-retro/; done
+  for f in $S/taskbar/*; do ln -s "$f" $P/themes/brisa-retro/taskbar/; done
+  rm -f $P/themes/brisa-retro/taskbar/start.png; ln -s $S/taskbar/start-en.png $P/themes/brisa-retro/taskbar/start.png
+fi
+export ICEWM_PRIVCFG=$P
+exec icewm

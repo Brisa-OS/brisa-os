@@ -1,0 +1,8 @@
+#!/bin/sh
+# Luz noturna (C8, 21/12/2026): tons quentes e brilho por horário (Configurações → Tela → Luz noturna).
+# O serviço dorme até a próxima virada de horário (no máximo 10 min) e não cria processos.
+case "$1" in
+start) luz-noturna servico > /tmp/luz-noturna.log 2>&1 & ;;
+stop) [ -f /tmp/luz-noturna.pid ] && kill $(cat /tmp/luz-noturna.pid) 2>/dev/null; luz-noturna desliga ;;
+restart) $0 stop; sleep 1; $0 start ;;
+esac

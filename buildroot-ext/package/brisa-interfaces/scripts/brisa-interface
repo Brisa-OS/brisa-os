@@ -1,0 +1,66 @@
+#!/bin/sh
+# brisa-interface — escolhe a interface do Brisa (F0 do docs/34-interfaces.md, 22/12/2026).
+#   brisa-interface [atual]          interface gravada (classica|completa|sobmedida|retro), já com as quedas para a padrão
+#   brisa-interface ativa            a que está na tela agora (vazio sem sessão gráfica)
+#   brisa-interface lista            id|disponível(1/0)|nome|descrição — Configurações e tela de entrada
+#   brisa-interface trocar <id> [-e] grava e troca AO VIVO (SIGHUP no brisa-sessao). -e: espera a casca nova subir e
+#                                    imprime o tempo em ms (testes). Sem sessão gráfica, só grava (vale no próximo início).
+# A Sob Medida aparece como "em breve" (indisponível) se faltar /usr/bin/brisa-sobmedida (pacote brisa-sobmedida, 23/12).
+CONF=/tmp/estacao.conf; [ -e /mnt/sd/lost+found ] && CONF=/mnt/sd/estacao.conf
+le() {
+  I=completa
+  [ -r "$CONF" ] && while IFS='=' read -r k v; do [ "$k" = interface ] && I=$v; done < "$CONF"
+  case $I in classica|completa|retro|sobmedida) ;; *) I=completa ;; esac
+  disponivel "$I" || I=completa
+}
+disponivel() {
+  case $1 in
+    classica) command -v brisa-classica > /dev/null ;;
+    completa) return 0 ;;
+    retro) command -v icewm > /dev/null && command -v brisa-classica > /dev/null ;;
+    sobmedida) [ -x /usr/bin/brisa-sobmedida ] ;;
+    *) return 1 ;;
+  esac
+}
+grava() {
+  { [ -r "$CONF" ] && while IFS= read -r l; do case $l in interface=*) ;; *) printf '%s\n' "$l" ;; esac; done < "$CONF"
+    echo "interface=$1"; } > "$CONF.novo" && mv "$CONF.novo" "$CONF"
+}
+ms() { read u _ < /proc/uptime; c=${u#*.}; c=${c#0}; echo $(( ${u%.*} * 1000 + 10 * ${c:-0} )); }
+case "${1:-atual}" in
+  atual) le; echo "$I" ;;
+  ativa) [ -r /tmp/brisa-interface.ativa ] && cat /tmp/brisa-interface.ativa ;;
+  lista)
+    for i in classica completa sobmedida retro; do
+      d=1; disponivel $i || d=0
+      case $i in
+        classica) echo "$i|$d|Clássica|A mais simples e econômica: a tela inicial da BETA 0.6" ;;
+        completa) echo "$i|$d|Completa|Visual completo: relógio grande, dock, cortina e Menu 3.0 (padrão)" ;;
+        sobmedida) echo "$i|$d|Sob Medida|Leve e do seu jeito: blocos, cores e gestos (segure o fundo para personalizar)" ;;
+        retro) echo "$i|$d|Retrô|Janelas como no computador: barra de tarefas e menu Iniciar (IceWM)" ;;
+      esac
+    done ;;
+  trocar)
+    novo=$2
+    case $novo in classica|completa|sobmedida|retro) ;; *) echo "uso: brisa-interface trocar classica|completa|sobmedida|retro" >&2; exit 2 ;; esac
+    disponivel "$novo" || { echo "brisa-interface: '$novo' não está disponível nesta imagem" >&2; exit 3; }
+    grava "$novo"
+    read -r S < /tmp/brisa-sessao.pid 2>/dev/null
+    if [ -z "$S" ] || ! kill -0 "$S" 2>/dev/null; then echo "gravada (vale no próximo início da sessão)"; exit 0; fi
+    read -r antes < /tmp/brisa-casca.pid 2>/dev/null; read -r nome0 < /tmp/brisa-casca.nome 2>/dev/null
+    case $novo in classica) c=brisa-classica ;; retro) c="brisa-classica --retro" ;; sobmedida) c=brisa-sobmedida ;; *) c=lancador ;; esac
+    t0=$(ms); kill -HUP "$S"
+    [ "$3" = -e ] || exit 0
+    # espera a sessão registrar a interface e, se a casca muda, a casca nova (outro pid) subir: até 15 s
+    n=0
+    while [ $n -lt 150 ]; do
+      read -r a < /tmp/brisa-interface.ativa 2>/dev/null; read -r p < /tmp/brisa-casca.pid 2>/dev/null
+      if [ "$a" = "$novo" ]; then
+        [ "$c" = "$nome0" ] && { echo "$(( $(ms) - t0 ))"; exit 0; }
+        [ -n "$p" ] && [ "$p" != "$antes" ] && kill -0 "$p" 2>/dev/null && { echo "$(( $(ms) - t0 ))"; exit 0; }
+      fi
+      sleep 0.1; n=$((n + 1))
+    done
+    echo "brisa-interface: a casca nova não subiu em 15 s" >&2; exit 4 ;;
+  *) echo "uso: brisa-interface [atual|ativa|lista|trocar <id> [-e]]" >&2; exit 2 ;;
+esac

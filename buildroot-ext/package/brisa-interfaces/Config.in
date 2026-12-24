@@ -1,0 +1,10 @@
+config BR2_PACKAGE_BRISA_INTERFACES
+	bool "brisa-interfaces (Clássica, Retrô e o seletor)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_IMLIB2
+	select BR2_PACKAGE_ICEWM
+	help
+	  Brisa Interfaces (docs/34): brisa-sessao (laço da sessão), brisa-interface (escolha/troca), a Brisa Clássica
+	  (brisa-classica + menu-classico, a interface da BETA 0.6 atualizada), a Brisa Retrô (IceWM + brisa-retro-wm)
+	  e o teste automático interface-teste.

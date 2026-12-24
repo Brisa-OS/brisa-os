@@ -12,7 +12,7 @@ OPT=(-q -o BatchMode=yes -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/
 {
 echo "== módulo: $R ($(date))"
 espera || { echo "### tablet não responde"; exit 1; }
-scp "${OPT[@]}" /usr/share/sunxi-tools/fel-sdboot.sunxi root@192.168.23.69:/tmp/ &&
+scp "${OPT[@]}" /usr/share/sunxi-tools/fel-sdboot.sunxi root@"$("$P/scripts/ip-tablet.sh")":/tmp/ &&
   S 'dd if=/tmp/fel-sdboot.sunxi of=/dev/mmcblk0 bs=512 seek=16 conv=fsync 2>&1 | tail -1; sync'
 L=$HOME/build/ainol-a13/kexec-teste-cam RAIZ=nand scripts/04-fel-boot-linux.sh 10 2>&1 | grep -E "AWUSBFEX|Carregado|TIMEOUT|ERROR" &
 FEL=$!; sleep 3
@@ -20,7 +20,7 @@ S 'sync; (sleep 2; reboot) >/dev/null 2>&1 &' 20
 wait $FEL
 espera || echo "### kernel de teste não respondeu"
 S 'dmesg | grep -iE "gc0308|reparent"; ls /dev/video*'
-scp "${OPT[@]}" docs/25-rascunhos/varre-gpio-cam.sh root@192.168.23.69:/tmp/ &&
+scp "${OPT[@]}" docs/25-rascunhos/varre-gpio-cam.sh root@"$("$P/scripts/ip-tablet.sh")":/tmp/ &&
   S 'nohup sh /tmp/varre-gpio-cam.sh >/tmp/varre-cam.err 2>&1 &'
 for _ in $(seq 60); do sleep 15; S 'grep -q "== FIM" /tmp/varre-cam.log' 20 2>/dev/null && break; done
 echo "== resultado"; S 'grep -E "ACHOU|==" /tmp/varre-cam.log; grep -c "^nada" /tmp/varre-cam.log'

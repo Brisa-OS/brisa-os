@@ -1,5 +1,16 @@
 /*
- * sobre 2.0: "Sobre o tablet" — informações do hardware ao vivo (estilo CPU-Z), para toque.
+ * sobre 3.0: "Sobre o tablet" — informações do hardware ao vivo (estilo CPU-Z), para toque.
+ * 3.0 (23/12, A6 do docs/28 "categoria Diagnóstico"): aba TESTES com três testes curtos, sem duplicar apps:
+ *      - GPU: roda o sobre-gpu (EGL/GLES2, 8 s em tela cheia), mostra q/s e confere no log do kernel que o lima não
+ *        reclamou (page fault/timeout); o sobre-gpu sai sempre desmontando o GL (regra de GPU, docs/30);
+ *      - CPU: carga de 10 s num processo filho, com a frequência e a temperatura a cada 0,5 s (gráfico), pontos,
+ *        faixa de frequência e se a frequência caiu sob carga (limitou);
+ *      - Toque: grade de 15 alvos em tela cheia pelo X (o caminho inteiro: driver, correção, calibração, rotação = o
+ *        que os apps recebem), erro por região (centro, bordas, cantos), deriva ao soltar, CSV em <dados>/toque-x.csv
+ *        (base do A13); e Desenhar livre. A calibração continua no "Teste de toque" (evdev, 35 alvos): botão
+ *        "Calibrar…" quando ele está instalado.
+ *      Resultados em <dados>/diagnostico (SOBRE_DADOS; padrão ~/.estacao). Abas em 2 fileiras no retrato.
+ *      Teste automático: sobre-teste (SOBRE_ESTADO = estado e zonas). SOBRE_GPU_BIN, SOBRE_CPU_SEG (duração da carga).
  * 2.0 (19/12, item A6 do docs/28): abas Resumo · CPU · GPU · Memória · Tela · Energia · Armazenamento · Rede · Sistema.
  *      O Resumo é a tela de antes (6 cartões); cada aba tem a lista completa daquele assunto. Tudo de /proc e /sys,
  *      sem fork (exceção nenhuma); só a aba aberta é coletada a cada segundo. Prévia: SOBRE_PNG=x.png [SOBRE_ABA=n].
@@ -28,9 +39,16 @@
 #include <sys/select.h>
 #include <sys/time.h>
 #include <mntent.h>
+#include <signal.h>
+#include <errno.h>
+#include <fcntl.h>
+#include <sys/klog.h>
+#include <sys/stat.h>
+#include <sys/wait.h>
 #include <X11/Xutil.h>
 #include "estacao.h"
 #include "idioma.h"
+#include "texto-util.h"
 
 static Display *d; static Window win; static int W = 800, H = 451, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
@@ -190,8 +208,9 @@ static __attribute__((format(printf, 2, 3))) void det(const char *r, const char 
 }
 static void det_sec(const char *t) { if (nl < NLIN) { snprintf(LR[nl], sizeof LR[0], "#%s", t); LV[nl][0] = 0; nl++; } }
 static int aba;   /* 0 = Resumo */
-static const char *ABAS[] = {N_("Resumo"), "CPU", "GPU", N_("Memória"), N_("Tela"), N_("Energia"), N_("Armazen."), N_("Rede"), N_("Sistema")};
-#define NABAS 9
+static const char *ABAS[] = {N_("Resumo"), "CPU", "GPU", N_("Memória"), N_("Tela"), N_("Energia"), N_("Armazen."), N_("Rede"), N_("Sistema"), N_("Testes")};
+#define NABAS 10
+#define ABA_TESTES 9
 /* contadores do /proc/stat para taxas por segundo (trocas de contexto, interrupções, processos criados) */
 static unsigned long long st_ctxt0, st_intr0, st_proc0; static double st_t0;
 static double agora_s(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec / 1e6; }
@@ -376,15 +395,16 @@ static void coleta_aba(void) {
 }
 /* ---- desenho ---- */
 static const char *TIT[6] = {N_("Processador"), N_("Memória"), N_("Bateria"), "Wi-Fi", N_("Gráficos e tela"), N_("Sistema")};
-#define ABA_H 50
+static int ABA_H = 50;   /* 3.0: duas fileiras de 46 px no retrato (10 abas não cabem em 480 px) */
 static void desenha_abas(void) {
+    int fil = W < 600 ? 2 : 1, por = (NABAS + fil - 1) / fil; double fh = fil == 2 ? 46 : 50; ABA_H = (int)(fh * fil);
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, 0, W, ABA_H); cairo_fill(cr);
-    double aw = (double)W / NABAS;
+    double aw = (double)W / por;
     for (int i = 0; i < NABAS; i++) {
-        double x = i * aw;
-        if (i == aba) { est_cor(cr, T.destaque, 1); est_ret(cr, x + 3, 5, aw - 6, ABA_H - 10, 10); cairo_fill(cr); }
-        est_cor(cr, i == aba ? "#ffffff" : T.barra_txt, 1); est_texto(cr, _(ABAS[i]), x + aw / 2, ABA_H / 2.0 + 5, 13, i == aba, 1, aw - 8);
-        zona(x, 0, aw, ABA_H, i);
+        double x = (i % por) * aw, y = (i / por) * fh;
+        if (i == aba) { est_cor(cr, T.destaque, 1); est_ret(cr, x + 3, y + 4, aw - 6, fh - 8, 10); cairo_fill(cr); }
+        est_cor(cr, i == aba ? "#ffffff" : T.barra_txt, 1); est_texto(cr, _(ABAS[i]), x + aw / 2, y + fh / 2.0 + 5, 13, i == aba, 1, aw - 8);
+        zona(x, y, aw, fh, i);
     }
 }
 static void desenha_lista(void) {
@@ -401,10 +421,298 @@ static void desenha_lista(void) {
         est_cor(cr, T.texto, 1); est_texto(cr, LV[i], x + 14 + rw, y, 12.5, 1, 0, cw - rw - 26);
     }
 }
+/* ======== 3.0: aba Testes (GPU, CPU, toque) ======== */
+static char DADOS[300];
+static const char *arq_dados(const char *n) { static char p[2][400]; static int k; k ^= 1; snprintf(p[k], sizeof p[0], "%s/%s", DADOS, n); return p[k]; }
+static double agora_r(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec / 1e6; }
+/* resultados guardados: uma linha por teste ("gpu ...", "cpu ...", "toque ...") */
+static struct { time_t quando; double qps; long quadros; int erros, rc; char renderer[96]; } RG;
+static struct { time_t quando; double pontos; long fmin, fmax, fteto; double tini, tmax; int limitou; } RC;
+static struct { time_t quando; double media, maxi, deriva; char pior[40]; } RT;
+static void le_resultados(void) {
+    FILE *f = fopen(arq_dados("diagnostico"), "r"); char l[300];
+    while (f && fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\n")] = 0;
+        if (!strncmp(l, "gpu ", 4)) { long q; sscanf(l + 4, "%ld %lf %ld %d %d %95[^\n]", &q, &RG.qps, &RG.quadros, &RG.erros, &RG.rc, RG.renderer); RG.quando = q; }
+        else if (!strncmp(l, "cpu ", 4)) { long q; sscanf(l + 4, "%ld %lf %ld %ld %ld %lf %lf %d", &q, &RC.pontos, &RC.fmin, &RC.fmax, &RC.fteto, &RC.tini, &RC.tmax, &RC.limitou); RC.quando = q; }
+        else if (!strncmp(l, "toque ", 6)) { long q; sscanf(l + 6, "%ld %lf %lf %lf %39[^\n]", &q, &RT.media, &RT.maxi, &RT.deriva, RT.pior); RT.quando = q; }
+    }
+    if (f) fclose(f);
+}
+static void grava_resultados(void) {
+    mkdir(DADOS, 0755);
+    char tmp[420]; snprintf(tmp, sizeof tmp, "%s.novo", arq_dados("diagnostico")); FILE *f = fopen(tmp, "w"); if (!f) return;
+    if (RG.quando) fprintf(f, "gpu %ld %.1f %ld %d %d %s\n", (long)RG.quando, RG.qps, RG.quadros, RG.erros, RG.rc, RG.renderer[0] ? RG.renderer : "?");
+    if (RC.quando) fprintf(f, "cpu %ld %.1f %ld %ld %ld %.1f %.1f %d\n", (long)RC.quando, RC.pontos, RC.fmin, RC.fmax, RC.fteto, RC.tini, RC.tmax, RC.limitou);
+    if (RT.quando) fprintf(f, "toque %ld %.1f %.1f %.1f %s\n", (long)RT.quando, RT.media, RT.maxi, RT.deriva, RT.pior[0] ? RT.pior : "-");
+    fclose(f); rename(tmp, arq_dados("diagnostico"));
+}
+static void quando_txt(time_t q, char *o, size_t n) {
+    if (!q) { snprintf(o, n, "%s", _("ainda não testado")); return; }
+    struct tm tm; localtime_r(&q, &tm); char b[32]; strftime(b, sizeof b, "%d/%m %H:%M", &tm); snprintf(o, n, _("último teste: %s"), b);
+}
+/* ---- CPU: carga de N s num filho; a frequência e a temperatura a cada 0,5 s ---- */
+#define NAM 64
+static pid_t cpu_pid; static int cpu_fd = -1; static double cpu_t0, cpu_dur = 10, cpu_ult;
+static long cpu_f[NAM]; static double cpu_temp[NAM]; static int cpu_n;
+static long freq_atual(void) { return le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", 0) / 1000; }
+static void cpu_amostra(void) { if (cpu_n >= NAM) return; char f[64]; cpu_f[cpu_n] = freq_atual(); cpu_temp[cpu_n] = temperatura(f, sizeof f); cpu_n++; cpu_ult = agora_r(); }
+static void cpu_inicia(void) {
+    if (cpu_pid) return;
+    int pp[2]; if (pipe(pp)) return;
+    cpu_n = 0; cpu_amostra(); cpu_t0 = agora_r();
+    pid_t p = fork();
+    if (p == 0) {   /* carga: inteiros e ponto flutuante (VFP), em blocos fixos; conta os blocos */
+        close(pp[0]); if (d) close(ConnectionNumber(d));
+        double fim = agora_r() + cpu_dur; long blocos = 0; volatile double acc = 0; unsigned x = 12345;
+        while (agora_r() < fim) { for (int i = 0; i < 20000; i++) { x = x * 1664525u + 1013904223u; acc += sqrt((double)(x & 0xffff)) * 0.5; } blocos++; }
+        double r = blocos / cpu_dur; if (write(pp[1], &r, sizeof r) < 0) {} _exit(0);
+    }
+    close(pp[1]); if (p < 0) { close(pp[0]); return; }
+    cpu_pid = p; cpu_fd = pp[0];
+}
+static void cpu_fim(void) {
+    double r = 0; if (read(cpu_fd, &r, sizeof r) != sizeof r) r = 0;
+    close(cpu_fd); cpu_fd = -1; waitpid(cpu_pid, NULL, 0); cpu_pid = 0; cpu_amostra();
+    RC.quando = time(NULL); RC.pontos = r; RC.fmin = 1 << 30; RC.fmax = 0; RC.tini = cpu_n ? cpu_temp[0] : -999; RC.tmax = -999;
+    for (int i = 1; i < cpu_n; i++) { if (cpu_f[i] > 0 && cpu_f[i] < RC.fmin) RC.fmin = cpu_f[i]; if (cpu_f[i] > RC.fmax) RC.fmax = cpu_f[i]; if (cpu_temp[i] > RC.tmax) RC.tmax = cpu_temp[i]; }
+    if (RC.fmin == 1 << 30) RC.fmin = 0;
+    RC.fteto = le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", 0) / 1000;
+    /* "limitou": sob carga a frequência ficou abaixo de 90% do teto depois do 1º segundo (o governador sobe em ~0,1 s) */
+    RC.limitou = 0; for (int i = 3; i < cpu_n - 1; i++) if (RC.fteto && cpu_f[i] > 0 && cpu_f[i] < RC.fteto * 0.9) RC.limitou = 1;
+    grava_resultados();
+}
+/* ---- GPU: sobre-gpu em tela cheia; antes e depois, conta as reclamações do lima no log do kernel ---- */
+static pid_t gpu_pid; static int gpu_fd = -1; static char gpu_saida[1024]; static int gpu_ns, gpu_lima0, gpu_rodando;
+static int conta_lima(void) {   /* -1 = sem acesso ao log (PC sem raiz) */
+    int n = klogctl(10, NULL, 0); if (n <= 0) n = 1 << 17;
+    char *b = malloc(n + 1); if (!b) return -1;
+    int r = klogctl(3, b, n); if (r < 0) { free(b); return -1; }
+    b[r] = 0; int c = 0;
+    for (char *l = b; l && *l; ) { char *e = strchr(l, '\n'); if (e) *e = 0;
+        if (strstr(l, "lima") && (strstr(l, "fault") || strstr(l, "error") || strstr(l, "timeout") || strstr(l, "reset"))) c++;
+        l = e ? e + 1 : NULL; }
+    free(b); return c;
+}
+static void gpu_inicia(void) {
+    if (gpu_pid) return;
+    int pp[2]; if (pipe(pp)) return;
+    gpu_lima0 = conta_lima(); gpu_ns = 0; gpu_saida[0] = 0;
+    pid_t p = fork();
+    if (p == 0) {
+        dup2(pp[1], 1); int nul = open("/dev/null", O_RDWR); if (nul >= 0) { dup2(nul, 0); dup2(nul, 2); }
+        for (int k = 3; k < 1024; k++) close(k);
+        const char *b = getenv("SOBRE_GPU_BIN"); if (!b || !*b) b = "sobre-gpu";
+        const char *s = getenv("SOBRE_GPU_SEG"); if (!s || !*s) s = "8";
+        execlp(b, b, s, (char *)NULL); _exit(127);
+    }
+    close(pp[1]); if (p < 0) { close(pp[0]); return; }
+    gpu_pid = p; gpu_fd = pp[0]; gpu_rodando = 1; fcntl(gpu_fd, F_SETFL, O_NONBLOCK);
+}
+static void gpu_le(void) {
+    int k = read(gpu_fd, gpu_saida + gpu_ns, sizeof gpu_saida - 1 - gpu_ns);
+    if (k > 0) { gpu_ns += k; gpu_saida[gpu_ns] = 0; return; }
+    if (k < 0 && errno == EAGAIN) return;
+    close(gpu_fd); gpu_fd = -1; int st = 0; waitpid(gpu_pid, &st, 0); gpu_pid = 0; gpu_rodando = 0;
+    RG.quando = time(NULL); RG.rc = WIFEXITED(st) ? WEXITSTATUS(st) : 128 + WTERMSIG(st); RG.qps = 0; RG.quadros = 0; RG.renderer[0] = 0;
+    char *r = strstr(gpu_saida, "RENDERER "); if (r) { sscanf(r + 9, "%95[^\n]", RG.renderer); }
+    r = strstr(gpu_saida, "RESULTADO "); if (r) { char *q = strstr(r, "quadros="), *f = strstr(r, "qps="); if (q) RG.quadros = atol(q + 8); if (f) RG.qps = atof(f + 4); }
+    int l1 = conta_lima(); RG.erros = gpu_lima0 >= 0 && l1 >= 0 ? l1 - gpu_lima0 : -1;
+    grava_resultados();
+}
+/* ---- Toque: 15 alvos pelo X (tela cheia), erro por região; desenhar livre ---- */
+enum { M_NADA, M_ALVOS, M_RESULT, M_DESENHO };
+static int modo; static int tela_cheia_pedida;
+#define NC 5
+#define NL 3
+#define NA (NC * NL)
+static int alvo_i; static double ap_x[NA], ap_y[NA], so_x[NA], so_y[NA]; static double ax_atual, ay_atual; static int pressionado, longe;
+static void alvo_xy(int i, double *x, double *y) { int c = i % NC, l = i / NC; double mg = 30; *x = mg + c * (W - 2 * mg) / (NC - 1); *y = mg + l * (H - 2 * mg) / (NL - 1); }
+static const char *REG_NOME[] = {N_("Centro"), N_("Borda de cima"), N_("Borda de baixo"), N_("Borda esquerda"), N_("Borda direita"), N_("Cantos")};
+static int regiao(int i) { int c = i % NC, l = i / NC;
+    if ((c == 0 || c == NC - 1) && (l == 0 || l == NL - 1)) return 5;
+    if (l == 0) return 1;
+    if (l == NL - 1) return 2;
+    if (c == 0) return 3;
+    return c == NC - 1 ? 4 : 0; }
+static double erro_de(int i) { double x, y; alvo_xy(i, &x, &y); return hypot(ap_x[i] - x, ap_y[i] - y); }
+static double reg_media[6]; static int reg_n[6];
+static void toque_conclui(void) {
+    double soma = 0, mx = 0, der = 0; int pior = 0; memset(reg_media, 0, sizeof reg_media); memset(reg_n, 0, sizeof reg_n);
+    for (int i = 0; i < NA; i++) { double e = erro_de(i); soma += e; if (e > mx) { mx = e; pior = i; } der += hypot(so_x[i] - ap_x[i], so_y[i] - ap_y[i]); reg_media[regiao(i)] += e; reg_n[regiao(i)]++; }
+    for (int r = 0; r < 6; r++) if (reg_n[r]) reg_media[r] /= reg_n[r];
+    RT.quando = time(NULL); RT.media = soma / NA; RT.maxi = mx; RT.deriva = der / NA; snprintf(RT.pior, sizeof RT.pior, "%s", REG_NOME[regiao(pior)]);
+    grava_resultados();
+    FILE *f = fopen(arq_dados("toque-x.csv"), "w");   /* base do A13 (correção não linear das bordas) */
+    if (f) { char rot[16] = "normal"; const char *v = conf_le("tela_rotacao", NULL); if (v) snprintf(rot, sizeof rot, "%s", v);
+        fprintf(f, "# sobre 3.0: toque pelo X (o que os apps recebem), tela %dx%d, rotação %s, %ld\n", W, H, rot, (long)RT.quando);
+        fprintf(f, "alvo_x,alvo_y,aperto_x,aperto_y,solta_x,solta_y,regiao\n");
+        for (int i = 0; i < NA; i++) { double x, y; alvo_xy(i, &x, &y); fprintf(f, "%.0f,%.0f,%.0f,%.0f,%.0f,%.0f,%d\n", x, y, ap_x[i], ap_y[i], so_x[i], so_y[i], regiao(i)); }
+        fclose(f); }
+    modo = M_RESULT;
+}
+#define NPT 6000
+static short pt_x[NPT], pt_y[NPT]; static int npt, ntracos;   /* x = -1: começo de traço */
+static const char *COR_DEDO = "#e0533d";
+static void tela_cheia(int sim) {
+    if (!d) return;
+    XEvent e = {0}; e.xclient.type = ClientMessage; e.xclient.window = win;
+    e.xclient.message_type = XInternAtom(d, "_NET_WM_STATE", False); e.xclient.format = 32;
+    e.xclient.data.l[0] = sim ? 1 : 0; e.xclient.data.l[1] = XInternAtom(d, "_NET_WM_STATE_FULLSCREEN", False);
+    XSendEvent(d, DefaultRootWindow(d), False, SubstructureRedirectMask | SubstructureNotifyMask, &e); XFlush(d);
+    tela_cheia_pedida = sim;
+}
+static void entra_modo(int m) {
+    modo = m; alvo_i = 0; pressionado = 0; longe = 0;
+    if (m == M_DESENHO) { npt = 0; ntracos = 0; }
+    tela_cheia(m != M_NADA);
+}
+static int tem_cmd(const char *c) { char p[200]; snprintf(p, sizeof p, "/usr/bin/%s", c); return access(p, X_OK) == 0; }
+
+/* ---- desenho da aba Testes ---- */
+static void icone_teste(const char *gl, double cx, double cy, const char *cor) {
+    est_cor(cr, cor, 1); cairo_arc(cr, cx, cy, 22, 0, 2 * M_PI); cairo_fill(cr); est_glifo(cr, gl, cx, cy, 24, "#ffffff", 1);
+}
+static void linha_res(double x, double *y, double w, const char *rot, const char *val, const char *cor) {
+    est_cor(cr, T.texto2, 1); est_texto(cr, rot, x, *y, 11.5, 0, 0, w * 0.45);
+    est_cor(cr, cor ? cor : T.texto, 1); est_texto(cr, val, x + w, *y, 12.5, 1, 2, w * 0.58); *y += 21;
+}
+static void grafico_cpu(double x, double y, double w, double h) {
+    est_cor(cr, T.texto2, T.escuro ? 0.18 : 0.10); est_ret(cr, x, y, w, h, 8); cairo_fill(cr);
+    long teto = le_num("/sys/devices/system/cpu/cpu0/cpufreq/scaling_max_freq", 0) / 1000; if (teto <= 0) teto = 1200;
+    int n = cpu_pid ? (int)((cpu_dur + 1) / 0.5) : cpu_n; if (n < 2) n = 2;
+    cairo_set_line_width(cr, 2.2);
+    est_cor(cr, T.destaque, 1); int prim = 1;
+    for (int i = 0; i < cpu_n; i++) { if (cpu_f[i] <= 0) continue; double px = x + 4 + (w - 8) * i / (n - 1), py = y + h - 4 - (h - 8) * cpu_f[i] / (double)teto;
+        if (prim) { cairo_move_to(cr, px, py); prim = 0; } else cairo_line_to(cr, px, py); }
+    cairo_stroke(cr);
+    est_cor(cr, T.perigo, 1); prim = 1;
+    for (int i = 0; i < cpu_n; i++) { if (cpu_temp[i] < -900) continue; double px = x + 4 + (w - 8) * i / (n - 1), py = y + h - 4 - (h - 8) * (cpu_temp[i] - 20) / 80.0;
+        if (prim) { cairo_move_to(cr, px, py); prim = 0; } else cairo_line_to(cr, px, py); }
+    cairo_stroke(cr);
+    est_cor(cr, T.destaque, 1); est_texto(cr, _("MHz"), x + 6, y + 14, 10, 1, 0, 0);
+    est_cor(cr, T.perigo, 1); est_texto(cr, "°C", x + w - 6, y + 14, 10, 1, 2, 0);
+}
+static void desenha_testes(void) {
+    double m = 8, top = ABA_H + m; int col3 = W >= 640;
+    double cw = col3 ? (W - 4 * m) / 3 : W - 2 * m, ch = col3 ? H - top - m : (H - top - 3 * m) / 3;
+    char q[64], v[96];
+    for (int k = 0; k < 3; k++) {
+        double x = col3 ? m + k * (cw + m) : m, y = col3 ? top : top + k * (ch + m);
+        est_cartao(cr, x, y, cw, ch, 0);
+        const char *tit = k == 0 ? _("Processador") : k == 1 ? "GPU" : _("Toque");
+        icone_teste(k == 0 ? "chip" : k == 1 ? "imagem" : "mao", x + 34, y + 34, k == 0 ? T.destaque : k == 1 ? "#8b5cf6" : "#16a394");
+        est_cor(cr, T.texto, 1); est_texto(cr, tit, x + 66, y + 30, 15, 1, 0, cw - 76);
+        time_t qd = k == 0 ? RC.quando : k == 1 ? RG.quando : RT.quando; quando_txt(qd, q, sizeof q);
+        est_cor(cr, T.texto2, 1); est_texto(cr, q, x + 66, y + 49, 11, 0, 0, cw - 76);
+        double ly = y + (col3 ? 82 : 76), lw = col3 ? cw - 28 : cw * 0.5 - 20, lx = x + 14;
+        double bh = 50, by = y + ch - bh - 12, bx = col3 ? x + 12 : x + cw * 0.5 + 6, bw = col3 ? cw - 24 : cw * 0.5 - 18;
+        if (!col3) { by = y + ch - bh - 12; }
+        if (k == 0) {
+            if (cpu_pid) {
+                double p = (agora_r() - cpu_t0) / cpu_dur; if (p > 1) p = 1;
+                snprintf(v, sizeof v, _("Carga: %.0f%%"), p * 100); est_cor(cr, T.texto, 1); est_texto(cr, v, lx, ly, 13, 1, 0, lw); ly += 10;
+                grafico_cpu(lx, ly, lw, col3 ? 110 : ch - 120); ly += (col3 ? 110 : ch - 120) + 20;
+                if (cpu_n) { snprintf(v, sizeof v, "%ld MHz", cpu_f[cpu_n - 1]); linha_res(lx, &ly, lw, _("Agora"), v, NULL);
+                    if (cpu_temp[cpu_n - 1] > -900) { snprintf(v, sizeof v, "%s °C", idioma_dec(cpu_temp[cpu_n - 1], 1)); linha_res(lx, &ly, lw, _("Temperatura"), v, NULL); } }
+            } else if (RC.quando) {
+                snprintf(v, sizeof v, "%s", idioma_dec(RC.pontos, 0)); linha_res(lx, &ly, lw, _("Pontos"), v, NULL);
+                snprintf(v, sizeof v, "%ld–%ld MHz", RC.fmin, RC.fmax); linha_res(lx, &ly, lw, _("Frequência"), RC.fmax ? v : "—", NULL);
+                if (RC.tmax > -900) { snprintf(v, sizeof v, "%s → %s °C", idioma_dec(RC.tini, 0), idioma_dec(RC.tmax, 0)); linha_res(lx, &ly, lw, _("Temperatura"), v, RC.tmax >= 75 ? T.perigo : NULL); }
+                linha_res(lx, &ly, lw, _("Sob carga"), RC.fmax == 0 ? _("sem dados de frequência") : RC.limitou ? _("limitou a frequência") : _("ficou no máximo"), RC.limitou ? T.perigo : T.ok);
+                if (col3 && cpu_n > 1) grafico_cpu(lx, ly - 6, lw, by - ly - 4);
+            } else { est_cor(cr, T.texto2, 1); est_texto(cr, _("10 s de carga: pontos, frequência e temperatura."), lx, ly, 11.5, 0, 0, lw); }
+            if (!cpu_pid && !gpu_rodando) { est_pilula(cr, bx, by, bw, bh, RC.quando ? _("Testar de novo") : _("Testar (10 s)"), T.destaque, 0, 14); zona(bx, by, bw, bh, 201); }
+            else if (cpu_pid) est_pilula(cr, bx, by, bw, bh, _("Testando…"), T.texto2, 1, 14);
+        } else if (k == 1) {
+            if (gpu_rodando) { est_cor(cr, T.texto, 1); est_texto(cr, _("Testando a GPU…"), lx, ly, 13, 1, 0, lw); }
+            else if (RG.quando) {
+                if (RG.rc == 0 || RG.rc == 3) {
+                    snprintf(v, sizeof v, _("%s q/s"), idioma_dec(RG.qps, 1)); linha_res(lx, &ly, lw, _("Velocidade"), v, NULL);
+                    snprintf(v, sizeof v, "%ld", RG.quadros); linha_res(lx, &ly, lw, _("Quadros"), v, NULL);
+                    linha_res(lx, &ly, lw, _("Driver"), RG.renderer[0] ? RG.renderer : "?", NULL);
+                    linha_res(lx, &ly, lw, _("Erros do lima"), RG.erros < 0 ? _("sem acesso ao log") : RG.erros ? _("houve erros") : _("nenhum"), RG.erros > 0 ? T.perigo : RG.erros == 0 ? T.ok : NULL);
+                    if (RG.rc == 3) linha_res(lx, &ly, lw, _("Situação"), _("interrompido"), NULL);
+                } else { snprintf(v, sizeof v, _("não rodou (código %d)"), RG.rc); linha_res(lx, &ly, lw, _("Situação"), v, T.perigo); }
+            } else { est_cor(cr, T.texto2, 1); est_texto(cr, _("8 s em tela cheia; tocar encerra."), lx, ly, 11.5, 0, 0, lw); }
+            if (!cpu_pid && !gpu_rodando) { est_pilula(cr, bx, by, bw, bh, RG.quando ? _("Testar de novo") : _("Testar (8 s)"), "#8b5cf6", 0, 14); zona(bx, by, bw, bh, 202); }
+        } else {
+            if (RT.quando) {
+                snprintf(v, sizeof v, "%s px", idioma_dec(RT.media, 1)); linha_res(lx, &ly, lw, _("Erro médio"), v, RT.media >= 12 ? T.perigo : RT.media >= 6 ? "#d9a21b" : T.ok);
+                snprintf(v, sizeof v, "%s px", idioma_dec(RT.maxi, 0)); linha_res(lx, &ly, lw, _("Pior"), v, NULL);
+                linha_res(lx, &ly, lw, _("Pior região"), _(RT.pior), NULL);
+                snprintf(v, sizeof v, "%s px", idioma_dec(RT.deriva, 1)); linha_res(lx, &ly, lw, _("Deriva ao soltar"), v, NULL);
+            } else { est_cor(cr, T.texto2, 1); est_texto(cr, _("15 alvos: erro por região; desenhar livre."), lx, ly, 11.5, 0, 0, lw); }
+            int cal = tem_cmd("teste-toque");
+            if (!cpu_pid && !gpu_rodando) {
+                double b2 = (bw - 8) / 2, by2 = cal && col3 ? by - bh - 8 : by;
+                est_pilula(cr, bx, by2, b2, bh, _("Alvos"), "#16a394", 0, 14); zona(bx, by2, b2, bh, 203);
+                est_pilula(cr, bx + b2 + 8, by2, b2, bh, _("Desenhar"), "#16a394", 1, 14); zona(bx + b2 + 8, by2, b2, bh, 204);
+                if (cal && col3) { est_pilula(cr, bx, by, bw, bh, _("Calibrar…"), T.texto2, 1, 14); zona(bx, by, bw, bh, 205); }
+            }
+        }
+    }
+}
+static void desenha_toque(void) {
+    est_cor(cr, T.escuro ? "#0e151d" : "#f4f8fc", 1); cairo_paint(cr);
+    if (modo == M_DESENHO) {
+        cairo_set_line_width(cr, 5); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(cr, CAIRO_LINE_JOIN_ROUND); est_cor(cr, COR_DEDO, 1);
+        for (int i = 0; i < npt; i++) { if (pt_x[i] < 0) continue; if (i == 0 || pt_x[i - 1] < 0) { cairo_move_to(cr, pt_x[i], pt_y[i]); cairo_line_to(cr, pt_x[i] + 0.1, pt_y[i]); } else cairo_line_to(cr, pt_x[i], pt_y[i]); }
+        cairo_stroke(cr);
+        est_cor(cr, T.texto2, 0.8); est_texto(cr, _("Desenhe com o dedo"), W / 2.0, H / 2.0, 15, 0, 1, W - 40);
+        est_pilula(cr, W - 2 * 112 - 16, 10, 108, 48, _("Limpar"), T.destaque, 1, 14); zona(W - 2 * 112 - 16, 10, 108, 48, 211);
+        est_pilula(cr, W - 112 - 8, 10, 108, 48, _("Voltar"), T.texto2, 0, 14); zona(W - 112 - 8, 10, 108, 48, 210);
+        return;
+    }
+    if (modo == M_ALVOS) {
+        for (int i = 0; i < NA; i++) { double x, y; alvo_xy(i, &x, &y);
+            if (i < alvo_i) { est_cor(cr, T.ok, 0.5); cairo_arc(cr, x, y, 6, 0, 2 * M_PI); cairo_fill(cr); continue; }
+            if (i > alvo_i) { est_cor(cr, T.texto2, 0.25); cairo_arc(cr, x, y, 5, 0, 2 * M_PI); cairo_fill(cr); continue; }
+            est_cor(cr, T.destaque, 0.18); cairo_arc(cr, x, y, 26, 0, 2 * M_PI); cairo_fill(cr);
+            est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 2.5); cairo_arc(cr, x, y, 18, 0, 2 * M_PI); cairo_stroke(cr);
+            cairo_move_to(cr, x - 28, y); cairo_line_to(cr, x + 28, y); cairo_move_to(cr, x, y - 28); cairo_line_to(cr, x, y + 28); cairo_set_line_width(cr, 1.5); cairo_stroke(cr);
+            ax_atual = x; ay_atual = y; }
+        char t[120]; snprintf(t, sizeof t, _("Toque no centro do alvo azul (%d de %d)"), alvo_i + 1, NA);
+        est_cor(cr, T.texto, 1); est_texto(cr, t, W / 2.0, H / 2.0 - 64, 16, 1, 1, W - 160);
+        est_cor(cr, longe ? T.perigo : T.texto2, 1); est_texto(cr, longe ? _("Longe demais do alvo: toque de novo, no centro.") : _("Toque e solte; o erro de cada região aparece no fim."), W / 2.0, H / 2.0 - 40, 12.5, 0, 1, W - 160);
+        double bw = 120; est_pilula(cr, W / 2.0 - bw / 2, H / 2.0 + 44, bw, 48, _("Sair"), T.texto2, 1, 14); zona(W / 2.0 - bw / 2, H / 2.0 + 44, bw, 48, 210);
+        return;
+    }
+    /* resultado: mapa com os erros (setas ×3) e o resumo por região */
+    for (int i = 0; i < NA; i++) { double x, y; alvo_xy(i, &x, &y); double e = erro_de(i);
+        const char *c = e >= 12 ? T.perigo : e >= 6 ? "#d9a21b" : T.ok;
+        est_cor(cr, c, 0.25); cairo_arc(cr, x, y, 14, 0, 2 * M_PI); cairo_fill(cr);
+        est_cor(cr, c, 1); cairo_arc(cr, x, y, 4, 0, 2 * M_PI); cairo_fill(cr);
+        cairo_set_line_width(cr, 2.2); cairo_move_to(cr, x, y); cairo_line_to(cr, x + (ap_x[i] - x) * 3, y + (ap_y[i] - y) * 3); cairo_stroke(cr); }
+    double cw = W < 600 ? W - 90 : 430, chh = 250, cx = (W - cw) / 2, cy = (H - chh) / 2;
+    est_cartao(cr, cx, cy, cw, chh, 0);
+    char t[120]; snprintf(t, sizeof t, _("Erro médio %s px · pior %s px"), idioma_dec(RT.media, 1), idioma_dec(RT.maxi, 0));
+    est_cor(cr, T.texto, 1); est_texto(cr, t, cx + 16, cy + 30, 15, 1, 0, cw - 32);
+    double y = cy + 56;
+    for (int r = 0; r < 6; r++) { if (!reg_n[r]) continue; char v[32]; snprintf(v, sizeof v, "%s px", idioma_dec(reg_media[r], 1));
+        linha_res(cx + 16, &y, cw - 32, _(REG_NOME[r]), v, reg_media[r] >= 12 ? T.perigo : reg_media[r] >= 6 ? "#d9a21b" : T.ok); }
+    snprintf(t, sizeof t, _("Deriva ao soltar: %s px · setas = erro ×3"), idioma_dec(RT.deriva, 1)); est_cor(cr, T.texto2, 1); est_texto(cr, t, cx + 16, y + 2, 11, 0, 0, cw - 32);
+    double bw = (cw - 3 * 12) / 2, by = cy + chh - 58;
+    est_pilula(cr, cx + 12, by, bw, 46, _("Repetir"), "#16a394", 1, 14); zona(cx + 12, by, bw, 46, 212);
+    est_pilula(cr, cx + 24 + bw, by, bw, 46, _("Voltar"), T.texto2, 0, 14); zona(cx + 24 + bw, by, bw, 46, 210);
+}
+static void publica(void) {   /* estado para o sobre-teste (só com SOBRE_ESTADO) */
+    if (!tu_estado_abre("SOBRE_ESTADO")) return;
+    FILE *f = tu_est_f; int ox = 0, oy = 0;
+    if (d) { Window fw; XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &fw); }
+    fprintf(f, "W=%d\nH=%d\norigem=%d %d\naba=%d\nmodo=%s\n", W, H, ox, oy, aba, modo == M_ALVOS ? "alvos" : modo == M_RESULT ? "resultado" : modo == M_DESENHO ? "desenho" : "nada");
+    fprintf(f, "cpu_estado=%s\ncpu_pontos=%.1f\ncpu_fmin=%ld\ncpu_fmax=%ld\ncpu_tmax=%.1f\ncpu_amostras=%d\ncpu_limitou=%d\n", cpu_pid ? "rodando" : RC.quando ? "fim" : "nunca", RC.pontos, RC.fmin, RC.fmax, RC.tmax, cpu_n, RC.limitou);
+    fprintf(f, "gpu_estado=%s\ngpu_pid=%d\ngpu_qps=%.1f\ngpu_quadros=%ld\ngpu_rc=%d\ngpu_erros=%d\ngpu_renderer=%s\n", gpu_rodando ? "rodando" : RG.quando ? "fim" : "nunca", (int)gpu_pid, RG.qps, RG.quadros, RG.rc, RG.erros, RG.renderer);
+    fprintf(f, "alvo_i=%d\nalvo=%.0f %.0f\ntoque_media=%.2f\ntoque_maxi=%.1f\ntoque_quando=%ld\npontos=%d\ntracos=%d\ntela_cheia=%d\n", alvo_i, ax_atual + ox, ay_atual + oy, RT.media, RT.maxi, (long)RT.quando, npt - ntracos, ntracos, tela_cheia_pedida);
+    tu_estado_fecha();
+}
 static void desenha(void) {
     cairo_push_group(cr); tema_carrega(); est_fundo(cr, W, H); zonas_limpa();
+    if (modo != M_NADA) { desenha_toque(); goto fim; }
     desenha_abas();
-    if (aba) { desenha_lista(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); return; }
+    if (aba == ABA_TESTES) { desenha_testes(); goto fim; }
+    if (aba) { desenha_lista(); goto fim; }
+    {
     double m = 8, top = ABA_H + m, cw = (W - 3 * m) / 2, ch = (H - top - 3 * m) / 3;
     for (int i = 0; i < 6; i++) {
         double x = m + (i % 2) * (cw + m), y = top + (i / 2) * (ch + m); Cartao *c = &C[i];
@@ -423,47 +731,120 @@ static void desenha(void) {
         static const int ABA_DO_CARTAO[6] = {1, 3, 5, 7, 2, 8};
         zona(x, y, cw, ch, 100 + ABA_DO_CARTAO[i]);
     }
+    }
+fim:
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
+    publica();
+}
+static volatile sig_atomic_t sair;
+static void ao_sinal(int s) { (void)s; sair = 1; }
+static void toque_zona(int z) {
+    if (z >= 0 && z < NABAS) { aba = z; coleta(); coleta_aba(); return; }
+    if (z >= 100 && z < 100 + NABAS) { aba = z - 100; coleta(); coleta_aba(); return; }
+    switch (z) {
+    case 201: if (!cpu_pid && !gpu_rodando) cpu_inicia(); break;
+    case 202: if (!cpu_pid && !gpu_rodando) gpu_inicia(); break;
+    case 203: entra_modo(M_ALVOS); break;
+    case 204: entra_modo(M_DESENHO); break;
+    case 205: est_executa("teste-toque"); break;
+    case 210: entra_modo(M_NADA); break;
+    case 211: npt = 0; ntracos = 0; break;
+    case 212: entra_modo(M_ALVOS); break;
+    }
 }
 int main(void) {
+    { const char *dd = getenv("SOBRE_DADOS"), *h = getenv("HOME");
+      if (dd && *dd) snprintf(DADOS, sizeof DADOS, "%s", dd); else snprintf(DADOS, sizeof DADOS, "%s/.estacao", h && *h ? h : "/root"); }
+    if (getenv("SOBRE_CPU_SEG")) { cpu_dur = atof(getenv("SOBRE_CPU_SEG")); if (cpu_dur < 1 || cpu_dur > 60) cpu_dur = 10; }
     if (getenv("SOBRE_PNG")) {   /* prévia sem X (notebook): os dados vêm do /proc da máquina que roda */
         tema_carrega(); idioma_inicia("sobre");
+        if (getenv("SOBRE_W")) W = atoi(getenv("SOBRE_W"));
+        if (getenv("SOBRE_H")) H = atoi(getenv("SOBRE_H"));
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         if (getenv("SOBRE_ABA")) aba = atoi(getenv("SOBRE_ABA"));
+        le_resultados();
+        if (getenv("SOBRE_EXEMPLO")) {   /* prévia com resultados de exemplo */
+            RG.quando = RC.quando = RT.quando = time(NULL) - 300; RG.qps = 41.3; RG.quadros = 330; RG.erros = 0; snprintf(RG.renderer, sizeof RG.renderer, "Mali400");
+            RC.pontos = 2440; RC.fmin = 1008; RC.fmax = 1008; RC.fteto = 1008; RC.tini = 41; RC.tmax = 48; RT.media = 4.2; RT.maxi = 14; RT.deriva = 3.1; snprintf(RT.pior, sizeof RT.pior, "Borda de baixo");
+            for (cpu_n = 0; cpu_n < 21; cpu_n++) { cpu_f[cpu_n] = cpu_n < 1 ? 432 : 1008; cpu_temp[cpu_n] = 41 + cpu_n * 0.35; }
+        }
+        int md = getenv("SOBRE_MODO") ? atoi(getenv("SOBRE_MODO")) : 0;
+        if (md == 1) { modo = M_ALVOS; alvo_i = 6; }
+        if (md == 2) { modo = M_RESULT; for (int i = 0; i < NA; i++) { double x, y; alvo_xy(i, &x, &y); ap_x[i] = x + (i % 3) * 2; ap_y[i] = y + (i / NC == 2 ? 9 + i % 4 : 2); so_x[i] = ap_x[i]; so_y[i] = ap_y[i] + 3; } toque_conclui(); RT.quando = 0; }
+        if (md == 3) { modo = M_DESENHO; for (int i = 0; i < 60; i++) { pt_x[npt] = 100 + i * 8; pt_y[npt++] = 240 + 60 * sin(i / 6.0); } ntracos = 1; }
         carga_cpu(); double x1, x2, x3; unsigned long long x4; taxas(&x1, &x2, &x3, &x4); usleep(300000); coleta(); coleta_aba(); desenha(); cairo_surface_write_to_png(sup, getenv("SOBRE_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
     tema_carrega(); idioma_inicia("sobre");
     if (est_ja_aberto(d, "sobre")) return 0;
+    struct sigaction sa; memset(&sa, 0, sizeof sa); sa.sa_handler = ao_sinal; sigaction(SIGTERM, &sa, NULL); sigaction(SIGINT, &sa, NULL); sigaction(SIGHUP, &sa, NULL);
+    signal(SIGPIPE, SIG_IGN);
+    le_resultados();
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("Sobre o tablet"), "sobre");
-    XSelectInput(d, win, ExposureMask | StructureNotifyMask | KeyPressMask | ButtonPressMask | ButtonReleaseMask);
+    XSelectInput(d, win, ExposureMask | StructureNotifyMask | KeyPressMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask);
     XMapRaised(d, win);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
     carga_cpu(); coleta();
-    XEvent e; int alvo = -1;
-    for (;;) {
-        while (!XPending(d)) {
-            fd_set fs; FD_ZERO(&fs); FD_SET(ConnectionNumber(d), &fs); struct timeval tv = {1, 0};
-            if (select(ConnectionNumber(d) + 1, &fs, NULL, NULL, &tv) == 0) {
+    XEvent e; int alvo = -1; double ult_coleta = 0;
+    while (!sair) {
+        while (!XPending(d) && !sair) {
+            fd_set fs; FD_ZERO(&fs); int xf = ConnectionNumber(d), mx = xf; FD_SET(xf, &fs);
+            if (cpu_fd >= 0) { FD_SET(cpu_fd, &fs); if (cpu_fd > mx) mx = cpu_fd; }
+            if (gpu_fd >= 0) { FD_SET(gpu_fd, &fs); if (gpu_fd > mx) mx = gpu_fd; }
+            /* carga da CPU: amostra a cada 0,5 s; aba Testes parada ou teste de toque: nada a coletar (sem custo em repouso) */
+            int parado = (aba == ABA_TESTES || modo != M_NADA) && !cpu_pid;
+            struct timeval tv = {cpu_pid ? 0 : parado ? 60 : 1, cpu_pid ? 500000 : 0};
+            int r = select(mx + 1, &fs, NULL, NULL, &tv);
+            if (r < 0) continue;
+            if (gpu_fd >= 0 && FD_ISSET(gpu_fd, &fs)) { gpu_le(); if (!gpu_rodando) { coleta(); desenha(); } }
+            if (cpu_fd >= 0 && FD_ISSET(cpu_fd, &fs)) { cpu_fim(); desenha(); }
+            if (cpu_pid && agora_r() - cpu_ult >= 0.45) { cpu_amostra(); desenha(); }
+            if (r == 0 && !cpu_pid && !parado && agora_r() - ult_coleta >= 0.9) {
                 tema_carrega();
                 if (idioma_confere()) est_janela_app(d, win, _("Sobre o tablet"), "sobre");   /* trocou o idioma: título novo */
-                coleta(); coleta_aba(); desenha();
+                coleta(); coleta_aba(); desenha(); ult_coleta = agora_r();
             }
         }
+        if (sair) break;
         XNextEvent(d, &e);
         if (est_pediu_fechar(&e)) break;
         if (e.type == Expose && e.xexpose.count == 0) desenha();
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
-        } else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) { if (aba) { aba = 0; desenha(); } else break; }
-        else if (e.type == ButtonPress && e.xbutton.button == 1) { alvo = zona_em(e.xbutton.x, e.xbutton.y); est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d); }
-        else if (e.type == ButtonRelease && e.xbutton.button == 1) {   /* vale ao soltar, na mesma zona */
+        } else if (e.type == ConfigureNotify) publica();
+        else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) {
+            if (modo != M_NADA) entra_modo(M_NADA); else if (aba) aba = 0; else break;
+            desenha();
+        } else if (e.type == MotionNotify && modo == M_DESENHO && pressionado) {
+            while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) {}   /* junta os movimentos */
+            if (npt < NPT) { int x = e.xmotion.x, y = e.xmotion.y;
+                if (npt > 0 && pt_x[npt - 1] >= 0) { cairo_set_line_width(cr, 5); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); est_cor(cr, COR_DEDO, 1);
+                    cairo_move_to(cr, pt_x[npt - 1], pt_y[npt - 1]); cairo_line_to(cr, x, y); cairo_stroke(cr); cairo_surface_flush(sup); XFlush(d); }
+                pt_x[npt] = x; pt_y[npt++] = y; }
+        } else if (e.type == ButtonPress && e.xbutton.button == 1) {
+            alvo = zona_em(e.xbutton.x, e.xbutton.y);
+            if (modo == M_ALVOS && alvo < 0) { pressionado = 1; ap_x[alvo_i] = e.xbutton.x; ap_y[alvo_i] = e.xbutton.y; continue; }
+            if (modo == M_DESENHO && alvo < 0) { pressionado = 1; if (npt + 2 < NPT) { pt_x[npt] = -1; pt_y[npt++] = -1; ntracos++; pt_x[npt] = e.xbutton.x; pt_y[npt++] = e.xbutton.y; }
+                cairo_set_line_width(cr, 5); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND); est_cor(cr, COR_DEDO, 1); cairo_move_to(cr, e.xbutton.x, e.xbutton.y); cairo_line_to(cr, e.xbutton.x + 0.1, e.xbutton.y); cairo_stroke(cr); cairo_surface_flush(sup); XFlush(d);
+                continue; }
+            est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d);
+        } else if (e.type == ButtonRelease && e.xbutton.button == 1) {   /* vale ao soltar, na mesma zona */
+            if (modo == M_ALVOS && pressionado) {
+                pressionado = 0; so_x[alvo_i] = e.xbutton.x; so_y[alvo_i] = e.xbutton.y;
+                if (erro_de(alvo_i) > 90) longe = 1;   /* não era para este alvo: repete */
+                else { longe = 0; if (++alvo_i >= NA) toque_conclui(); }
+                desenha(); continue;
+            }
+            if (modo == M_DESENHO && pressionado) { pressionado = 0; publica(); continue; }
             int z = zona_em(e.xbutton.x, e.xbutton.y);
-            if (z >= 0 && z == alvo) { aba = z >= 100 ? z - 100 : z; coleta(); coleta_aba(); }
+            if (z >= 0 && z == alvo) toque_zona(z);
             alvo = -1; desenha();
         }
     }
+    /* saída: os testes em andamento terminam direito (a GPU desmonta o GL ao receber SIGTERM) */
+    if (gpu_pid) { kill(gpu_pid, SIGTERM); for (int i = 0; i < 40 && waitpid(gpu_pid, NULL, WNOHANG) == 0; i++) usleep(50000); }
+    if (cpu_pid) { kill(cpu_pid, SIGKILL); waitpid(cpu_pid, NULL, 0); }
     return 0;
 }

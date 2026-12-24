@@ -4,3 +4,4 @@
 Tela inicial	Home screen
 Fechar todos	Close all
 Apps abertos	Open apps
+App sem nome	Unnamed app

@@ -26,6 +26,7 @@ Regras que valem para o cronograma:
 | A11 | **Idiomas fases 4–5**: idioma do RetroArch/ScummVM, teclado com rótulos em inglês | 12/12 | fases 1–3 prontas | `docs/19` |
 | A12 | **Tela Remota repensada** (pausada: digitar pela rede é ruim) + chave celular/computador | Alan 17–18/12 | pausada | `docs/24` |
 | A13 | **Correção não linear das bordas do touch** (sai do teste de toque do A6) | roadmap | despriorizado | `docs/09` |
+| A14 | **Modos de conexão USB** (como o Android): só carregar, rede pelo cabo (ECM/NCM; base pronta na frente de 23/12), passar arquivos (MTP com umtprd, ou armazenamento em massa de uma área do cartão), console, teclado/mouse do PC no tablet (ou o tablet como teclado/touchpad do PC, HID), tablet como 2ª tela do PC (VNC pelo cabo), internet do PC compartilhada; escolha num aviso ao conectar + Configurações → USB; trocar ao vivo pelo configfs/libcomposite | Alan 23/12 | ideia | `docs/03` 23/12 |
 
 ### B. Aperfeiçoar (o que já existe)
 | # | Item | Situação |
@@ -108,3 +109,52 @@ RTS histórico original, arte do 0 A.D. (CC BY-SA) renderizada em 2D. Fase 0 (li
 - Dados: o **episódio shareware** (`pak0.pak`) pode ser distribuído livremente → dá para pôr na loja; o jogo completo (`pak1.pak`) vem da GOG/Steam (Quake da id Software) e segue a regra dos jogos com dados originais (brisa-jogos, LEIA-ME passo a passo). Alternativa livre: **LibreQuake** (dados BSD).
 - Expectativa no A13: o Quake rodava em Pentium 75–100 em software a 320×200; o Cortex-A8 de 1 GHz deve dar ~20–30 q/s em 320×240/400×240. Controle: controle virtual (2 analógicos ou analógico + mira por arrasto).
 - Com teste automático desde o início (diretriz de 20/12).
+
+## C. Ferramentas básicas do dia a dia que ainda faltam (lista de 21/12, a pedido do Alan)
+Já temos: calculadora, calendário, relógio (alarmes/cronômetro), editor, planilha, PDF, imagens, música, vídeos, YT, câmera
+(sensor mudo), navegadores, e-mail, SSH/VNC/RDP/VPN, Arquivos (NAS/pendrive), backup, Monitor. Faltam (peso = leveza):
+
+| # | Ferramenta | Para quê | Como (leve) | Prioridade |
+|---|---|---|---|---|
+| C1 | **Notas rápidas** | anotar na hora, lista de notas com busca, salva sozinho | app nativo (cairo), arquivos .txt em `/root/Notas`, cópia no NAS pelo backup | alta |
+| C2 | **Tarefas / lista de compras** | checklist com ✓ grande, várias listas | app nativo, formato todo.txt (abre em qualquer editor) | alta |
+| C3 | **Previsão do tempo** | hoje + 5 dias, na tela inicial também | servidor busca (Open-Meteo, sem chave), tablet só lê JSON | alta |
+| C4 | **Compartilhar (celular ↔ tablet)** | mandar foto/arquivo do celular sem cabo | mini servidor web no tablet com código de 6 dígitos na tela, só na rede local, liga/desliga | alta |
+| C5 | **Leitor de e-books (EPUB/CBZ)** | ler livros e quadrinhos em tela cheia, lembra a página | MuPDF já abre EPUB/CBZ: atalho + tela cheia + "continuar de onde parei" | alta |
+| C6 | **Gravador de voz** | lembretes falados, reunião | `arecord` + app nativo (gravar/parar/ouvir/apagar), Opus/OGG | média |
+| C7 | **Bloqueio de tela com PIN** | tablet esquecido na mesa | teclado numérico grande ao acordar do standby; PIN só como hash | média |
+| C8 | **Luz noturna / brilho por horário** | ler à noite sem cansar a vista | gamma do X (xrandr) + brilho, agenda em Configurações | média |
+| C9 | **Rádio e podcasts** | ouvir rádio online e podcasts | mpv/mpg123 já existem: lista de rádios + RSS de podcasts (servidor baixa e converte) | média |
+| C10 | **Notícias (RSS)** | manchetes leves sem abrir o navegador | servidor junta os feeds, tablet mostra títulos/resumo em texto | média |
+| C11 | **Conversor de unidades e moedas** | medidas, câmbio do dia | app nativo; câmbio pelo servidor (cache diário) | baixa |
+| C12 | **Gerador de QR code** | passar Wi-Fi/link/texto para o celular | libqrencode (pequena) + app nativo; leitura de QR só quando a câmera funcionar | baixa |
+| C13 | **Histórico da área de transferência** | colar algo copiado antes | estender o `area-transf` (últimos 10, toque longo → escolher) | baixa |
+| C14 | **Central de avisos** | ver alarmes, bateria, backups e alertas do Monitor num lugar só | arquivo de eventos + lista na cortina/barra | baixa |
+| C15 | **Contatos** | telefones/e-mails à mão | vCard local (abre no e-mail), sync CardDAV opcional se houver servidor | baixa |
+| C16 | **Cofre de senhas + gerador (Brisa Senhas)** | guardar e gerar senhas, integrado ao sistema (campos de senha oferecem "gerar" e "preencher") | cofre KeePass `.kdbx` (compatível com KeePassXC/celular), cifrado; senha-mestra **nunca gravada**, cofre fecha sozinho (tempo/standby); cópia cifrada no NAS pelo backup | **aprovado pelo Alan (21/12)** |
+
+**Decisão do Alan (21/12):** todas as ideias C1–C16 aprovadas, inclusive o cofre e gerador de senhas integrado ao sistema.
+Exceção consciente à premissa "senha nunca gravada": senhas ficam **só dentro do cofre cifrado**; a senha-mestra nunca é gravada,
+e nenhum app grava senha fora do cofre. Ordem proposta: C1 Notas → C2 Tarefas → C16 Senhas → C5 Livros → C4 Compartilhar → C3 Tempo
+→ C7 PIN → C8 Luz noturna → C6 Gravador → C9/C10 Rádio/Notícias → C11–C15. Cada uma com teste automático (≥ 90%) antes do caderno.
+
+**Noite de 21→22/12 (Alan: "compilar todos os apps da lista, nem que fiquem alpha 0.1, sem a minha intervenção; depois modernizar a
+Loja com ícones menores e busca; todos com testes automatizados"):** frentes em paralelo —
+(1) C1 Notas, C2 Tarefas, C16 Senhas; (2) C5 Livros, C4 Compartilhar, C12 QR, C13 histórico do copiar/colar; (3) serviço brisa-info
+(porta 8099) + C3 Tempo, C9 Rádio/podcasts, C10 Notícias, C11 Conversor; (4) C6 Gravador, C7 PIN (desligado por padrão), C8 Luz
+noturna, C14 Avisos, C15 Contatos; (5) Loja 4.0 (busca, ícones menores, Novidades, Instalados/Atualizações); seguem também
+Impérios 0.6, Freeciv e StarCraft. Publicação autorizada na loja; cada app com teste automático (PC + tablet, ≥ 90%).
+
+**22/12 (tarde) — Alan: "pode fazer tudo o que estiver no caderno"; Menu iniciar 3.0 com busca; ideia de 3 interfaces.**
+Frentes: Monitor 2.0 (WoL, painel, edição, reconhecer); sistema (volume lembrado, temperatura e avisos na barra, alternador GL,
+acentos Latin-1, loja 0 KB/.versao/lojactl leve, Copiados C7); Menu iniciar 3.0; apps alfa→beta (Senhas nos campos de senha,
+Gravador, Freeciv, Brisa Info, Livros); estudo das 3 interfaces (`docs/34`: Simples = linha da 0.6, Completa = atual, Nova =
+do zero, leve e personalizável; medir e avaliar o "assembly"). Depois: Backup repaginado, A6 Diagnóstico, A10 LCD no standby,
+retrato, Teclados (aguarda o Alan dizer os ajustes).
+
+**22/12 — Alan aprovou as 4 interfaces** (Clássica, Completa = padrão, Sob Medida, Retrô/IceWM estilo JLime); frente F0–F2 + Retrô iniciada (`docs/34`).
+
+**22/12 — Alan:** a interface também se escolhe na **tela do PIN**. Com PIN configurado, ela vira a tela de login com o seletor de
+interface, aplicado depois do PIN certo. Sem PIN, o tablet abre direto na interface salva. Configurações continua tendo a opção.
+**22/12 (ajuste) — Tela de entrada:** chave própria em Configurações, que trabalha junto com o PIN. Aparece se a tela de entrada OU o
+PIN estiverem ligados; com os dois desligados, entra direto. Mostra o seletor de interface; com PIN, aplica só depois do PIN certo; sem PIN, botão Entrar.

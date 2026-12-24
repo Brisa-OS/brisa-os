@@ -1,0 +1,15 @@
+# Retrô (Brisa OS): toda janela de app abre maximizada (como na Completa). O teclado (tipo DOCK) fica do tamanho que
+# pede, sem moldura e fora da barra de tarefas; a área de trabalho (brisa-classica --retro) também.
+# O teclado fica ACIMA da barra de tarefas (46 px, medido no Xvfb; decisão do Alan 22/12): -46 = 46 px acima da borda de baixo.
+.startMaximized: 1
+svkbd.startMaximized: 0
+svkbd.geometry: +0-46
+svkbd.ignoreTaskBar: 1
+svkbd.ignoreWinList: 1
+svkbd.doNotFocus: 1
+brisa-teclado.startMaximized: 0
+brisa-teclado.geometry: +0-46
+brisa-teclado.ignoreTaskBar: 1
+brisa-teclado.doNotFocus: 1
+brisa-classica.startMaximized: 0
+brisa-classica.ignoreTaskBar: 1

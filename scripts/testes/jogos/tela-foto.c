@@ -6,6 +6,7 @@
  *   P = % de pixels da cor mais comum (4 bits por canal): ≥ 98 = tela lisa (preta, branca ou de uma cor só)
  *   L = luminância média 0–255
  *   D = % de pixels diferentes da foto REF.png (|Δ| > 24 em algum canal); -1 sem -r
+ *   -p X,Y (22/12, até 8 vezes): acrescenta " px=R,G,B" (cor do pixel) para cada ponto, na ordem
  */
 #include <X11/Xlib.h>
 #include <X11/Xutil.h>
@@ -19,8 +20,12 @@
 static int bits(unsigned long m) { int s = 0; if (!m) return 0; while (!(m & 1)) { m >>= 1; s++; } return s; }
 
 int main(int argc, char **argv) {
-    const char *saida = NULL, *ref = NULL; int o;
-    while ((o = getopt(argc, argv, "o:r:")) != -1) { if (o == 'o') saida = optarg; else if (o == 'r') ref = optarg; else return 2; }
+    const char *saida = NULL, *ref = NULL; int o, px_x[8], px_y[8], npx = 0;
+    while ((o = getopt(argc, argv, "o:r:p:")) != -1) {
+        if (o == 'o') saida = optarg; else if (o == 'r') ref = optarg;
+        else if (o == 'p' && npx < 8 && sscanf(optarg, "%d,%d", &px_x[npx], &px_y[npx]) == 2) npx++;
+        else return 2;
+    }
     Display *d = XOpenDisplay(NULL); if (!d) { fprintf(stderr, "tela-foto: sem X\n"); return 1; }
     int scr = DefaultScreen(d); int W = DisplayWidth(d, scr), H = DisplayHeight(d, scr);
     XImage *im = XGetImage(d, RootWindow(d, scr), 0, 0, W, H, AllPlanes, ZPixmap);
@@ -62,7 +67,12 @@ int main(int argc, char **argv) {
         cairo_surface_destroy(r);
     }
     if (saida && cairo_surface_write_to_png(s, saida) != CAIRO_STATUS_SUCCESS) { fprintf(stderr, "tela-foto: não gravei %s\n", saida); return 1; }
+    printf("dominante=%.1f lum=%.0f dif=%.1f", 100.0 * m / ((double)W * H), lum / ((double)W * H), dif);
+    for (int i = 0; i < npx; i++) {
+        uint32_t c = 0; if (px_x[i] >= 0 && px_y[i] >= 0 && px_x[i] < W && px_y[i] < H) c = ((uint32_t *)(p + px_y[i] * st))[px_x[i]];
+        printf(" px=%u,%u,%u", (c >> 16) & 255, (c >> 8) & 255, c & 255);
+    }
+    printf("\n");
     cairo_surface_destroy(s);
-    printf("dominante=%.1f lum=%.0f dif=%.1f\n", 100.0 * m / ((double)W * H), lum / ((double)W * H), dif);
     return 0;
 }

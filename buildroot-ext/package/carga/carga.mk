@@ -1,8 +1,9 @@
 ################################################################################
-# carga (06/12): energia — tela de carga com o tablet desligado (modo-carga), aviso na tela (aviso),
+# carga (06/12): energia — tela de carga com o tablet desligado (modo-carga), aviso na tela (aviso-janela; 22/12: era
+# "aviso", que colidia com o comando da central Brisa Avisos e o sobrescrevia na imagem),
 # guarda da bateria (aviso 5%, desliga 3%), desligar (apaga a marca do AXP), watchdog.
 ################################################################################
-CARGA_VERSION = 1.3
+CARGA_VERSION = 1.4
 CARGA_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/carga/src
 CARGA_SITE_METHOD = local
 CARGA_LICENSE = GPL-3.0+
@@ -17,7 +18,7 @@ define CARGA_BUILD_CMDS
 endef
 define CARGA_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/modo-carga $(TARGET_DIR)/usr/sbin/modo-carga
-	$(INSTALL) -D -m 0755 $(@D)/aviso $(TARGET_DIR)/usr/bin/aviso
+	$(INSTALL) -D -m 0755 $(@D)/aviso $(TARGET_DIR)/usr/bin/aviso-janela
 	$(INSTALL) -D -m 0755 $(@D)/menu-energia $(TARGET_DIR)/usr/bin/menu-energia
 	$(INSTALL) -D -m 0755 $(@D)/desligar $(TARGET_DIR)/usr/bin/desligar
 	$(INSTALL) -D -m 0755 $(@D)/guarda-bateria $(TARGET_DIR)/usr/sbin/guarda-bateria

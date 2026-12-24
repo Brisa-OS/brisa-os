@@ -1,0 +1,10 @@
+config BR2_PACKAGE_BRISA_SOBMEDIDA
+	bool "brisa-sobmedida (interface Sob Medida)"
+	depends on BR2_PACKAGE_XORG7
+	select BR2_PACKAGE_LIBXCB
+	select BR2_PACKAGE_CAIRO
+	select BR2_PACKAGE_IMLIB2
+	help
+	  Brisa Sob Medida (docs/34, F4-F6): casca leve em C + libxcb, com blocos
+	  personalizaveis, gaveta de apps, cortina, editor por toque e gestos.
+	  sobmedida-prep gera os caches (fonte, icones, fundo); sobmedida-teste.

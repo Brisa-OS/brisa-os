@@ -1,13 +1,14 @@
 #!/bin/sh
-# monitor-teste — teste automático do Brisa Monitor 0.2 (20/12/2026), sem X e sem mexer no sistema.
-# Tudo numa área isolada em /tmp/monitor-teste.d: HOME falso, segredos falsos, respostas de API gravadas (fixtures)
+# monitor-teste-rede — parte de rede do teste do Brisa Monitor (0.2: 20/12/2026; 2.0: 22/12, chamado pelo monitor-teste),
+# sem X e sem mexer no sistema.
+# Tudo numa área isolada em /tmp/monitor-teste-rede.d: HOME falso, segredos falsos, respostas de API gravadas (fixtures)
 # com alvos reais do próprio tablet (127.0.0.1 responde ping e SSH; 192.0.2.x, rede de documentação, nunca responde).
 # Confere: importação do NetBox (paginação, filtros, 4 grupos, MAC e broadcast do WOL), lista manual vencendo e
 # "ignorar", ping/porta/HTTP de verdade, saúde pelo Proxmox (atenção, VM parada = desligada), WOL (pacote conferido
-# byte a byte em 127.0.0.1), erro de rede tratado, prévias PNG. Relatório: /tmp/monitor-teste.txt
-# Uso: monitor-teste            (MONITOR_BIN=/tmp/monitor para testar um binário fora da imagem)
+# byte a byte em 127.0.0.1), erro de rede tratado, prévias PNG. Relatório: /tmp/monitor-teste-rede.txt
+# Uso: monitor-teste-rede       (MONITOR_BIN=/tmp/monitor para testar um binário fora da imagem)
 BIN=${MONITOR_BIN:-monitor}
-A=/tmp/monitor-teste.d; R=/tmp/monitor-teste.txt
+A=/tmp/monitor-teste-rede.d; R=/tmp/monitor-teste-rede.txt
 rm -rf "$A"; mkdir -p "$A/home/.estacao" "$A/dados" "$A/fx" "$A/png"; chmod 700 "$A/dados"
 ok=0; falha=0
 passo() {   # passo "descrição" condição-em-texto
@@ -131,7 +132,7 @@ passo "NetBox fora do ar: erro claro, lista anterior mantida"                "gr
 passo "token não aparece em /tmp depois do curl"                            "! grep -rl 0123456789abcdef /tmp/monitor-curl.* 2>/dev/null | grep -q ."
 
 # ---- prévias (sem X) ----
-for v in "normal:" "aba-linux:MONITOR_ABA=3" "detalhe:MONITOR_DETALHE=1" "mais:MONITOR_MAIS=1" "painel:MONITOR_PAINEL=1"; do
+for v in "normal:MONITOR_TELA=lista" "aba-linux:MONITOR_ABA=3" "detalhe:MONITOR_TELA=detalhe" "edita:MONITOR_TELA=edita" "painel:MONITOR_TELA=painel" "painel-ativo:MONITOR_TELA=painel-ativo"; do
     n=${v%%:*}; e=${v#*:}
     env $e MONITOR_PNG="$A/png/$n.png" "$BIN" >/dev/null 2>&1
     passo "prévia $n.png" "test -s $A/png/$n.png"

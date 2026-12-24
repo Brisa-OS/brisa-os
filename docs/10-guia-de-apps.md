@@ -36,6 +36,7 @@ Este é o documento de referência para **qualquer app novo** (nosso ou de terce
 | **Colar** | Todo campo de texto aceita a tecla "Colar" (Shift+Insert) e Ctrl+V: `if (est_tecla_colar(&e.xkey)) est_cola(d, win, buf, sizeof buf);` |
 | **Seleção no campo** (2.1, 19/12) | Segurar o dedo → o `brisa-texto` manda o botão 3 (app da lista `NATIVOS`) com o dedo ainda na tela → `est_mt_abre(x, y, senha)` seleciona a **palavra** sob o dedo (separadores: espaço `/ : . @ ? & = # , ;`) e, sem soltar, arrastar estende (lupa 2× acima). Ao soltar: realce, **duas alças** (gotas abaixo do texto, toque 48 px) e a barra **acima do campo**: Copiar / Recortar / Colar / Apagar / Selecionar tudo (só o que vale). Arrastar uma alça muda a ponta (com lupa). Toque fora desmarca. Ligação no app: `est_mt_liga(d, win, desenha)` depois do `XMapRaised`; no desenho do campo **em foco**, antes do texto, `est_mt_campo(cr, campo, desenhado, tx, base, tam, maxw, topo, alt)` com os mesmos números do `est_texto` (substitui o antigo `est_mt_realce`); no ButtonPress do botão 1, primeiro `if (est_mt_aperta(x, y)) { alvo = -2; continue; }`; com a barra aberta `est_mt_toque(z, …)` (ela se fecha sozinha: **não** zerar `est_mt.aberto` depois — "Selecionar tudo" e as alças a mantêm); ao digitar `if (est_mt_substitui(v)) l = strlen(v);` (apaga a seleção; a letra vai no fim, onde está o cursor); tecla Colar `est_mt_cola(d, win, v, tam)` (cola no lugar da seleção). `est_mt.tudo` = "há seleção" (zerar = desmarcar). Senha: a seleção é sempre o campo todo e sem Copiar/Recortar. Ignorar o ButtonRelease que vem logo depois de abrir a barra. |
 | **Copiar de dentro do app** (19/12) | `est_copia_dp(d, texto)`: grava o texto na raiz e avisa o `brisa-texto` por ClientMessage — **sem processo novo**; o texto continua colável depois que o app fecha e aparece o aviso "Copiado". `est_copia(texto)` (sem Display) continua valendo. Linha de comando: `brisa-texto --copia < arq`, `brisa-texto --mostra` (`area-transf` é link para ele). |
+| **Copiar segredo** (21/12) | Senha, PSK, token: `est_copia_secreta_dp(d, texto)` — não entra no histórico do **Copiados** (o `brisa-texto` 2.3 guarda os últimos 10 textos só na RAM) nem fica na propriedade da raiz; `est_copia_secreta_dp(d, "")` esvazia o Colar. Linha de comando: `brisa-texto --copia --secreto`. |
 | **Foco do teclado** (29/11) | Ao abrir um campo: `est_foca(d, win)` antes do `teclado mostrar`. Sem isso o X pode ficar em PointerRoot e as teclas do teclado virtual vão para o próprio teclado. |
 | **Senha** (29/11) | Mascarada, com o botão de olho `est_olho` (zona própria, alterna `est_ver_senha`; zerar ao fechar o campo). |
 | **Leveza no desenho** (29/11) | A função de desenho não cria processos (`popen`, `system`, `est_sistema`): leia estados de fora num cache (ao abrir e num temporizador) e só desenhe. Use buffer duplo (`cairo_push_group`). Não grave na NAND a cada movimento do dedo (só ao soltar). |
@@ -43,6 +44,7 @@ Este é o documento de referência para **qualquer app novo** (nosso ou de terce
 | **Seleção por teclado** (2.2, 19/12) | Editores GTK (`TECLAS_APPS` no `brisa-texto.c`: leafpad, mousepad, geany, abiword, gnumeric) não usam mais o Shift+clique para estender (no GTK 2.24 o clique dentro da seleção mexe a ponta errada). Palavra: clique simples no ponto + Ctrl+→ Ctrl+← Ctrl+Shift+→ (se o realce não cobrir o dedo, Ctrl+← Ctrl+Shift+→; se nada realçar, toque duplo). Alça: ← ou → sem Shift (no GTK vão para a ponta) + Shift+→/← × nº de letras do PRIMARY põe o cursor na ponta da alça; o arrasto vira Shift+setas pela diferença (largura média da letra e altura da linha medidas na seleção), conferindo a ponta real na tela a cada envio; andar na horizontal não troca de linha (trava no fim da linha). Editor GTK novo entra em `TECLAS_APPS`. **Teste automatizado:** `DISPLAY=:0 brisa-texto-teste [leafpad|xterm|nativo]` (toque virtual pelo uinput; relatório `/tmp/brisa-texto-teste.txt`) — rodar depois de mexer no `brisa-texto` ou no `est_mt_*`. |
 | **Senhas nunca gravadas** | Senha só na memória e zerada depois (`memset`); campo mascarado (•). Configurações sensíveis no SD com permissão 600; nunca no projeto. |
 | **Abrir outro programa** | `est_executa(cmd)` (fork duplo: sem zumbis). Nunca `fork()` + `exec` direto sem recolher o filho. |
+| **Abrir um link** (23/12, Alan) | Sempre `est_executa("abre-link 'URL'")` (endereço sem esquema ganha https://). Ele usa o **navegador padrão** (Configurações → Apps padrão: Navegador Brisa, NetSurf, Dillo, Links, Lynx). Nunca chamar um navegador fixo. Arquivo `.html` local: `abrir ARQUIVO` (vai para um navegador que funciona sem servidor). |
 | **Rodar comando e esperar** | `est_sistema(cmd)` (funciona com SIGCHLD ignorado; `system()` puro devolve -1). |
 | **Configurações do usuário** | `conf_le` / `conf_le_int` / `conf_grava` (em `/mnt/sd/estacao.conf`), sem `sync()` a cada gravação. |
 | **Apps de terminal** | Viram **painel**: arquivo `.painel` (botões grandes) que roda cada ferramenta via `painel-roda`; dados de entrada com `$(pergunta "Texto" [padrão])`; rede da Wi-Fi com `$(rede-local)`. |
@@ -52,6 +54,10 @@ Este é o documento de referência para **qualquer app novo** (nosso ou de terce
 - **Cabeçalho comum:** `buildroot-ext/package/comum/estacao.h`. Ele traz:
   - tema claro/escuro (`tema_carrega()` a cada redesenho) e fonte global (`EST_FONTE`, aplicada no `est_texto`);
   - desenho: `est_fundo`, `est_cartao`, `est_botao`, `est_texto` (reduz a fonte até caber), `est_cabecalho`, `est_faixa`;
+  - **controles que mudam com a interface (C98, 23/12):** `est_campo` (caixa de texto), `est_interruptor` (liga/desliga),
+    `est_ajuste` (− valor +), `est_lateral` (coluna lateral), `est_placa` (cartão com sombra própria). Use essas
+    funções em vez de desenhar à mão, e as medidas do tema (`EST_M.linha`, `EST_M.botao_h`, `EST_M.lateral`…) em vez de
+    constantes: a Clássica sai no estilo anos 90, compacta, sem `if` de interface no app (`docs/34` §12);
   - toque: `zona()`, `zona_em()`, `est_realca()`, `est_marca_toque()`;
   - janela e processo: `est_janela_app()`, `est_pediu_fechar()`, `est_ja_aberto()`, `est_unico()`, `est_executa()`, `est_sistema()`, `est_cola()`.
 - **Modelo mínimo** (ver `package/calculadora` ou `package/sobre`):
@@ -64,6 +70,9 @@ Este é o documento de referência para **qualquer app novo** (nosso ou de terce
      - `KeyPress` com Esc, colar e campos;
      - `est_pediu_fechar`.
   5. Atualizações periódicas com `select` e timeout (ex.: 1 s), nunca laço ocupado.
+  6. **Lista que rola (23/12):** abrir item só com `est_gesto_aperta`/`est_gesto_move`/`est_gesto_clique` (`EstGesto`, ≤ 12 px
+     nos 2 eixos, 24 px na faixa de baixo, ≤ 400 ms, sem "emenda" de rolagem); nunca tolerância própria. No teste do app:
+     `tt_passo_fantasma()` (`teste-toque.h`).
 - **Pacote Buildroot local:** `package/<app>/Config.in` + `<app>.mk` (`SITE_METHOD = local`, compila com `$(TARGET_CC)` e `-I.../package/comum`) e um `source` em `buildroot-ext/Config.in`.
 - **Teste de compilação rápido** (sem build completo): compilar com o `arm-*-gcc` de `~/build/ainol-a13/br-out-weston/host/bin`, usando o `pkg-config` dele.
 
@@ -133,6 +142,12 @@ Todo app novo ou melhoria tem um **teste automatizado** que roda no tablet antes
 - relatório `/tmp/<app>-teste.txt` com PASSOU/FALHOU por passo + capturas; mede também CPU/forks em repouso;
 - **maturidade mínima para o caderno do Alan:** ≥ 90% passando, sem travar nem gerar core, retrato e paisagem;
 - o caderno (`docs/13`) cita o teste e lista o que ainda falha como "conhecido".
+- **base pronta (21/12):** `package/comum/teste-toque.h` (toque uinput ou XTest, toque longo, digitação com acento, CLIPBOARD,
+  CPU/RSS, relatório) + o app publicando estado e zonas com `<APP>_ESTADO` (`tu_estado_*` do `texto-util.h`); exemplos:
+  `notas-teste`, `tarefas-teste`. Iterar no PC antes: Xvfb + matchbox no SERVIDOR-CASA (`scripts/teste-notas-tarefas-pc.sh`).
+- **Acentos:** o `XLookupString` devolve Latin-1; converter o keysym com `tu_utf8_de_keysym` (`texto-util.h`).
+- **Busca em listas (22/12):** use `package/comum/busca.h` (a da Loja 4.0 e do Menu 3.0): textos dobrados com `tu_dobra`,
+  `bu_palavras` + `bu_pontua(nome, categoria, resto, …)`; 2ª passada com `aproximado=1` só se a 1ª não achou nada.
 
 ## 6. Checklist antes de publicar
 

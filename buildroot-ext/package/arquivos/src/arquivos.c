@@ -372,7 +372,7 @@ static void pinta(int so_lista) {
       char sub[PATH_MAX + 40]; snprintf(sub, sizeof sub, "%s · %d %s", dir_atual, ne, ne == 1 ? _("item") : _("itens"));
       est_cor(cr, T.texto2, 1); est_texto(cr, sub, X + 54, 47, 11.5, 0, 0, tw); cairo_restore(cr); }
     /* coluna dos lugares */
-    est_cor(cr, T.lateral, 1); cairo_rectangle(cr, 0, 0, ESQ, H); cairo_fill(cr);
+    est_lateral(cr, 0, 0, ESQ, H, 0);   /* C98: lista branca afundada na Clássica */
     est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06); cairo_rectangle(cr, ESQ, 0, 3, H); cairo_fill(cr);
     lugares();
     for (int k = 0; k < nlug; k++) {
@@ -513,9 +513,10 @@ static void pinta(int so_lista) {
                 est_cor(cr, T.texto2, 1); est_texto(cr, _(NAS_ROT[k]), mx + 18, y + 25, 12, 1, 0, 150);
                 est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, mx + 176, y, mw - 194, 40, 8); cairo_fill(cr);
                 if (k == 2) { est_olho(cr, mx + mw - 18 - 44, y, 40); zona(mx + mw - 18 - 46, y - 2, 46, 44, 709); }
+                if (k == 2 && est_tem_senhas()) { est_chave(cr, mx + mw - 18 - 92, y, 40); zona(mx + mw - 18 - 94, y - 2, 46, 44, 713); }   /* 🔑 do Senhas */
                 char v[140]; if (k == 2 && !est_ver_senha) { v[0] = 0; for (size_t q = 0; q < strlen(nas_v[2]) && q < 30; q++) strcat(v, "•"); } else snprintf(v, sizeof v, "%s", nas_v[k]);
-                est_cor(cr, v[0] ? T.texto : T.texto2, 1); est_texto(cr, v[0] ? v : _(NAS_DICA[k]), mx + 188, y + 26, v[0] ? 15 : 12.5, 0, 0, mw - 220 - (k == 2 ? 46 : 0));
-                zona(mx + 176, y - 3, mw - 194 - (k == 2 ? 48 : 0), 46, 700 + k);
+                est_cor(cr, v[0] ? T.texto : T.texto2, 1); est_texto(cr, v[0] ? v : _(NAS_DICA[k]), mx + 188, y + 26, v[0] ? 15 : 12.5, 0, 0, mw - 220 - (k == 2 ? 94 : 0));
+                zona(mx + 176, y - 3, mw - 194 - (k == 2 ? 96 : 0), 46, 700 + k);
             }
             double by = py + 46 + 5 * 46 + 6, bw = (mw - 36 - 20) / 3;
             est_pilula(cr, mx + 18, by, bw, 46, _("Conectar"), T.ok, 0, 15); zona(mx + 18, by, bw, 46, 710);
@@ -534,10 +535,11 @@ static void pinta(int so_lista) {
             zona(px - 40, py + 44, pw + 80, 44, 503);   /* o campo: segurar o dedo = Copiar/Colar/Selecionar tudo */
             char vis[270]; snprintf(vis, sizeof vis, "%s▏", txt);
             if (txt_nas == 2) { est_olho(cr, px + pw + 40 - 46, py + 46, 40); zona(px + pw + 40 - 46, py + 44, 46, 44, 504); }
+            if (txt_nas == 2 && est_tem_senhas()) { est_chave(cr, px + pw + 40 - 92, py + 46, 40); zona(px + pw + 40 - 92, py + 44, 46, 44, 505); }   /* 🔑 do Senhas */
             if (txt_nas == 2 && !est_ver_senha) { size_t n = strlen(txt); vis[0] = 0; for (size_t k = 0; k < n && k < 60; k++) strcat(vis, "•"); strcat(vis, "▏"); }
             { char so[270]; snprintf(so, sizeof so, "%s", vis); size_t k = strlen(so); if (k >= 3) so[k - 3] = 0;   /* sem o "▏" */
-              est_mt_campo(cr, so, vis, px - 30, py + 73, 16, pw + 60, py + 52, 28); }   /* seleção (Selecionar 2.1) */
-            est_cor(cr, T.texto, 1); est_texto(cr, vis, px - 30, py + 73, 16, 0, 0, pw + 60);
+              est_mt_campo(cr, so, vis, px - 30, py + 73, 16, (txt_nas == 2 ? pw - 40 : pw + 60), py + 52, 28); }   /* seleção (Selecionar 2.1) */
+            est_cor(cr, T.texto, 1); est_texto(cr, vis, px - 30, py + 73, 16, 0, 0, (txt_nas == 2 ? pw - 40 : pw + 60));
             est_pilula(cr, px - 40, py + 100, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(px - 40, py + 100, 150, 46, 500);
             est_pilula(cr, px + 120, py + 100, 120, 46, _("Teclado"), "#5b7894", 1, 14); zona(px + 120, py + 100, 120, 46, 502);
             est_pilula(cr, px + pw + 40 - 150, py + 100, 150, 46, _("OK"), T.ok, 0, 14); zona(px + pw + 40 - 150, py + 100, 150, 46, 501);
@@ -662,6 +664,7 @@ static void toque(int z) {
     }
     if (modo == NASCONF) {
         if (z == 709) { est_ver_senha = !est_ver_senha; return; }
+        if (z == 713) { est_senha_do_cofre(d, win, nas_v[2], sizeof nas_v[2]); return; }
         if (z == 706 || z == 707) { nas_sftp = z == 707; nas_msg[0] = 0;
             if (nas_sftp && !strcmp(nas_v[3], "Dados")) nas_v[3][0] = 0;   /* "Dados" é o padrão do SMB */
             return; }
@@ -690,6 +693,7 @@ static void toque(int z) {
         if (est_mt.aberto) { est_mt_toque(z, d, win, txt, sizeof txt); return; }
         if (z == 503) return;
         if (z == 504) { est_ver_senha = !est_ver_senha; return; }
+        if (z == 505) { if (est_senha_do_cofre(d, win, txt, sizeof nas_v[2])) est_mt.tudo = 0; return; }
         if (z == 500) { modo = txt_nas >= 0 ? NASCONF : NADA; txt_nas = -1; memset(txt, 0, sizeof txt); est_executa("teclado fechar"); }
         else if (z == 501) { modo = NADA; est_executa("teclado fechar"); conclui_texto(); }
         else if (z == 502) est_executa("teclado");
@@ -760,6 +764,7 @@ int main(int argc, char **argv) {
     sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
     signal(SIGCHLD, SIG_DFL);
     le_dir(); limites();
+    if (getenv("EST_CHAVE_ESTADO")) { for (int i = 0; i < 6; i++) nas_v[i][0] = 0; snprintf(nas_v[3], 128, "Dados"); modo = NASCONF; }   /* teste da chave (chave-teste): diálogo do NAS vazio */
     int px = 0, py = 0, rol0 = 0, arrastou = 0, apertado = 0, alvo = -1; Time fim_arrasto = 0; XEvent e;
     for (;;) {
         XNextEvent(d, &e);
@@ -770,7 +775,7 @@ int main(int argc, char **argv) {
             cairo_destroy(cr); cairo_surface_destroy(sup); if (fundo_img) { cairo_surface_destroy(fundo_img); fundo_img = NULL; }
             sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); limites(); desenha();
         } else if (e.type == KeyPress) {
-            char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL); b[n > 0 ? n : 0] = 0;
+            char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k); b[n > 0 ? n : 0] = 0;
             if (modo == TEXTO) {
                 if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, txt, sizeof txt);   /* tecla "Colar" */
                 else if (k == XK_Return || k == XK_KP_Enter) { modo = NADA; est_executa("teclado fechar"); conclui_texto(); }

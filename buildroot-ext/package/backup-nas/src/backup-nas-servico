@@ -1,0 +1,5 @@
+#!/bin/sh
+# Serviço da agenda do Brisa Backup (23/12/2026): o .xinitrc roda /usr/lib/estacao/servicos/* no começo da sessão.
+# O "backup-nas --agenda" vai sozinho para o fundo, é instância única (flock) e sai se a agenda estiver desligada.
+command -v backup-nas > /dev/null 2>&1 && exec backup-nas --agenda
+exit 0

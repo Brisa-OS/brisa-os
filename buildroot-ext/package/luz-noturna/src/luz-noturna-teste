@@ -1,0 +1,97 @@
+#!/bin/sh
+# luz-noturna-teste — teste automático da Luz noturna (C8, 21/12/2026; DIRETRIZ BÁSICA de 20/12).
+# Roda no tablet por SSH (ou no PC): luz-noturna-teste. Relatório /tmp/luz-teste.txt (PASSOU/FALHOU por passo).
+# Usa configuração, "registros" (arquivo de 4 KB no lugar do /dev/mem) e backlight falsos numa pasta do teste: não mexe
+# na tela nem no estacao.conf. Só o passo L10 (com LUZ_REAL=1, no tablet) escreve nos registros de verdade e devolve.
+# Variáveis: LUZ_BIN (padrão luz-noturna; ex.: /tmp/luz-noturna para um binário avulso).
+B=${LUZ_BIN:-luz-noturna}
+T=/tmp/luz-teste; R=/tmp/luz-teste.txt
+rm -rf $T; mkdir -p $T/bl
+: > $R
+ok=0; falha=0
+passo() {   # id descrição resultado(0=ok) detalhe
+    if [ "$3" = 0 ]; then ok=$((ok + 1)); s=PASSOU; else falha=$((falha + 1)); s=FALHOU; fi
+    printf '%-5s %-7s %s — %s\n' "$1" "$s" "$2" "$4" | tee -a $R
+}
+export LUZ_CONF=$T/conf LUZ_MEM=$T/mem LUZ_BL=$T/bl LUZ_PID=$T/pid
+head -c 4096 /dev/zero > $T/mem
+echo 10 > $T/bl/max_brightness; echo 8 > $T/bl/brightness
+conf() { printf 'luz_modo=%s\nluz_forca=%s\nluz_inicio=%s\nluz_fim=%s\nluz_brilho=%s\n' "$1" "$2" "$3" "$4" "$5" > $T/conf; }
+campo() { $B estado | sed -n "s/^$1=//p"; }
+espera() {   # campo valor prazo(décimos)
+    i=0; while [ $i -lt $3 ]; do [ "$(campo $1)" = "$2" ] && return 0; sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1)); done; return 1
+}
+echo "luz-noturna-teste — $(date '+%d/%m/%Y %H:%M:%S') — $($B estado >/dev/null 2>&1 && echo ok)" | tee -a $R
+
+# L1 horário (20:00–06:00 e 13:00–14:00)
+r="$($B calcula 21:00 1200 360) $($B calcula 05:59 1200 360) $($B calcula 06:00 1200 360) $($B calcula 12:00 1200 360) $($B calcula 13:30 780 840) $($B calcula 14:00 780 840)"
+[ "$r" = "noite noite dia dia noite dia" ]; passo L1 "noite/dia pelo horário (atravessa a meia-noite e no mesmo dia)" $? "$r"
+
+# L2 modo ligado: serviço aplica o tom (verde e azul menores, vermelho 1,0)
+conf 1 50 1200 360 0
+$B servico > $T/servico.log 2>&1 &
+SP=$!
+espera tom 0.50 60
+r=$(campo r); g=$(campo g); b=$(campo b)
+[ "$(campo occtl)" = 00000001 ] && [ "$r" = "00000400 00000000 00000000" ] && [ "$g" = "00000000 00000366 00000000" ] && [ "$b" = "00000000 00000000 000002a4" ]
+passo L2 "ligada: matriz quente (R 1,0 · G 0,85 · B 0,66) e correção ligada" $? "occtl=$(campo occtl) g=$g b=$b"
+
+# L3 desligar pela configuração + SIGHUP (o que as Configurações fazem com "luz-noturna aplica")
+conf 0 50 1200 360 0; t0=$(date +%s); $B aplica
+espera occtl 00000000 50; passo L3 "desligada + aplica: o tom sai em segundos" $? "occtl=$(campo occtl) em $(( $(date +%s) - t0 )) s"
+
+# L4 força
+conf 1 100 1200 360 0; $B aplica; espera tom 1.00 50; f100=$(campo b)
+conf 1 30 1200 360 0; $B aplica; espera tom 0.30 50; f30=$(campo b)
+[ "$f100" != "$f30" ] && [ "$(campo tom)" = 0.30 ]; passo L4 "intensidade muda o tom (100% → 30%)" $? "azul 100%: ${f100##* } · 30%: ${f30##* }"
+
+# L5 horário de verdade: janela que já começou → noite; janela que começa no próximo minuto → dia e vira sozinho
+m=$(( $(date +%-H) * 60 + $(date +%-M) ))
+conf 2 50 $(( (m + 1439) % 1440 )) $(( (m + 30) % 1440 )) 0; $B aplica; espera occtl 00000001 50
+passo L5 "pelo horário: dentro da janela liga" $? "agora=$((m / 60)):$((m % 60)) occtl=$(campo occtl)"
+s=$(date +%-S); m=$(( $(date +%-H) * 60 + $(date +%-M) ))
+conf 2 50 $(( (m + 1) % 1440 )) $(( (m + 30) % 1440 )) 0; $B aplica; espera occtl 00000000 50; antes=$(campo occtl)
+espera=$(( 62 - s )); t0=$(date +%s)
+espera occtl 00000001 $(( espera * 10 + 50 ))
+r=$?; dt=$(( $(date +%s) - t0 ))
+[ $r = 0 ] && [ "$antes" = 00000000 ]; passo L5b "pelo horário: antes da hora desligada, na hora liga sozinha (sem toque)" $? "antes=$antes, virou em $dt s (esperado ~$espera s)"
+
+# L6 brilho à noite (e de volta de dia)
+echo 8 > $T/bl/brightness
+conf 1 50 1200 360 30; $B aplica; i=0; while [ $i -lt 40 ] && [ "$(cat $T/bl/brightness)" != 3 ]; do sleep 1; i=$((i + 1)); done; noite=$(cat $T/bl/brightness)
+conf 0 50 1200 360 30; $B aplica; i=0; while [ $i -lt 40 ] && [ "$(cat $T/bl/brightness)" != 8 ]; do sleep 1; i=$((i + 1)); done; dia=$(cat $T/bl/brightness)
+[ "$noite" = 3 ] && [ "$dia" = 8 ]; passo L6 "brilho à noite 30% e devolve o do dia ao desligar" $? "dia 8/10 → noite $noite/10 → dia $dia/10"
+
+# L7 repouso: CPU e processos do serviço parado
+conf 2 50 1200 360 0; $B aplica; sleep 3
+c1=$(awk '{print $14 + $15}' /proc/$SP/stat); p1=$(awk '/^processes/ {print $2}' /proc/stat); sleep 10
+c2=$(awk '{print $14 + $15}' /proc/$SP/stat); p2=$(awk '/^processes/ {print $2}' /proc/stat)
+rss=$(awk '/VmRSS/ {print $2}' /proc/$SP/status)
+[ $((c2 - c1)) -le 1 ] && [ "${rss:-99999}" -lt 2000 ]; passo L7 "repouso: CPU ~0 em 10 s e RAM mínima" $? "CPU $((c2 - c1)) tiques, forks do sistema +$((p2 - p1)), RSS ${rss} KB"
+
+# L8 SIGTERM
+t0=$(date +%s); kill $SP; i=0; while kill -0 $SP 2>/dev/null && [ $i -lt 20 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1)); done
+kill -0 $SP 2>/dev/null; [ $? != 0 ] && [ ! -f $T/pid ]; passo L8 "SIGTERM: o serviço sai e apaga o pid" $? "$((i)) décimos"
+
+# L9 "aplica" sem serviço sobe um
+conf 1 50 1200 360 0; $B aplica; i=0; while [ ! -s $T/pid ] && [ $i -lt 30 ]; do sleep 0.1 2>/dev/null || sleep 1; i=$((i + 1)); done
+espera occtl 00000001 50; r=$?; P=$(cat $T/pid 2>/dev/null)
+[ $r = 0 ] && [ -n "$P" ]; passo L9 "aplica sem serviço rodando sobe um" $? "pid=$P"
+[ -n "$P" ] && kill $P 2>/dev/null
+
+# L10 registros de verdade (tablet, LUZ_REAL=1): escreve, lê de volta pelo devmem e devolve
+if [ "$LUZ_REAL" = 1 ] && [ -c /dev/mem ] && command -v devmem >/dev/null; then
+    unset LUZ_MEM; antes=$(devmem 0x01e609c0 32)
+    conf 1 50 1200 360 0; LUZ_PID=$T/pid2 $B servico > $T/real.log 2>&1 & RP=$!
+    sleep 4; occ=$(devmem 0x01e609c0 32); gg=$(devmem 0x01e609e4 32); bb=$(devmem 0x01e609f8 32)
+    kill $RP; sleep 1; $B desliga; depois=$(devmem 0x01e609c0 32)
+    [ $(( occ & 1 )) = 1 ] && [ $(( gg )) = $(( 0x366 )) ] && [ $(( bb )) = $(( 0x2a4 )) ] && [ $(( depois & 1 )) = 0 ]
+    passo L10 "tablet: registros do vídeo aceitam o tom e voltam ao normal" $? "OCCTL $antes → $occ → $depois; G=$gg B=$bb"
+    export LUZ_MEM=$T/mem
+else
+    echo "L10   PULADO  registros de verdade — só no tablet com LUZ_REAL=1" | tee -a $R
+fi
+tot=$((ok + falha))
+echo "" | tee -a $R
+echo "RESUMO: $ok de $tot passaram ($(( tot ? 100 * ok / tot : 0 ))%), $falha falharam." | tee -a $R
+[ $falha = 0 ]

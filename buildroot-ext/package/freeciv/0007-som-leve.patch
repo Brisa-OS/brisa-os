@@ -1,0 +1,227 @@
+Brisa OS: som leve no A13 — música desligada por padrão e dispositivo de som fechado quando nada toca.
+
+Medido no tablet (23/12, menu parado, Power Amplifier a 0%): o cliente gastava 38–41% da CPU, dos quais 36% no fio
+de áudio do SDL (SDLAudioP2: Tremor + mistura a 44,1 kHz). Com a música desligada nas opções, o fio ainda gastava
+15% misturando silêncio; com "-P none" (sem som), 2%. Agora:
+- sound_enable_menu_music / sound_enable_game_music = FALSE por padrão (liga em Opções → Som);
+- sem nada tocando há 5 s, Mix_CloseAudio(); o próximo som reabre (os Mix_Chunk do cache continuam válidos);
+- pause/resume/stop/wait/volume não mexem no mixer fechado (mix_channel é NULL no SDL_mixer 2.6).
+
+--- a/client/audio_sdl.c	2026-12-23 08:15:55.825395586 -0300
++++ b/client/audio_sdl.c	2026-12-23 08:15:55.860393780 -0300
+@@ -70,6 +70,51 @@
+ static struct sample samples[MIX_CHANNELS];
+ static double sdl_audio_volume;
+ 
++#ifndef AUDIO_SDL3
++/* Brisa OS (23/12): no A13 o fio de áudio do SDL gastava 15% da CPU misturando silêncio (36% com a música).
++ * Sem nada tocando há BRISA_SOM_OCIOSO ms, o dispositivo é fechado; o próximo som o reabre (~20 ms). */
++#define BRISA_SOM_OCIOSO 5000
++static bool brisa_som_aberto = FALSE;
++static Uint32 brisa_som_ultimo;
++
++static bool brisa_som_reabre(void)
++{
++  if (brisa_som_aberto) {
++    return TRUE;
++  }
++  if (Mix_OpenAudio(MIX_DEFAULT_FREQUENCY, MIX_DEFAULT_FORMAT, 2, buf_size) < 0) {
++    log_error("Error calling Mix_OpenAudio");
++    return FALSE;
++  }
++  Mix_AllocateChannels(MIX_CHANNELS);
++  Mix_VolumeMusic(sdl_audio_volume * MIX_MAX_VOLUME);
++  Mix_Volume(-1, sdl_audio_volume * MIX_MAX_VOLUME);
++  brisa_som_aberto = TRUE;
++  brisa_som_ultimo = SDL_GetTicks();
++  return TRUE;
++}
++
++/* Chamado pelo laço do cliente SDL2 (fio principal) */
++void brisa_som_ocioso(void)
++{
++  if (!brisa_som_aberto) {
++    return;
++  }
++  if (Mix_Playing(-1) > 0 || Mix_PlayingMusic()) {
++    brisa_som_ultimo = SDL_GetTicks();
++    return;
++  }
++  if (SDL_GetTicks() - brisa_som_ultimo < BRISA_SOM_OCIOSO) {
++    return;
++  }
++  Mix_HaltMusic();
++  Mix_FreeMusic(mus);
++  mus = NULL;
++  Mix_CloseAudio();   /* os Mix_Chunk do cache continuam válidos (memória própria, mesmo formato ao reabrir) */
++  brisa_som_aberto = FALSE;
++}
++#endif /* AUDIO_SDL3 */
++
+ /**********************************************************************//**
+   Set the volume.
+ **************************************************************************/
+@@ -82,8 +127,10 @@
+     MIX_SetTrackGain(tracks[i], volume);
+   }
+ #else  /* AUDIO_SDL3 */
+-  Mix_VolumeMusic(volume * MIX_MAX_VOLUME);
+-  Mix_Volume(-1, volume * MIX_MAX_VOLUME);
++  if (brisa_som_aberto) {
++    Mix_VolumeMusic(volume * MIX_MAX_VOLUME);
++    Mix_Volume(-1, volume * MIX_MAX_VOLUME);
++  }
+ #endif /* AUDIO_SDL3 */
+ 
+   sdl_audio_volume = volume;
+@@ -126,6 +173,12 @@
+   if (!fullpath) {
+     return FALSE;
+   }
++#ifndef AUDIO_SDL3
++  if (!brisa_som_reabre()) {
++    return FALSE;
++  }
++  brisa_som_ultimo = SDL_GetTicks();
++#endif /* AUDIO_SDL3 */
+ 
+ #ifdef AUDIO_SDL3
+   if (music) {
+@@ -260,6 +313,11 @@
+ **************************************************************************/
+ static void sdl_audio_pause(void)
+ {
++#ifndef AUDIO_SDL3
++  if (!brisa_som_aberto) {
++    return;   /* Brisa OS: dispositivo fechado, nada tocando */
++  }
++#endif
+ #ifdef AUDIO_SDL3
+   int i;
+ 
+@@ -276,6 +334,11 @@
+ **************************************************************************/
+ static void sdl_audio_resume(void)
+ {
++#ifndef AUDIO_SDL3
++  if (!brisa_som_aberto) {
++    return;   /* Brisa OS: dispositivo fechado, nada tocando */
++  }
++#endif
+ #ifdef AUDIO_SDL3
+   int i;
+ 
+@@ -292,6 +355,11 @@
+ **************************************************************************/
+ static void sdl_audio_stop(void)
+ {
++#ifndef AUDIO_SDL3
++  if (!brisa_som_aberto) {
++    return;   /* Brisa OS: dispositivo fechado, nada tocando */
++  }
++#endif
+   /* Fade out over 2 sec */
+ #ifdef AUDIO_SDL3
+   int i;
+@@ -312,6 +380,11 @@
+ **************************************************************************/
+ static void sdl_audio_wait(void)
+ {
++#ifndef AUDIO_SDL3
++  if (!brisa_som_aberto) {
++    return;   /* Brisa OS: dispositivo fechado, nada tocando */
++  }
++#endif
+ #ifdef AUDIO_SDL3
+   bool wait = TRUE;
+   while (wait) {
+@@ -403,10 +476,16 @@
+   MIX_DestroyAudio(mus);
+   MIX_DestroyMixer(mixer);
+ #else  /* AUDIO_SDL3 */
+-  Mix_HaltMusic();
++  if (brisa_som_aberto) {
++    Mix_HaltMusic();
++  }
+   Mix_FreeMusic(mus);
++  mus = NULL;
+ 
+-  Mix_CloseAudio();
++  if (brisa_som_aberto) {
++    Mix_CloseAudio();
++    brisa_som_aberto = FALSE;
++  }
+ #endif /* AUDIO_SDL3 */
+ 
+   quit_sdl_audio();
+@@ -452,6 +531,8 @@
+                         "MIX_PROP_PLAY_LOOPS_NUMBER", -1);
+ #else  /* AUDIO_SDL3 */
+   Mix_AllocateChannels(MIX_CHANNELS);
++  brisa_som_aberto = TRUE;
++  brisa_som_ultimo = SDL_GetTicks();
+ #endif /* AUDIO_SDL3 */
+   for (i = 0; i < MIX_CHANNELS; i++) {
+ #ifdef AUDIO_SDL3
+--- a/client/audio_sdl.h	2026-12-23 08:15:55.826395534 -0300
++++ b/client/audio_sdl.h	2026-12-23 08:15:55.860393780 -0300
+@@ -23,4 +23,7 @@
+ }
+ #endif /* __cplusplus */
+ 
++/* Brisa OS: fecha o dispositivo de som quando nada toca há alguns segundos */
++void brisa_som_ocioso(void);
++
+ #endif /* FC__AUDIO_SDL_H */
+--- a/client/gui-sdl2/gui_main.c	2026-12-23 08:15:55.830395328 -0300
++++ b/client/gui-sdl2/gui_main.c	2026-12-23 08:15:55.861393729 -0300
+@@ -92,6 +92,9 @@
+ #include "widget.h"
+ 
+ #include "gui_main.h"
++#ifdef AUDIO_SDL
++#include "audio_sdl.h"   /* Brisa OS: brisa_som_ocioso() */
++#endif
+ 
+ #define UNITS_TIMER_INTERVAL      128 /* milliseconds */
+ /* Brisa OS (22/12): parado (sem toque, tecla nem dado do servidor há BRISA_OCIOSO ms) o laço dorme até
+@@ -774,6 +777,10 @@
+       loop_action(data);
+     }
+ 
++#ifdef AUDIO_SDL
++    brisa_som_ocioso();   /* Brisa OS: fecha o som parado (economia de CPU no A13) */
++#endif
++
+     /* ========================================= */
+ 
+     while (SDL_PollEvent(&main_data.event) == 1) {
+--- a/client/options.c	2026-12-23 08:15:55.829395380 -0300
++++ b/client/options.c	2026-12-23 08:15:55.864393574 -0300
+@@ -155,8 +155,8 @@
+   .autoaccept_musicset_suggestion = FALSE,
+ 
+   .sound_enable_effects = TRUE,
+-  .sound_enable_menu_music = TRUE,
+-  .sound_enable_game_music = TRUE,
++  .sound_enable_menu_music = FALSE,   /* Brisa OS: música custa ~36% da CPU do A13 */
++  .sound_enable_game_music = FALSE,   /* Brisa OS: música custa ~36% da CPU do A13 */
+   .sound_effects_volume = 100,
+   .silent_when_not_in_focus = FALSE,
+ 
+@@ -2382,13 +2382,13 @@
+                   N_("Enable in-game music"),
+                   N_("Play music during the game, assuming there's suitable "
+                      "sound plugin and musicset with in-game tracks."),
+-                  COC_SOUND, GUI_STUB, TRUE, game_music_enable_callback),
++                  COC_SOUND, GUI_STUB, FALSE, game_music_enable_callback),
+   GEN_BOOL_OPTION(sound_enable_menu_music,
+                   N_("Enable menu music"),
+                   N_("Play music while not in actual game, "
+                      "assuming there's suitable "
+                      "sound plugin and musicset with menu music tracks."),
+-                  COC_SOUND, GUI_STUB, TRUE, menu_music_enable_callback),
++                  COC_SOUND, GUI_STUB, FALSE, menu_music_enable_callback),
+   GEN_BOOL_OPTION(silent_when_not_in_focus,
+                   N_("Silent when not in focus"),
+                   N_("Fade all sound out when the client is not in focus. "

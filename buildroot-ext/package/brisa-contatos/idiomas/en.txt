@@ -1,0 +1,28 @@
+# brisa-contatos — catálogo "en" (texto em português<TAB>tradução).
+Contatos	Contacts
+Nome	Name
+Celular	Mobile
+Telefone	Phone
+E-mail	Email
+Empresa	Company
+Observação	Note
+Contato	Contact
+Não consegui salvar: %s	Could not save: %s
+%d contato importado.	%d contact imported.
+%d contatos importados.	%d contacts imported.
+Buscar por nome ou telefone	Search by name or phone
+Nenhum contato com esse texto.	No contact with this text.
+Nenhum contato ainda. Toque em + para criar.	No contacts yet. Tap + to create one.
+‹ Contatos	‹ Contacts
+Apagar	Delete
+Editar	Edit
+Copiar	Copy
+Apagar %s?	Delete %s?
+Cancelar	Cancel
+Salvar	Save
+Novo contato	New contact
+Sem app de e-mail: endereço copiado.	No email app: address copied.
+Preencha pelo menos o nome.	Fill in at least the name.
+%s apagado.	%s deleted.
+Número copiado.	Number copied.
+E-mail copiado.	Email copied.

@@ -1,0 +1,21 @@
+# brisa-gravador — catálogo "en" (texto em português<TAB>tradução).
+Gravador	Voice Recorder
+Gravação	Recording
+Gravando… toque para parar	Recording… tap to stop
+Toque para gravar	Tap to record
+Nenhuma gravação ainda.	No recordings yet.
+Ouvir	Play
+Pausar	Pause
+Continuar	Resume
+Renomear	Rename
+Apagar	Delete
+Cancelar	Cancel
+Salvar	Save
+Novo nome	New name
+Apagar "%s"?	Delete "%s"?
+Já existe uma gravação com esse nome.	A recording with this name already exists.
+Não consegui renomear: %s	Could not rename: %s
+Não consegui gravar.	Could not record.
+A gravação falhou (microfone?).	Recording failed (microphone?).
+A gravação parou (microfone?).	Recording stopped (microphone?).
+Microfone: %d de %d	Microphone: %d of %d

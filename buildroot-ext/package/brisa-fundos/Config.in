@@ -1,0 +1,6 @@
+config BR2_PACKAGE_BRISA_FUNDOS
+	bool "brisa-fundos (Planos de fundo, só para a loja)"
+	help
+	  Planos de fundo para as interfaces do Brisa (docs/34 §10): 12 imagens 800x480 + versão retrato 480x800 em
+	  /usr/share/brisa-fundos, com créditos. As imagens ficam FORA do repositório público (privado/fundos) e só vão
+	  para a loja do NAS (receita "fundos"). Nunca na imagem do sistema.

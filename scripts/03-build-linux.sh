@@ -54,6 +54,14 @@ if [ "${PUBLICO:-0}" != 1 ] && [ -d "$PROJ/privado/overlay" ]; then
 else
   rm -f "$OUT/target/root/.ssh/authorized_keys" "$OUT/target/etc/brisa-local.conf"   # o Buildroot não apaga sozinho
 fi
+# Planos de fundo (23/12, docs/34 §10): imagens sem licença clara ficam em privado/fundos (fora do GitHub) e entram só
+# no pacote da loja brisa-fundos (SITE = $WORK/privado-fundos). PUBLICO=1 ou sem a pasta: pasta vazia (pacote vazio).
+mkdir -p "$WORK/privado-fundos" "$WORK/.vazio"
+if [ "${PUBLICO:-0}" != 1 ] && [ -d "$PROJ/privado/fundos/imagens" ]; then
+  rsync -a --delete --exclude lista.txt "$PROJ/privado/fundos/" "$WORK/privado-fundos/"
+else
+  rsync -a --delete "$WORK/.vazio/" "$WORK/privado-fundos/"
+fi
 # Vertentes: o Weston é sempre compilado; na leve, os pacotes que só ele usa saem da imagem
 make -s --no-print-directory O="$OUT" show-info > "$OUT/vertente-sem-weston.json"
 cat "$PROJ/buildroot-ext/configs/weston.fragment" >> "$OUT/.config"; make O="$OUT" olddefconfig
@@ -107,6 +115,13 @@ if [ -n "$KD" ] && [ -f "$KD/vmlinux" ] && ! cmp -s "$DTS" "$KD/arch/arm/boot/dt
   make -C "$KD" ARCH=arm CROSS_COMPILE="$CROSS" sun5i-a13-ainol-novo7.dtb
   for d in "$OUT/images" "$OUT/target/boot"; do [ -d "$d" ] && cp -f "$KD/arch/arm/boot/dts/sun5i-a13-ainol-novo7.dtb" "$d/"; done
   echo "== DTB recompilado (DTS mudou; kernel intacto: $(sed -n 's/^#define UTS_VERSION "\(.*\)"/\1/p' "$KD/include/generated/utsversion.h"))"
+fi
+# 23/12: opção do linux.fragment com nome errado (ex.: USB_G_CDC_COMPOSITE, que no 6.12 se chama USB_CDC_COMPOSITE) é
+# ignorada calada pelo kconfig: o kernel saiu SEM gadget USB (sem console). Toda linha CONFIG_X=y|m do fragmento tem de
+# estar no .config do kernel; senão aborta (código 5) antes de empacotar/publicar.
+if [ -n "$KD" ] && [ -f "$KD/.config" ]; then
+  FALTA=$(grep -E '^CONFIG_[A-Z0-9_]+=[ym]$' "$EXT/board/ainol-novo7/linux.fragment" | while read -r l; do grep -qx "$l" "$KD/.config" || echo "$l"; done)
+  if [ -n "$FALTA" ]; then echo "### ERRO: opções do linux.fragment fora do .config do kernel (nome errado ou dependência):"; echo "$FALTA"; exit 5; fi
 fi
 [ "${LOJA:-1}" = 1 ] && python3 "$PROJ/scripts/loja.py" empacotar "$OUT" "$EXT/loja/receitas" "$PROJ/loja"
 # apps aposentados (receitas movidas para receitas-fora): o lojactl remove dos tablets ao atualizar o catálogo (29/11)

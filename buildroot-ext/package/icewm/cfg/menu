@@ -1,0 +1,3 @@
+# Retrô (Brisa OS): o menu Iniciar é montado na hora pelo menu-classico (lê os atalhos de /usr/share/applications,
+# inclusive os da Loja, com as categorias e o idioma da Brisa).
+includeprog menu-classico --icewm

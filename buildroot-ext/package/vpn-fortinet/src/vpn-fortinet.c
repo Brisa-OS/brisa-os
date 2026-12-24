@@ -115,11 +115,12 @@ static void caixa(double x, double y, double w, double h, int i) {
     if (i == 2 && !est_ver_senha) { size_t n = strlen(campo_v[2]);   /* senha mascarada (o código 2FA aparece) */ mostra[0] = 0; for (size_t k = 0; k < n && k < 40; k++) strcat(mostra, "•"); }
     else snprintf(mostra, sizeof mostra, "%s", campo_v[i]);
     if (!mostra[0] && foco != i) { est_cor(cr, T.texto2, 0.7); est_texto(cr, i == 0 ? "ex.: https://vpn.exemplo.com:8443" : i == 1 ? "seu usuário" : i == 2 ? "a senha não é gravada" : "opcional (FortiToken)", x + 14, y + h / 2 + 6, 15, 0, 0, w - 28); }
-    else { if (foco == i) est_mt_campo(cr, mostra, NULL, x + 14, y + h / 2 + 6, 17, w - 40, y + 10, h - 20);   /* seleção (Selecionar 2.1) */
-           est_cor(cr, T.texto, 1); double lw = est_texto(cr, mostra, x + 14, y + h / 2 + 6, 17, 0, 0, w - 40);
+    else { if (foco == i) est_mt_campo(cr, mostra, NULL, x + 14, y + h / 2 + 6, 17, i == 2 ? w - 2 * h - 14 : w - 40, y + 10, h - 20);   /* seleção (Selecionar 2.1) */
+           est_cor(cr, T.texto, 1); double lw = est_texto(cr, mostra, x + 14, y + h / 2 + 6, 17, 0, 0, i == 2 ? w - 2 * h - 14 : w - 40);
            if (foco == i) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, x + 16 + lw, y + 12, 2, h - 24); cairo_fill(cr); } }
     zona(x, y, w, h, 10 + i);
     if (i == 2) { est_olho(cr, x + w - h, y + 4, h - 8); zona(x + w - h, y, h, h, 50); }   /* 👁 mostrar a senha */
+    if (i == 2 && est_tem_senhas()) { est_chave(cr, x + w - 2 * h, y + 4, h - 8); zona(x + w - 2 * h, y, h, h, 51); }   /* 🔑 do Senhas */
 }
 static void desenha(void) {
     if (idioma_confere() && d) est_janela_app(d, win, _("VPN Fortinet"), "vpn-fortinet");   /* idioma trocado ao vivo */
@@ -168,6 +169,7 @@ static void desenha(void) {
 static void toque(int z) {
     if (est_mt.aberto) { if (foco >= 0) est_mt_toque(z, d, win, campo_v[foco], sizeof campo_v[0]); else est_mt.aberto = 0; return; }
     if (z == 50) { est_ver_senha = !est_ver_senha; return; }
+    if (z == 51) { if (est_senha_do_cofre(d, win, campo_v[2], sizeof campo_v[2])) est_mt.tudo = 0; return; }
     if (z >= 10 && z < 10 + NC) { if (foco != z - 10) est_mt.tudo = 0; foca(z - 10); return; }
     switch (z) {
     case 20: { char q[100], c[140]; sh_quote(q, sizeof q, cert); snprintf(c, sizeof c, "vpn confiar %s", q); est_sistema(c); cert[0] = 0; conectar(); break; }
@@ -211,7 +213,7 @@ int main(void) {
         else if (e.type == ConfigureNotify && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress) {
-            char b[16] = ""; KeySym k; int n = XLookupString(&e.xkey, b, sizeof b - 1, &k, NULL);
+            char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k);
             if (k == XK_Escape) { foca(-1); }
             else if (foco >= 0) {
                 char *v = campo_v[foco]; size_t l = strlen(v);

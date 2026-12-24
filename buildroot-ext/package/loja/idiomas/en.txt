@@ -1,5 +1,4 @@
 # loja — catálogo "en" (texto em português<TAB>tradução). scripts/idioma.py extrair/verificar.
-Novos	New
 Atualizações	Updates
 Instalados	Installed
 Removendo	Removing
@@ -20,14 +19,9 @@ instalado	installed
 Sem a área de dados: os apps não podem ser instalados.	No data area: apps cannot be installed.
 Baixando o catálogo...	Downloading the catalog...
 Catálogo vazio ou sem conexão. Toque em ↻ para tentar de novo.	Empty catalog or no connection. Tap ↻ to try again.
-Nada novo nos últimos 7 dias. Veja "Todos".	Nothing new in the last 7 days. See "All".
 Tudo em dia: nenhum app precisa de atualização.	All up to date: no app needs updating.
 Nenhum app instalado ainda.	No apps installed yet.
 Nada nesta categoria.	Nothing in this category.
-1 app com atualização	1 app with an update
-%d apps com atualização	%d apps with updates
-Seus apps estão em dia.	Your apps are up to date.
-Atualizar tudo (%d)	Update all (%d)
 %d na fila	%d queued
 Conferindo o catálogo...	Checking the catalog...
 Removendo...	Removing...
@@ -39,7 +33,6 @@ seguindo a fila	continuing the queue
 último da fila	last in the queue
 Removido da fila: %s	Removed from the queue: %s
 Nenhum navegador instalado: escolha um e toque em Instalar.	No browser installed: choose one and tap Install.
-versão %s	version %s
 atualização disponível	update available
 Abrir	Open
 Sobre este app	About this app
@@ -49,8 +42,6 @@ Licença	License
 Site	Website
 Versão	Version
 Versão instalada	Installed version
-Compilado em	Built on
-Publicado na loja	Published to the store
 Na loja desde	In the store since
 Download	Download
 Espaço ocupado	Space used
@@ -59,4 +50,31 @@ nenhuma	none
 Identificador	Identifier
 Voltar	Back
 %s + %s em bibliotecas	%s + %s in libraries
-Atualizar (%d)	Update (%d)
+Início	Home
+Novidades	What's new
+versão %s · %s	version %s · %s
+ATUALIZADO	UPDATED
+Instalando... (%s)	Installing... (%s)
+Baixando %s de %s	Downloading %s of %s
+Atualizado em	Updated on
+atualizar	update
+novo	new
+atualizado	updated
+Loja	Store
+sem a área de dados	no data area
+1 atualização	1 update
+%d atualizações	%d updates
+1 app	1 app
+%d apps	%d apps
+Buscar apps	Search apps
+1 resultado aproximado	1 close match
+%d resultados aproximados	%d close matches
+1 resultado	1 result
+%d resultados	%d results
+Nenhum app encontrado	No apps found
+Ver todas ›	See all ›
+Todos os apps · %d	All apps · %d
+Tente outra palavra (nome, função ou categoria).	Try another word (name, purpose or category).
+Nada novo nos últimos 14 dias.	Nothing new in the last 14 days.
+toque de novo para abrir	tap again to open
+toque de novo	tap again
