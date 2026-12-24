@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/banner.png" alt="Brisa OS: um tablet de 2012 transformado num PDA moderno" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/banner.png" alt="Brisa OS: um tablet de 2012 transformado num PDA moderno" width="100%"></p>
 
 <p align="center">
 <b>Um sistema Linux leve, feito para o dedo, para dar vida nova a tablets parados na gaveta.</b><br>
@@ -24,22 +24,22 @@ tela 800×480. O Android desistiu dele; o Brisa o transforma num "PDA moderno" p
 
 <table>
 <tr>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-completa.png" alt="Completa"><br><sub>Completa</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-classica.png" alt="Clássica"><br><sub>Clássica</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-retro.png" alt="Retrô"><br><sub>Retrô</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-sobmedida.png" alt="Sob Medida"><br><sub>Sob Medida</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/interface-completa.png" alt="Completa"><br><sub>Completa</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/interface-classica.png" alt="Clássica"><br><sub>Clássica</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/interface-retro.png" alt="Retrô"><br><sub>Retrô</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/interface-sobmedida.png" alt="Sob Medida"><br><sub>Sob Medida</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-loja.png" alt="Loja"><br><sub>Loja</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-menu.png" alt="Menu iniciar"><br><sub>Menu iniciar</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-arquivos.png" alt="Arquivos"><br><sub>Arquivos</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-navegador.png" alt="Navegador Brisa"><br><sub>Navegador Brisa</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-loja.png" alt="Loja"><br><sub>Loja</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-menu.png" alt="Menu iniciar"><br><sub>Menu iniciar</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-arquivos.png" alt="Arquivos"><br><sub>Arquivos</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-navegador.png" alt="Navegador Brisa"><br><sub>Navegador Brisa</sub></td>
 </tr>
 <tr>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-monitor.png" alt="Monitor"><br><sub>Monitor</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-livros.png" alt="Livros"><br><sub>Livros</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-tempo.png" alt="Tempo"><br><sub>Tempo</sub></td>
-<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/jogo-imperios.png" alt="Brisa Impérios"><br><sub>Brisa Impérios</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-monitor.png" alt="Monitor"><br><sub>Monitor</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-livros.png" alt="Livros"><br><sub>Livros</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/app-tempo.png" alt="Tempo"><br><sub>Tempo</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/jogo-imperios.png" alt="Brisa Impérios"><br><sub>Brisa Impérios</sub></td>
 </tr>
 </table>
 
@@ -51,8 +51,8 @@ tela 800×480. O Android desistiu dele; o Brisa o transforma num "PDA moderno" p
 |---|---|
 | **[brisa-os](https://github.com/Brisa-OS/brisa-os)** | o sistema completo, os scripts de build e as versões **estável** e **instável** |
 | **[brisa-loja](https://github.com/Brisa-OS/brisa-loja)** | a loja de apps e o guia **"crie a sua própria loja"** |
-| **[O Brisa roda no meu tablet?](https://github.com/Brisa-OS/brisa-os/blob/main/docs/15-compatibilidade.md)** | quais processadores são mais fáceis de adaptar |
-| **[Portar para outra placa](https://github.com/Brisa-OS/brisa-os/blob/main/docs/16-portar-para-outra-placa.md)** | levar o Brisa para outro tablet |
+| **[O Brisa roda no meu tablet?](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md#compatibilidade)** | quais processadores são mais fáceis de adaptar |
+| **[Portar para outra placa](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md#portar-para-outro-tablet)** | levar o Brisa para outro tablet |
 
 ## Por que é diferente
 
@@ -63,7 +63,7 @@ tela 800×480. O Android desistiu dele; o Brisa o transforma num "PDA moderno" p
   Wi-Fi, da tela e da área de boot, guarda da bateria.
 - 🏠 **O pesado fica em casa:** navegador, YouTube, Heroes III e notícias rodam em contêineres Docker no seu
   servidor; o tablet só mostra.
-- 📖 **Aberto:** todo o código, o diário de cada problema resolvido e imagens prontas para gravar.
+- 📖 **Aberto:** todo o código, um guia de hardware e de porte e imagens prontas para gravar.
 
 ## Programas
 
@@ -118,12 +118,12 @@ with the heavy lifting (modern web, YouTube, big games) done by a server at home
 **Why it is different:** truly light (C + cairo + Xlib, no toolkit); made for fingers (big targets, full-screen apps,
 our own on-screen keyboards, long press to copy and paste); hard to break (A/B updates with automatic rollback,
 watchdogs, battery guard); heavy work stays at home (browser, YouTube, Heroes III and news in Docker containers on
-your own server); open (all the code, the engineering diary and ready-to-flash images).
+your own server); open (all the code, a hardware and porting guide and ready-to-flash images).
 
 **Start here:** [brisa-os](https://github.com/Brisa-OS/brisa-os/blob/main/README.en.md) (the system, **stable** and
 **unstable** downloads) · [brisa-loja](https://github.com/Brisa-OS/brisa-loja/blob/main/README.en.md) (the store and
-the **"create your own store"** guide) · [will Brisa run on my tablet?](https://github.com/Brisa-OS/brisa-os/blob/main/docs/en/compatibility.md)
-· [porting](https://github.com/Brisa-OS/brisa-os/blob/main/docs/en/porting.md)
+the **"create your own store"** guide) · [will Brisa run on my tablet?](https://github.com/Brisa-OS/brisa-os/blob/main/GUIDE.en.md#compatibility)
+· [porting](https://github.com/Brisa-OS/brisa-os/blob/main/GUIDE.en.md#porting-to-another-tablet)
 
 Each program has its own repository (tables above; names are in Portuguese), with the README in Portuguese
 (`README.md`) and in English (`README.en.md`).

@@ -40,7 +40,6 @@ tablet: "yt" app (C + cairo)                   server: brisa-yt container (Pytho
 | `servidor/` | Docker server (Python + yt-dlp + ffmpeg), example `docker-compose.exemplo.yml`, yt-dlp updater, Docker firewall rules |
 | `cliente/` | `yt` app for the tablet (C + cairo); playback goes through the Brisa Videos app |
 | `loja/` | Brisa store recipe |
-| `docs/` | design notes (in Portuguese) |
 
 Setup: copy `servidor/docker-compose.exemplo.yml` to `docker-compose.yml`, put `YT_TOKEN=<long random text>` in
 `/etc/brisa-yt/yt.env` (root, 600), open TCP 8097 only between the tablet and the server, and run

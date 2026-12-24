@@ -11,13 +11,13 @@ tablet booting.
   Include the version (Settings → About, or `/etc/estacao-versao`), the interface in use, what you did, what you
   expected and what happened. A screenshot (hold the Home button) helps a lot.
 - **"It runs on my tablet":** use the "Other device" template. CPU, board, screen, touch and Wi-Fi already help the
-  next person ([compatibility](docs/en/compatibility.md), [porting](docs/en/porting.md)).
+  next person ([compatibility](GUIDE.en.md#compatibility), [porting](GUIDE.en.md#porting-to-another-tablet)).
 - **App idea or improvement:** "Idea" template. Tell us how it helps day to day; Brisa prefers a few things that work well.
 - **Translation:** catalogs live in `buildroot-ext/package/<app>/idiomas/<language>.txt` (see
-  [`docs/19-idiomas.md`](docs/19-idiomas.md) and `scripts/idioma.py`).
+  [languages in the guide](GUIDE.en.md#languages) and `scripts/idioma.py`).
 - **Code:** pull requests are welcome. For something big, open an issue first.
 
-## Project rules (summary of the [app guide](docs/10-guia-de-apps.md), in Portuguese)
+## Project rules (summary of the [guide](GUIDE.en.md#writing-an-app))
 
 1. **Lightness first:** between two solutions, the lighter one. Apps in C + cairo + Xlib with `estacao.h`
    ([brisa-base](https://github.com/Brisa-OS/brisa-base)), no toolkit.

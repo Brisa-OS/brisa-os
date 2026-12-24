@@ -1,6 +1,6 @@
 [🇧🇷 Português](README.md) · 🇺🇸 English
 
-<p align="center"><img src="docs/imagens/banner.en.png" alt="Brisa OS: a 2012 tablet turned into a modern PDA" width="100%"></p>
+<p align="center"><img src="imagens/banner.en.png" alt="Brisa OS: a 2012 tablet turned into a modern PDA" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/Brisa-OS/brisa-os/releases/latest"><img alt="stable release" src="https://img.shields.io/github/v/release/Brisa-OS/brisa-os?label=stable&color=2ea44f"></a>
@@ -43,39 +43,39 @@ Real tablet screens (800×480) with demo data.
 
 | Full (default) | Classic | Custom | Retro |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/imagens/interface-completa.png" alt="Interface Completa"> | <img src="docs/imagens/interface-classica.png" alt="Interface Clássica com o tema Win98"> | <img src="docs/imagens/interface-sobmedida.png" alt="Interface Sob Medida"> | <img src="docs/imagens/interface-retro.png" alt="Interface Retrô (IceWM)"> |
-| <img src="docs/imagens/interface-completa-retrato.png" alt="Completa em retrato" width="160"> | <img src="docs/imagens/interface-classica-retrato.png" alt="Clássica em retrato" width="160"> | <img src="docs/imagens/interface-sobmedida-retrato.png" alt="Sob Medida em retrato" width="160"> | <img src="docs/imagens/interface-retro-retrato.png" alt="Retrô em retrato" width="160"> |
+| <img src="imagens/interface-completa.png" alt="Interface Completa"> | <img src="imagens/interface-classica.png" alt="Interface Clássica com o tema Win98"> | <img src="imagens/interface-sobmedida.png" alt="Interface Sob Medida"> | <img src="imagens/interface-retro.png" alt="Interface Retrô (IceWM)"> |
+| <img src="imagens/interface-completa-retrato.png" alt="Completa em retrato" width="160"> | <img src="imagens/interface-classica-retrato.png" alt="Clássica em retrato" width="160"> | <img src="imagens/interface-sobmedida-retrato.png" alt="Sob Medida em retrato" width="160"> | <img src="imagens/interface-retro-retrato.png" alt="Retrô em retrato" width="160"> |
 
 **Apps**
 
 | Store | Start menu | Settings |
 |:---:|:---:|:---:|
-| <img src="docs/imagens/app-loja.png" alt="Loja de apps"> | <img src="docs/imagens/app-menu.png" alt="Menu iniciar com busca"> | <img src="docs/imagens/app-configuracoes.png" alt="Configurações"> |
+| <img src="imagens/app-loja.png" alt="Loja de apps"> | <img src="imagens/app-menu.png" alt="Menu iniciar com busca"> | <img src="imagens/app-configuracoes.png" alt="Configurações"> |
 | **Files** | **Navegador Brisa (browser)** | **Books** |
-| <img src="docs/imagens/app-arquivos.png" alt="Arquivos"> | <img src="docs/imagens/app-navegador.png" alt="Navegador Brisa"> | <img src="docs/imagens/app-livros.png" alt="Livros"> |
+| <img src="imagens/app-arquivos.png" alt="Arquivos"> | <img src="imagens/app-navegador.png" alt="Navegador Brisa"> | <img src="imagens/app-livros.png" alt="Livros"> |
 | **Clock** | **Calendar** | **Brisa Monitor** |
-| <img src="docs/imagens/app-relogio.png" alt="Relógio"> | <img src="docs/imagens/app-calendario.png" alt="Calendário"> | <img src="docs/imagens/app-monitor.png" alt="Brisa Monitor"> |
+| <img src="imagens/app-relogio.png" alt="Relógio"> | <img src="imagens/app-calendario.png" alt="Calendário"> | <img src="imagens/app-monitor.png" alt="Brisa Monitor"> |
 | **Weather** | **News** | **Videos (VPU)** |
-| <img src="docs/imagens/app-tempo.png" alt="Tempo"> | <img src="docs/imagens/app-noticias.png" alt="Notícias"> | <img src="docs/imagens/app-videos.png" alt="Vídeos"> |
+| <img src="imagens/app-tempo.png" alt="Tempo"> | <img src="imagens/app-noticias.png" alt="Notícias"> | <img src="imagens/app-videos.png" alt="Vídeos"> |
 | **App switcher** | **Quick panel** | **On-screen keyboard** |
-| <img src="docs/imagens/app-alternador.png" alt="Alternador de apps"> | <img src="docs/imagens/app-cortina.png" alt="Cortina de atalhos"> | <img src="docs/imagens/app-teclado.png" alt="Teclado na tela"> |
+| <img src="imagens/app-alternador.png" alt="Alternador de apps"> | <img src="imagens/app-cortina.png" alt="Cortina de atalhos"> | <img src="imagens/app-teclado.png" alt="Teclado na tela"> |
 
 **Games made by us**
 
 | Brisa Empires | Brisa Dungeon | Brisa Snake |
 |:---:|:---:|:---:|
-| <img src="docs/imagens/jogo-imperios.png" alt="Brisa Impérios"> | <img src="docs/imagens/jogo-masmorra.png" alt="Brisa Masmorra"> | <img src="docs/imagens/jogo-cobrinha.png" alt="Brisa Cobrinha"> |
+| <img src="imagens/jogo-imperios.png" alt="Brisa Impérios"> | <img src="imagens/jogo-masmorra.png" alt="Brisa Masmorra"> | <img src="imagens/jogo-cobrinha.png" alt="Brisa Cobrinha"> |
 
 <details>
 <summary><b>More screens:</b> keyboards, emulators, backup</summary>
 
 **Brisa Keyboards:** three layouts, with dead zones between keys and the key locked where you pressed
 
-![Teclados completo, só letras e numérico](docs/imagens/teclados.png)
+![Teclados completo, só letras e numérico](imagens/teclados.png)
 
 | Emulators with on-screen buttons (multitouch) | NAS backup |
 |---|---|
-| ![µCity (Game Boy) com os botões na tela](docs/imagens/emuladores.png) | ![Backup no NAS](docs/imagens/backup.png) |
+| ![µCity (Game Boy) com os botões na tela](imagens/emuladores.png) | ![Backup no NAS](imagens/backup.png) |
 
 </details>
 
@@ -94,7 +94,7 @@ Real tablet screens (800×480) with demo data.
   just shows them.
 - 🎮 **Games that really run:** emulators (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine), DOOM, Quake,
   DOS games with per-game controller profiles and our own on-screen game pad.
-- 📖 **Open:** all the code, the diary of every problem we solved and ready-made images are here.
+- 📖 **Open:** all the code, a hardware and porting guide and ready-made images are here.
 
 ## What's new (Dec 21–24, 2026)
 
@@ -142,8 +142,8 @@ Per-game guides: [brisa-jogos](https://github.com/Brisa-OS/brisa-jogos).
 Only tested on the Ainol Novo 7 Rainbow, but almost everything is hardware-independent. We put together a list of
 the processors that are easiest to adapt (other Allwinner A13/A23/A33/A10/A20, Rockchip, Amlogic, Intel Atom...):
 
-- **[Compatibility: will Brisa run on my tablet?](docs/en/compatibility.md)**
-- **[Porting Brisa to another tablet](docs/en/porting.md)**
+- **[Compatibility: will Brisa run on my tablet?](GUIDE.en.md#compatibility)**
+- **[Porting Brisa to another tablet](GUIDE.en.md#porting-to-another-tablet)**
 
 Tried it on another device? Tell us in an [*issue*](https://github.com/Brisa-OS/brisa-os/issues): that is how the
 list grows.
@@ -152,8 +152,8 @@ list grows.
 
 Brisa OS was built and tested on **one specific device**. Other hardware needs adapting (the DTS, U-Boot, drivers
 and touch calibration are this tablet's), but the interface, the store and the apps do not depend on it: see
-[which tablets are most likely to work](https://github.com/Brisa-OS/brisa-os/blob/main/docs/en/compatibility.md) and
-[how to port it](https://github.com/Brisa-OS/brisa-os/blob/main/docs/en/porting.md).
+[which tablets are most likely to work](https://github.com/Brisa-OS/brisa-os/blob/main/GUIDE.en.md#compatibility) and
+[how to port it](https://github.com/Brisa-OS/brisa-os/blob/main/GUIDE.en.md#porting-to-another-tablet).
 
 | Item | Part |
 |---|---|
@@ -169,7 +169,7 @@ and touch calibration are this tablet's), but the interface, the store and the a
 | Buttons | Power, Volume −/+, Home (LRADC) |
 | Ports | micro-USB OTG (also used in FEL mode for flashing), microSD, DC charger, headphones |
 
-Details, board photos and the reverse-engineering diary (in Portuguese): [`docs/01-hardware.md`](https://github.com/Brisa-OS/brisa-os/blob/main/docs/01-hardware.md).
+More (compatibility, porting, NAND, writing apps): [Brisa OS guide](https://github.com/Brisa-OS/brisa-os/blob/main/GUIDE.en.md).
 
 ## Step-by-step install
 
@@ -181,7 +181,7 @@ Details, board photos and the reverse-engineering diary (in Portuguese): [`docs/
 3. **Test from RAM:** with the tablet off, hold **Volume +** and power it on with the USB cable to the PC (FEL mode).
    Run `scripts/04-fel-boot-linux.sh 5`: Brisa boots from RAM without writing anything. Power off and Android is back.
 4. **Flash the internal memory** when you like it: `scripts/15-atualiza-tablet.sh` (FEL → RAM → system on the NAND →
-   boot on the NAND → reboot). Read [`docs/11-nand-interna.md`](docs/11-nand-interna.md) first (in Portuguese).
+   boot on the NAND → reboot). Read the [Internal NAND](GUIDE.en.md#internal-nand) section of the guide first.
 5. **Done:** from then on the tablet boots by itself and updates over Wi-Fi in **Settings → Updates** (A/B with
    automatic rollback, kernel included). Apps come from the **Store**.
 
@@ -197,7 +197,7 @@ scripts/04-fel-boot-linux.sh 5     # boots it from RAM with the tablet in FEL mo
 ```
 
 You need an x86_64 Linux machine with ~15 GB free on a local disk. Writing to NAND (`scripts/13`, `14`, `15`)
-**erases the original Android**: read `docs/11-nand-interna.md` first.
+**erases the original Android**: read the [Internal NAND](GUIDE.en.md#internal-nand) section of the guide first.
 
 ## Brisa programs
 
@@ -267,11 +267,10 @@ flowchart LR
 | `buildroot-ext/` | BR2_EXTERNAL: board (DTS, defconfig, overlay), A/B selector, our packages, store recipes |
 | `scripts/` | build (`03`), FEL boot (`04`), NAND flashing (`12`–`15`), publishing (`16`, `17`), `loja.py` |
 | `patches/` | U-Boot and kernel patches |
-| `docs/` | the full project diary: hardware, decisions, tests and lessons learned (in Portuguese) |
-| `CLAUDE.md` | project instructions and status (development is done with Claude Code) |
+| `imagens/` | screenshots and banner used by the READMEs |
+| `GUIDE.en.md` | hardware, compatibility, porting to another tablet, NAND, writing apps and languages |
 
-To understand the project, start with [`docs/09-estado-do-projeto.md`](docs/09-estado-do-projeto.md) and
-[`docs/01-hardware.md`](docs/01-hardware.md). Version history: [`CHANGELOG.en.md`](CHANGELOG.en.md).
+To understand the project, start with the [guide](GUIDE.en.md). Version history: [`CHANGELOG.en.md`](CHANGELOG.en.md).
 
 ## Roadmap
 
@@ -282,9 +281,8 @@ To understand the project, start with [`docs/09-estado-do-projeto.md`](docs/09-e
 - [ ] USB connection modes (charge only, network over cable, file transfer)
 - [ ] Bluetooth (headphones, keyboard, game pad) through a USB adapter
 - [ ] Configurable virtual game pad (analog stick, 2/4/6 buttons, per-game profiles)
-- [ ] Other tablets (see [compatibility](docs/en/compatibility.md)) and merging the light and mobile flavors
+- [ ] Other tablets (see [compatibility](GUIDE.en.md#compatibility)) and merging the light and mobile flavors
 
-Full ideas and schedule (in Portuguese): [`docs/28-cronograma.md`](docs/28-cronograma.md).
 
 ## Contributing
 

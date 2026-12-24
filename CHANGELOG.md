@@ -4,8 +4,7 @@
 
 Formato inspirado no [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/). As datas são de 2026. As versões
 **estáveis** ficam nas [Releases](https://github.com/Brisa-OS/brisa-os/releases) (*Latest*); a **instável**
-(`instavel`) é trocada a cada build. Detalhes de cada passo: [`docs/03-diagnostico-e-achados.md`](docs/03-diagnostico-e-achados.md)
-e [`docs/09-estado-do-projeto.md`](docs/09-estado-do-projeto.md).
+(`instavel`) é trocada a cada build. Cada versão abaixo resume as mudanças e as lições aprendidas.
 
 ## [Instável] — a caminho da 0.8
 

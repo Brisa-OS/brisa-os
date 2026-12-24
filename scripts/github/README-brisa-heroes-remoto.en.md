@@ -8,8 +8,7 @@ Made for the Brisa OS tablet (Allwinner A13, single core), where an AI turn took
 real processor.
 
 Part of **[Brisa OS](https://github.com/@DONO@/brisa-os)**. It reuses the BTL1 protocol and the server of the
-Brisa Browser ([`brisa-tela`](https://github.com/@DONO@/brisa-tela)) without changing them. Full design (in
-Portuguese): [`docs/desenho.md`](docs/desenho.md).
+Brisa Browser ([`brisa-tela`](https://github.com/@DONO@/brisa-tela)) without changing them.
 
 ## The game data is yours
 

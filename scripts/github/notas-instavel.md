@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/banner.png" alt="Brisa OS" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/banner.png" alt="Brisa OS" width="100%"></p>
 
 ## 🧪 Brisa — versão instável · build `@BUILD@`
 
@@ -6,7 +6,7 @@ O build **mais novo** do Brisa OS, publicado em **@DATA@** e trocado a cada buil
 **versão estável** (*Latest*). O que mudou: [`CHANGELOG.md`](https://github.com/Brisa-OS/brisa-os/blob/main/CHANGELOG.md).
 
 > **Hardware:** tablet **Ainol Novo 7 Rainbow** — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB,
-> tela 800×480. Não serve para outros aparelhos sem adaptação ([compatibilidade](https://github.com/Brisa-OS/brisa-os/blob/main/docs/15-compatibilidade.md)).
+> tela 800×480. Não serve para outros aparelhos sem adaptação ([compatibilidade](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md#compatibilidade)).
 
 ### Destaques
 

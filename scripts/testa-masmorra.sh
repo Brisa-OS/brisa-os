@@ -5,7 +5,7 @@
 #  3. compilação cruzada à parte (arm-linux-gcc + sysroot do staging), exigindo zero avisos.
 # Variáveis: PARTIDAS (padrão 6; com ASan cada partida leva de 1 a 4 min), O (saída do Buildroot, padrão
 # ~/build/ainol-a13/br-out-weston; só lê os cabeçalhos e o compilador), DOCS=1 (copia as prévias do README para
-# buildroot-ext/package/masmorra/docs/).
+# buildroot-ext/package/masmorra/imagens/).
 set -euo pipefail
 PROJ="$(cd "$(dirname "$0")/.." && pwd)"
 PKG="$PROJ/buildroot-ext/package/masmorra"

@@ -2,7 +2,7 @@
 # teste-c-lote2-pc.sh [copiados|qr|compartilhar|livros|tudo] — roda os testes automáticos das ferramentas C13/C12/C4/C5
 # (docs/28 §C, 21/12/2026) NO SERVIDOR (SERVIDOR-CASA), num Xvfb com o matchbox (paisagem 800x480 e retrato 480x800),
 # antes de levar ao tablet. Base: scripts/teste-notas-tarefas-pc.sh. Compila para x86 lá (libcairo2-dev, libx11-dev,
-# libxtst-dev, libxi-dev, libxfixes-dev, libqrencode-dev, libmupdf-dev). Toque pelo XTest (TOQUE=xtest).
+# libxtst-dev, libxi-dev, libxfixes-dev, libqrencode-dev, libssl-dev, libmupdf-dev). Toque pelo XTest (TOQUE=xtest).
 # Relatórios em logs/teste-<app>-pc-<orientação>.txt e capturas em logs/teste-<app>-pc/<orientação>/.
 set -euo pipefail
 QUAL=${1:-tudo}
@@ -28,8 +28,8 @@ compila() {
       gcc $F -o copiados-teste brisa-texto/src/copiados-teste.c $(pkg-config --cflags --libs cairo x11 xtst xi) -lm
       cp brisa-texto/idiomas/en.txt idiomas/en/copiados.txt ;;
     qr)
-      gcc $F -o qr brisa-qr/src/qr.c $(pkg-config --cflags --libs cairo cairo-xlib x11 libqrencode) -lm
-      gcc $F -o qr-teste brisa-qr/src/qr-teste.c $(pkg-config --cflags --libs cairo x11 xtst xi libqrencode) -lm
+      gcc $F -o qr brisa-qr/src/qr.c $(pkg-config --cflags --libs cairo cairo-xlib x11 libqrencode libcrypto) -lm
+      gcc $F -o qr-teste brisa-qr/src/qr-teste.c $(pkg-config --cflags --libs cairo x11 xtst xi libqrencode libcrypto) -lm
       cp brisa-qr/idiomas/en.txt idiomas/en/qr.txt ;;
     compartilhar)
       gcc $F -o compartilhar brisa-compartilhar/src/compartilhar.c $(pkg-config --cflags --libs cairo cairo-xlib x11 libqrencode) -lm

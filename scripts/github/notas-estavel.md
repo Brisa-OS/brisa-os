@@ -1,4 +1,4 @@
-<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/banner.png" alt="Brisa OS" width="100%"></p>
+<p align="center"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/imagens/banner.png" alt="Brisa OS" width="100%"></p>
 
 ## ✅ Brisa @VERSAO@ — versão estável
 

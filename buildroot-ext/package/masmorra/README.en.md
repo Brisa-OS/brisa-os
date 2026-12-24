@@ -14,8 +14,8 @@ Novo 7 tablet (Allwinner A13). It is available in the Brisa app store, under **G
 Brazilian Portuguese.
 
 <p align="center">
-  <img src="docs/inicio.png" width="49%" alt="Start of the game: the hero in a dungeon room">
-  <img src="docs/combate.png" width="49%" alt="Fighting a rat, with the damage shown over each one">
+  <img src="imagens/inicio.png" width="49%" alt="Start of the game: the hero in a dungeon room">
+  <img src="imagens/combate.png" width="49%" alt="Fighting a rat, with the damage shown over each one">
 </p>
 
 ## How to play
@@ -62,20 +62,20 @@ The game **saves by itself** when you quit and on every new floor, and picks up 
 - **High score** for points and deepest floor.
 
 <p align="center">
-  <img src="docs/nivel.png" width="49%" alt="Level up screen with three upgrades to choose from">
-  <img src="docs/ficha.png" width="49%" alt="Character sheet with stats and equipment">
+  <img src="imagens/nivel.png" width="49%" alt="Level up screen with three upgrades to choose from">
+  <img src="imagens/ficha.png" width="49%" alt="Character sheet with stats and equipment">
 </p>
 <p align="center">
-  <img src="docs/loja.png" width="49%" alt="Merchant, Buy tab, with the confirm button">
-  <img src="docs/vender.png" width="49%" alt="Merchant, Sell tab">
+  <img src="imagens/loja.png" width="49%" alt="Merchant, Buy tab, with the confirm button">
+  <img src="imagens/vender.png" width="49%" alt="Merchant, Sell tab">
 </p>
 <p align="center">
-  <img src="docs/mochila.png" width="49%" alt="Backpack with equipment and stacked items">
-  <img src="docs/bau.png" width="49%" alt="A chest and coins on the dungeon floor">
+  <img src="imagens/mochila.png" width="49%" alt="Backpack with equipment and stacked items">
+  <img src="imagens/bau.png" width="49%" alt="A chest and coins on the dungeon floor">
 </p>
 <p align="center">
-  <img src="docs/diario.png" width="49%" alt="Scrollable message journal">
-  <img src="docs/vitoria.png" width="49%" alt="Victory screen with the Amulet of the Breeze">
+  <img src="imagens/diario.png" width="49%" alt="Scrollable message journal">
+  <img src="imagens/vitoria.png" width="49%" alt="Victory screen with the Amulet of the Breeze">
 </p>
 
 ## Built for an old tablet
@@ -98,7 +98,7 @@ The game **saves by itself** when you quit and on every new floor, and picks up 
 - `Config.in` and `masmorra.mk`: Buildroot package (BR2_EXTERNAL of `brisa-os`);
 - `teste/teste-masmorra.c`: a bot that plays whole games through simulated touches (buying, selling, leveling up,
   chests, dropping, dragging) and checks the rules after every action, under AddressSanitizer and UBSan;
-- `docs/`: the screenshots on this page (rendered by the game itself, in preview mode).
+- `imagens/`: the screenshots on this page (rendered by the game itself, in preview mode).
 
 ## Build
 

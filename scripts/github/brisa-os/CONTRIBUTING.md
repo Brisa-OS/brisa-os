@@ -11,14 +11,14 @@ um tablet novo funcionando.
   "Defeito". Diga a versão (Configurações → Sobre, ou `/etc/estacao-versao`), a interface em uso, o que fez, o que
   esperava e o que aconteceu. Uma captura de tela (segure o botão Home) ajuda muito.
 - **"Roda no meu tablet":** use o modelo "Outro aparelho". Processador, placa, tela, touch e Wi-Fi já ajudam quem
-  vem depois ([compatibilidade](docs/15-compatibilidade.md), [portar](docs/16-portar-para-outra-placa.md)).
+  vem depois ([compatibilidade](GUIA.md#compatibilidade), [portar](GUIA.md#portar-para-outro-tablet)).
 - **Ideia de app ou melhoria:** modelo "Ideia". Diga para que serve no dia a dia; o Brisa prefere poucas coisas que
   funcionam bem.
 - **Tradução:** os catálogos ficam em `buildroot-ext/package/<app>/idiomas/<língua>.txt` (veja
-  [`docs/19-idiomas.md`](docs/19-idiomas.md) e `scripts/idioma.py`).
+  [idiomas no guia](GUIA.md#idiomas) e `scripts/idioma.py`).
 - **Código:** *pull requests* são bem-vindos. Para algo grande, abra antes uma *issue* para conversar.
 
-## Regras do projeto (resumo do [guia de apps](docs/10-guia-de-apps.md))
+## Regras do projeto (resumo do [guia](GUIA.md#criar-um-app))
 
 1. **Leveza em primeiro lugar:** entre duas soluções, a mais leve. Apps em C + cairo + Xlib com `estacao.h`
    (biblioteca [brisa-base](https://github.com/Brisa-OS/brisa-base)), sem toolkit.

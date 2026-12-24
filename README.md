@@ -1,6 +1,6 @@
 🇧🇷 Português · [🇺🇸 English](README.en.md)
 
-<p align="center"><img src="docs/imagens/banner.png" alt="Brisa OS: um tablet de 2012 virou um PDA moderno" width="100%"></p>
+<p align="center"><img src="imagens/banner.png" alt="Brisa OS: um tablet de 2012 virou um PDA moderno" width="100%"></p>
 
 <p align="center">
   <a href="https://github.com/Brisa-OS/brisa-os/releases/latest"><img alt="versão estável" src="https://img.shields.io/github/v/release/Brisa-OS/brisa-os?label=est%C3%A1vel&color=2ea44f"></a>
@@ -43,39 +43,39 @@ Telas reais do tablet (800×480), com dados de demonstração.
 
 | Completa (padrão) | Clássica | Sob Medida | Retrô |
 |:---:|:---:|:---:|:---:|
-| <img src="docs/imagens/interface-completa.png" alt="Interface Completa"> | <img src="docs/imagens/interface-classica.png" alt="Interface Clássica com o tema Win98"> | <img src="docs/imagens/interface-sobmedida.png" alt="Interface Sob Medida"> | <img src="docs/imagens/interface-retro.png" alt="Interface Retrô (IceWM)"> |
-| <img src="docs/imagens/interface-completa-retrato.png" alt="Completa em retrato" width="160"> | <img src="docs/imagens/interface-classica-retrato.png" alt="Clássica em retrato" width="160"> | <img src="docs/imagens/interface-sobmedida-retrato.png" alt="Sob Medida em retrato" width="160"> | <img src="docs/imagens/interface-retro-retrato.png" alt="Retrô em retrato" width="160"> |
+| <img src="imagens/interface-completa.png" alt="Interface Completa"> | <img src="imagens/interface-classica.png" alt="Interface Clássica com o tema Win98"> | <img src="imagens/interface-sobmedida.png" alt="Interface Sob Medida"> | <img src="imagens/interface-retro.png" alt="Interface Retrô (IceWM)"> |
+| <img src="imagens/interface-completa-retrato.png" alt="Completa em retrato" width="160"> | <img src="imagens/interface-classica-retrato.png" alt="Clássica em retrato" width="160"> | <img src="imagens/interface-sobmedida-retrato.png" alt="Sob Medida em retrato" width="160"> | <img src="imagens/interface-retro-retrato.png" alt="Retrô em retrato" width="160"> |
 
 **Apps**
 
 | Loja | Menu iniciar | Configurações |
 |:---:|:---:|:---:|
-| <img src="docs/imagens/app-loja.png" alt="Loja de apps"> | <img src="docs/imagens/app-menu.png" alt="Menu iniciar com busca"> | <img src="docs/imagens/app-configuracoes.png" alt="Configurações"> |
+| <img src="imagens/app-loja.png" alt="Loja de apps"> | <img src="imagens/app-menu.png" alt="Menu iniciar com busca"> | <img src="imagens/app-configuracoes.png" alt="Configurações"> |
 | **Arquivos** | **Navegador Brisa** | **Livros** |
-| <img src="docs/imagens/app-arquivos.png" alt="Arquivos"> | <img src="docs/imagens/app-navegador.png" alt="Navegador Brisa"> | <img src="docs/imagens/app-livros.png" alt="Livros"> |
+| <img src="imagens/app-arquivos.png" alt="Arquivos"> | <img src="imagens/app-navegador.png" alt="Navegador Brisa"> | <img src="imagens/app-livros.png" alt="Livros"> |
 | **Relógio** | **Calendário** | **Brisa Monitor** |
-| <img src="docs/imagens/app-relogio.png" alt="Relógio"> | <img src="docs/imagens/app-calendario.png" alt="Calendário"> | <img src="docs/imagens/app-monitor.png" alt="Brisa Monitor"> |
+| <img src="imagens/app-relogio.png" alt="Relógio"> | <img src="imagens/app-calendario.png" alt="Calendário"> | <img src="imagens/app-monitor.png" alt="Brisa Monitor"> |
 | **Tempo** | **Notícias** | **Vídeos (VPU)** |
-| <img src="docs/imagens/app-tempo.png" alt="Tempo"> | <img src="docs/imagens/app-noticias.png" alt="Notícias"> | <img src="docs/imagens/app-videos.png" alt="Vídeos"> |
+| <img src="imagens/app-tempo.png" alt="Tempo"> | <img src="imagens/app-noticias.png" alt="Notícias"> | <img src="imagens/app-videos.png" alt="Vídeos"> |
 | **Alternador** | **Cortina** | **Teclado na tela** |
-| <img src="docs/imagens/app-alternador.png" alt="Alternador de apps"> | <img src="docs/imagens/app-cortina.png" alt="Cortina de atalhos"> | <img src="docs/imagens/app-teclado.png" alt="Teclado na tela"> |
+| <img src="imagens/app-alternador.png" alt="Alternador de apps"> | <img src="imagens/app-cortina.png" alt="Cortina de atalhos"> | <img src="imagens/app-teclado.png" alt="Teclado na tela"> |
 
 **Jogos feitos por nós**
 
 | Brisa Impérios | Brisa Masmorra | Brisa Cobrinha |
 |:---:|:---:|:---:|
-| <img src="docs/imagens/jogo-imperios.png" alt="Brisa Impérios"> | <img src="docs/imagens/jogo-masmorra.png" alt="Brisa Masmorra"> | <img src="docs/imagens/jogo-cobrinha.png" alt="Brisa Cobrinha"> |
+| <img src="imagens/jogo-imperios.png" alt="Brisa Impérios"> | <img src="imagens/jogo-masmorra.png" alt="Brisa Masmorra"> | <img src="imagens/jogo-cobrinha.png" alt="Brisa Cobrinha"> |
 
 <details>
 <summary><b>Mais telas:</b> teclados, emuladores, backup</summary>
 
 **Brisa Teclados:** três modelos, com zona morta entre as teclas e a tecla presa no ponto do aperto
 
-![Teclados completo, só letras e numérico](docs/imagens/teclados.png)
+![Teclados completo, só letras e numérico](imagens/teclados.png)
 
 | Emuladores com botões na tela (multitoque) | Backup no NAS |
 |---|---|
-| ![µCity (Game Boy) com os botões na tela](docs/imagens/emuladores.png) | ![Backup no NAS](docs/imagens/backup.png) |
+| ![µCity (Game Boy) com os botões na tela](imagens/emuladores.png) | ![Backup no NAS](imagens/backup.png) |
 
 </details>
 
@@ -93,7 +93,7 @@ Telas reais do tablet (800×480), com dados de demonstração.
 - 🏠 **O pesado fica em casa:** YouTube, navegador moderno e área remota rodam num servidor seu; o tablet só mostra.
 - 🎮 **Jogos que rodam mesmo:** emuladores (Atari, NES, SNES, Game Boy, GBA, Mega Drive, PC Engine), DOOM, Quake,
   jogos de DOS com perfil de controle por jogo e um controle virtual próprio.
-- 📖 **Aberto:** todo o código, o diário de cada problema resolvido e as imagens prontas estão aqui.
+- 📖 **Aberto:** todo o código, um guia de hardware e de porte e as imagens prontas estão aqui.
 
 ## Novidades (21–24/12/2026)
 
@@ -141,8 +141,8 @@ Guias de cada jogo: [brisa-jogos](https://github.com/Brisa-OS/brisa-jogos).
 Testado só no Ainol Novo 7 Rainbow, mas quase tudo independe do hardware. Montamos uma lista com os processadores
 mais fáceis de adaptar (outros Allwinner A13/A23/A33/A10/A20, Rockchip, Amlogic, Intel Atom...):
 
-- **[Compatibilidade: o Brisa roda no meu tablet?](docs/15-compatibilidade.md)**
-- **[Portar o Brisa para outro tablet](docs/16-portar-para-outra-placa.md)**
+- **[Compatibilidade: o Brisa roda no meu tablet?](GUIA.md#compatibilidade)**
+- **[Portar o Brisa para outro tablet](GUIA.md#portar-para-outro-tablet)**
 
 Testou em outro aparelho? Conte numa [*issue*](https://github.com/Brisa-OS/brisa-os/issues): a lista cresce com isso.
 
@@ -150,8 +150,8 @@ Testou em outro aparelho? Conte numa [*issue*](https://github.com/Brisa-OS/brisa
 
 O Brisa OS foi feito e testado em **um aparelho específico**. Em outro hardware precisa de adaptação (DTS, U-Boot,
 drivers e calibração do touch são deste tablet), mas a interface, a loja e os apps independem dele: veja
-[quais tablets têm mais chance](https://github.com/Brisa-OS/brisa-os/blob/main/docs/15-compatibilidade.md) e
-[como portar](https://github.com/Brisa-OS/brisa-os/blob/main/docs/16-portar-para-outra-placa.md).
+[quais tablets têm mais chance](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md#compatibilidade) e
+[como portar](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md#portar-para-outro-tablet).
 
 | Item | Peça |
 |---|---|
@@ -167,7 +167,7 @@ drivers e calibração do touch são deste tablet), mas a interface, a loja e os
 | Botões | Liga, Volume −/+, Home (LRADC) |
 | Conectores | micro-USB OTG (também usado no modo FEL para gravação), microSD, carregador DC, fone |
 
-Detalhes, fotos da placa e o diário da engenharia reversa: [`docs/01-hardware.md`](https://github.com/Brisa-OS/brisa-os/blob/main/docs/01-hardware.md).
+Mais detalhes (compatibilidade, portar, NAND, criar apps): [guia do Brisa OS](https://github.com/Brisa-OS/brisa-os/blob/main/GUIA.md).
 
 ## Instalação passo a passo
 
@@ -179,7 +179,7 @@ Detalhes, fotos da placa e o diário da engenharia reversa: [`docs/01-hardware.m
 3. **Teste pela RAM:** com o tablet desligado, segure **Volume +** e ligue com o cabo USB no PC (modo FEL). Rode
    `scripts/04-fel-boot-linux.sh 5`: o Brisa sobe da RAM, sem gravar nada. Desligou, voltou o Android.
 4. **Grave na memória interna** quando gostar: `scripts/15-atualiza-tablet.sh` (FEL → RAM → sistema na NAND → boot na
-   NAND → reinício). Leia antes o [`docs/11-nand-interna.md`](docs/11-nand-interna.md).
+   NAND → reinício). Leia antes a seção [NAND interna](GUIA.md#nand-interna) do guia.
 5. **Pronto:** dali em diante o tablet liga sozinho e se atualiza pela Wi-Fi em **Configurações → Atualizações**
    (A/B, com volta automática; kernel incluído). Os apps vêm da **Loja**.
 
@@ -195,7 +195,7 @@ scripts/04-fel-boot-linux.sh 5     # testa pela RAM, com o tablet em modo FEL (c
 ```
 
 Precisa de um Linux x86_64 com ~15 GB livres num disco local. Gravar na NAND (`scripts/13`, `14`, `15`) **apaga o
-Android original**: leia `docs/11-nand-interna.md` antes.
+Android original**: leia antes a seção [NAND interna](GUIA.md#nand-interna) do guia.
 
 ## Programas do Brisa
 
@@ -263,11 +263,10 @@ flowchart LR
 | `buildroot-ext/` | BR2_EXTERNAL: placa (DTS, defconfig, overlay), seletor A/B, pacotes próprios, receitas da loja |
 | `scripts/` | build (`03`), boot pelo FEL (`04`), gravação na NAND (`12`–`15`), publicação (`16`, `17`), `loja.py` |
 | `patches/` | patches do U-Boot e do kernel |
-| `docs/` | o diário completo do projeto: hardware, decisões, testes e lições aprendidas (em português) |
-| `CLAUDE.md` | instruções e estado do projeto (o desenvolvimento é feito com o Claude Code) |
+| `imagens/` | capturas de tela e banner usados nos READMEs |
+| `GUIA.md` | hardware, compatibilidade, portar para outro tablet, NAND, criar apps e idiomas |
 
-Para entender o projeto, comece por [`docs/09-estado-do-projeto.md`](docs/09-estado-do-projeto.md) e
-[`docs/01-hardware.md`](docs/01-hardware.md). O histórico de versões está no [`CHANGELOG.md`](CHANGELOG.md).
+Para entender o projeto, comece pelo [guia](GUIA.md). O histórico de versões está no [`CHANGELOG.md`](CHANGELOG.md).
 
 ## Roteiro
 
@@ -278,9 +277,8 @@ Para entender o projeto, comece por [`docs/09-estado-do-projeto.md`](docs/09-est
 - [ ] Modos de conexão USB (só carregar, rede pelo cabo, passar arquivos)
 - [ ] Bluetooth (fones, teclado, controle) por adaptador USB
 - [ ] Controle virtual configurável (joystick analógico, 2/4/6 botões, perfis por jogo)
-- [ ] Outros tablets (veja [compatibilidade](docs/15-compatibilidade.md)) e unificar as vertentes leve e mobile
+- [ ] Outros tablets (veja [compatibilidade](GUIA.md#compatibilidade)) e unificar as vertentes leve e mobile
 
-Ideias e cronograma completos: [`docs/28-cronograma.md`](docs/28-cronograma.md).
 
 ## Como contribuir
 

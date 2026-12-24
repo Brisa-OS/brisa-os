@@ -144,4 +144,4 @@ Third-party programs keep their own licenses; each one's source code and license
 
 ## License
 
-GPL-3.0 (client, app and packager). Architecture details (in Portuguese): `docs/arquitetura.md`.
+GPL-3.0 (client, app and packager).

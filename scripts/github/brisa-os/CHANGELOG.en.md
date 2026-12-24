@@ -4,7 +4,7 @@
 
 Inspired by [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). All dates are in 2026. **Stable** versions are
 in [Releases](https://github.com/Brisa-OS/brisa-os/releases) (*Latest*); the **unstable** one (`instavel`) is replaced
-on every build. Step-by-step details (in Portuguese): [`docs/03-diagnostico-e-achados.md`](docs/03-diagnostico-e-achados.md).
+on every build. Each version below sums up the changes and the lessons learned.
 
 ## [Unstable] — towards 0.8
 

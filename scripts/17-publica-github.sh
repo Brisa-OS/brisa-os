@@ -157,6 +157,11 @@ exporta() {   # linha do repos.conf
   leia_me "$repo" "$nome" "$desc" "$lic" "$D"; licenca "$lic" "$D"
   [ -z "${ENSAIO:-}" ] && vitrine "$repo" "$desc"   # mesma vitrine em todos (24/12: em inglês, repos-en.conf)
   [ "$repo" = brisa-os ] && cp "$MOD/gitignore-brisa-os" "$D/.gitignore"
+  # 24/12 (decisão do Alan): docs/ e CLAUDE.md fora do GitHub. O brisa-os leva no lugar o GUIA.md/GUIDE.en.md
+  # (genéricos, gera-guia.py); o sem-docs.py move as imagens de qualquer docs/ para imagens/, ajusta os links e barra
+  # o envio se sobrar algum docs/ ou CLAUDE.md.
+  if [ "$repo" = brisa-os ]; then python3 "$MOD/gera-guia.py" "$D"; fi
+  python3 "$MOD/sem-docs.py" "$D" "$repo"
   limpa_e_confere "$D"
   ( cd "$D" && git add -A
     if git diff --cached --quiet; then echo "   sem mudanças"; else

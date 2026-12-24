@@ -13,8 +13,8 @@ Faz parte do **[Brisa OS](https://github.com/@DONO@/brisa-os)**, um sistema Linu
 tablet Ainol Novo 7 (Allwinner A13). Está na loja de aplicativos do Brisa, na categoria **Jogos**.
 
 <p align="center">
-  <img src="docs/inicio.png" width="49%" alt="Começo do jogo: o herói numa sala da masmorra">
-  <img src="docs/combate.png" width="49%" alt="Combate com um rato, com o dano em cima de cada um">
+  <img src="imagens/inicio.png" width="49%" alt="Começo do jogo: o herói numa sala da masmorra">
+  <img src="imagens/combate.png" width="49%" alt="Combate com um rato, com o dano em cima de cada um">
 </p>
 
 ## Como se joga
@@ -61,20 +61,20 @@ O jogo **salva sozinho** ao sair e a cada andar, e continua de onde parou.
 - **Recorde** de pontos e do andar mais fundo.
 
 <p align="center">
-  <img src="docs/nivel.png" width="49%" alt="Tela de subir de nível com três melhorias para escolher">
-  <img src="docs/ficha.png" width="49%" alt="Ficha do herói com atributos e equipamento">
+  <img src="imagens/nivel.png" width="49%" alt="Tela de subir de nível com três melhorias para escolher">
+  <img src="imagens/ficha.png" width="49%" alt="Ficha do herói com atributos e equipamento">
 </p>
 <p align="center">
-  <img src="docs/loja.png" width="49%" alt="Mercador, aba Comprar, com o botão de confirmar">
-  <img src="docs/vender.png" width="49%" alt="Mercador, aba Vender">
+  <img src="imagens/loja.png" width="49%" alt="Mercador, aba Comprar, com o botão de confirmar">
+  <img src="imagens/vender.png" width="49%" alt="Mercador, aba Vender">
 </p>
 <p align="center">
-  <img src="docs/mochila.png" width="49%" alt="Mochila com equipamento e itens empilhados">
-  <img src="docs/bau.png" width="49%" alt="Um baú e moedas no chão da masmorra">
+  <img src="imagens/mochila.png" width="49%" alt="Mochila com equipamento e itens empilhados">
+  <img src="imagens/bau.png" width="49%" alt="Um baú e moedas no chão da masmorra">
 </p>
 <p align="center">
-  <img src="docs/diario.png" width="49%" alt="Diário de mensagens rolável">
-  <img src="docs/vitoria.png" width="49%" alt="Tela de vitória com o Amuleto da Brisa">
+  <img src="imagens/diario.png" width="49%" alt="Diário de mensagens rolável">
+  <img src="imagens/vitoria.png" width="49%" alt="Tela de vitória com o Amuleto da Brisa">
 </p>
 
 ## Feito para um tablet antigo
@@ -97,7 +97,7 @@ O jogo **salva sozinho** ao sair e a cada andar, e continua de onde parou.
 - `Config.in` e `masmorra.mk`: pacote do Buildroot (BR2_EXTERNAL do `brisa-os`);
 - `teste/teste-masmorra.c`: um robô que joga partidas inteiras por toques simulados (comprar, vender, subir de nível,
   baús, largar, arrastar), conferindo regras a cada ação, com AddressSanitizer e UBSan;
-- `docs/`: as capturas desta página (geradas pelo próprio jogo, no modo prévia).
+- `imagens/`: as capturas desta página (geradas pelo próprio jogo, no modo prévia).
 
 ## Compilar
 

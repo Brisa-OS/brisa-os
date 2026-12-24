@@ -143,4 +143,4 @@ autores).
 
 ## Licença
 
-GPL-3.0 (cliente, app e empacotador). Detalhes da arquitetura: `docs/arquitetura.md`.
+GPL-3.0 (cliente, app e empacotador).

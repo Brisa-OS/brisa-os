@@ -5,8 +5,10 @@ texto iria para outra janela do Alan, então o teste não manda nada) e registra
 movimento do ponteiro. Fecha sozinha depois de PRAZO s ou ao receber F12 (o tablet manda no fim).
   usb-janela-teste.py ESTADO [PRAZO]
 ESTADO: linhas "pronto", "foco 0/1", "texto <repr>", "clique N", "roda N", "mov dx dy" (soma desde o pronto).
+Teclas mortas (24/12, U8): o Tk não compõe as teclas mortas do layout br do notebook (sem XIM, "´" e "a" chegavam
+separados); a janela compõe sozinha, como faria um app GTK (´ + a = á, ´ + espaço = ´, ´ + ´ = ´´).
 """
-import sys, time, tkinter as tk
+import sys, time, unicodedata, tkinter as tk
 
 est = sys.argv[1]; prazo = float(sys.argv[2]) if len(sys.argv) > 2 else 60
 r = tk.Tk(); r.title("Brisa: teste do teclado e touchpad pelo cabo (não digite aqui)")
@@ -20,10 +22,22 @@ def grava(extra=""):
         if ev["foco"]: f.write("pronto\n")
         f.write("foco %d\ntexto %r\nclique %s\nroda %d\nmov %d %d\n%s" % (ev["foco"], "".join(txt),
                 ",".join(map(str, ev["clique"])), ev["roda"], ev["x"], ev["y"], extra))
+MORTAS = {"dead_acute": ("\u0301", "\u00b4"), "dead_grave": ("\u0300", "`"), "dead_tilde": ("\u0303", "~"),
+          "dead_circumflex": ("\u0302", "^"), "dead_diaeresis": ("\u0308", "\u00a8")}
+morta = [None]
+def poe(c):
+    m = morta[0]; morta[0] = None
+    if not m: txt.append(c); return
+    if c == " ": txt.append(MORTAS[m][1]); return
+    junto = unicodedata.normalize("NFC", c + MORTAS[m][0])
+    txt.append(junto if len(junto) == 1 else MORTAS[m][1] + c)
 def tecla(e):
     if e.keysym == "F12": grava("fim\n"); r.after(100, r.destroy); return
-    if e.keysym == "Return": txt.append("\n")
-    elif e.char and e.char.isprintable(): txt.append(e.char)
+    if e.keysym in MORTAS:
+        if morta[0]: txt.append(MORTAS[morta[0]][1])
+        morta[0] = e.keysym; grava(); return
+    if e.keysym == "Return": poe("\n")
+    elif e.char and e.char.isprintable(): poe(e.char)
     grava()
 def foco(v):
     ev["foco"] = v; grava()

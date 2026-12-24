@@ -29,14 +29,24 @@ offer to open the link in a local browser.
 |---|---|
 | `servidor/` | Debian container (Xvfb + Firefox ESR with its own extension + PulseAudio + GStreamer/x264/Opus + `tela-servidor.py`), installer for Ubuntu 24.04, Docker firewall rules |
 | `cliente/` | native client in C: network (BTL1 and page mode), decoding (A13 VPU or libavcodec), GLES2 drawing, ALSA sound, Brisa touch interface; automatic test `tela-teste` |
-| `docs/` | step-by-step install, network and ports (direct access or through nginx), the BTL1 protocol, multi-architecture client, roadmap (in Portuguese) |
 
-## Documentation (in Portuguese)
+## Installing the server
 
-1. [`docs/instalacao-ubuntu-24.04.md`](docs/instalacao-ubuntu-24.04.md): VM, Ubuntu, installer, optional nginx, tests and operation.
-2. [`docs/rede-e-portas.md`](docs/rede-e-portas.md): roles, network flows and what to allow in each firewall.
-3. [`docs/protocolo-btl1.md`](docs/protocolo-btl1.md): stream format and input commands, with the compatibility policy.
-4. [`docs/cliente-multiarquitetura.md`](docs/cliente-multiarquitetura.md): how the client builds for several architectures.
+On an **Ubuntu Server 24.04** VM with Docker (2 vCPUs and 2 GB of RAM are enough for one tablet), inside `servidor/`:
+
+```bash
+sudo NAS_IP=<who may reach the port> ADMIN_REDE=<admin network> ./instalar-ubuntu.sh
+```
+
+- `NAS_IP`: the address allowed to open the service port (the tablet, or the nginx proxy in front); `ADMIN_REDE`: where
+  SSH and tests come from. Optional: `PORTA` (8095), `PASTA` (`/opt/brisa-tela`), `FUSO`, `SEM_UFW=1`.
+- The installer creates the token in `/etc/brisa-tela/tela.env`. On the tablet, `/mnt/sd/tela.conf` gets
+  `servidor=http://<server ip>:8095/tela` and `token=<the same token>` (see `cliente/tela.conf.exemplo`).
+- Running it again updates without losing the token or the browser profile. With nginx in front, use `servidor/nginx-tela.conf`.
+- Network: allow only the service port, from the tablet to the server; the container reaches the Internet, never your LAN
+  (`servidor/firewall-docker.sh`).
+
+The streaming protocol is described in [`PROTOCOLO.md`](PROTOCOLO.md) (in Portuguese).
 
 ## Principles
 
