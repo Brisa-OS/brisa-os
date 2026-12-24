@@ -1,0 +1,15 @@
+name: "💡 Ideia · Idea"
+description: "Um app novo ou uma melhoria · A new app or an improvement"
+labels: ["ideia"]
+body:
+  - type: textarea
+    id: para-que
+    attributes:
+      label: "Para que serve no dia a dia? · How does it help day to day?"
+    validations:
+      required: true
+  - type: textarea
+    id: como
+    attributes:
+      label: "Como imagina que funcione? · How do you picture it?"
+      description: "Lembre: leve, feito para o dedo, tela cheia · Remember: light, made for fingers, full screen"

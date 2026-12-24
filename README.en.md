@@ -37,26 +37,45 @@ and updates itself over the network, **kernel included**, with no cable.
 
 ## Gallery
 
-| Home screen | Apps | Store |
-|---|---|---|
-| ![Home screen with wallpaper](docs/imagens/inicio.png) | ![App menu by category](docs/imagens/menu.png) | ![App store](docs/imagens/loja-3.png) |
-| **Settings** | **Brisa Browser (browser on the server)** | **Games with the on-screen game pad** |
-| ![Settings](docs/imagens/configuracoes.png) | ![Wikipedia through Brisa Browser](docs/imagens/tela-remota.png) | ![DOOM with the on-screen game pad](docs/imagens/jogos.png) |
+Real tablet screens (800×480) with demo data.
+
+**4 interfaces, chosen on the login screen**
+
+| Full (default) | Classic | Custom | Retro |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/imagens/interface-completa.png" alt="Interface Completa"> | <img src="docs/imagens/interface-classica.png" alt="Interface Clássica com o tema Win98"> | <img src="docs/imagens/interface-sobmedida.png" alt="Interface Sob Medida"> | <img src="docs/imagens/interface-retro.png" alt="Interface Retrô (IceWM)"> |
+| <img src="docs/imagens/interface-completa-retrato.png" alt="Completa em retrato" width="160"> | <img src="docs/imagens/interface-classica-retrato.png" alt="Clássica em retrato" width="160"> | <img src="docs/imagens/interface-sobmedida-retrato.png" alt="Sob Medida em retrato" width="160"> | <img src="docs/imagens/interface-retro-retrato.png" alt="Retrô em retrato" width="160"> |
+
+**Apps**
+
+| Store | Start menu | Settings |
+|:---:|:---:|:---:|
+| <img src="docs/imagens/app-loja.png" alt="Loja de apps"> | <img src="docs/imagens/app-menu.png" alt="Menu iniciar com busca"> | <img src="docs/imagens/app-configuracoes.png" alt="Configurações"> |
+| **Files** | **Navegador Brisa (browser)** | **Books** |
+| <img src="docs/imagens/app-arquivos.png" alt="Arquivos"> | <img src="docs/imagens/app-navegador.png" alt="Navegador Brisa"> | <img src="docs/imagens/app-livros.png" alt="Livros"> |
+| **Clock** | **Calendar** | **Brisa Monitor** |
+| <img src="docs/imagens/app-relogio.png" alt="Relógio"> | <img src="docs/imagens/app-calendario.png" alt="Calendário"> | <img src="docs/imagens/app-monitor.png" alt="Brisa Monitor"> |
+| **Weather** | **News** | **Videos (VPU)** |
+| <img src="docs/imagens/app-tempo.png" alt="Tempo"> | <img src="docs/imagens/app-noticias.png" alt="Notícias"> | <img src="docs/imagens/app-videos.png" alt="Vídeos"> |
+| **App switcher** | **Quick panel** | **On-screen keyboard** |
+| <img src="docs/imagens/app-alternador.png" alt="Alternador de apps"> | <img src="docs/imagens/app-cortina.png" alt="Cortina de atalhos"> | <img src="docs/imagens/app-teclado.png" alt="Teclado na tela"> |
+
+**Games made by us**
+
+| Brisa Empires | Brisa Dungeon | Brisa Snake |
+|:---:|:---:|:---:|
+| <img src="docs/imagens/jogo-imperios.png" alt="Brisa Impérios"> | <img src="docs/imagens/jogo-masmorra.png" alt="Brisa Masmorra"> | <img src="docs/imagens/jogo-cobrinha.png" alt="Brisa Cobrinha"> |
 
 <details>
-<summary><b>More screens:</b> portrait, keyboards, emulators, backup</summary>
+<summary><b>More screens:</b> keyboards, emulators, backup</summary>
 
-**Portrait** (rotate from the top pull-down panel; touch follows)
+**Brisa Keyboards:** three layouts, with dead zones between keys and the key locked where you pressed
 
-![Home, menu and store in portrait](docs/imagens/retrato.png)
+![Teclados completo, só letras e numérico](docs/imagens/teclados.png)
 
-**Brisa Keyboards:** three layouts, with a dead zone between keys and the key locked where you pressed
-
-![Full, letters-only and numeric keyboards](docs/imagens/teclados.en.png)
-
-| Emulators with on-screen buttons (multi-touch) | Backup to the NAS |
+| Emulators with on-screen buttons (multitouch) | NAS backup |
 |---|---|
-| ![µCity (Game Boy) with on-screen buttons](docs/imagens/emuladores.png) | ![Backup to the NAS](docs/imagens/backup.png) |
+| ![µCity (Game Boy) com os botões na tela](docs/imagens/emuladores.png) | ![Backup no NAS](docs/imagens/backup.png) |
 
 </details>
 
@@ -116,7 +135,7 @@ Steam): Brisa ships only the engine and a step-by-step guide to which files to c
 | Seven Kingdoms | 7kaa | free, bundled with the app |
 | Freeciv | Freeciv | free, bundled with the app |
 
-Per-game guides: `brisa-jogos` repository (coming soon).
+Per-game guides: [brisa-jogos](https://github.com/Brisa-OS/brisa-jogos).
 
 ## Will it run on my tablet?
 
@@ -152,17 +171,22 @@ and touch calibration are this tablet's), but the interface, the store and the a
 
 Details, board photos and the reverse-engineering diary (in Portuguese): [`docs/01-hardware.md`](https://github.com/Brisa-OS/brisa-os/blob/main/docs/01-hardware.md).
 
-## Download
+## Step-by-step install
 
-The [Releases](https://github.com/Brisa-OS/brisa-os/releases) page always has two versions:
+> ⚠️ Flashing the internal memory **erases the original Android**. Start by booting from RAM (step 3): it writes nothing.
 
-| Version | For |
-|---|---|
-| **Stable** (marked *Latest*) | daily use: the last version approved after days of use |
-| **Unstable** (`instavel`) | trying the newest build; replaced on every build |
+1. **Download** a version from [Releases](https://github.com/Brisa-OS/brisa-os/releases): **Stable** (*Latest*, for
+   daily use) or **Unstable** (`instavel`, replaced on every build). Check it with `sha256sum -c SHA256SUMS`.
+2. **Prepare the PC** (Linux): install `sunxi-tools` (`sunxi-fel`) and clone this repository.
+3. **Test from RAM:** with the tablet off, hold **Volume +** and power it on with the USB cable to the PC (FEL mode).
+   Run `scripts/04-fel-boot-linux.sh 5`: Brisa boots from RAM without writing anything. Power off and Android is back.
+4. **Flash the internal memory** when you like it: `scripts/15-atualiza-tablet.sh` (FEL → RAM → system on the NAND →
+   boot on the NAND → reboot). Read [`docs/11-nand-interna.md`](docs/11-nand-interna.md) first (in Portuguese).
+5. **Done:** from then on the tablet boots by itself and updates over Wi-Fi in **Settings → Updates** (A/B with
+   automatic rollback, kernel included). Apps come from the **Store**.
 
-Each release has the kernel, the DTB, the system (`rootfs.cpio.uboot`), U-Boot and `SHA256SUMS`. Sources for every
-third-party package are in the [`fontes`](https://github.com/Brisa-OS/brisa-os/releases/tag/fontes) release.
+Each version ships the kernel, the DTB, the system (`rootfs.cpio.uboot`), U-Boot and `SHA256SUMS`. Sources for all
+third-party packages are in the [`fontes`](https://github.com/Brisa-OS/brisa-os/releases/tag/fontes) release.
 
 ## Build
 
@@ -196,28 +220,86 @@ that program. Names are in Portuguese: *Arquivos* = Files, *Configurações* = S
 | Brisa Vídeos (videos) | [`brisa-videos`](https://github.com/Brisa-OS/brisa-videos) | | Brisa Energia (power) | [`brisa-energia`](https://github.com/Brisa-OS/brisa-energia) |
 | Brisa Calculadora (calculator) | [`brisa-calculadora`](https://github.com/Brisa-OS/brisa-calculadora) | | Brisa Toque (touch calibration) | [`brisa-toque`](https://github.com/Brisa-OS/brisa-toque) |
 | Brisa Calendário (calendar) | [`brisa-calendario`](https://github.com/Brisa-OS/brisa-calendario) | | Brisa Teclado (keyboard) | [`brisa-teclado`](https://github.com/Brisa-OS/brisa-teclado) |
+| Brisa Backup | [`brisa-backup`](https://github.com/Brisa-OS/brisa-backup) | | Brisa VNC | [`brisa-vnc`](https://github.com/Brisa-OS/brisa-vnc) |
+| Brisa Masmorra (dungeon RPG) | [`brisa-masmorra`](https://github.com/Brisa-OS/brisa-masmorra) | | Brisa Cobrinha (snake) | [`brisa-cobrinha`](https://github.com/Brisa-OS/brisa-cobrinha) |
+| Brisa Impérios (RTS) | [`brisa-imperios`](https://github.com/Brisa-OS/brisa-imperios) | | Brisa Jogos (free engines) | [`brisa-jogos`](https://github.com/Brisa-OS/brisa-jogos) |
+| Brisa Interfaces | [`brisa-interfaces`](https://github.com/Brisa-OS/brisa-interfaces) | | Brisa USB | [`brisa-usb`](https://github.com/Brisa-OS/brisa-usb) |
+| Brisa Monitor | [`brisa-monitor`](https://github.com/Brisa-OS/brisa-monitor) | | Brisa Livros (books) | [`brisa-livros`](https://github.com/Brisa-OS/brisa-livros) |
+| Brisa Notas (notes) | [`brisa-notas`](https://github.com/Brisa-OS/brisa-notas) | | Brisa Tarefas (tasks) | [`brisa-tarefas`](https://github.com/Brisa-OS/brisa-tarefas) |
+| Brisa Senhas (KeePass passwords) | [`brisa-senhas`](https://github.com/Brisa-OS/brisa-senhas) | | Brisa Contatos (contacts) | [`brisa-contatos`](https://github.com/Brisa-OS/brisa-contatos) |
+| Brisa Gravador (recorder) | [`brisa-gravador`](https://github.com/Brisa-OS/brisa-gravador) | | Brisa QR | [`brisa-qr`](https://github.com/Brisa-OS/brisa-qr) |
+| Brisa Compartilhar (share) | [`brisa-compartilhar`](https://github.com/Brisa-OS/brisa-compartilhar) | | Brisa Avisos (notices) | [`brisa-avisos`](https://github.com/Brisa-OS/brisa-avisos) |
+| Brisa Bloqueio (PIN lock) | [`brisa-bloqueio`](https://github.com/Brisa-OS/brisa-bloqueio) | | Brisa Luz Noturna (night light) | [`brisa-luz-noturna`](https://github.com/Brisa-OS/brisa-luz-noturna) |
+| Brisa Texto (text fields) | [`brisa-texto`](https://github.com/Brisa-OS/brisa-texto) | | Brisa Câmera (camera) | [`brisa-camera`](https://github.com/Brisa-OS/brisa-camera) |
+| Brisa Entrada (login, prototype) | [`brisa-entrada`](https://github.com/Brisa-OS/brisa-entrada) | | | |
 
-## Under the hood
+**On the home server:** [Navegador Brisa](https://github.com/Brisa-OS/brisa-tela) · [Brisa YT](https://github.com/Brisa-OS/brisa-yt) · [Brisa Info](https://github.com/Brisa-OS/brisa-info) · [Brisa Heroes Remote](https://github.com/Brisa-OS/brisa-heroes-remoto)
 
-- **Base:** Buildroot 2024.02, kernel 6.12, Xorg + Matchbox, Mali-400 GPU through Mesa/lima.
-- **Interface:** C + cairo + Xlib, no toolkit (each app is a few hundred KB).
+## Architecture
+
+```mermaid
+flowchart LR
+  subgraph T["Tablet: Allwinner A13, 512 MB"]
+    direction TB
+    UI["Interfaces: Full, Classic, Custom, Retro"] --> APPS["Native apps: C + cairo + Xlib (estacao.h)"]
+    APPS --> X["Xorg + Matchbox; GPU Mali-400 (Mesa/lima); VPU (cedrus)"]
+    X --> K["Linux 6.12; NAND UBI in SLC mode; A/B + kexec"]
+  end
+  B["Build: Buildroot 2024.02"] -->|"image + packages"| L["Store: home NAS or GitHub Releases"]
+  L -->|"catalog + packages"| APPS
+  subgraph S["Home server: Docker"]
+    direction TB
+    NB["Navegador Brisa: Firefox"]
+    YT["Brisa YT: yt-dlp + ffmpeg"]
+    IN["Brisa Info: weather, news, radio"]
+    HR["Heroes Remoto: VCMI"]
+  end
+  S -->|"H.264 + Opus video, HTTP with token"| T
+```
+
+- **Base:** Buildroot 2024.02, kernel 6.12, Xorg + Matchbox, Mali-400 GPU through Mesa/lima, video on the VPU (cedrus).
+- **Interface:** C + cairo + Xlib, no toolkit (each app is a few hundred KB); shared library
+  [brisa-base](https://github.com/Brisa-OS/brisa-base).
 - **System on the internal NAND** (UBI in SLC mode, with a patch for the Hynix NAND) and an A/B boot selector.
 
-| Folder | Contents |
+| Folder | What it is |
 |---|---|
 | `buildroot-ext/` | BR2_EXTERNAL: board (DTS, defconfig, overlay), A/B selector, our packages, store recipes |
 | `scripts/` | build (`03`), FEL boot (`04`), NAND flashing (`12`–`15`), publishing (`16`, `17`), `loja.py` |
 | `patches/` | U-Boot and kernel patches |
 | `docs/` | the full project diary: hardware, decisions, tests and lessons learned (in Portuguese) |
-| `CLAUDE.md` | project instructions and state (development is done with Claude Code) |
+| `CLAUDE.md` | project instructions and status (development is done with Claude Code) |
 
-## Authors
+To understand the project, start with [`docs/09-estado-do-projeto.md`](docs/09-estado-do-projeto.md) and
+[`docs/01-hardware.md`](docs/01-hardware.md). Version history: [`CHANGELOG.en.md`](CHANGELOG.en.md).
 
-Created together by **Alan Grossi** and **Claude** (Anthropic) in 2026: Alan defines the product, builds and tests
-the hardware and approves every release; Claude, through Claude Code, writes the code, the build scripts and the
-documentation. Commits carry both names.
+## Roadmap
 
-## License
+- [x] Boot from internal memory, A/B updates over the network, kernel over the network (`kexec`)
+- [x] Own store with 100+ apps, 4 interfaces, portrait and landscape, Portuguese and English
+- [x] H.264 video on the VPU; browser, YouTube and heavy games on the home server
+- [ ] **1.0:** a few days of use watching the boot area and the battery curve; pending test notebook items
+- [ ] USB connection modes (charge only, network over cable, file transfer)
+- [ ] Bluetooth (headphones, keyboard, game pad) through a USB adapter
+- [ ] Configurable virtual game pad (analog stick, 2/4/6 buttons, per-game profiles)
+- [ ] Other tablets (see [compatibility](docs/en/compatibility.md)) and merging the light and mobile flavors
 
-GPL-2.0 (like Buildroot and the kernel). Brisa's own programs (`buildroot-ext/package/*`) are GPL-3.0, and the
-keyboard (svkbd patches) is MIT, like the original. Third-party packages keep their own licenses.
+Full ideas and schedule (in Portuguese): [`docs/28-cronograma.md`](docs/28-cronograma.md).
+
+## Contributing
+
+Bug reports, tests on other devices, translations and code are welcome: see
+[CONTRIBUTING.en.md](CONTRIBUTING.en.md), the [code of conduct](CODE_OF_CONDUCT.en.md) and the [security policy](SECURITY.en.md)
+(security issues: private report, never a public issue).
+
+## Licenses and credits
+
+- **System** (`buildroot-ext`, `scripts`, `patches`): GPL-2.0, like Buildroot and the kernel.
+- **Brisa programs** (our `buildroot-ext/package/*`): GPL-3.0 or later; the keyboard (svkbd patches) is MIT, like the original.
+- **Third-party packages** keep their own licenses (list and sources in the
+  [`fontes`](https://github.com/Brisa-OS/brisa-os/releases/tag/fontes) release): Linux, U-Boot, Buildroot, Xorg,
+  Matchbox, Mesa, cairo, svkbd (suckless), IceWM, RetroArch, ScummVM, DOSBox and many more. Thank you all.
+- **Art:** the screenshots' wallpaper is Hubble's *Cosmic Reef* (NASA, ESA and STScI, CC BY 4.0); Brisa Empires art
+  comes from 0 A.D. (Wildfire Games, CC BY-SA 3.0; see [brisa-imperios](https://github.com/Brisa-OS/brisa-imperios)).
+- **Classic games:** Brisa ships only the engines; the original data belongs to the player and is never included.
+

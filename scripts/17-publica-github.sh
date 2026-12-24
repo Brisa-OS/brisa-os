@@ -50,6 +50,12 @@ licenca() {   # $1 = GPL-2.0 | GPL-3.0 | MIT, $2 = destino
   esac
 }
 
+uso() {   # 24/12 (fase 2): seção "Como usar" do scripts/github/uso.conf ("repo | português | inglês") no lugar de @USO@
+  local t; t=$(awk -F' [|] ' -v r="$1" -v n="$3" '$1 == r {print $n; exit}' "$MOD/uso.conf" 2>/dev/null)
+  grep -q '^@USO@$' "$2" || return 0
+  if [ -n "$t" ]; then printf '## %s\n\n%s\n' "$4" "$t" | sed 's/ ;; /\n- /g' > "$2.uso"; sed -i -e "/^@USO@$/{r $2.uso" -e "d}" "$2"; rm -f "$2.uso"
+  else sed -i '/^@USO@$/d' "$2"; fi
+}
 leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   # 15/12: README próprio do programa = README.md / README.en.md exportados na raiz do repositório (ex.: dentro do
   # pacote, com "@P/<pacote>=>."). Têm prioridade sobre o modelo; o scripts/github/README-<repo>.md continua vencendo.
@@ -73,6 +79,7 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   fi
   sed -i -e "/^@HARDWARE@$/{r $MOD/hardware.en.md" -e "d}" -e "/^@AUTORES@$/{r $MOD/autores.en.md" -e "d}" "$5/README.en.md"
   sed -i "s|@DONO@|$DONO|g" "$5/README.en.md"
+  uso "$1" "$5/README.md" 2 "Como usar"; uso "$1" "$5/README.en.md" 3 "How to use"
   cp "$MOD/autores.md" "$5/AUTORES.md"
   # 24/12 (correção do Alan): PORTUGUÊS é a língua principal, o inglês é opção em todas as páginas.
   # README.md = português, README.en.md = inglês; no topo dos dois, o mesmo seletor "🇧🇷 Português · 🇺🇸 English"
@@ -80,6 +87,17 @@ leia_me() {   # $1 repo, $2 nome, $3 descrição, $4 licença, $5 destino
   seletor "$5/README.md" '🇧🇷 Português · [🇺🇸 English](README.en.md)'
   seletor "$5/README.en.md" '[🇧🇷 Português](README.md) · 🇺🇸 English'
   sed -i -e 's|(README\.pt-BR\.md)|(README.md)|g' "$5/README.md" "$5/README.en.md"
+  # 24/12 (fase 2): print do app (docs/tela.png, mapeado no repos.conf a partir de docs/imagens/) logo abaixo do título
+  if [ -f "$5/docs/tela.png" ]; then
+    grep -q 'docs/tela\.png' "$5/README.md" || sed -i '0,/^# /{/^# /a\
+\
+<p align="center"><img src="docs/tela.png" width="80%" alt="Captura de tela no tablet"></p>
+}' "$5/README.md"
+    grep -q 'docs/tela\.png' "$5/README.en.md" || sed -i '0,/^# /{/^# /a\
+\
+<p align="center"><img src="docs/tela.png" width="80%" alt="Screenshot on the tablet"></p>
+}' "$5/README.en.md"
+  fi
 }
 
 seletor() {   # $1 arquivo, $2 linha do seletor: tira o seletor antigo (até a 3ª linha) e põe o novo na 1ª
@@ -177,7 +195,8 @@ case "${1:-}" in
     # arquivos com nomes únicos (pasta_sub_arquivo); fora o buildroot-ext.tar.gz (o código está no repositório)
     ( cd "$R" && find linux uboot seletor config -type f ! -name 'buildroot-ext.tar.gz' ) | while IFS= read -r f; do
       cp "$R/$f" "$T/$(echo "$f" | tr '/' '_')"; done
-    { echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB, tela 800×480. Não serve para outros aparelhos."; echo
+    { sed "s|@VERSAO@|${TAG#beta-} beta|g" "$MOD/notas-estavel.md"   # 24/12: cabeçalho com banner, tabela e inglês
+      echo "> **Hardware:** tablet Ainol Novo 7 Rainbow — Allwinner A13 (Cortex-A8, Mali-400), 512 MB de RAM, NAND de 4 GB, tela 800×480. Não serve para outros aparelhos."; echo
       echo "> **Imagem pública:** a mesma imagem testada, sem a chave SSH do autor; a loja aponta para o GitHub (a loja pelo GitHub precisa do \`lojactl\` com HTTPS, que entrou depois desta versão: até a próxima estável, use a versão instável ou uma loja própria). Código-fonte de terceiros: versão \`fontes\`."; echo
       cat "$R/LEIA-ME.md"; } > "$T/LEIA-ME.md"
     # imagem pública: a mesma imagem testada, sem a chave SSH e o loja.conf do autor (scripts/18)

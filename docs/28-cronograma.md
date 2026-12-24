@@ -26,7 +26,7 @@ Regras que valem para o cronograma:
 | A11 | **Idiomas fases 4–5**: idioma do RetroArch/ScummVM, teclado com rótulos em inglês | 12/12 | fases 1–3 prontas | `docs/19` |
 | A12 | **Tela Remota repensada** (pausada: digitar pela rede é ruim) + chave celular/computador | Alan 17–18/12 | pausada | `docs/24` |
 | A13 | **Correção não linear das bordas do touch** (sai do teste de toque do A6) | roadmap | despriorizado | `docs/09` |
-| A14 | **Modos de conexão USB** (como o Android): só carregar, rede pelo cabo (ECM/NCM; base pronta na frente de 23/12), passar arquivos (MTP com umtprd, ou armazenamento em massa de uma área do cartão), console, teclado/mouse do PC no tablet (ou o tablet como teclado/touchpad do PC, HID), tablet como 2ª tela do PC (VNC pelo cabo), internet do PC compartilhada; escolha num aviso ao conectar + Configurações → USB; trocar ao vivo pelo configfs/libcomposite | Alan 23/12 | ideia | `docs/03` 23/12 |
+| A14 | **Modos de conexão USB** (como o Android): só carregar, rede pelo cabo (ECM/NCM; base pronta na frente de 23/12), passar arquivos (MTP com umtprd, ou armazenamento em massa de uma área do cartão), console, teclado/mouse do PC no tablet (ou o tablet como teclado/touchpad do PC, HID), tablet como 2ª tela do PC (VNC pelo cabo), internet do PC compartilhada; escolha num aviso ao conectar + Configurações → USB; trocar ao vivo pelo configfs/libcomposite | Alan 23/12 | **alfa 0.1 (24/12)**: `usb-modo` carga/arquivos (MTP)/rede/hid, aviso ao conectar, Configurações → USB, app Teclado e touchpad; MTP aguarda o kernel #4 (patch 0006); 2ª tela e teclado do PC no tablet ficam para depois | `docs/03` 24/12, caderno USB1–USB14 |
 
 ### B. Aperfeiçoar (o que já existe)
 | # | Item | Situação |

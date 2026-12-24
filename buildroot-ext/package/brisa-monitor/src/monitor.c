@@ -1848,7 +1848,7 @@ static int previa(void) {
     int grp[] = {G_FISICO, G_FISICO, G_REDE, G_REDE, G_LINUX, G_LINUX, G_WINDOWS, G_WINDOWS, G_FISICO, G_REDE};
     time_t t = time(NULL); nm = 10;
     for (int i = 0; i < nm; i++) { Maq *m = &M[i]; memset(m, 0, sizeof *m); snprintf(m->nome, sizeof m->nome, "%s", nomes[i]); m->pve_usar = 1;
-        snprintf(m->ip, sizeof m->ip, "10.10.%d.%d", 20 + i % 2, 10 + i); m->grupo = grp[i]; m->estado = i == 1 || i == 6 ? E_FORA : i == 7 ? E_DESLIGADA : E_OK; m->nv = 2;
+        snprintf(m->ip, sizeof m->ip, "192.168.%d.%d", 20 + i % 2, 10 + i); m->grupo = grp[i]; m->estado = i == 1 || i == 6 ? E_FORA : i == 7 ? E_DESLIGADA : E_OK; m->nv = 2;
         m->desde = t - (i == 1 ? 760 : i == 6 ? 4000 : 86400 * 3);
         m->v[0] = (Verif){V_PING, 0, "", m->estado == E_OK, 3 + i, ""}; snprintf(m->v[0].txt, 48, m->estado == E_OK ? "ping %d ms" : "ping sem resposta", 3 + i);
         m->v[1] = (Verif){V_PORTA, 22, "", m->estado == E_OK, 4, ""}; snprintf(m->v[1].txt, 48, m->estado == E_OK ? "porta 22 aberta (4 ms)" : "porta 22 fechada");

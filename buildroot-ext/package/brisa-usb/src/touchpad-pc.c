@@ -157,7 +157,9 @@ static void desenha(void) {
     est_texto(cr, _("rolar"), RR.x + RR.w / 2, RR.y + RR.h / 2 + 5, 12, 0, 1, RR.w - 6);
     zona(RR.x, RR.y, RR.w + 8, RR.h, Z_ROLA);
     if (!modo_hid) {
-        char m[160]; snprintf(m, sizeof m, _("O cabo USB está no modo \"%s\"."), modo_txt[0] ? modo_txt : "?");
+        const char *nm = !strcmp(modo_txt, "carga") ? _("Carregar") : !strcmp(modo_txt, "arquivos") ? _("Arquivos") :
+                         !strcmp(modo_txt, "rede") ? _("Rede") : modo_txt[0] ? modo_txt : _("desligado");
+        char m[160]; snprintf(m, sizeof m, _("O cabo USB está no modo \"%s\"."), nm);
         est_cor(cr, T.texto, 1); est_texto(cr, m, RP.x + RP.w / 2, RP.y + RP.h / 2 - 44, 16, 1, 1, RP.w - 30);
         est_cor(cr, T.texto2, 1); est_texto(cr, _("Para usar o tablet como teclado e touchpad do computador, ligue o modo Teclado e touchpad."),
                                             RP.x + RP.w / 2, RP.y + RP.h / 2 - 16, 12.5, 0, 1, RP.w - 30);

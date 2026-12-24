@@ -1,0 +1,44 @@
+name: "🐞 Defeito / Bug"
+description: "Algo não funciona como deveria · Something does not work as it should"
+labels: ["defeito"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Obrigado por relatar! **Não cole senhas, endereços da sua rede nem dados pessoais.**
+        Thanks for reporting! **Do not paste passwords, your network addresses or personal data.**
+  - type: input
+    id: versao
+    attributes:
+      label: "Versão · Version"
+      description: "Configurações → Sobre, ou `cat /etc/estacao-versao` (ex.: Brisa 0.8 beta, build 20261224-1200)"
+    validations:
+      required: true
+  - type: dropdown
+    id: interface
+    attributes:
+      label: "Interface"
+      options: ["Completa · Full", "Clássica · Classic", "Sob Medida · Custom", "Retrô · Retro", "Não sei · Not sure"]
+  - type: input
+    id: aparelho
+    attributes:
+      label: "Aparelho · Device"
+      placeholder: "Ainol Novo 7 Rainbow"
+  - type: textarea
+    id: passos
+    attributes:
+      label: "Como reproduzir · Steps to reproduce"
+      placeholder: "1. Abri a Loja…\n2. Toquei em…"
+    validations:
+      required: true
+  - type: textarea
+    id: esperado
+    attributes:
+      label: "O que esperava e o que aconteceu · Expected vs. actual"
+    validations:
+      required: true
+  - type: textarea
+    id: anexos
+    attributes:
+      label: "Capturas ou logs · Screenshots or logs"
+      description: "Segure o botão Home para capturar a tela. Logs: /mnt/sd/logs/ · Hold Home for a screenshot."

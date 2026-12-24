@@ -671,3 +671,14 @@ das Configurações no tema Retrô. Troca para a Retrô se preciso e volta sempr
 - servidor (`scripts/teste-retro-pc.sh`, sessão Retrô completa no Xvfb): **7/7**;
 - tablet com a imagem antiga (`20261223-1957`, script de `/tmp`): **3/7**, exatamente as falhas do retorno (RT1, RT2, RT4,
   RT5); capturas em `logs/retro-teste-tablet-antes/` ("Configura", "Rel").
+- tablet **ao vivo com os arquivos do build `20261224-0759`** (IceWM reiniciado com `XLOCALEDIR` = o `/usr/share/X11/locale`
+  novo e `ICEWM_PRIVCFG` = o `/usr/share/icewm` novo; `menu-classico`, `configuracoes`, `relogio` e `retro-teste` de
+  `/tmp/rt/bin`; nada em `/usr`): **6/7** — RT1, RT2, RT3 (47/47), RT5, RT6, RT7 passam; o RT4 falha só porque os
+  `cat-*.png` ainda não estão no `/usr/share/icewm/icons` do tablet (estão na imagem). "Configurações" e "Relógio" inteiros;
+  capturas em `logs/retro-teste-tablet-depois/`. No fim o tablet voltou à Completa.
+- Sob Medida ao vivo no tablet (casca e teste de `/tmp/sm`, Completa pausada e devolvida): **`sobmedida-teste` 26/26**
+  (só o retrato pulado), S26 ⌨ volta em ~1 s, S27 ok, PSS 935 KB, repouso 0 tiques (`logs/sobmedida-teste-tablet-20261224/`).
+- Builds de conferência: `20261224-0743` e `20261224-0759` (+37 KB na imagem: os `cat-*.png`, o locale UTF-8 do Xlib e os
+  testes). **Não publicados**: a publicação foi barrada pelo controle de permissões (o pedido original do Alan era não
+  publicar; a liberação veio só por mensagem de outra frente). Falta: `03s busca` com `PUBLICAR=1` → `verifica-loja` →
+  `03s publica` → `18`, com o OK do Alan.

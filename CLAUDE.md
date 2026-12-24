@@ -153,6 +153,12 @@ saiu deste tablet, e o Android (Trilha B) deixou de ser prioridade.
   campo local, modo leitura, despacho (YouTube → Vídeos, documento → app local), navegador padrão escolhível (NetSurf e os outros ficam),
   `abre-link URL`, aviso sem servidor. Testes PC 50/50 e 49/50, tablet 49/50 (`scripts/teste-tela-pc.sh`, `scripts/teste-tela-tablet.sh`).
   Servidor de produção na 0.8 inicial (a 2ª subida está pendente). Imagem e loja **não publicadas**: aguardam o coordenador.
+- **24/12 (manhã) — Retrô 1.1 + Sob Medida (retorno do Alan, `docs/34` §13):** nomes cortados na Retrô = Xlib sem o locale
+  UTF-8 (purga de idiomas do Buildroot; correção no `post-build.sh`); ícones das categorias da Loja no Iniciar; botão Mostrar a
+  área de trabalho redesenhado; tema Retrô dos apps (`EST_98`, cores do IceWM; Completa/Sob Medida/Clássica 264/264 idênticas);
+  Sob Medida: ícone de teclado novo, ⌨ segue o teclado, gaveta com dois toques. Testes: `retro-teste` (imagem) e
+  `scripts/teste-retro-pc.sh`/`teste-tema-retro-pc.sh`; tablet ao vivo 6/7 e 26/26. Build `20261224-0759` **não publicado**
+  (permissão barrou; publicar com o OK do Alan). Caderno RT11–RT17, SM17–SM19.
 - **Rumo à 1.0 (desde 07/12):** alguns dias de uso acompanhando `/root/.estacao/vigia-boot.log` (área de boot, aviso ≥20/40) e `/root/.estacao/bateria.csv` (calibrar 0–100%); testes pendentes: Ponte D2–D5/D7, G2, G11–G13, H2–H7; pendrive (cabo OTG). Histórico de 02–07/12 (ALFA 0.9, conector de carga, U-Boot corrompido, blocos cheios) no diário `docs/03`.
 - **No tablet:** build `20261216-1307` (16/12). **Publicado no NAS e GitHub (instável):** `20261215-1034` (overlays de toque em todos os emuladores do RetroArch; RetroArch com patches 0003–0005; sensibilidade do joystick por pulso 1–15; Atari pelo RetroArch stella2014 com overlay próprio, udev com UDEV_TOUCH_SUPPORT e patch de multitoque; sensibilidade do joystick; controle leve com "Mostrar"; Cobrinha nativa com ajustes; só o htop na loja); antes `20261212-1447` (endereço da loja configurável em Configurações → Sistema / ⚙ da Loja; caminhos no NAS do Arquivos). Slot do microSD: **consertado pelo Alan (15/12)**; cartão lido no boot (mmcblk0 p1–p3, `/mnt/cartao` ext4, swap no p2). Antes (12/12): detecção presa em "presente", cartão ilegível.
 - **Lista de trabalho:** `docs/08-pendencias-weston.md` e roadmap em `docs/09-estado-do-projeto.md`.

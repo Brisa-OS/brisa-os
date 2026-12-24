@@ -104,3 +104,4 @@ Arrastar a lista nunca marca nem abre.	Dragging the list never selects or opens.
 Ordenar por	Sort by
 Crescente	Ascending
 Decrescente	Descending
+o 1º toque marca, o 2º abre (vale para todo o sistema)	1st tap selects, 2nd opens (applies to the whole system)

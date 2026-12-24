@@ -1,0 +1,24 @@
+name: "📱 Outro aparelho · Other device"
+description: "Testei (ou quero portar) o Brisa em outro tablet · I tried (or want to port) Brisa on another tablet"
+labels: ["compatibilidade"]
+body:
+  - type: input
+    id: modelo
+    attributes:
+      label: "Modelo do aparelho · Device model"
+    validations:
+      required: true
+  - type: input
+    id: soc
+    attributes:
+      label: "Processador e placa · SoC and board"
+      placeholder: "Allwinner A13, placa SC3076N_V02"
+  - type: textarea
+    id: pecas
+    attributes:
+      label: "Tela, touch, Wi-Fi, RAM, armazenamento · Screen, touch, Wi-Fi, RAM, storage"
+  - type: textarea
+    id: resultado
+    attributes:
+      label: "O que funcionou e o que não · What worked and what did not"
+      description: "Veja docs/15-compatibilidade.md e docs/16-portar-para-outra-placa.md"

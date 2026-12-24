@@ -1343,8 +1343,9 @@ Tarefas e Contatos ganharam campos brancos afundados (Completa, Sob Medida e Ret
 
 Retorno do Alan (24/12) — `docs/34` §13. Testes automáticos: **`retro-teste`** (na imagem; passos RT1–RT7 do script,
 não confundir com os RT1–RT10 de retrato acima) — servidor **7/7** (`scripts/teste-retro-pc.sh`), tablet com a imagem
-antiga **3/7** (as falhas do retorno), com a imagem nova: ver o resultado abaixo; **`sobmedida-teste`** 25/25 no
-servidor (S26 ⌨, S27 dois toques); tema Retrô: **Completa, Sob Medida e Clássica 264/264 prévias idênticas**, Retrô
+antiga **3/7** (as falhas do retorno), ao vivo com os arquivos do build `20261224-0759` **6/7** (RT4 só falta o ícone em
+`/usr`, que está na imagem); **`sobmedida-teste`** 25/25 no
+servidor e **26/26 no tablet** ao vivo (S26 ⌨, S27 dois toques); tema Retrô: **Completa, Sob Medida e Clássica 264/264 prévias idênticas**, Retrô
 80/88 mudaram (`scripts/teste-tema-retro-pc.sh`, prévias em `previas/tema-retro/`).
 
 | # | O que testar | Esperado | ✅/❌ |
@@ -1379,7 +1380,53 @@ limite passou a 6). Configurações: `energia-teste` E19 (repouso em cada uma da
 | DT13 | Desligar "Abrir com dois toques" e tocar uma vez num ícone da Completa e da Clássica | abre com um toque (a Clássica relê a opção em até 10 s) | |
 | CF1 | Configurações → Sistema, Wi-Fi, Data e hora: deixar parado | as informações (memória, ligado há, sinal, hora) se atualizam a cada minuto; a hora pode virar com até 10 s de atraso | |
 | CF2 | Opinião: as Configurações ficaram mais leves paradas (bateria)? | — | |
+| DT14 | Arquivos → Opções → "Dois toques para abrir": desligar | as Configurações (Toque e teclado) também mostram desligado, e a Loja/Menu/tela inicial abrem com um toque; ligar de novo volta tudo | |
 | MO30 | Monitor → ⋯ → **Abrir no painel (modo quiosque)** | vem desligado; ligar e fechar o app: ao abrir de novo entra direto no painel; desligar volta a abrir na lista | |
+
+Teste automático do Monitor no tablet (24/12, `monitor-teste` corrigido, de /tmp, build 0823): **67/68 + N23 repetido = 68/68** (M23–M25 Ligar por ativo e M16 painel passando; M27 quiosque ✅). Os 4 que falhavam (M16, M23–M25) eram do teste, não do app (`docs/03`, 24/12).
 
 Conhecido: hora/data, temperatura e aviso de atualizações da tela inicial continuam abrindo com **um** toque (não são lista de
 apps); só ganharam a regra de toque × rolagem. A gaveta da Sob Medida é de outra frente.
+
+## Rodada 24/12 — Modos de conexão USB (A14): Carregar, Arquivos (MTP), Rede, Teclado e touchpad (USB1–USB14)
+
+Como no Android: um modo por vez pelo `usb-modo carga|arquivos|rede|hid`, **o console de emergência (ttyACM0 no PC)
+fica em todos**. Troca ao vivo (desliga o UDC, troca as funções, religa: ~1 s), mesmo VID:PID 0525:a4a7 (o `entra-fel.sh`
+e a regra do ModemManager continuam valendo; o bcdDevice muda por modo). O tablet sempre liga em **Rede**; ao ligar o
+cabo num computador, o modo lembrado é aplicado e aparece o aviso. Arquivos = MTP (umtprd) com **Tablet** (pasta pessoal)
+e **Cartão**, sem desmontar; nesse modo a rede do cabo sai (o MUSB do A13 não tem endpoints para os três) e o SSH vai
+pelo Wi-Fi. Kernel novo (#4) com a correção do MUSB que perdia o 2º comando do MTP (`docs/30`).
+Testes automáticos: `usb-teste` no tablet (modos 10/10, app 12/12, aviso 5/5; app e aviso também em retrato 12/12 e
+5/5) e `scripts/teste-usb.sh` no notebook (lado do PC: lsusb, console, MTP, LED do Caps Lock, texto numa janela de teste).
+
+| # | O que testar | Esperado | ✅/❌ |
+|---|---|---|---|
+| USB1 | Configurações → **USB** (nova seção, ícone de pendrive) | mostra o modo atual e se o computador está conectado; 4 linhas Carregar / Arquivos / Rede / Teclado e touchpad com "Usar" ("Em uso" na atual) | |
+| USB2 | Tocar **Usar** em Carregar e depois em Rede | troca em ~1 s, sem reiniciar; no notebook o `lsusb` mostra o tablet de novo; o console `ttyACM0` continua | |
+| USB3 | Desligar e religar o cabo no notebook | aparece "Conectado ao computador" com os 4 modos, o atual marcado; tocar fora ou Fechar fecha; some sozinho em 30 s | |
+| USB4 | No aviso, escolher **Arquivos** | o notebook mostra "Brisa OS (tablet)" no gerenciador de arquivos (MTP), com **Tablet** e **Cartão** | |
+| USB5 | Copiar uma foto do notebook para Cartão/Downloads e outra do tablet para o notebook | as duas chegam inteiras; o tablet continua usando o cartão normalmente (nada desmontado) | |
+| USB6 | Religar o cabo depois de escolher Arquivos | volta direto em Arquivos (padrão lembrado) e o aviso aparece de novo | |
+| USB7 | Escolher **Teclado e touchpad** | abre o app; arrastar no quadro grande move o ponteiro do notebook, toque curto clica | |
+| USB8 | Faixa "rolar" à direita, botões Esquerdo / Direito / Arrastar (segura o botão para arrastar janelas) | rola a página; menu do botão direito; arrastar janela com Arrastar ligado | |
+| USB9 | ⌨ abre o teclado do tablet; digitar "Olá, ação! ç / ?" num editor do notebook | o texto sai igual no notebook (layout ABNT2); Esc/Tab/Enter/⌫ da barra funcionam | |
+| USB10 | Botão ABNT2 ↔ US e Vel 1–5 | US para PC com teclado americano; a velocidade muda o quanto o ponteiro anda | |
+| USB11 | Fechar o app (✕) com Arrastar ligado | nenhum botão ou tecla fica preso no notebook | |
+| USB12 | Configurações → USB → "Internet do computador pelo cabo" (depois do comando do notebook abaixo), Wi-Fi desligado | o tablet navega pela internet do notebook; com o Wi-Fi de volta, o Wi-Fi tem prioridade | |
+| USB13 | Desligar "Avisar ao conectar no computador" e religar o cabo | não pergunta: aplica o modo lembrado em silêncio | |
+| USB14 | Opinião: os nomes e as descrições dos modos estão claros? | — | |
+
+Comando do notebook para o USB12 (compartilhar a internet do notebook pelo perfil do cabo; é o Alan quem roda):
+`nmcli connection modify brisa-cabo ipv4.method shared ipv4.addresses 192.168.7.1/30 && nmcli connection up brisa-cabo`
+(voltar: `nmcli connection modify brisa-cabo ipv4.method manual`). Conhecido: no modo Arquivos não há rede pelo cabo (limite
+de endpoints do A13); o Windows só reconhece o MTP e o console (o ECM precisa de driver).
+
+## ★ Rodada ÚNICA 24/12 — build `20261224-0823` (kernel #4) — roteiro do Alan
+Ordem sugerida (o detalhe de cada item está na seção citada acima):
+1. **Tema clássico anos 90** — C98-1…C98-13 (seção "Tema clássico anos 90 — C98").
+2. **Retrô 1.1** — RT11–RT17; **Sob Medida** — SM17–SM19 (seção "Rodada 24/12 — Retrô 1.1").
+3. **Dois toques na tela inicial** — DT8–DT14 (Completa, Clássica, Retrô, Arquivos); **Configurações paradas** — CF1–CF2; **Monitor "Abrir no painel"** — MO30.
+4. **Navegador Brisa 0.8** — NV1–NV14 e **navegador padrão** — NP1–NP6.
+5. **Modos USB** — USB1–USB14 (Configurações → USB; internet do PC pelo cabo já liberada no notebook).
+Testes automáticos no tablet com este build: casca-toque 10/10; USB 13/14 (U8 conhecido: acentos digitados pelo modo teclado saem como tecla morta — layout); internet pelo cabo OK (ping 12 ms, HTTP 200); Monitor 60/64 (M16, M23–M25 em análise, ver MO).
+Conhecidos: QR — toque curto na aba Texto logo após rolar troca o modo; hora da seção Data e hora das Configurações pode virar com até 10 s de atraso.

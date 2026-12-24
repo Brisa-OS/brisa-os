@@ -22,9 +22,28 @@ tela 800×480. O Android desistiu dele; o Brisa o transforma num "PDA moderno" p
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | o sistema inteiro | em repouso | na loja, fora da imagem | Completa · Clássica · Sob Medida · Retrô | sem cabo | VPU de hardware | interface |
 
-| | | |
-|---|---|---|
-| ![Tela inicial](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/inicio.png) | ![Loja de apps](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/loja-3.png) | ![Jogos com o controle na tela](https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/jogos.png) |
+<table>
+<tr>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-completa.png" alt="Completa"><br><sub>Completa</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-classica.png" alt="Clássica"><br><sub>Clássica</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-retro.png" alt="Retrô"><br><sub>Retrô</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/interface-sobmedida.png" alt="Sob Medida"><br><sub>Sob Medida</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-loja.png" alt="Loja"><br><sub>Loja</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-menu.png" alt="Menu iniciar"><br><sub>Menu iniciar</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-arquivos.png" alt="Arquivos"><br><sub>Arquivos</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-navegador.png" alt="Navegador Brisa"><br><sub>Navegador Brisa</sub></td>
+</tr>
+<tr>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-monitor.png" alt="Monitor"><br><sub>Monitor</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-livros.png" alt="Livros"><br><sub>Livros</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/app-tempo.png" alt="Tempo"><br><sub>Tempo</sub></td>
+<td align="center" width="25%"><img src="https://raw.githubusercontent.com/Brisa-OS/brisa-os/main/docs/imagens/jogo-imperios.png" alt="Brisa Impérios"><br><sub>Brisa Impérios</sub></td>
+</tr>
+</table>
+
+<p align="center"><sub>Capturas reais do tablet (800×480). Papel de parede: <i>Recife Cósmico</i>, NASA, ESA e STScI (CC BY 4.0). Mais na <a href="https://github.com/Brisa-OS/brisa-os#galeria">galeria do brisa-os</a>.</sub></p>
 
 ## Comece aqui
 
@@ -60,8 +79,14 @@ Cada programa tem repositório próprio (cópia sincronizada do `brisa-os`), com
 | [brisa-teclado](https://github.com/Brisa-OS/brisa-teclado) — teclado | [brisa-calendario](https://github.com/Brisa-OS/brisa-calendario) — calendário | [brisa-copiar-colar](https://github.com/Brisa-OS/brisa-copiar-colar) — copiar e colar |
 | [brisa-painel](https://github.com/Brisa-OS/brisa-painel) — terminal em toque | [brisa-relogio](https://github.com/Brisa-OS/brisa-relogio) — relógio | [brisa-armazenamento](https://github.com/Brisa-OS/brisa-armazenamento) — armazenamento |
 | [brisa-loja](https://github.com/Brisa-OS/brisa-loja) — loja de apps | [brisa-controle](https://github.com/Brisa-OS/brisa-controle) — controle de jogos | [brisa-sobre](https://github.com/Brisa-OS/brisa-sobre) — sobre |
-| | [brisa-ponte](https://github.com/Brisa-OS/brisa-ponte) — SSH / RDP | [brisa-backup](https://github.com/Brisa-OS/brisa-backup) — backup |
-| | [brisa-vpn](https://github.com/Brisa-OS/brisa-vpn) — VPN | [brisa-vnc](https://github.com/Brisa-OS/brisa-vnc) — VNC |
+| [brisa-interfaces](https://github.com/Brisa-OS/brisa-interfaces) — Clássica, Retrô e Sob Medida | [brisa-ponte](https://github.com/Brisa-OS/brisa-ponte) — SSH / RDP | [brisa-backup](https://github.com/Brisa-OS/brisa-backup) — backup |
+| [brisa-texto](https://github.com/Brisa-OS/brisa-texto) — campos de texto e Copiados | [brisa-vpn](https://github.com/Brisa-OS/brisa-vpn) — VPN | [brisa-vnc](https://github.com/Brisa-OS/brisa-vnc) — VNC |
+| [brisa-avisos](https://github.com/Brisa-OS/brisa-avisos) — central de avisos | [brisa-livros](https://github.com/Brisa-OS/brisa-livros) — livros e quadrinhos | [brisa-usb](https://github.com/Brisa-OS/brisa-usb) — modos do cabo USB |
+| [brisa-bloqueio](https://github.com/Brisa-OS/brisa-bloqueio) — bloqueio com PIN | [brisa-notas](https://github.com/Brisa-OS/brisa-notas) — notas | [brisa-monitor](https://github.com/Brisa-OS/brisa-monitor) — vigia da rede de casa |
+| [brisa-luz-noturna](https://github.com/Brisa-OS/brisa-luz-noturna) — luz noturna | [brisa-tarefas](https://github.com/Brisa-OS/brisa-tarefas) — tarefas | [brisa-senhas](https://github.com/Brisa-OS/brisa-senhas) — cofre KeePass |
+| [brisa-entrada](https://github.com/Brisa-OS/brisa-entrada) — tela de entrada (protótipo) | [brisa-contatos](https://github.com/Brisa-OS/brisa-contatos) — contatos | [brisa-compartilhar](https://github.com/Brisa-OS/brisa-compartilhar) — arquivos com o celular |
+|  | [brisa-gravador](https://github.com/Brisa-OS/brisa-gravador) — gravador de voz | [brisa-qr](https://github.com/Brisa-OS/brisa-qr) — código QR |
+|  |  | [brisa-camera](https://github.com/Brisa-OS/brisa-camera) — câmera |
 
 | Servidor de casa | Jogos |
 |---|---|

@@ -58,7 +58,7 @@ static void op_le(void) {
     FILE *f = fopen(op_arq, "r"); char l[PATH_MAX + 32]; if (!f) return;
     while (fgets(l, sizeof l, f)) {
         l[strcspn(l, "\r\n")] = 0; char *v = strchr(l, '='); if (!v) continue; *v++ = 0; int n = atoi(v);
-        if (!strcmp(l, "dois_toques")) op.dois_toques = n != 0;
+        if (!strcmp(l, "dois_toques")) { }   /* 24/12: a opção agora é a global (estacao.conf), lida no main */
         else if (!strcmp(l, "pastas_primeiro")) op.pastas_primeiro = n != 0;
         else if (!strcmp(l, "confirmar")) op.confirmar = n != 0;
         else if (!strcmp(l, "detalhes")) op.detalhes = n != 0;
@@ -403,7 +403,7 @@ static void pinta(int so_lista) {
             double cw = (mw - 36 - 16) / 2, c0 = mx + 18, c1 = c0 + cw + 16, r0 = py + 58, rh = (ph - 66) / 5; if (rh > 64) rh = 64;
             for (int col = 0; col < 2; col++) { est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", T.escuro ? 0.6 : 0.8); est_ret(cr, col ? c1 : c0, r0, cw, rh * 5, 12); cairo_fill(cr); }
             static const char *ROT[5] = {N_("Dois toques para abrir"), N_("Pastas primeiro"), N_("Mostrar ocultos"), N_("Confirmar antes de excluir"), N_("Tamanho e data na lista")};
-            static const char *SUB[5] = {N_("o 1º toque marca, o 2º abre"), N_("pastas antes dos arquivos"), N_("arquivos que começam com ponto"),
+            static const char *SUB[5] = {N_("o 1º toque marca, o 2º abre (vale para todo o sistema)"), N_("pastas antes dos arquivos"), N_("arquivos que começam com ponto"),
                                          N_("pergunta antes de apagar"), N_("linha de detalhes em cada item")};
             int val[5] = {op.dois_toques, op.pastas_primeiro, ocultos, op.confirmar, op.detalhes};
             for (int k = 0; k < 5; k++) {
@@ -619,7 +619,9 @@ static void toque(int z) {
     if (modo == OPCOES) {
         switch (z) {
         case 950: modo = NADA; return;
-        case 960: op.dois_toques = !op.dois_toques; marcado = -1; break;
+        case 960:   /* 24/12: a chave é a global do sistema (vale para Loja, Menu, tela inicial e Arquivos) */
+            op.dois_toques = !op.dois_toques; marcado = -1; conf_grava("dois_toques", op.dois_toques ? "1" : "0"); est_dois_toques_rele();
+            est_executa("killall -q -HUP menu-iniciar lancador"); break;
         case 961: op.pastas_primeiro = !op.pastas_primeiro; reordena(); break;
         case 962: ocultos = !ocultos; le_dir(); limites(); break;
         case 963: op.confirmar = !op.confirmar; break;
@@ -726,6 +728,7 @@ static void toque(int z) {
 }
 int main(int argc, char **argv) {
     op_le();
+    op.dois_toques = est_dois_toques();   /* 24/12: "Abrir com dois toques" global (Configurações → Toque e teclado) */
     if (argc > 1) snprintf(dir_atual, sizeof dir_atual, "%s", argv[1]);
     else if (op.inicio_ultima && op_ultima[0]) { struct stat st; if (stat(op_ultima, &st) == 0 && S_ISDIR(st.st_mode)) snprintf(dir_atual, sizeof dir_atual, "%s", op_ultima); }
     if (getenv("ARQ_PNG")) {   /* pré-visualização sem X */

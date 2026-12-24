@@ -3589,7 +3589,11 @@ reiniciado** (o Alan estava testando o build `1451`; no momento do teste o table
   4 capturas desta rodada foram tiradas de lá.
 - Durante o teste, outra frente usava a trava para trocar o modo do USB (`usb-modo`), e o SSH pelo cabo caiu uma vez.
   O `flock -w` (que o BusyBox não tem) fez o 1º teste não rodar; ver `docs/30`.
-- Builds: `20261224-0743` (conferência) e o 2º com as correções do `captura` nos testes.
+- Builds: `20261224-0743` e `20261224-0759` (+37 KB). Tablet ao vivo (arquivos do 0759 em `/tmp`, nada em `/usr`):
+  `retro-teste` 6/7 (RT4: ícones só na imagem), `sobmedida-teste` 26/26; tablet devolvido na Completa.
+  **Não publicado:** o controle de permissões barrou o `03s busca`/`publica` (restrição original do Alan; a liberação veio
+  só de outra frente). Publicar com o OK do Alan: `PUBLICAR=1 scripts/03s-build-servidor.sh busca` → `verifica-loja.py` →
+  `03s publica` → `18`. Atenção: outra frente lançou um build às 08:05 no servidor (o target mudou depois do 0759).
 
 ## 24/12 — dois toques na tela inicial, Configurações paradas e Monitor quiosque
 
@@ -3630,3 +3634,93 @@ reiniciado** (o Alan estava testando o build `1451`; no momento do teste o table
   QR Q13b, Tempo T7b; servidor 100% em paisagem e retrato (27, 25, 16, 13, 21, 29, 18 passos). Achados (não corrigidos):
   no QR a emenda toque × rolagem só protege a lista (um aperto logo após rolar, sobre a aba Texto, troca o modo);
   `scripts/teste-c-lote2-pc.sh` sem `-lcrypto` para o QR; `copiados-teste.c:126` `return tt_resumo()` dentro de função void.
+- **Arquivos 2.4 segue a opção global** (item que estava com a frente da Retrô): `op.dois_toques = est_dois_toques()` ao abrir
+  (a chave antiga do `arquivos.conf` é ignorada); o interruptor das Opções grava a chave global `dois_toques` e manda
+  `killall -HUP menu-iniciar lancador` (subtítulo "vale para todo o sistema"). Compilado x86 e ARM; prévia das Opções com
+  `EST_DOIS_TOQUES=0/1` confere o interruptor. Sem teste automático próprio do Arquivos (não existe `arquivos-teste`).
+- **Nada publicado** (o coordenador faz o build único de todas as frentes). Testes do tablet rodados de /tmp com a trava; a
+  casca da imagem voltou sozinha depois de cada rodada.
+
+## 24/12 (tarde) — GitHub: os 9 privados abertos + português como língua principal
+
+**Decisão do Alan:** "pode tornar tudo público" (Brisa Impérios incluído) e, na mesma tarde, a correção: **português
+principal, inglês como opção** em todas as páginas (a frente da manhã tinha posto o inglês no `README.md`).
+
+- **Gerador** (`scripts/17`): `README.md` = pt, `README.en.md` = en, seletor "🇧🇷 Português · 🇺🇸 English" no topo dos
+  dois (função `seletor`); descrição no GitHub = "pt · en" até 350 (5º campo do `repos-en.conf` = pt curto para
+  brisa-tela, brisa-jogos e brisa-heroes-remoto); exclusões `!caminho` no `repos.conf`. Perfil (`README-perfil-org.md`,
+  `publica-perfil.sh`): pt primeiro, inglês em `<details>`; descrição da organização e do perfil "pt · en".
+- **Limpeza na origem antes de abrir** (subagentes por repositório; ENSAIO + grep a cada um):
+  - brisa-tela: `docs/rede-e-portas.md` genérico (IPs RFC 5737), versão real em `docs/casa-rede-e-portas.md`; ela e o
+    `docs/servidor-casa.md` ficam fora do export; `instalacao-ubuntu-24.04.md` genérico; `instalar-ubuntu.sh` sem IP
+    padrão (`NAS_IP` e `ADMIN_REDE` obrigatórias); README do Navegador Brisa 0.8;
+  - brisa-heroes-remoto: `projetos/brisa-heroes-remoto/docs/desenho.md` público (sem FortiGate, IPs, `admin@`); o
+    `docs/31` não é mais exportado como desenho;
+  - brisa-info: "Fontes e termos" (Open-Meteo CC BY 4.0, ip-api, AwesomeAPI/ExchangeRate-API, Radio Browser, iTunes
+    Search, 5 podcasts e 13 feeds RSS só por nome e link); `instala.sh` pede `TABLET_IP`/`ADMIN_REDE`/`DNS_LAN` na 1ª
+    instalação (o `firewall.conf` do servidor real continua o mesmo);
+  - brisa-yt: aviso de uso pessoal/educacional e dos Termos do YouTube, yt-dlp (Unlicense) como terceiro; conta só como
+    opção genérica (`cookies.txt`); `docker-compose.exemplo.yml` público; `servidor/login/` e o compose real fora do export;
+  - brisa-jogos: `CREDITOS.md`; ícone do DevilutionX (licença incerta) trocado por um nosso (`gera-icone.py`), receita
+    `devilutionx` REV 3 (**precisa de build + loja para chegar ao tablet**); VCMI e Freeciv GPL-2.0 com atribuição;
+    nenhum dado de jogo; coluna "Motor" (o DevilutionX tem a Sustainable Use License, não é livre);
+  - brisa-imperios: `dados/LICENCA-ARTE.md` (CC BY-SA 3.0, modificações; código GPL-3.0 separado); ícone da loja creditado;
+    `arte/previa-andar.py` sem caminho absoluto;
+  - brisa-vnc, brisa-cobrinha, brisa-backup: README próprio em pt e en (`scripts/github/README-<repo>*.md`); `vnc.c`: o
+    exemplo do campo de endereço deixou de ser o IP do notebook (vale no próximo build);
+  - `docs/03` (linha da manhã) citava 3 padrões do `github-proibidos.txt`: o 17 barrou o `brisa-os`; reescrito.
+- **Histórico:** `git log -p` dos 9 sem segredos (tokens só de exemplo; sem PSK, chave, 10.10.x, MAC real, e-mail
+  pessoal), mas com a topologia sanitizada e caminhos do notebook nos commits antigos → os 9 **reescritos com um único
+  commit** (órfão + `push -f`; sem tags, releases, issues ou PRs). Conferido em clones novos: 1 commit, varredura limpa.
+- **Publicação:** `scripts/17 codigo` nos 37 (todos enviados, log `logs/github-publica-20261224-pt.log`), 9 abertos pela
+  API, `ORG=1 publica-perfil.sh` nos dois perfis. Organização: 38 públicos + `.github-private`.
+- **Fica para o Alan:** social preview dos 9 (`privado/github/social/<repo>.png`, só pelo navegador).
+- **Apps sem catálogo em inglês** (`idiomas/en.txt`): config-wifi, videos, masmorra, controle, luz-noturna, botoes-tela,
+  area-transf, toque-longo e brisa-usb (usam `idioma.h`/`idioma.sh`, sem `en.txt`), standby-tela, dos-jogo, tela
+  (Navegador Brisa), vnc, vnc-servidor, yt, heroes-remoto. Sem texto na tela: captura, teclas, uinput-modulo,
+  brisa-fundos. O Brisa Impérios tem os textos pt/en no próprio código (`texto.c`).
+- **Observação:** o `brisa-os` (público desde antes) exporta `docs/` inteiro, inclusive `docs/31`, `docs/32` e outros com
+  a rede da casa sanitizada (192.168.x, "admin@", "SERVIDOR-CASA"). Não é segredo, mas é a mesma topologia que saiu dos
+  repositórios menores; revisar numa próxima frente se o Alan quiser.
+
+## 24/12 — A14 Modos de conexão USB (alfa 0.1)
+
+- **`usb-modo` refeito** (overlay): modos `carga` (só ACM), `arquivos` (ACM + MTP pelo umtprd/FunctionFS, "Tablet" = /root e
+  "Cartão" = /mnt/cartao, nada desmontado), `rede` (ACM + ECM, padrão do boot), `hid` (ACM + ECM + HID único teclado/mouse por
+  report ID); `estado`, `padrao [M]`, `internet [0|1]` (rota padrão por usb0 metric 500 + DNS 192.168.7.1). Troca ao vivo em ~1 s
+  (unbind → religa funções → bind); falhou = volta para `rede` (código 3). VID:PID 0525:a4a7 mantido; bcdDevice 0x0110/0120/0130/0140
+  por modo. Console ACM em todos os modos.
+- **Limite do MUSB do A13:** 5 endpoints IN; ACM 2 + ECM 2 + MTP 2 = 6 → o modo arquivos fica sem ECM (SSH cai para o Wi-Fi).
+- **HID:** o configfs guarda só a última escrita do `report_desc` → um único printf (antes: "collection stack underflow" no PC).
+  Volta do LED do Caps Lock do notebook (0→1→0) conferida, reports `01 02`/`01 00` no tablet.
+- **MTP não abria a sessão** (libmtp: timeout no GetDeviceInfo). Causa: no 6.12 o `musb_ep_restart()` descarta o FIFO RX quando
+  o pedido chega depois do pacote (commit "Fix hardware lockup on first Rx endpoint request") → o 2º comando MTP some. Patch
+  `patches/linux/0006-usb-musb-rx-pacote-antes-do-pedido.patch` (guarda o pacote e trata num work). **Kernel #4: aguarda ir ao
+  tablet** (o coordenador faz o build único; vai pela rede com kexec). Depois rodar `scripts/teste-usb.sh` (U1–U12, com o notebook).
+- Pacote novo `brisa-usb` (umtprd selecionado): app **Teclado e touchpad** (`touchpad-pc`, ABNT2/US, rolagem, arrastar), `usb-aviso`
+  (vigia o estado do UDC por POLLPRI, 0 ticks em repouso; aplica o padrão lembrado e abre o aviso 1x por boot), `usb-teste`.
+  Configurações → seção **USB** (modo, 4 botões, avisar ao conectar, internet do PC, abrir o touchpad).
+- **Testes no tablet** (build 1957, binários de /tmp/usb, trava): modos 10/10, app 12/12, aviso 5/5 em paisagem e retrato; repouso
+  0 ticks em 10 s. MTP pendente do kernel #4. Build de conferência no servidor (03s, com `dirclean linux`). Nada publicado.
+- Internet do PC pelo cabo: exige o Alan no notebook (NetworkManager compartilhado; comando no caderno USB).
+
+## 24/12 — Brisa Monitor: monitor-teste 64/68 no tablet (M16, M23–M25) = falhas do teste
+- **Conferência:** o `monitor-teste` do tablet era o novo (pacote 2.0-6 da loja, 08:32) e a execução era a mesma: M27, R1 e R2
+  passaram e o RESUMO estava no fim do arquivo (o `cat` pelo SSH tinha cortado a saída).
+- **M23–M25 (Ligar por ativo, `tocou=0`):** não era rede nem o `usb0`. O pacote vai para 127.0.0.1 e o `acorda()` não escolhe
+  interface. O toque não acontecia: o `toca_rolando()` do teste só rolava a lista para baixo. No M14 a lista já tinha descido
+  até o Servidor-wol, e os ativos novos (Wol-alvo/Wol-mudo, fora do ar, no topo da lista) nunca voltavam à tela. No Xvfb do
+  servidor a lista cabia sem rolar, por isso passava. O M24 e o M25 caíam em cascata.
+  Correção: rola 4 vezes para baixo e depois até 10 para cima.
+- **M16 (painel, `vistos[0]=Caixa-fora`):** o `tt_espera("painel","1")` relê o estado com o `tt_est_le`, que espera a tela cheia
+  assentar. No A13 isso passa dos 2 s do `@painel_giro=2`, então a 1ª leitura já era a 2ª página e o "resumo" nunca era visto
+  dentro dos 9 s (são 9 páginas). Correção: a 1ª página é lida do estado bruto no instante em que `painel=1` aparece; se o
+  resumo não foi visto, o laço espera uma volta inteira (`(painel_n+1)×2+3` s).
+- Só o `monitor-teste.c` mudou (`monitor.c` intacto). Servidor (Xvfb) 27/27 em paisagem e em retrato. No tablet (binário em
+  /tmp, trava) **67/68**. O N23 (HTTP no NAS) falhou porque o Wi-Fi do tablet tinha caído minutos antes (deauth e CIFS sem
+  resposta). Repetido o `monitor-teste-rede`: 39/39. Log: `logs/monitor-teste-tablet-20261224.txt`.
+- **Interferência:** duas execuções (08:48 e 08:57) foram contaminadas pela frente de prints (`/tmp/brisa-prints/lote*.sh`):
+  ela abriu Vídeos e Arquivos por cima e matou o `monitor`. O `lote3.sh` rodou **sem** a trava (`/proc/locks` sem lock no
+  inode da `tablet-teste.lock`). A partir do `lote4` ela passou a usar `exec 9>…; flock 9`.
+- Nota de campo (não afeta o teste): o broadcast 255.255.255.255 do Ligar segue a rota padrão. Com `usb-modo internet 1`
+  (rota padrão pelo `usb0`) ele sairia pelo cabo, e não pelo Wi-Fi. O broadcast dirigido (`wol=`) e o relé não mudam.

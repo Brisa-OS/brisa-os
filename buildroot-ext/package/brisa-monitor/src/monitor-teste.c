@@ -32,10 +32,16 @@ static int zona_item(const char *nome) {
     }
     return -1;
 }
-/* toca a zona; se ela não está na tela (lista que rola), arrasta a lista para cima e tenta de novo */
+/* toca a zona; se ela não está na tela (lista que rola), arrasta a lista e tenta de novo: primeiro para baixo (dedo
+   sobe) e depois de volta para cima. 24/12: só descia; no tablet (800×480) a lista já tinha descido no M14 e os ativos
+   fora do ar do M23/M25 (no topo da lista) nunca voltavam à tela → tocou=0 */
 static int toca_rolando(int z) {
     int x, y;
-    for (int t = 0; t < 6; t++) { tt_est_le(); if (tt_zona(z, &x, &y)) { tt_toque(x, y); return 1; } tt_arrasta(tt_W / 2, tt_H - 70, tt_W / 2, tt_H - 230, 300); }
+    for (int t = 0; t < 14; t++) {
+        tt_est_le(); if (tt_zona(z, &x, &y)) { tt_toque(x, y); return 1; }
+        if (t < 4) tt_arrasta(tt_W / 2, tt_H - 70, tt_W / 2, tt_H - 230, 300);
+        else tt_arrasta(tt_W / 2, tt_H - 230, tt_W / 2, tt_H - 70, 300);
+    }
     return 0;
 }
 static int toca_item(const char *nome) { tt_est_le(); int z = zona_item(nome); return z >= 0 && toca_rolando(z); }
@@ -296,14 +302,20 @@ static void roda(void) {
       espera_ativo("Wol-alvo", 0, "", 8000); tt_ms(600);
     }
     /* painel */
-    toca(1); tt_espera("painel", "1", 3000);
-    char vistos[8][64]; int nvis = 0;
-    snprintf(vistos[nvis++], 64, "%s", tt_est("painel_alvo")); tt_png("painel-resumo");
-    int inibe = tt_est_int("inibe"); fim = tt_agora() + 9;
-    while (tt_agora() < fim && nvis < 8) {
+    /* 24/12: a 1ª página é lida do estado bruto no instante em que o painel abre; o tt_espera relê com tt_est_le, que
+       espera a tela cheia assentar (no A13 > 2 s = @painel_giro) e já pegava a 2ª página (o "resumo" nunca aparecia).
+       E o giro espera uma volta inteira (resumo + painel_n páginas) quando o resumo não foi visto. */
+    toca(1);
+    char vistos[12][64]; int nvis = 0; char alvo0[64] = "";
+    { double f1 = tt_agora() + 3; do { tt_est_le_bruto(); if (tt_est_int("painel") == 1) { snprintf(alvo0, sizeof alvo0, "%s", tt_est("painel_alvo")); break; } tt_ms(60); } while (tt_agora() < f1); }
+    if (alvo0[0]) snprintf(vistos[nvis++], 64, "%s", alvo0);
+    tt_est_le(); tt_png("painel-resumo");
+    int inibe = tt_est_int("inibe"), volta = (tt_est_int("painel_n") + 1) * 2 + 3; double fim9 = tt_agora() + 9; fim = tt_agora() + (volta > 9 ? volta : 9);
+    int viu_resumo = !strcmp(alvo0, "resumo");
+    while ((tt_agora() < fim9 || (!viu_resumo && tt_agora() < fim)) && nvis < 12) {
         tt_est_le_bruto(); const char *a = tt_est("painel_alvo"); int novo = 1;
         for (int i = 0; i < nvis; i++) if (!strcmp(vistos[i], a)) novo = 0;
-        if (novo && a[0]) { snprintf(vistos[nvis++], 64, "%s", a); if (nvis == 2) tt_png("painel"); }
+        if (novo && a[0]) { snprintf(vistos[nvis++], 64, "%s", a); if (nvis == 2) tt_png("painel"); if (!strcmp(a, "resumo")) viu_resumo = 1; }
         tt_ms(250);
     }
     int resumo = 0; for (int i = 0; i < nvis; i++) if (!strcmp(vistos[i], "resumo")) resumo = 1;
