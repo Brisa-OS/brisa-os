@@ -50,6 +50,8 @@ case "${1:-atual}" in
     read -r antes < /tmp/brisa-casca.pid 2>/dev/null; read -r nome0 < /tmp/brisa-casca.nome 2>/dev/null
     case $novo in classica) c=brisa-classica ;; retro) c="brisa-classica --retro" ;; sobmedida) c=brisa-sobmedida ;; *) c=lancador ;; esac
     t0=$(ms); kill -HUP "$S"
+    # 24/12 (docs/36 §12.2): tema/fonte podem ser por interface; o GTK, o xterm e o Matchbox não leem o estacao.conf
+    ( aplicar-tema >/dev/null 2>&1 & )
     [ "$3" = -e ] || exit 0
     # espera a sessão registrar a interface e, se a casca muda, a casca nova (outro pid) subir: até 15 s
     n=0

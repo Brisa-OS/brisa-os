@@ -28,6 +28,10 @@ static FILE *mp_in; static int mp_out = -1; static pid_t mp_pid; static char buf
 static Display *d; static Window win; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
 static int rolagem, rol_max; static char msg[160];
+/* F6 (24/12): o painel e as linhas crescem com o texto acima de 100% (abaixo ficam: o alvo não encolhe) */
+static double fk(void) { return EST_FONTE > 1 ? EST_FONTE : 1; }
+static int linha_h(void) { return (int)(LINHA * fk() + 0.5); }
+static int painel_h(void) { return (int)(PAINEL + 50 * (fk() - 1) + 0.5); }
 
 static int e_musica(const char *n) {
     const char *p = strrchr(n, '.'); if (!p) return 0;
@@ -91,7 +95,7 @@ static int le_mpg123(void) {
     return mudou;
 }
 static void limites(void) {
-    rol_max = nf * LINHA + 10 - (H - PAINEL); if (rol_max < 0) rol_max = 0;
+    rol_max = nf * linha_h() + 10 - (H - painel_h()); if (rol_max < 0) rol_max = 0;
     if (rolagem > rol_max) rolagem = rol_max;
     if (rolagem < 0) rolagem = 0;
 }
@@ -100,34 +104,40 @@ static void desenha(void) {
     if (idioma_confere() && d) est_janela_app(d, win, _("Tocador"), "tocador");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     est_fundo(cr, W, H);
-    cairo_save(cr); cairo_rectangle(cr, 0, 0, W, H - PAINEL); cairo_clip(cr);
+    double k = fk(); int LH = linha_h(), PH = painel_h();
+    cairo_save(cr); cairo_rectangle(cr, 0, 0, W, H - PH); cairo_clip(cr);
     for (int i = 0; i < nf; i++) {
-        double y = 6 + i * LINHA - rolagem; if (y > H - PAINEL || y + LINHA < 0) continue;
-        est_cartao(cr, 10, y, W - 20, LINHA - 6, i == atual);
-        est_cor(cr, i == atual ? T.destaque : T.texto, 1); est_texto(cr, fx[i], 24, y + 26, 14, i == atual, 0, W - 60);
-        zona(10, y, W - 20, LINHA - 6, 100 + i);
+        double y = 6 + i * LH - rolagem; if (y > H - PH || y + LH < 0) continue;
+        est_cartao(cr, 10, y, W - 20, LH - 6, i == atual);
+        est_cor(cr, i == atual ? T.destaque : T.texto, 1); est_rotulo(cr, fx[i], 24, y + 26 * k, W - 60, 14, i == atual, 0);
+        zona(10, y, W - 20, LH - 6, 100 + i);
     }
-    if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhum MP3 nesta pasta (coloque músicas em /root/Musica)."), W / 2.0, (H - PAINEL) / 2.0, 14, 0, 1, W - 30); }
+    if (!nf) {   /* parágrafo centrado: quebra em vez de encolher */
+        const char *v = _("Nenhum MP3 nesta pasta (coloque músicas em /root/Musica).");
+        est_cor(cr, T.texto2, 1);
+        if (est_mede(cr, v, 14, 0) <= W - 30) est_rotulo(cr, v, W / 2.0, (H - PH) / 2.0, W - 30, 14, 0, 1);
+        else est_texto_caixa(cr, v, 15, (H - PH) / 2.0 - est_entrelinha(14), W - 30, 14, 0, 3, 1);
+    }
     cairo_restore(cr);
     /* painel de controle */
-    double py = H - PAINEL;
-    est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, py, W, PAINEL); cairo_fill(cr);
+    double py = H - PH;
+    est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, py, W, PH); cairo_fill(cr);
     est_cor(cr, T.barra_txt, 1);
-    est_texto(cr, msg[0] ? msg : atual >= 0 ? fx[atual] : _("Escolha uma música"), 16, py + 24, 14, 1, 0, W - 32);
+    est_rotulo(cr, msg[0] ? msg : atual >= 0 ? fx[atual] : _("Escolha uma música"), 16, py + 24 * k, W - 32, 14, 1, 0);
     /* progresso */
-    double bx = 70, bw = W - 140, by = py + 38;
+    double bx = 70, bw = W - 140, by = py + 38 * k;
     est_cor(cr, "#ffffff", 0.25); est_ret(cr, bx, by, bw, 10, 5); cairo_fill(cr);
     if (seg_total > 0) { est_cor(cr, T.ok, 1); est_ret(cr, bx, by, bw * seg / seg_total, 10, 5); cairo_fill(cr); }
     char t1[16], t2[16]; tempo(seg, t1, sizeof t1); tempo(seg_total, t2, sizeof t2);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, t1, bx - 10, by + 10, 12, 0, 2, 0); est_texto(cr, t2, bx + bw + 10, by + 10, 12, 0, 0, 0);
+    est_cor(cr, T.barra_txt, 1); est_rotulo(cr, t1, bx - 10, by + 10, bx - 14, 12, 0, 2); est_rotulo(cr, t2, bx + bw + 10, by + 10, W - bx - bw - 14, 12, 0, 0);
     zona(bx, by - 14, bw, 38, 50);
     /* botões */
-    double bwid = (W - 20.0 - 4 * 10) / 5, bh = 64, byy = py + PAINEL - bh - 12;
+    double bwid = (W - 20.0 - 4 * 10) / 5, bh = 64, byy = py + PH - bh - 12;
     for (int k = 0; k < 5; k++) {
         double x = 10 + k * (bwid + 10), cx = x + bwid / 2, cy = byy + bh / 2 - (k >= 3 ? 6 : 0);
         char vol[16];
         /* ícones desenhados (a fonte DejaVu não tem ⏮⏯⏭: saíam quadrados) */
-        est_botao(cr, x, byy, bwid, bh, k == 3 ? "−" : k == 4 ? "+" : "", k == 1 ? T.ok : k >= 3 ? "#5b7894" : T.destaque, 26);
+        est_botao(cr, x, byy, bwid, bh, k == 3 ? "−" : k == 4 ? "+" : "", k == 1 ? T.ok : k >= 3 ? "#5b7894" : T.destaque, 26 / fk());   /* F6: − e + são ícones: não crescem com o texto */
         est_cor(cr, "#ffffff", 1);
         if (k == 0 || k == 2) {   /* ⏮ / ⏭: barra + dois triângulos */
             double s = k == 0 ? -1 : 1;
@@ -138,10 +148,10 @@ static void desenha(void) {
             if (tocando && !pausado) { cairo_rectangle(cr, cx - 11, cy - 13, 8, 26); cairo_rectangle(cr, cx + 3, cy - 13, 8, 26); cairo_fill(cr); }   /* ⏸ */
             else { cairo_move_to(cr, cx - 9, cy - 14); cairo_line_to(cr, cx - 9, cy + 14); cairo_line_to(cr, cx + 14, cy); cairo_close_path(cr); cairo_fill(cr); }   /* ▶ */
         }
-        if (k == 3) { snprintf(vol, sizeof vol, "vol %d%%", volume); est_cor(cr, "#ffffff", 0.85); est_texto(cr, vol, cx, byy + bh - 6, 11, 0, 1, 0); }
+        if (k == 3) { snprintf(vol, sizeof vol, "vol %d%%", volume); est_cor(cr, "#ffffff", 0.85); est_rotulo(cr, vol, cx, byy + bh - 6 + 5 * (fk() - 1), bwid - 8, 11, 0, 1); }
         zona(x, byy, bwid, bh, 10 + k);
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 static void toque(int z, int x) {
     if (z >= 100) { toca(z - 100); return; }
@@ -163,6 +173,17 @@ int main(int argc, char **argv) {
         if (stat(argv[1], &st) == 0 && S_ISDIR(st.st_mode)) snprintf(pasta, sizeof pasta, "%s", argv[1]);
         else { snprintf(pasta, sizeof pasta, "%s", argv[1]); char *b = strrchr(pasta, '/');
                if (b) { snprintf(inicial, sizeof inicial, "%s", b + 1); if (b == pasta) b[1] = 0; else *b = 0; } }
+    }
+    EST_TEXTO_RESPONSIVO = 1;   /* F6: est_texto com limite abrevia em vez de encolher até 8 px */
+    if (getenv("TOCADOR_PNG")) {   /* F6 (24/12): prévia sem X. TOCADOR_DIR (pasta), TOCADOR_TELA=1 (tocando a 1ª), _W/_H */
+        tema_carrega(); idioma_inicia("tocador");
+        if (getenv("TOCADOR_W")) W = atoi(getenv("TOCADOR_W"));
+        if (getenv("TOCADOR_H")) H = atoi(getenv("TOCADOR_H"));
+        if (getenv("TOCADOR_DIR")) snprintf(pasta, sizeof pasta, "%s", getenv("TOCADOR_DIR"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        le_pasta(); limites();
+        if (getenv("TOCADOR_TELA") && atoi(getenv("TOCADOR_TELA")) == 1 && nf) { atual = 0; tocando = 1; seg = 83; seg_total = 241; }
+        desenha(); cairo_surface_write_to_png(sup, getenv("TOCADOR_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
     tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */
@@ -202,7 +223,7 @@ int main(int argc, char **argv) {
         } else if (e.type == MotionNotify && apertado) {
             while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
             int dy = e.xmotion.y - py;
-            if (abs(dy) > 12 && py < H - PAINEL) arrastou = 1;
+            if (abs(dy) > 12 && py < H - painel_h()) arrastou = 1;
             if (arrastou) { rolagem = rol0 - dy; limites(); desenha(); }
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && apertado) {
             apertado = 0;

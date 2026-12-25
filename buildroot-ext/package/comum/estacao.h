@@ -3,6 +3,43 @@
  * configuracoes, calculadora, arquivos...). Só cabeçalho: inclua e use.
  *  - Configurações em /mnt/sd/estacao.conf (chave=valor; sem SD: /tmp/estacao.conf).
  *  - Tema claro/escuro (chave "tema"), cores comuns e desenho de cartões/botões em cairo.
+ *
+ * ==== API 3.0 (24/12/2026, docs/36 F1/F2b; guia completo em docs/36 § "Como usar") ====
+ * Configuração por interface (§12):
+ *   conf_le_itf(k, def)        procura "k@<interface atual>", depois "k", depois def (cache por mtime/inode do arquivo:
+ *                              chamar a cada redesenho custa um stat()). conf_le_itf_de(k, itf, def): de outra interface.
+ *   conf_grava_n(n, k[], v[])  grava várias chaves numa troca atômica só (v[i] NULL = apaga); conf_apaga(k) apaga uma.
+ *   EST_CONF=<arq>             (teste) usa outro estacao.conf; o do sistema não é tocado.
+ *   est_interface()            "classica" | "completa" | "sobmedida" | "retro" (EST_INTERFACE= no ambiente ou interface=)
+ *   tema_carrega()             lê tema, fonte, fonte_familia e estilo (com @itf) numa leitura só; preenche T, EST_M,
+ *                              EST_FONTE, EST_FACE, EST_ESTILO_NOME ("brisa"|"anos90"|"retro"), EST_ITF, EST_IDIOMA.
+ *   estilo=auto|brisa|retro|<tema> (auto: Retrô → retro; as outras → brisa). <tema> = /usr/share/estacao/temas/<tema>.tema
+ *                              (F5: pacote "Temas" da Loja; anos90 = o C98, EST_98 verdadeiro); sem o arquivo = auto.
+ *                              est_tema_le/est_tema_arq/est_tema_titulo/est_temas_lista; EST_TEMAS_DIR= nos testes.
+ * Fonte (§8.2–8.3):
+ *   EST_FACE                   família da interface (fonte_familia=sans|condensada|serif|liberation|cantarell); TODA
+ *                              chamada cairo_select_font_face(c, "DejaVu Sans", …) depois deste cabeçalho vira EST_FACE
+ *                              (macro abaixo; "DejaVu Sans Mono" e outras faces ficam como estão). EST_SEM_FACE_GLOBAL
+ *                              antes do #include desliga. est_fonte_instalada(i), EST_FONTES[] = a tabela das famílias.
+ *   EST_FONTE = fonte/100 (80…140; 10 pt = 100%; 115 e 125 antigos valem). EST_M.linha, linha_ret, linha_info, cab_h,
+ *                              grupo_h e botao_h crescem com o texto acima de 100% (abaixo, ficam: o alvo não encolhe).
+ * Texto responsivo (§8.4): o est_texto antigo continua igual (encolhe até 8 px); código novo usa estas:
+ *   est_mede(c, s, tam, neg)                 largura (com EST_FACE e EST_FONTE)
+ *   est_quebra(c, s, maxw, tam, neg, L, maxl) palavras em até maxl linhas (char L[][160]); "…" se sobrar; devolve n
+ *   est_texto_caixa(c, s, x, y, w, tam, neg, maxl, alinh)  desenha quebrado a partir do TOPO y; devolve a altura
+ *   est_curto(s, nivel)                      abreviação (nível 1, 2) do curtos.txt do idioma; NULL = não há
+ *   est_rotulo(c, s, x, y, maxw, tam, neg, alinh)  botões/células: inteiro → curto 1 → curto 2 → encolhe até o piso
+ *                                            (0,85 × tam, ≥ 9 px) → "…"; devolve a largura desenhada
+ *   est_cartao_ini(c) … est_cartao_fim(c, x, y, w, h, apertado)   cartão que cresce: desenha o conteúdo, mede, e o
+ *                                            cartão sai POR BAIXO com a altura final (cairo_push_group)
+ *   EstRolagem + est_rola_aperta/move/solta/limita/indicador   rolagem vertical comum (arrasto ≥ 12 px)
+ *   EST_TEXTO_LOG=<arq>                      (teste) anota a caixa de cada texto: "t x y w h cortou abreviou tam piso texto"
+ *   EST_TEXTO_RESPONSIVO = 1                 (F6) no main do app migrado: est_texto/est_botao/est_pilula com limite viram
+ *                                            est_rotulo (igual quando cabe); teste: scripts/testes/texto-apps/
+ * Toque (§3.1 item 6):
+ *   est_faixa_baixo(x, y)       1 se (x, y) da TELA (raiz) cai na faixa física de baixo (EST_FAIXA_PX = 160; com a tela
+ *                               girada ela vira uma lateral: tela_rotacao=direita → borda direita, esquerda → esquerda)
+ *   EST_ALVO_MIN 36, EST_ALVO_BAIXO 56   alvos mínimos (fora / dentro da faixa)
  */
 #ifndef ESTACAO_H
 #define ESTACAO_H
@@ -12,10 +49,49 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+#include <sys/stat.h>
+
+/* ---- fonte da interface (F1, 24/12): EST_FACE no lugar do "DejaVu Sans" escrito à mão ---- */
+typedef struct { const char *id, *nome, *face, *arq; } EstFonte;
+static const EstFonte EST_FONTES[] = {
+    {"sans", "DejaVu Sans", "DejaVu Sans", "dejavu/DejaVuSans.ttf"},
+    /* F5 (24/12): os caminhos do pacote "Fontes extras" (brisa-fontes instala tudo em brisa-extras/; os de antes,
+       dejavu/…Condensed e cantarell/…-VF, não existem no tablet: o seletor nunca as achava) */
+    {"condensada", "DejaVu Sans Condensed", "DejaVu Sans Condensed", "brisa-extras/DejaVuSansCondensed.ttf"},
+    {"serif", "DejaVu Serif", "DejaVu Serif", "brisa-extras/DejaVuSerif.ttf"},
+    {"liberation", "Liberation Sans", "Liberation Sans", "brisa-extras/LiberationSans-Regular.ttf"},
+    {"cantarell", "Cantarell", "Cantarell", "brisa-extras/Cantarell-Regular.otf"}};
+#define EST_NFONTES 5
+static char EST_FACE[48] = "DejaVu Sans";
+/* 1 se a família i está instalada (imagem ou pacote "Fontes extras" da Loja). A "sans" sempre está. */
+static __attribute__((unused)) int est_fonte_instalada(int i) {
+    if (i <= 0) return 1;
+    if (i >= EST_NFONTES) return 0;
+    const char *raiz[] = {"/usr/share/fonts/", "/mnt/sd/loja/raiz/usr/share/fonts/"}; char p[200];
+    const char *e = getenv("EST_FONTES_DIR");   /* testes: outra pasta de fontes */
+    if (e && *e) { snprintf(p, sizeof p, "%s/%s", e, EST_FONTES[i].arq); if (!access(p, R_OK)) return 1; }
+    for (int k = 0; k < 2; k++) { snprintf(p, sizeof p, "%s%s", raiz[k], EST_FONTES[i].arq); if (!access(p, R_OK)) return 1; }
+    return 0;
+}
+static __attribute__((unused)) int est_fonte_indice(const char *id) {
+    for (int i = 0; i < EST_NFONTES; i++) if (id && !strcmp(id, EST_FONTES[i].id)) return i;
+    return 0;
+}
+/* os 27 pacotes chamam cairo_select_font_face(c, "DejaVu Sans", …) direto: a macro troca pela família da interface
+   sem mexer neles (a troca mecânica fica para a F6). Com a "sans" padrão, sai idêntico. */
+static __attribute__((unused)) void est_select_face(cairo_t *c, const char *f, cairo_font_slant_t s, cairo_font_weight_t w) {
+    if (f && !strcmp(f, "DejaVu Sans")) f = EST_FACE;
+    (cairo_select_font_face)(c, f, s, w);
+}
+#ifndef EST_SEM_FACE_GLOBAL
+#define cairo_select_font_face(c, f, s, w) est_select_face((c), (f), (cairo_font_slant_t)(s), (cairo_font_weight_t)(w))
+#endif
 
 static __attribute__((unused)) const char *(*est_tr)(const char *) = 0;   /* 19/12: o idioma.h liga a tradução (idioma_inicia) */
 #define EST_TR(s) (est_tr ? est_tr(s) : (s))
 static __attribute__((unused)) const char *est_conf_arq(void) {
+    static const char *e; static int lido; if (!lido) { e = getenv("EST_CONF"); lido = 1; }   /* 24/12: testes (texto-teste, config-teste) com um conf próprio */
+    if (e && *e) return e;
     return access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/estacao.conf" : "/tmp/estacao.conf";
 }
 /* lê "chave=valor"; devolve padrao se não houver */
@@ -35,6 +111,77 @@ static __attribute__((unused)) void conf_grava(const char *k, const char *val) {
     /* sem sync(): no SD ele travava o app por segundos (menu, Configurações); o S05cartao já
        descarrega no cartão a cada 2 s */
     fprintf(o, "%s=%s\n", k, val); fclose(o); rename(tmp, est_conf_arq());
+}
+/* apaga a chave (a interface volta a herdar o valor sem sufixo) */
+static __attribute__((unused)) void conf_apaga(const char *k) {
+    char tmp[300], l[320]; size_t n = strlen(k); snprintf(tmp, sizeof tmp, "%s.novo", est_conf_arq());
+    FILE *f = fopen(est_conf_arq(), "r"); if (!f) return;
+    FILE *o = fopen(tmp, "w"); if (!o) { fclose(f); return; }
+    int achou = 0;
+    while (fgets(l, sizeof l, f)) { if (!strncmp(l, k, n) && l[n] == '=') { achou = 1; continue; } fputs(l, o); }
+    fclose(f); fclose(o);
+    if (achou) rename(tmp, est_conf_arq()); else unlink(tmp);
+}
+/* grava/apaga várias chaves numa gravação só (F2b "Replicar para…", migração): v[i] NULL = apaga a chave */
+static __attribute__((unused)) void conf_grava_n(int n, const char *const *k, const char *const *v) {
+    char tmp[300], l[400]; snprintf(tmp, sizeof tmp, "%s.novo", est_conf_arq());
+    FILE *f = fopen(est_conf_arq(), "r"), *o = fopen(tmp, "w"); if (!o) { if (f) fclose(f); return; }
+    if (f) { while (fgets(l, sizeof l, f)) { int fora = 0;
+                 for (int i = 0; i < n && !fora; i++) { size_t m = strlen(k[i]); if (!strncmp(l, k[i], m) && l[m] == '=') fora = 1; }
+                 if (!fora) fputs(l, o); }
+             fclose(f); }
+    for (int i = 0; i < n; i++) if (v[i]) fprintf(o, "%s=%s\n", k[i], v[i]);
+    fclose(o); rename(tmp, est_conf_arq());
+}
+/* ---- configuração por interface (F2b, docs/36 §12): sufixo @<interface> no mesmo estacao.conf ----
+ * Cache do arquivo inteiro em memória, relido só quando o inode/mtime/tamanho muda (conf_grava troca por rename). */
+static char *est_cc_buf; static struct { time_t mt; long mtn; ino_t ino; off_t tam; int ok; } est_cc;
+static __attribute__((unused)) const char *est_conf_cache(void) {
+    struct stat st;
+    if (stat(est_conf_arq(), &st) != 0) { free(est_cc_buf); est_cc_buf = NULL; est_cc.ok = 0; return ""; }
+    if (est_cc.ok && est_cc_buf && st.st_mtim.tv_sec == est_cc.mt && st.st_mtim.tv_nsec == est_cc.mtn && st.st_ino == est_cc.ino && st.st_size == est_cc.tam)
+        return est_cc_buf;
+    FILE *f = fopen(est_conf_arq(), "r"); if (!f) return "";
+    size_t cap = st.st_size > 0 && st.st_size < (1 << 20) ? (size_t)st.st_size + 1 : 4096;
+    char *b = malloc(cap); size_t n = b ? fread(b, 1, cap - 1, f) : 0; fclose(f);
+    if (!b) return "";
+    b[n] = 0; free(est_cc_buf); est_cc_buf = b;
+    est_cc.mt = st.st_mtim.tv_sec; est_cc.mtn = st.st_mtim.tv_nsec; est_cc.ino = st.st_ino; est_cc.tam = st.st_size; est_cc.ok = 1;
+    return est_cc_buf;
+}
+/* valor de "k=" (k pode trazer o sufixo) no cache; NULL se não houver. A ÚLTIMA linha vale (como o sed | tail -1). */
+static __attribute__((unused)) const char *est_cc_le(const char *k, char *out, size_t on) {
+    const char *b = est_conf_cache(), *achou = NULL; size_t n = strlen(k);
+    for (const char *l = b; l && *l; ) {
+        if (!strncmp(l, k, n) && l[n] == '=') achou = l + n + 1;
+        l = strchr(l, '\n'); if (l) l++;
+    }
+    if (!achou) return NULL;
+    size_t m = strcspn(achou, "\r\n"); if (m >= on) m = on - 1;
+    memcpy(out, achou, m); out[m] = 0; return out;
+}
+static char EST_ITF[16] = "completa";   /* preenchida pelo tema_carrega */
+static int est_itf_lida;
+static __attribute__((unused)) const char *est_interface(void) {
+    if (!est_itf_lida) {
+        const char *e = getenv("EST_INTERFACE"); char v[24];
+        if (e && *e) snprintf(EST_ITF, sizeof EST_ITF, "%s", e);
+        else if (est_cc_le("interface", v, sizeof v) && v[0]) snprintf(EST_ITF, sizeof EST_ITF, "%s", v);
+    }
+    return EST_ITF;
+}
+/* k@itf → k → def (devolve um de 4 buffers em rodízio) */
+static __attribute__((unused)) const char *conf_le_itf_de(const char *k, const char *itf, const char *def) {
+    static char b[4][256]; static unsigned r; char *o = b[r++ & 3]; char kk[96];
+    if (itf && *itf) { snprintf(kk, sizeof kk, "%s@%s", k, itf); if (est_cc_le(kk, o, sizeof b[0])) return o; }
+    if (est_cc_le(k, o, sizeof b[0])) return o;
+    return def;
+}
+static __attribute__((unused)) const char *conf_le_itf(const char *k, const char *def) { return conf_le_itf_de(k, est_interface(), def); }
+static __attribute__((unused)) int conf_le_itf_int(const char *k, int def) { const char *v = conf_le_itf(k, NULL); return v ? atoi(v) : def; }
+/* 1 se a interface tem valor próprio para k (k@itf no arquivo) */
+static __attribute__((unused)) int conf_tem_itf(const char *k, const char *itf) {
+    char kk[96], o[8]; snprintf(kk, sizeof kk, "%s@%s", k, itf); return est_cc_le(kk, o, sizeof o) != NULL;
 }
 
 /* ---- tema ---- */
@@ -56,20 +203,17 @@ static const Tema TEMA_ESCURO = {"#1a2532", "#0e151d", "#243445", "#31475e", "#e
    (barra azul-marinho, cartões brancos com contorno fino, cantos pequenos, azul mais sóbrio); na Retrô, o cinza/azul do
    IceWM (brisa-retro: C3C7CB / 0A3D6B), cantos quase retos e relevo de 1 px. A Completa (e a Sob Medida) ficam com o
    tema de sempre. Escolha no tema_carrega(), pela chave interface= (EST_INTERFACE= no ambiente: prévias e testes). */
-/* 23/12 (C98, docs/34 §12): a Clássica passou ao estilo genérico dos anos 90 — superfície cinza C0C0C0, relevo 3D de
-   2 px, barra/seleção azul-marinho 000080 (degradê até 1084D0) com texto branco, campos brancos afundados, cantos
-   retos. Só o estilo da época: nenhum logotipo, ícone ou fonte de terceiros (a fonte segue a do sistema). */
-static const Tema TEMA_CLASSICO = {"#c0c0c0", "#c0c0c0", "#c0c0c0", "#b4b4b4", "#000000", "#3c3c3c",
-                                   "#000080", "#ffffff", "#ffffff", "#000080", "#a00000", "#006f00", "#000000", 0};
-static const Tema TEMA_CLASSICO_ESCURO = {"#3a3a3a", "#3a3a3a", "#4a4a4a", "#404040", "#f0f0f0", "#c4c4c4",
-                                          "#000080", "#ffffff", "#262626", "#1c4fa8", "#ff7a70", "#5fd47a", "#000000", 1};
+/* 23/12 (C98, docs/34 §12) → 24/12 (F5, docs/36 §13): o estilo "Anos 90" (C98: superfície C0C0C0, relevo de 2 px,
+   barra azul-marinho em degradê 000080 → 1084D0, cantos retos) saiu do código e virou DADO do pacote "Temas" da Loja:
+   /usr/share/estacao/temas/anos90.tema (formato e leitura em est_tema_le, abaixo do EstMetricas). O relevo continua aqui,
+   porque a Retrô usa. */
 /* relevo 3D (Clássica): externo claro, interno claro, interno escuro, externo escuro */
 typedef struct { const char *luz, *luz2, *sombra2, *sombra, *campo; } EstRelevo;
 static const EstRelevo EST_REL_CLARO = {"#ffffff", "#dfdfdf", "#808080", "#0a0a0a", "#ffffff"};
 static const EstRelevo EST_REL_ESCURO = {"#8c8c8c", "#5e5e5e", "#262626", "#0a0a0a", "#1e1e1e"};
 static EstRelevo EST_REL;
 /* métricas do tema (C98): os apps leem as medidas daqui em vez de constantes. EST_MET_PADRAO = os números de sempre
-   (Completa, Sob Medida, Retrô: saem idênticas pixel a pixel); EST_MET_CLASSICO = mais compacto. O desenho pode ficar
+   (Completa, Sob Medida, Retrô: saem idênticas pixel a pixel); o "Anos 90" (pacote "Temas", F5) traz as suas no .tema. O desenho pode ficar
    menor, mas a ZONA de toque continua ≥ 44 px (est_zona_alvo). */
 typedef struct {
     int lateral, lateral_ret;   /* largura da coluna lateral: paisagem (com rótulos) / retrato (só ícones) */
@@ -85,8 +229,6 @@ typedef struct {
 } EstMetricas;
 static const EstMetricas EST_MET_PADRAO = {200, 66, 44, 26, 13.5, 58, 74, 40, 38, 1.0, 18, 14, 16, 68, 42, 10,
                                            19, 12, 14.5, 11.5, 11.5, 22};
-static const EstMetricas EST_MET_CLASSICO = {176, 60, 44, 20, 12, 44, 62, 30, 30, 0.78, 10, 10, 10, 40, 28, 6,
-                                             15, 10.5, 12.5, 10.5, 11, 18};
 static EstMetricas EST_M;
 /* 24/12 (retorno do Alan, docs/34 §13): a Retrô usa o mesmo mecanismo do C98 (relevo de 2 px, botões, campos e caixas de
    marcar em relevo, métricas próprias) com as cores do tema "brisa-retro" do IceWM: face C3C7CB, título azul 0A3D6B
@@ -108,28 +250,189 @@ static int EST_ESTILO; static double EST_RAIO = 1.0;
 /* tamanho do texto global (Configurações → Tela; chave fonte=90|100|115|125, em %): aplicado no
    est_texto, então vale para todos os nossos apps, ao vivo (o tema é relido a cada redesenho) */
 static double EST_FONTE = 1.0;
-/* tema, fonte e interface numa leitura só do estacao.conf (antes: 2 aberturas; 23/12: 1, com a interface junto) */
+/* 24/12 (F1): estilo dos apps (estilo=auto|brisa|anos90|retro; auto = retro na Retrô e brisa nas outras: a Clássica
+   VOLTOU ao visual Brisa das BETA 0.3–0.7, e o C98 ficou como o estilo opcional "anos90"); idioma e rotação da tela
+   (para est_curto e est_faixa_baixo) vêm na mesma leitura. */
+static char EST_ESTILO_NOME[12] = "brisa", EST_IDIOMA[8] = "pt", EST_ROTACAO[12] = "normal";
+static const char *EST_ITFS[4] = {"classica", "completa", "sobmedida", "retro"};
+static __attribute__((unused)) int est_itf_indice(const char *s) { for (int i = 0; i < 4; i++) if (s && !strcmp(s, EST_ITFS[i])) return i; return -1; }
+/* tema, fonte, família, estilo e interface numa leitura só do estacao.conf (23/12: 1 abertura; 24/12: + @itf) */
+/* ---- F5 (24/12, docs/36 §13/§21): estilos como dado (pacote "Temas" da Loja) ----
+ * estilo=<nome> diferente de auto/brisa/retro → lê /usr/share/estacao/temas/<nome>.tema (ou na raiz da Loja; EST_TEMAS_DIR=
+ * nos testes). Sem o arquivo (pacote não instalado), cai no auto (Brisa; na Retrô, Retrô), sem mexer na chave: reinstalou,
+ * volta. O arquivo é lido só quando o estilo pede, e fica em cache (stat: mtime/inode/tamanho) entre um redesenho e outro.
+ * Formato: chave=valor, "#" no começo = comentário. Partida = o tema Brisa (TEMA_CLARO/ESCURO, EST_REL_*, EST_MET_PADRAO);
+ * o arquivo só troca o que traz:
+ *   nome=…, nome_en=…            nome visível (Configurações → Aparência → Estilo)
+ *   relevo=0|1                   1 = desenho com relevo 3D (EST_98: botões, campos, barra em degradê)
+ *   raio=<n>                     fator dos cantos (EST_RAIO; < 0,05 = retos)
+ *   barra_degrade=#rrggbb #rrggbb   degradê da barra de título no relevo (sem ela: barra lisa na cor "barra")
+ *   claro.<cor>=#rrggbb, escuro.<cor>=…   cores do Tema (fundo1 fundo2 cartao cartao_ap texto texto2 barra barra_txt
+ *                                lateral destaque perigo ok sombra)
+ *   claro.relevo.<luz|luz2|sombra2|sombra|campo>=#rrggbb, escuro.relevo.…   cores do relevo
+ *   m.<campo>=<número>           métricas (EstMetricas: lateral lateral_ret item_lat ic_lat fonte_lat linha linha_ret
+ *                                linha_info botao_h botao_f margem pad espaco cab_h cab_ic cab_pad titulo desc rotulo sub
+ *                                grupo grupo_h); número decimal com ponto, lido sem locale (78/100 = o mesmo double de 0.78) */
+#include <stddef.h>
+#include <dirent.h>
+static const char *EST_DEG[2] = {NULL, NULL};   /* degradê da barra no relevo (NULL = lisa) */
+static __attribute__((unused)) int est_tema_nome_ok(const char *n) {
+    size_t k = 0; if (!n || !*n) return 0;
+    for (; n[k]; k++) if (!((n[k] >= 'a' && n[k] <= 'z') || (n[k] >= '0' && n[k] <= '9') || n[k] == '_' || n[k] == '-')) return 0;
+    return k < 12 && strcmp(n, "auto") && strcmp(n, "brisa") && strcmp(n, "retro");
+}
+/* caminho do <nome>.tema instalado; 0 se não há */
+static __attribute__((unused)) int est_tema_arq(const char *nome, char *p, size_t n) {
+    if (!est_tema_nome_ok(nome)) return 0;
+    const char *e = getenv("EST_TEMAS_DIR");
+    if (e && *e) { snprintf(p, n, "%s/%s.tema", e, nome); return access(p, R_OK) == 0; }   /* testes: só essa pasta */
+    static const char *R[2] = {"/usr/share/estacao/temas/", "/mnt/sd/loja/raiz/usr/share/estacao/temas/"};
+    for (int k = 0; k < 2; k++) { snprintf(p, n, "%s%s.tema", R[k], nome); if (!access(p, R_OK)) return 1; }
+    return 0;
+}
+static double est_num(const char *s) {   /* decimal sem locale: mantissa inteira / 10^k (exato até 15 dígitos) */
+    double sg = 1, m = 0, d = 1; if (*s == '-') { sg = -1; s++; }
+    for (; *s >= '0' && *s <= '9'; s++) m = m * 10 + (*s - '0');
+    if (*s == '.') for (s++; *s >= '0' && *s <= '9'; s++) { m = m * 10 + (*s - '0'); d *= 10; }
+    return sg * (d > 1 ? m / d : m);
+}
+static int est_cor_ok(const char *v) {
+    if (v[0] != '#' || strlen(v) != 7) return 0;
+    for (int i = 1; i < 7; i++) if (!((v[i] >= '0' && v[i] <= '9') || (v[i] >= 'a' && v[i] <= 'f') || (v[i] >= 'A' && v[i] <= 'F'))) return 0;
+    return 1;
+}
+static struct {
+    char nome[12]; time_t mt; ino_t ino; off_t tam; int ok;
+    char cor[2][13][8], rel[2][5][8], deg[2][8];   /* [claro/escuro] */
+    Tema t[2]; EstRelevo r[2]; EstMetricas m; int relevo; double raio; int tem_deg;
+} est_ta;
+/* lê (ou reaproveita) o tema <nome>; 1 se ele está instalado e válido. Preenche est_ta. */
+static __attribute__((unused)) int est_tema_le(const char *nome) {
+    char p[200]; struct stat st;
+    if (!est_tema_arq(nome, p, sizeof p) || stat(p, &st) != 0) { est_ta.ok = 0; est_ta.nome[0] = 0; return 0; }
+    if (est_ta.ok && !strcmp(est_ta.nome, nome) && est_ta.mt == st.st_mtime && est_ta.ino == st.st_ino && est_ta.tam == st.st_size) return 1;
+    FILE *f = fopen(p, "r"); if (!f) return 0;
+    static const char *CN[13] = {"fundo1", "fundo2", "cartao", "cartao_ap", "texto", "texto2", "barra", "barra_txt", "lateral", "destaque", "perigo", "ok", "sombra"};
+    static const char *RN[5] = {"luz", "luz2", "sombra2", "sombra", "campo"};
+#define EST_MI(c) {#c, offsetof(EstMetricas, c), 0}
+#define EST_MD(c) {#c, offsetof(EstMetricas, c), 1}
+    static const struct { const char *n; size_t o; int dbl; } MN[22] = {EST_MI(lateral), EST_MI(lateral_ret), EST_MI(item_lat), EST_MI(ic_lat), EST_MD(fonte_lat),
+        EST_MI(linha), EST_MI(linha_ret), EST_MI(linha_info), EST_MI(botao_h), EST_MD(botao_f), EST_MI(margem), EST_MI(pad), EST_MI(espaco),
+        EST_MI(cab_h), EST_MI(cab_ic), EST_MI(cab_pad), EST_MD(titulo), EST_MD(desc), EST_MD(rotulo), EST_MD(sub), EST_MD(grupo), EST_MI(grupo_h)};
+#undef EST_MI
+#undef EST_MD
+    memset(&est_ta, 0, sizeof est_ta);
+    est_ta.t[0] = TEMA_CLARO; est_ta.t[1] = TEMA_ESCURO; est_ta.r[0] = EST_REL_CLARO; est_ta.r[1] = EST_REL_ESCURO; est_ta.m = EST_MET_PADRAO; est_ta.raio = 1.0;
+    char l[160]; int chaves = 0;
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0; if (l[0] == '#') continue;
+        char *eq = strchr(l, '='); if (!eq || eq == l) continue;
+        *eq = 0; const char *k = l, *v = eq + 1; int lado = -1;
+        if (!strncmp(k, "claro.", 6)) { lado = 0; k += 6; } else if (!strncmp(k, "escuro.", 7)) { lado = 1; k += 7; }
+        if (lado >= 0 && !strncmp(k, "relevo.", 7)) {
+            for (int i = 0; i < 5; i++) if (!strcmp(k + 7, RN[i]) && est_cor_ok(v)) { snprintf(est_ta.rel[lado][i], 8, "%s", v); chaves++; }
+        } else if (lado >= 0) {
+            for (int i = 0; i < 13; i++) if (!strcmp(k, CN[i]) && est_cor_ok(v)) { snprintf(est_ta.cor[lado][i], 8, "%s", v); chaves++; }
+        } else if (!strncmp(k, "m.", 2)) {
+            for (int i = 0; i < 22; i++) if (!strcmp(k + 2, MN[i].n)) {
+                double x = est_num(v); char *b = (char *)&est_ta.m + MN[i].o;
+                if (MN[i].dbl) *(double *)b = x; else *(int *)b = (int)x;
+                chaves++; }
+        } else if (!strcmp(k, "relevo")) { est_ta.relevo = atoi(v) ? 1 : 0; chaves++; }
+        else if (!strcmp(k, "raio")) { est_ta.raio = est_num(v); chaves++; }
+        else if (!strcmp(k, "barra_degrade")) {
+            char a[8] = "", b[8] = ""; if (sscanf(v, "%7s %7s", a, b) == 2 && est_cor_ok(a) && est_cor_ok(b)) {
+                snprintf(est_ta.deg[0], 8, "%s", a); snprintf(est_ta.deg[1], 8, "%s", b); est_ta.tem_deg = 1; chaves++; } }
+    }
+    fclose(f);
+    if (!chaves) return 0;
+    for (int lado = 0; lado < 2; lado++) {   /* as cores lidas apontam para os buffers do est_ta */
+        const char **c = (const char **)&est_ta.t[lado];
+        for (int i = 0; i < 13; i++) if (est_ta.cor[lado][i][0]) c[i] = est_ta.cor[lado][i];
+        const char **r = (const char **)&est_ta.r[lado];
+        for (int i = 0; i < 5; i++) if (est_ta.rel[lado][i][0]) r[i] = est_ta.rel[lado][i];
+    }
+    snprintf(est_ta.nome, sizeof est_ta.nome, "%s", nome); est_ta.mt = st.st_mtime; est_ta.ino = st.st_ino; est_ta.tam = st.st_size; est_ta.ok = 1;
+    return 1;
+}
+/* nome visível do tema (nome= ou nome_<idioma>=); devolve o id se o arquivo não tem nome */
+static __attribute__((unused)) const char *est_tema_titulo(const char *nome, const char *idioma, char *o, size_t n) {
+    char p[200], l[160], ki[24]; FILE *f; snprintf(o, n, "%s", nome);
+    if (!est_tema_arq(nome, p, sizeof p) || !(f = fopen(p, "r"))) return o;
+    snprintf(ki, sizeof ki, "nome_%s=", idioma ? idioma : "pt"); int achou_i = 0;
+    while (fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n")] = 0;
+        if (!strncmp(l, ki, strlen(ki)) && l[strlen(ki)]) { snprintf(o, n, "%s", l + strlen(ki)); achou_i = 1; }
+        else if (!achou_i && !strncmp(l, "nome=", 5) && l[5]) snprintf(o, n, "%s", l + 5);
+    }
+    fclose(f); return o;
+}
+/* temas instalados (ids em ordem alfabética, sem repetir entre a imagem e a Loja); devolve quantos */
+static __attribute__((unused)) int est_temas_lista(char ids[][12], int max) {
+    int n = 0; const char *e = getenv("EST_TEMAS_DIR");
+    const char *R[2] = {"/usr/share/estacao/temas", "/mnt/sd/loja/raiz/usr/share/estacao/temas"}; int nr = 2;
+    if (e && *e) { R[0] = e; nr = 1; }
+    for (int k = 0; k < nr; k++) {
+        DIR *d = opendir(R[k]); struct dirent *de; if (!d) continue;
+        while ((de = readdir(d)) && n < max) {
+            size_t L = strlen(de->d_name); if (L < 6 || strcmp(de->d_name + L - 5, ".tema")) continue;
+            char id[16]; snprintf(id, sizeof id, "%.*s", (int)(L - 5), de->d_name); if (!est_tema_nome_ok(id)) continue;
+            int ja = 0; for (int i = 0; i < n; i++) if (!strcmp(ids[i], id)) ja = 1;
+            if (!ja) snprintf(ids[n++], 12, "%s", id);
+        }
+        closedir(d);
+    }
+    for (int i = 1; i < n; i++) for (int j = i; j > 0 && strcmp(ids[j - 1], ids[j]) > 0; j--) { char t[12]; memcpy(t, ids[j], 12); memcpy(ids[j], ids[j - 1], 12); memcpy(ids[j - 1], t, 12); }
+    return n;
+}
 static __attribute__((unused)) void tema_carrega(void) {
-    char l[320], tema[24] = "claro", itf[24] = "completa"; int f = 100;
+    /* K: chaves com valor por interface; v[k][0] = sem sufixo, v[k][1+i] = @EST_ITFS[i] */
+    static const char *K[4] = {"tema", "fonte", "fonte_familia", "estilo"};
+    char l[320], v[4][5][24], itf[24] = "completa", rot[12] = "normal", idi[8] = "pt"; int tem[4][5];
+    memset(tem, 0, sizeof tem);
     FILE *fp = fopen(est_conf_arq(), "r");
     if (fp) {
         while (fgets(l, sizeof l, fp)) {
             l[strcspn(l, "\r\n")] = 0;
-            if (!strncmp(l, "tema=", 5)) snprintf(tema, sizeof tema, "%s", l + 5);
-            else if (!strncmp(l, "fonte=", 6)) f = atoi(l + 6);
-            else if (!strncmp(l, "interface=", 10)) snprintf(itf, sizeof itf, "%s", l + 10);
+            char *eq = strchr(l, '='); if (!eq || eq == l) continue;   /* linha sem "=" (arquivo corrompido): ignora */
+            *eq = 0; const char *val = eq + 1; char *arr = strchr(l, '@'); int slot = 0;
+            if (arr) { *arr = 0; int i = est_itf_indice(arr + 1); if (i < 0) continue; slot = 1 + i; }
+            if (!slot && !strcmp(l, "interface")) { snprintf(itf, sizeof itf, "%s", val); continue; }
+            if (!slot && !strcmp(l, "tela_rotacao")) { snprintf(rot, sizeof rot, "%s", val); continue; }
+            if (!slot && !strcmp(l, "idioma")) { snprintf(idi, sizeof idi, "%s", val); continue; }
+            for (int k = 0; k < 4; k++) if (!strcmp(l, K[k])) { snprintf(v[k][slot], sizeof v[k][slot], "%s", val); tem[k][slot] = 1; break; }
         }
         fclose(fp);
     }
     const char *ei = getenv("EST_INTERFACE"); if (ei && *ei) snprintf(itf, sizeof itf, "%s", ei);
-    int escuro = !strcmp(tema, "escuro");
-    EST_M = EST_MET_PADRAO; EST_REL = escuro ? EST_REL_ESCURO : EST_REL_CLARO;
-    if (!strcmp(itf, "classica")) { T = escuro ? TEMA_CLASSICO_ESCURO : TEMA_CLASSICO; EST_ESTILO = 1; EST_RAIO = 0.01; EST_M = EST_MET_CLASSICO; }
-    else if (!strcmp(itf, "retro")) { T = escuro ? TEMA_RETRO_ESCURO : TEMA_RETRO; EST_ESTILO = 2; EST_RAIO = 0.01; EST_M = EST_MET_RETRO;
-                                      EST_REL = escuro ? EST_REL_RETRO_ESCURO : EST_REL_RETRO; }
+    snprintf(EST_ITF, sizeof EST_ITF, "%s", itf); est_itf_lida = 1;
+    snprintf(EST_ROTACAO, sizeof EST_ROTACAO, "%s", rot); snprintf(EST_IDIOMA, sizeof EST_IDIOMA, "%s", idi);
+    int si = 1 + est_itf_indice(itf);   /* 0 = interface desconhecida: só o valor sem sufixo */
+    const char *r[4]; static const char *PAD[4] = {"claro", "100", "sans", "auto"};
+    for (int k = 0; k < 4; k++) r[k] = si > 0 && tem[k][si] ? v[k][si] : tem[k][0] ? v[k][0] : PAD[k];
+    int escuro = !strcmp(r[0], "escuro"), f = atoi(r[1]);
+    const char *es = r[3]; const char *ee = getenv("EST_ESTILO_CONF"); if (ee && *ee) es = ee;   /* testes */
+    /* F5: estilo de arquivo (pacote "Temas"); sem o arquivo, o auto (migração: anos90 sem o pacote cai no Brisa) */
+    int de_arq = strcmp(es, "brisa") && strcmp(es, "retro") && est_tema_le(es);
+    if (!de_arq && strcmp(es, "brisa") && strcmp(es, "retro")) es = !strcmp(itf, "retro") ? "retro" : "brisa";
+    snprintf(EST_ESTILO_NOME, sizeof EST_ESTILO_NOME, "%s", es);
+    EST_M = EST_MET_PADRAO; EST_REL = escuro ? EST_REL_ESCURO : EST_REL_CLARO; EST_DEG[0] = EST_DEG[1] = NULL;
+    if (de_arq) { T = est_ta.t[escuro]; EST_REL = est_ta.r[escuro]; EST_M = est_ta.m; EST_ESTILO = est_ta.relevo; EST_RAIO = est_ta.raio;
+                  if (est_ta.tem_deg) { EST_DEG[0] = est_ta.deg[0]; EST_DEG[1] = est_ta.deg[1]; } }
+    else if (!strcmp(es, "retro")) { T = escuro ? TEMA_RETRO_ESCURO : TEMA_RETRO; EST_ESTILO = 2; EST_RAIO = 0.01; EST_M = EST_MET_RETRO;
+                                     EST_REL = escuro ? EST_REL_RETRO_ESCURO : EST_REL_RETRO; }
     else { T = escuro ? TEMA_ESCURO : TEMA_CLARO; EST_ESTILO = 0; EST_RAIO = 1.0; }
     if (f < 80 || f > 140) f = 100;
     EST_FONTE = f / 100.0;
+    /* métricas acompanham o texto acima de 100% (abaixo ficam: o alvo de toque não encolhe) */
+    if (EST_FONTE > 1.0) {
+        double e = EST_FONTE;
+        EST_M.linha = (int)(EST_M.linha * e + 0.5); EST_M.linha_ret = (int)(EST_M.linha_ret * e + 0.5);
+        EST_M.linha_info = (int)(EST_M.linha_info * e + 0.5); EST_M.cab_h = (int)(EST_M.cab_h * e + 0.5);
+        EST_M.grupo_h = (int)(EST_M.grupo_h * e + 0.5); EST_M.botao_h = (int)(EST_M.botao_h * e + 0.5);
+    }
+    int fi = est_fonte_indice(r[2]); if (!est_fonte_instalada(fi)) fi = 0;
+    snprintf(EST_FACE, sizeof EST_FACE, "%s", EST_FONTES[fi].face);
 }
 
 /* ---- desenho ---- */
@@ -201,7 +504,7 @@ static __attribute__((unused)) void est_botao98(cairo_t *c, double x, double y, 
     else est_relevo3d(c, x, y, w, h, apertado);
     double d = apertado ? 1 : 0;
     est_cor(c, est_98_txt(cor), 1);
-    cairo_select_font_face(c, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_select_font_face(c, EST_FACE, 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
     {   /* mesmo corte de tamanho do est_texto */
         double t = tam * EST_FONTE; cairo_set_font_size(c, t); cairo_text_extents_t te; cairo_text_extents(c, rot, &te);
         while (te.x_advance > w - 12 && t > 8) { t -= 0.5; cairo_set_font_size(c, t); cairo_text_extents(c, rot, &te); }
@@ -217,13 +520,33 @@ static __attribute__((unused)) void est_cartao(cairo_t *c, double x, double y, d
     est_cor(c, T.sombra, T.escuro ? 0.35 : 0.09); est_ret(c, x + 1, y + 3, w, h, 14); cairo_fill(c);
     est_cor(c, apertado ? T.cartao_ap : T.cartao, 1); est_ret(c, x, y, w, h, 14); cairo_fill(c);
 }
+/* ---- registro de texto para o texto-teste (F1, docs/36 §8.6): EST_TEXTO_LOG=<arq>; sem a variável, custo zero ----
+ * Linha: "t <x> <y> <w> <h> <cortou> <abreviou> <tam> <piso> <texto>" (caixa em coordenadas de usuário: topo = y − 0,8 tam).
+ * cortou = "…" ou encolheu abaixo do piso; abreviou = usou o curtos.txt. EST_TEXTO_CORTES conta os cortes. */
+static FILE *est_tlog_f; static int est_tlog_ok = -1; static int EST_TEXTO_CORTES;
+static __attribute__((unused)) void est_tlog(cairo_t *c, const char *s, double x0, double base, double w, double tam, int cortou, int abreviou, double piso) {
+    if (cortou) EST_TEXTO_CORTES++;
+    if (est_tlog_ok < 0) { const char *e = getenv("EST_TEXTO_LOG"); est_tlog_ok = e && *e && (est_tlog_f = fopen(e, "a")) != NULL; }
+    if (!est_tlog_ok || !s || !*s) return;
+    double ux = x0, uy = base - tam * 0.8; cairo_user_to_device(c, &ux, &uy);   /* em pixels da superfície */
+    fprintf(est_tlog_f, "t %.0f %.0f %.0f %.0f %d %d %.1f %.1f %s\n", ux, uy, w, tam * 1.05, cortou, abreviou, tam, piso, s);
+    fflush(est_tlog_f);
+}
+/* F6 (24/12, docs/36 §18): app migrado põe EST_TEXTO_RESPONSIVO = 1 no início do main. Aí todo est_texto COM limite
+   (maxw > 0) — e com ele est_botao, est_pilula, est_cabecalho, est_faixa — vira est_rotulo: inteiro → curta 1 → curta 2 →
+   encolhe até o piso (0,85×) → "…". Quando o texto cabe, o desenho é o mesmo pixel a pixel. Sem o 1 (padrão), nada muda.
+   Texto que deve só encolher (relógio grande, número): zere a variável em volta da chamada. */
+static int EST_TEXTO_RESPONSIVO;
+static __attribute__((unused)) double est_rotulo(cairo_t *c, const char *s, double x, double y, double maxw, double tam, int negrito, int alinh);
 /* texto; alinh: 0 esquerda, 1 centro, 2 direita; reduz a fonte até caber em maxw (0 = sem limite) */
 static __attribute__((unused)) double est_texto(cairo_t *c, const char *s, double x, double y, double tam, int negrito, int alinh, double maxw) {
-    tam *= EST_FONTE;
-    cairo_select_font_face(c, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+    if (EST_TEXTO_RESPONSIVO && maxw > 0) return est_rotulo(c, s, x, y, maxw, tam, negrito, alinh);
+    tam *= EST_FONTE; double tam0 = tam;
+    cairo_select_font_face(c, EST_FACE, 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(c, tam); cairo_text_extents_t te; cairo_text_extents(c, s, &te);
     while (maxw > 0 && te.x_advance > maxw && tam > 8) { tam -= 0.5; cairo_set_font_size(c, tam); cairo_text_extents(c, s, &te); }
     double x0 = alinh == 1 ? x - te.x_advance / 2 : alinh == 2 ? x - te.x_advance : x;
+    if (est_tlog_ok) { double piso = tam0 * 0.85 < 9 ? 9 : tam0 * 0.85; est_tlog(c, s, x0, y, te.x_advance, tam, tam < piso - 0.01 && tam < tam0, 0, piso); }
     /* 23/12: sem o new_path, o ponto corrente que o show_text deixa no fim do texto virava um RISCO até o próximo
        cairo_arc (bolinhas do PIN no bloqueio-tela). Vale para todos os apps. */
     cairo_move_to(c, x0, y); cairo_show_text(c, s); cairo_new_path(c); return te.x_advance;
@@ -235,11 +558,14 @@ static __attribute__((unused)) void est_botao(cairo_t *c, double x, double y, do
     est_cor(c, "#ffffff", 1); est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 10);
 }
 /* cabeçalho padrão com título e botão ✕ (área de toque: x > w-72) */
-/* barra de título C98: degradê azul-marinho 000080 → 1084D0 (um padrão linear por desenho: barato) */
+/* barra de título com relevo: degradê do tema (Anos 90: 000080 → 1084D0; um padrão linear por desenho: barato) */
 static __attribute__((unused)) void est_barra98(cairo_t *c, double x, double y, double w, double h) {
     if (EST_ESTILO == 2) { est_cor(c, T.barra, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c); return; }   /* Retrô: azul liso do IceWM */
+    if (!EST_DEG[0]) { est_cor(c, T.barra, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c); return; }   /* tema sem degradê */
+    unsigned a = strtoul(EST_DEG[0] + 1, NULL, 16), b = strtoul(EST_DEG[1] + 1, NULL, 16);   /* F5: do .tema (Anos 90: 000080 → 1084D0) */
     cairo_pattern_t *g = cairo_pattern_create_linear(x, 0, x + w, 0);
-    cairo_pattern_add_color_stop_rgb(g, 0, 0, 0, 0x80 / 255.0); cairo_pattern_add_color_stop_rgb(g, 1, 0x10 / 255.0, 0x84 / 255.0, 0xd0 / 255.0);
+    cairo_pattern_add_color_stop_rgb(g, 0, ((a >> 16) & 255) / 255.0, ((a >> 8) & 255) / 255.0, (a & 255) / 255.0);
+    cairo_pattern_add_color_stop_rgb(g, 1, ((b >> 16) & 255) / 255.0, ((b >> 8) & 255) / 255.0, (b & 255) / 255.0);
     cairo_set_source(c, g); cairo_rectangle(c, x, y, w, h); cairo_fill(c); cairo_pattern_destroy(g);
 }
 static __attribute__((unused)) void est_cabecalho(cairo_t *c, int w, const char *titulo, int alt) {
@@ -434,14 +760,14 @@ static __attribute__((unused)) void est_item_lateral(cairo_t *c, double x, doubl
     est_cor(c, sel ? "#ffffff" : T.texto, 1);
     {   /* rótulo cortado com "…" */
         char b[64], t[72]; snprintf(b, sizeof b, "%s", rot); snprintf(t, sizeof t, "%s", b);
-        cairo_select_font_face(c, "DejaVu Sans", 0, sel ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
+        cairo_select_font_face(c, EST_FACE, 0, sel ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
         cairo_set_font_size(c, EST_M.fonte_lat * EST_FONTE); cairo_text_extents_t te; cairo_text_extents(c, t, &te); size_t l = strlen(b);
         while (te.x_advance > lw && l > 1) { do l--; while (l > 0 && (b[l] & 0xC0) == 0x80); b[l] = 0; snprintf(t, sizeof t, "%s…", b); cairo_text_extents(c, t, &te); }
         cairo_move_to(c, x + it + 16, ic + 5); cairo_show_text(c, t);
     }
     if (cont >= 0) {
         char n[12]; snprintf(n, sizeof n, "%d", cont);
-        cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11 * EST_FONTE);
+        cairo_select_font_face(c, EST_FACE, 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11 * EST_FONTE);
         cairo_text_extents_t te; cairo_text_extents(c, n, &te);
         double cw = te.x_advance + 12 < 24 ? 24 : te.x_advance + 12, px = x + w - 8 - cw;
         int d = destaca && cont > 0;
@@ -463,6 +789,150 @@ static __attribute__((unused)) void est_pilula(cairo_t *c, double x, double y, d
         est_cor(c, cor, 1);
     } else { est_cor(c, cor, 1); est_ret(c, x, y, w, h, h / 2); cairo_fill(c); est_cor(c, "#ffffff", 1); }
     est_texto(c, rot, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 16);
+}
+/* ==== texto responsivo (F1, 24/12; docs/36 §8.4) ==== */
+static __attribute__((unused)) void est_fonte_de(cairo_t *c, double px, int negrito) {
+    cairo_select_font_face(c, EST_FACE, 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(c, px);
+}
+static __attribute__((unused)) double est_mede_px(cairo_t *c, const char *s, double px, int negrito) {
+    est_fonte_de(c, px, negrito); cairo_text_extents_t te; cairo_text_extents(c, s, &te); return te.x_advance;
+}
+/* largura do texto no tamanho tam (pt de referência × EST_FONTE) */
+static __attribute__((unused)) double est_mede(cairo_t *c, const char *s, double tam, int negrito) { return est_mede_px(c, s, tam * EST_FONTE, negrito); }
+/* piso de legibilidade: 0,85 × o tamanho escolhido, nunca abaixo de 9 px */
+static __attribute__((unused)) double est_piso(double px) { return px * 0.85 < 9 ? (px < 9 ? px : 9) : px * 0.85; }
+static __attribute__((unused)) size_t est_utf8_volta(const char *s, size_t l) { do l--; while (l > 0 && ((unsigned char)s[l] & 0xC0) == 0x80); return l; }
+/* palavras em até maxl linhas de no máximo maxw; palavra maior que a linha corta por caractere; sobrou texto: "…" */
+static __attribute__((unused)) int est_quebra(cairo_t *c, const char *s, double maxw, double tam, int negrito, char out[][160], int maxl) {
+    est_fonte_de(c, tam * EST_FONTE, negrito);
+    int nl = 0; const char *p = s; char cur[160] = ""; cairo_text_extents_t te;
+    while (*p == ' ') p++;
+    while (*p && nl < maxl) {
+        const char *e = p; while (*e && *e != ' ' && *e != '\n') e++;
+        char tent[160]; snprintf(tent, sizeof tent, "%s%s%.*s", cur, cur[0] ? " " : "", (int)(e - p), p);
+        cairo_text_extents(c, tent, &te);
+        if (te.x_advance <= maxw || !cur[0]) {
+            if (te.x_advance > maxw) {   /* palavra sozinha maior que a linha: corta por caractere */
+                size_t l = strlen(tent);
+                while (l > 1) { cairo_text_extents(c, tent, &te); if (te.x_advance <= maxw) break; l = est_utf8_volta(tent, l); tent[l] = 0; }
+                snprintf(out[nl++], 160, "%s", tent); p += l; cur[0] = 0; continue;
+            }
+            snprintf(cur, sizeof cur, "%s", tent); p = *e ? e + 1 : e;
+            if (*e == '\n') { snprintf(out[nl++], 160, "%s", cur); cur[0] = 0; }
+        } else { snprintf(out[nl++], 160, "%s", cur); cur[0] = 0; }
+    }
+    if (cur[0] && nl < maxl) snprintf(out[nl++], 160, "%s", cur);
+    if (*p && nl == maxl && maxl > 0) {   /* sobrou texto: "…" na última linha */
+        char *u = out[maxl - 1]; size_t l = strlen(u);
+        for (;;) { char t2[164]; snprintf(t2, sizeof t2, "%s…", u); cairo_text_extents(c, t2, &te);
+                   if (te.x_advance <= maxw || l < 2) { snprintf(u, 160, "%s", t2); break; } l = est_utf8_volta(u, l); u[l] = 0; }
+        EST_TEXTO_CORTES++;
+    }
+    return nl;
+}
+/* altura de uma linha de texto de tamanho tam (entrelinha 1,3) */
+static __attribute__((unused)) double est_entrelinha(double tam) { return tam * EST_FONTE * 1.3; }
+/* texto quebrado dentro da largura w a partir do TOPO y; devolve a altura usada (quem chama cresce a caixa) */
+static __attribute__((unused)) double est_texto_caixa(cairo_t *c, const char *s, double x, double y, double w, double tam, int negrito, int maxl, int alinh) {
+    char l[8][160]; if (maxl > 8) maxl = 8; if (maxl < 1) maxl = 1;
+    int n = est_quebra(c, s, w, tam, negrito, l, maxl); double px = tam * EST_FONTE, lh = est_entrelinha(tam);
+    for (int i = 0; i < n; i++) {
+        double lw = est_mede_px(c, l[i], px, negrito), xx = alinh == 1 ? x + (w - lw) / 2 : alinh == 2 ? x + w - lw : x, b = y + px * 0.95 + i * lh;
+        est_fonte_de(c, px, negrito); cairo_move_to(c, xx, b); cairo_show_text(c, l[i]); cairo_new_path(c);
+        if (est_tlog_ok) { size_t k = strlen(l[i]); est_tlog(c, l[i], xx, b, lw, px, k >= 3 && !strcmp(l[i] + k - 3, "…"), 0, est_piso(px)); }
+    }
+    return n * lh;
+}
+/* abreviações do idioma: /usr/share/estacao/idiomas/<idioma>/curtos.txt, "texto=curto1|curto2" (# comentário).
+   Carregado uma vez por idioma (≈ 2 KB); a chave é o texto JÁ traduzido. */
+typedef struct { char *k, *c1, *c2; } EstCurto;
+static EstCurto *est_curtos; static int est_ncurtos; static char est_curtos_idi[8] = "";
+static __attribute__((unused)) const char *est_curto(const char *s, int nivel) {
+    if (!s || !*s) return NULL;
+    if (strcmp(est_curtos_idi, EST_IDIOMA)) {
+        snprintf(est_curtos_idi, sizeof est_curtos_idi, "%s", EST_IDIOMA); est_ncurtos = 0;   /* o bloco velho fica (troca rara) */
+        const char *pa = getenv("ESTACAO_IDIOMAS"); char p[256];
+        snprintf(p, sizeof p, "%s/%s/curtos.txt", pa && *pa ? pa : "/usr/share/estacao/idiomas", EST_IDIOMA);
+        FILE *f = fopen(p, "r");
+        if (f) {
+            char l[320]; int cap = 0; est_curtos = NULL;
+            while (fgets(l, sizeof l, f)) {
+                l[strcspn(l, "\r\n")] = 0; char *eq = strchr(l, '=');
+                if (l[0] == '#' || !eq || eq == l || !eq[1]) continue;
+                if (est_ncurtos == cap) { cap = cap ? cap * 2 : 64; EstCurto *n = realloc(est_curtos, cap * sizeof *n); if (!n) break; est_curtos = n; }
+                *eq = 0; char *b = strchr(eq + 1, '|'); if (b) *b++ = 0;
+                est_curtos[est_ncurtos].k = strdup(l); est_curtos[est_ncurtos].c1 = strdup(eq + 1); est_curtos[est_ncurtos].c2 = b && *b ? strdup(b) : NULL;
+                est_ncurtos++;
+            }
+            fclose(f);
+        }
+    }
+    for (int i = 0; i < est_ncurtos; i++)
+        if (!strcmp(est_curtos[i].k, s)) return nivel >= 2 ? (est_curtos[i].c2 ? est_curtos[i].c2 : NULL) : est_curtos[i].c1;
+    return NULL;
+}
+/* rótulo de botão/célula: inteiro → curto 1 → curto 2 → encolhe até o piso → "…". Devolve a largura desenhada. */
+static __attribute__((unused)) double est_rotulo(cairo_t *c, const char *s, double x, double y, double maxw, double tam, int negrito, int alinh) {
+    double px = tam * EST_FONTE, piso = est_piso(px), w = est_mede_px(c, s, px, negrito); const char *t = s; int abr = 0, cortou = 0;
+    char b[200];
+    if (maxw > 0 && w > maxw) {
+        for (int n = 1; n <= 2; n++) { const char *k = est_curto(s, n); if (k) { double kw = est_mede_px(c, k, px, negrito); t = k; w = kw; abr = 1; if (kw <= maxw) break; } }
+        while (w > maxw && px > piso) { px -= 0.5; if (px < piso) px = piso; w = est_mede_px(c, t, px, negrito); }
+        if (w > maxw) {   /* "…" no tamanho do piso */
+            snprintf(b, sizeof b, "%s", t); size_t l = strlen(b); char t2[204];
+            do { l = est_utf8_volta(b, l); b[l] = 0; snprintf(t2, sizeof t2, "%s…", b); w = est_mede_px(c, t2, px, negrito); } while (w > maxw && l > 1);
+            snprintf(b, sizeof b, "%s", t2); t = b; cortou = 1;
+        }
+    }
+    est_fonte_de(c, px, negrito);
+    double x0 = alinh == 1 ? x - w / 2 : alinh == 2 ? x - w : x;
+    cairo_move_to(c, x0, y); cairo_show_text(c, t); cairo_new_path(c);
+    if (est_tlog_ok) est_tlog(c, t, x0, y, w, px, cortou, abr, piso); else if (cortou) EST_TEXTO_CORTES++;
+    return w;
+}
+/* cartão que cresce: est_cartao_ini(c); …desenha o conteúdo e soma a altura…; est_cartao_fim(c, x, y, w, h, 0) */
+static __attribute__((unused)) void est_cartao(cairo_t *c, double x, double y, double w, double h, int apertado);
+static __attribute__((unused)) void est_cartao_ini(cairo_t *c) { cairo_push_group(c); }
+static __attribute__((unused)) void est_cartao_fim(cairo_t *c, double x, double y, double w, double h, int apertado) {
+    cairo_pattern_t *p = cairo_pop_group(c);
+    est_cartao(c, x, y, w, h, apertado);
+    cairo_set_source(c, p); cairo_paint(c); cairo_pattern_destroy(p);
+}
+/* rolagem vertical comum: aperta (y, rolagem atual), move (devolve 1 se rolou), solta (devolve 1 se foi arrasto) */
+typedef struct { int rol, max, y0, rol0, ativo, arrastou; } EstRolagem;
+static __attribute__((unused)) void est_rola_limita(EstRolagem *r, double conteudo, double visivel) {
+    r->max = conteudo > visivel ? (int)(conteudo - visivel) : 0; if (r->rol > r->max) r->rol = r->max; if (r->rol < 0) r->rol = 0;
+}
+static __attribute__((unused)) void est_rola_aperta(EstRolagem *r, int y) { r->y0 = y; r->rol0 = r->rol; r->ativo = 1; r->arrastou = 0; }
+static __attribute__((unused)) int est_rola_move(EstRolagem *r, int y) {
+    if (!r->ativo || r->max <= 0) return 0;
+    int dy = y - r->y0; if (!r->arrastou && abs(dy) <= 12) return 0;
+    r->arrastou = 1; int n = r->rol0 - dy; if (n < 0) n = 0; if (n > r->max) n = r->max;
+    if (n == r->rol) return 0;
+    r->rol = n; return 1;
+}
+static __attribute__((unused)) int est_rola_solta(EstRolagem *r) { int a = r->arrastou; r->ativo = r->arrastou = 0; return a; }
+static __attribute__((unused)) void est_rola_indicador(cairo_t *c, const EstRolagem *r, double x, double y, double h) {
+    if (r->max <= 0) return;
+    double alt = h * (h / (h + r->max)); if (alt < 30) alt = 30;
+    est_cor(c, T.texto2, 0.35); est_ret(c, x, y + (h - alt) * r->rol / (double)r->max, 4, alt, 2); cairo_fill(c);
+}
+/* ==== toque: alvos e a faixa física de baixo (F1; docs/36 §3.1 item 6) ==== */
+#define EST_ALVO_MIN 36
+#define EST_ALVO_BAIXO 56
+static int EST_TELA_W, EST_TELA_H;   /* tamanho da tela (raiz); 0 = pela rotação (800×480 / 480×800). est_tela(W, H) troca */
+static __attribute__((unused)) void est_tela(int w, int h) { EST_TELA_W = w; EST_TELA_H = h; }
+static __attribute__((unused)) int est_faixa_px(void) { const char *e = getenv("EST_FAIXA_PX"); return e && *e ? atoi(e) : 160; }
+/* 1 se o ponto (x, y) da TELA cai na faixa física de baixo (normal: embaixo; direita: borda direita; esquerda: borda
+   esquerda; invertida: em cima). Matrizes do gira-tela: na "direita" o lado de baixo do painel vira a borda direita. */
+static __attribute__((unused)) int est_faixa_baixo(int x, int y) {
+    const char *r = EST_ROTACAO; const char *er = getenv("EST_ROTACAO"); if (er && *er) r = er;
+    int lado = !strcmp(r, "direita") || !strcmp(r, "esquerda");
+    int W = EST_TELA_W > 0 ? EST_TELA_W : lado ? 480 : 800, H = EST_TELA_H > 0 ? EST_TELA_H : lado ? 800 : 480, f = est_faixa_px();
+    if (!strcmp(r, "direita")) return x >= W - f;
+    if (!strcmp(r, "esquerda")) return x < f;
+    if (!strcmp(r, "invertida")) return y < f;
+    return y >= H - f;
 }
 /* ---- controles comuns que mudam com o estilo (C98, 23/12): o app chama sempre o mesmo; o tema decide o desenho ---- */
 /* campo de texto/lista: no padrão, a caixa do app (cor e canto que ele já usava: sai igual; cor NULL = o est_cartao de
@@ -897,7 +1367,7 @@ static __attribute__((unused)) void est_mt_liga(Display *dp, Window w, void (*f)
 static cairo_t *est_mt_cm(void) {   /* contexto só para medir texto (fonte do campo) */
     static cairo_t *m;
     if (!m) { cairo_surface_t *s = cairo_image_surface_create(CAIRO_FORMAT_A8, 1, 1); m = cairo_create(s); cairo_surface_destroy(s); }
-    cairo_select_font_face(m, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(m, est_mt.tam > 1 ? est_mt.tam : 16);
+    cairo_select_font_face(m, EST_FACE, 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(m, est_mt.tam > 1 ? est_mt.tam : 16);
     return m;
 }
 static double est_mt_xde(int i) {   /* x na tela do limite antes do byte i */
@@ -939,7 +1409,7 @@ static __attribute__((unused)) void est_mt_campo(cairo_t *c, const char *txt, co
                                                  double tam, double maxw, double topo, double alt) {
     const char *dz = desenhado ? desenhado : txt;
     tam *= EST_FONTE;   /* o mesmo encolhimento do est_texto */
-    cairo_save(c); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL);
+    cairo_save(c); cairo_select_font_face(c, EST_FACE, 0, CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(c, tam); cairo_text_extents_t te; cairo_text_extents(c, dz, &te);
     while (maxw > 0 && te.x_advance > maxw && tam > 8) { tam -= 0.5; cairo_set_font_size(c, tam); cairo_text_extents(c, dz, &te); }
     snprintf(est_mt.txt, sizeof est_mt.txt, "%s", txt);
@@ -958,28 +1428,90 @@ static __attribute__((unused)) void est_mt_campo(cairo_t *c, const char *txt, co
     }
     cairo_restore(c);
 }
-/* barra de ações (também usada pelo brisa-texto): n botões em pílula, quebra em mais fileiras se não couber.
-   Calcula o tamanho em bw/bh (sem desenhar) quando c == NULL. Botões: 50 px de altura, largura pelo texto. */
-#define EST_BARRA_H 50
-#define EST_BARRA_G 8
+/* menu de texto (Copiar/Colar/…; 25/12, docs/36 "Menu de texto"): UMA pílula discreta com as ações só em texto,
+   separadores finos e a fonte global — como a barra do Android, o menu de edição do iOS e o popover do GNOME. Usada
+   pelo brisa-texto (apps de fora), pelo est_mt (campos dos nossos apps) e pelo Notas. Calcula o tamanho em bw/bh
+   (sem desenhar) quando c == NULL; maxw tem de ser o MESMO na medida e no desenho. Rótulo que não cabe: curto 1/2
+   do curtos.txt; ainda sem caber: quebra em mais fileiras. Item com 44 px de altura (alvo de toque ≥ 36) e ≥ 48 de
+   largura; a zona do toque é o item inteiro. cor[] fica pela compatibilidade (as ações não têm mais cor própria).
+   Retrô/Anos 90 (EST_98): placa cinza em relevo, texto escuro, separadores entalhados, item apertado em azul. */
+#define EST_BARRA_H 44
+#define EST_BARRA_G 0
+#define EST_BARRA_PAD 16
 static __attribute__((unused)) void est_barra(cairo_t *c, cairo_t *mede, double x0, double y0, double maxw, int n,
                                               const char **rot, const char **cor, const int *id, int apertado,
                                               double *bw, double *bh) {
-    double x = EST_BARRA_G, y = EST_BARRA_G, larg = 0;
-    cairo_select_font_face(mede, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(mede, 14 * EST_FONTE);
+    (void)cor;
+    enum { MAXB = 12 };
+    if (n > MAXB) n = MAXB;
+    const char *t[MAXB]; double w[MAXB], tot = 0, px = 14 * EST_FONTE;
     for (int i = 0; i < n; i++) {
-        cairo_text_extents_t te; cairo_text_extents(mede, rot[i], &te);
-        double w = te.x_advance + 30; if (w < 86) w = 86;
-        if (x + w + EST_BARRA_G > maxw && x > EST_BARRA_G) { x = EST_BARRA_G; y += EST_BARRA_H + EST_BARRA_G; }
-        if (c) {
-            est_botao(c, x0 + x, y0 + y, w, EST_BARRA_H, rot[i], cor[i], 14);
-            if (i == apertado) { cairo_set_source_rgba(c, 0, 0, 0, 0.28); est_ret(c, x0 + x, y0 + y, w, EST_BARRA_H, 12); cairo_fill(c); }
-            if (id) zona(x0 + x, y0 + y, w, EST_BARRA_H, id[i]);
-        }
-        x += w + EST_BARRA_G; if (x > larg) larg = x;
+        t[i] = rot[i]; w[i] = est_mede_px(mede, t[i], px, 0) + 2 * EST_BARRA_PAD; if (w[i] < 48) w[i] = 48; tot += w[i];
     }
+    for (int nivel = 1; nivel <= 2 && tot > maxw; nivel++) {   /* não cabe numa fileira: abreviações, do maior para o menor */
+        for (int k = 0; k < n && tot > maxw; k++) {
+            int m = -1;
+            for (int i = 0; i < n; i++) { const char *a = est_curto(rot[i], nivel); if (a && strcmp(a, t[i]) && (m < 0 || w[i] > w[m])) m = i; }
+            if (m < 0) break;
+            const char *a = est_curto(rot[m], nivel); double nw = est_mede_px(mede, a, px, 0) + 2 * EST_BARRA_PAD; if (nw < 48) nw = 48;
+            tot += nw - w[m]; w[m] = nw; t[m] = a;
+        }
+    }
+    /* fileiras */
+    int fil[MAXB]; double larg = 0, x = 0; int nf = 1;
+    for (int i = 0; i < n; i++) {
+        if (x > 0 && x + w[i] > maxw) { if (x > larg) larg = x; x = 0; nf++; }
+        fil[i] = nf - 1; x += w[i];
+    }
+    if (x > larg) larg = x;
+    larg = ceil(larg); double alt = nf * EST_BARRA_H;
     if (bw) *bw = larg;
-    if (bh) *bh = y + EST_BARRA_H + EST_BARRA_G;
+    if (bh) *bh = alt;
+    if (!c) return;
+    /* itens de cada fileira esticados até a largura da pílula (fileiras de baixo alinhadas pela da mais larga) */
+    double xs[MAXB], ws[MAXB];
+    for (int f = 0; f < nf; f++) {
+        double sw = 0; int ni = 0; for (int i = 0; i < n; i++) if (fil[i] == f) { sw += w[i]; ni++; }
+        double extra = ni ? (larg - sw) / ni : 0, xx = x0;
+        for (int i = 0; i < n; i++) if (fil[i] == f) { xs[i] = xx; ws[i] = w[i] + extra; xx += ws[i]; }
+    }
+    const char *fundo, *txt, *linha; double alin;
+    if (EST_98) { fundo = T.cartao; txt = T.texto; linha = EST_REL.sombra2; alin = 1; }
+    else if (T.escuro) { fundo = T.cartao; txt = T.texto; linha = "#ffffff"; alin = 0.16; }
+    else { fundo = T.barra; txt = T.barra_txt; linha = "#ffffff"; alin = 0.22; }
+    cairo_save(c);
+    if (EST_98) { est_cor(c, fundo, 1); cairo_rectangle(c, x0, y0, larg, alt); cairo_fill(c); est_relevo3d(c, x0, y0, larg, alt, 0); }
+    else {
+        est_cor(c, "#000000", T.escuro ? 0.30 : 0.16); est_ret(c, x0 + 1, y0 + 2, larg, alt, 12); cairo_fill(c);   /* sombra curta */
+        est_cor(c, fundo, 1); est_ret(c, x0, y0, larg, alt, 12); cairo_fill(c);
+        if (T.escuro) { est_cor(c, "#ffffff", 0.10); cairo_set_line_width(c, 1); est_ret(c, x0 + 0.5, y0 + 0.5, larg - 1, alt - 1, 12); cairo_stroke(c); }
+        est_ret(c, x0, y0, larg, alt, 12); cairo_clip(c);
+    }
+    for (int i = 0; i < n; i++) {
+        double iy = y0 + fil[i] * EST_BARRA_H, ix = xs[i];
+        if (i == apertado) {
+            if (EST_98) { est_cor(c, T.destaque, 1); cairo_rectangle(c, ix + 3, iy + 3, ws[i] - 6, EST_BARRA_H - 6); }
+            else { est_cor(c, "#ffffff", T.escuro ? 0.12 : 0.18); cairo_rectangle(c, ix, iy, ws[i], EST_BARRA_H); }
+            cairo_fill(c);
+        }
+        if (i > 0 && fil[i - 1] == fil[i]) {   /* separador fino entre itens */
+            if (EST_98) { est_cor(c, EST_REL.sombra2, 1); cairo_rectangle(c, floor(ix) - 1, iy + 9, 1, EST_BARRA_H - 18); cairo_fill(c);
+                          est_cor(c, EST_REL.luz, 1); cairo_rectangle(c, floor(ix), iy + 9, 1, EST_BARRA_H - 18); cairo_fill(c); }
+            else { est_cor(c, linha, alin); cairo_rectangle(c, floor(ix), iy + 11, 1, EST_BARRA_H - 22); cairo_fill(c); }
+        }
+        est_cor(c, EST_98 && i == apertado ? "#ffffff" : txt, 1);
+        est_fonte_de(c, px, 0);
+        double tw = est_mede_px(c, t[i], px, 0);
+        if (tw > ws[i] - 8) est_rotulo(c, t[i], ix + ws[i] / 2, iy + EST_BARRA_H / 2.0 + px * 0.36, ws[i] - 8, 14, 0, 1);
+        else { cairo_move_to(c, ix + (ws[i] - tw) / 2, iy + EST_BARRA_H / 2.0 + px * 0.36); cairo_show_text(c, t[i]); cairo_new_path(c); }
+        if (id) zona(ix, iy, ws[i], EST_BARRA_H, id[i]);
+    }
+    for (int f = 1; f < nf; f++) {   /* linha entre fileiras */
+        double ly = floor(y0 + f * EST_BARRA_H);
+        if (EST_98) { est_cor(c, EST_REL.sombra2, 1); cairo_rectangle(c, x0 + 4, ly - 1, larg - 8, 1); cairo_fill(c); est_cor(c, EST_REL.luz, 1); cairo_rectangle(c, x0 + 4, ly, larg - 8, 1); cairo_fill(c); }
+        else { est_cor(c, linha, alin); cairo_rectangle(c, x0, ly, larg, 1); cairo_fill(c); }
+    }
+    cairo_restore(c);
 }
 static void est_mt_move(double x) {   /* arrasto: estende a seleção até x (alças: x + deslocamento do dedo) */
     int i = est_mt_idx(x + est_mt.off);
@@ -1051,7 +1583,7 @@ static void est_mt_lupa(cairo_t *c, int w) {
     cairo_translate(c, lx + lw / 2, ly + lh / 2); cairo_scale(c, 2, 2); cairo_translate(c, -cx, -cy);
     if (est_mt.tudo) { double x0 = est_mt_xde(est_mt.ini), x1 = est_mt_xde(est_mt.fim);
         est_cor(c, T.destaque, 0.38); cairo_rectangle(c, x0 - 1, est_mt.topo, x1 - x0 + 2, est_mt.alt); cairo_fill(c); }
-    est_cor(c, T.texto, 1); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(c, est_mt.tam);
+    est_cor(c, T.texto, 1); cairo_select_font_face(c, EST_FACE, 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(c, est_mt.tam);
     cairo_move_to(c, est_mt.tx, est_mt.base); cairo_show_text(c, est_mt.txt);
     double px = est_mt_xde(est_mt.arrasta == 1 ? est_mt.ini : est_mt.fim);
     est_cor(c, T.destaque, 1); cairo_rectangle(c, px - 0.75, est_mt.topo + 1, 1.5, est_mt.alt - 2); cairo_fill(c);
@@ -1072,20 +1604,21 @@ static __attribute__((unused)) void est_mt_desenha(cairo_t *c, int w, int h) {
     }
     if (est_mt.arrasta) { if (sel && !est_mt.senha) est_mt_lupa(c, w); return; }   /* durante o arrasto: sem barra */
     const char *rot[5], *cor[5]; int id[5], n = 0, tudo_sel = sel && (est_mt.senha || (est_mt.ini == 0 && est_mt.fim >= (int)strlen(est_mt.txt)));
-    if (sel && !est_mt.senha) { rot[n] = EST_TR("Copiar"); cor[n] = T.destaque; id[n++] = 9001;
-                                rot[n] = EST_TR("Recortar"); cor[n] = T.destaque; id[n++] = 9004; }
-    rot[n] = EST_TR("Colar"); cor[n] = T.ok; id[n++] = 9002;
+    /* 25/12 (menu de texto): só o que dá para fazer — Colar só com algo na área de transferência */
+    int colar = !est_mt_dp || XGetSelectionOwner(est_mt_dp, XInternAtom(est_mt_dp, "CLIPBOARD", False)) != None;
+    if (sel && !est_mt.senha) { rot[n] = EST_TR("Recortar"); cor[n] = T.destaque; id[n++] = 9004;
+                                rot[n] = EST_TR("Copiar"); cor[n] = T.destaque; id[n++] = 9001; }
+    if (colar) { rot[n] = EST_TR("Colar"); cor[n] = T.ok; id[n++] = 9002; }
     if (sel) { rot[n] = EST_TR("Apagar"); cor[n] = T.perigo; id[n++] = 9005; }
     if (!tudo_sel) { rot[n] = EST_TR("Selecionar tudo"); cor[n] = "#5b7894"; id[n++] = 9003; }
+    if (!n) return;
     double mw, mh; est_barra(NULL, c, 0, 0, w - 8, n, rot, cor, id, -1, &mw, &mh);
     double mx = est_mt.x - mw / 2, my = est_mt.y - mh - 12;     /* acima do campo (o dedo cobre o que está embaixo) */
     if (my < 4) my = (est_mt.tem ? est_mt.topo + est_mt.alt : est_mt.y) + 40;   /* sem espaço: abaixo das alças */
     if (mx < 4) mx = 4;
     if (mx + mw > w - 4) mx = w - 4 - mw;
     if (my + mh > h - 4) my = h - 4 - mh;
-    est_cor(c, "#000000", 0.22); est_ret(c, mx + 2, my + 3, mw, mh, 14); cairo_fill(c);   /* sombra (sem escurecer a tela: a seleção fica à vista) */
-    est_cartao(c, mx, my, mw, mh, 0);
-    est_barra(c, c, mx, my, w - 8, n, rot, cor, id, -1, NULL, NULL);
+    est_barra(c, c, mx, my, w - 8, n, rot, cor, id, -1, NULL, NULL);   /* a pílula tem fundo e sombra próprios */
 }
 /* texto → área de transferência sem processo novo: grava na propriedade _ESTACAO_AREA_TRANSF da raiz e avisa o
    brisa-texto (dono da seleção _BRISA_TEXTO) com uma ClientMessage. Sem o daemon: cai no "brisa-texto --copia". */
@@ -1237,5 +1770,304 @@ static __attribute__((unused)) void est_realca(cairo_t *c, cairo_surface_t *s, i
 static __attribute__((unused)) void est_marca_toque(cairo_t *c, cairo_surface_t *s, int x, int y) {
     cairo_save(c); cairo_set_source_rgba(c, 0.18, 0.42, 0.87, 0.35); cairo_arc(c, x, y, 26, 0, 2 * M_PI); cairo_fill(c);
     cairo_restore(c); cairo_surface_flush(s);
+}
+/* ==== F3 (24/12/2026, docs/36 §4 e §17): tela inicial configurável — dock, barra superior e grade ====
+ * Só ACRÉSCIMO (nenhuma função antiga mudou). Dados sem cairo (servem também à Sob Medida, xcb), mais o desenhista
+ * comum da barra (est_barra_desenha, cairo) da Completa, da Clássica e da prévia das Configurações.
+ *   est_dock_le(out, n)          lista do dock: dock@<itf> → dock → /usr/share/estacao/tela-inicial (EST_TELA_INICIAL=
+ *                                troca o arquivo nos testes). "a,b,c" com os nomes dos .desktop.
+ *   est_dock_tem(base)           1 se o app está no dock
+ *   est_dock_alterna(base)       fixa (no fim) ou tira; grava dock@<itf> (Completa/Clássica/Sob Medida) ou dock;
+ *                                devolve 1 = entrou, 0 = saiu. Quem chama avisa a casca (est_casca_avisa()).
+ *   est_dock_move(base, delta)   reordena (−1 = para a esquerda); devolve 1 se mudou
+ *   est_casca_avisa()            SIGHUP para lancador, brisa-classica e brisa-sobmedida (relêem dock/barra/grade/cortina)
+ *   EstDock / est_dock_cfg(&dk, cel_padrao)   dock_pos (baixo|cima|esquerda|direita), dock_alinha (centro|esticado),
+ *                                dock_cel (40–128; ≥ EST_ALVO_BAIXO na faixa de baixo), lidos com @itf
+ *   est_dock_layout(&dk, n, W, H, topo, cel[])  vidro (dk.x/y/w/h) e as n células; quebra em fileiras/colunas
+ *   EstGrade / est_grade_layout(&g, W, H, topo)  grade=CxL (curto×longo; padrão 4x7, 3x5…10x16), célula ≥ 40 px,
+ *                                a fileira de baixo ≥ 56 px (senão perde uma fileira); g.nomes (grade_nomes auto|sempre|nunca)
+ *   est_grade_cabe(C, L, W, H, topo)  1 se a grade cabe nesta orientação E na outra (o −/+ das Configurações)
+ *   EstBarra / est_barra_le(&b, casca)  barra_esq/barra_centro/barra_dir (@itf); b.tem[item] diz o que ler (item
+ *                                escondido não é lido: sem temperatura, sem sensor)
+ *   est_barra_desenha(c, W, alt, &b, &dados)  desenha a barra inteira (estilo Brisa ou anos90) e preenche b.z[] com as
+ *                                zonas de toque de cada item em px reais (≥ 36 px de largura)
+ *   est_barra_item_em(&b, x)     item sob o x (px reais) ou -1
+ */
+#define EST_DOCK_PADRAO_ARQ "/usr/share/estacao/tela-inicial"
+static __attribute__((unused)) void est_dock_le(char *out, size_t n) {
+    const char *v = conf_le_itf("dock", NULL); out[0] = 0;
+    if (v) { snprintf(out, n, "%s", v); return; }
+    const char *e = getenv("EST_TELA_INICIAL"); FILE *f = fopen(e && *e ? e : EST_DOCK_PADRAO_ARQ, "r"); char l[128];
+    while (f && fgets(l, sizeof l, f)) {
+        l[strcspn(l, "\r\n \t#")] = 0; if (!l[0]) continue;
+        size_t k = strlen(out); snprintf(out + k, n - k, "%s%s", k ? "," : "", l);
+    }
+    if (f) fclose(f);
+}
+static __attribute__((unused)) int est_dock_tem(const char *base) {
+    char l[800], k[90]; l[0] = ','; est_dock_le(l + 1, sizeof l - 2); strcat(l, ","); snprintf(k, sizeof k, ",%s,", base);
+    return strstr(l, k) != NULL;
+}
+static __attribute__((unused)) void est_dock_grava_(const char *v) {
+    const char *itf = est_interface(); char k[48];
+    if (!strcmp(itf, "completa") || !strcmp(itf, "classica") || !strcmp(itf, "sobmedida")) snprintf(k, sizeof k, "dock@%s", itf);
+    else snprintf(k, sizeof k, "dock");
+    conf_grava(k, v);
+}
+static __attribute__((unused)) int est_dock_alterna(const char *base) {
+    char velho[800], novo[800] = ""; int tinha = 0; est_dock_le(velho, sizeof velho);
+    for (char *s = NULL, *t = strtok_r(velho, ",", &s); t; t = strtok_r(NULL, ",", &s)) {
+        if (!strcmp(t, base)) { tinha = 1; continue; }
+        size_t k = strlen(novo); snprintf(novo + k, sizeof novo - k, "%s%s", k ? "," : "", t);
+    }
+    if (!tinha) { size_t k = strlen(novo); snprintf(novo + k, sizeof novo - k, "%s%s", k ? "," : "", base); }
+    est_dock_grava_(novo); return !tinha;
+}
+static __attribute__((unused)) int est_dock_move(const char *base, int delta) {
+    char velho[800], it[24][64]; int n = 0, p = -1; est_dock_le(velho, sizeof velho);
+    for (char *s = NULL, *t = strtok_r(velho, ",", &s); t && n < 24; t = strtok_r(NULL, ",", &s)) { if (!strcmp(t, base)) p = n; snprintf(it[n++], 64, "%s", t); }
+    int q = p + delta; if (p < 0 || q < 0 || q >= n) return 0;
+    char tmp[64]; memcpy(tmp, it[p], 64); memcpy(it[p], it[q], 64); memcpy(it[q], tmp, 64);
+    char novo[800] = ""; for (int i = 0; i < n; i++) { size_t k = strlen(novo); snprintf(novo + k, sizeof novo - k, "%s%s", i ? "," : "", it[i]); }
+    est_dock_grava_(novo); return 1;
+}
+static __attribute__((unused)) void est_casca_avisa(void) {
+    if (getenv("EST_SEM_AVISO_CASCA")) return;   /* testes: não incomodar a casca de verdade */
+    est_executa("killall -q -HUP lancador brisa-classica brisa-sobmedida");
+}
+/* ---- dock: posição, alinhamento e célula ---- */
+enum { EST_DOCK_BAIXO, EST_DOCK_CIMA, EST_DOCK_ESQ, EST_DOCK_DIR };
+typedef struct { int pos, esticado, cel, esp, pad; int x, y, w, h; int filas, por_fila; } EstDock;
+static __attribute__((unused)) void est_dock_cfg(EstDock *dk, int cel_padrao) {
+    const char *p = conf_le_itf("dock_pos", "baixo"), *a = conf_le_itf("dock_alinha", "centro");
+    memset(dk, 0, sizeof *dk);
+    dk->pos = !strcmp(p, "cima") ? EST_DOCK_CIMA : !strcmp(p, "esquerda") ? EST_DOCK_ESQ : !strcmp(p, "direita") ? EST_DOCK_DIR : EST_DOCK_BAIXO;
+    dk->esticado = !strcmp(a, "esticado");
+    dk->cel = conf_le_itf_int("dock_cel", cel_padrao);
+    if (dk->cel < 40) dk->cel = 40;
+    if (dk->cel > 128) dk->cel = 128;
+    if (dk->pos != EST_DOCK_CIMA && dk->cel < EST_ALVO_BAIXO) dk->cel = EST_ALVO_BAIXO;   /* faixa de baixo (deriva do toque): o dock de lado também chega nela */
+    dk->esp = dk->cel >= 80 ? 8 : 4; dk->pad = dk->cel >= 80 ? 14 : 6;
+}
+/* cel[i] = {x, y, w, h} de cada atalho; topo = altura da barra; devolve o nº de células posicionadas */
+static __attribute__((unused)) int est_dock_layout(EstDock *dk, int n, int W, int H, int topo, int cel[][4]) {
+    int vert = dk->pos == EST_DOCK_ESQ || dk->pos == EST_DOCK_DIR, c = dk->cel, e = dk->esp, p = dk->pad;
+    if (vert && W < H && c > 80) c = 80;   /* de lado no retrato: no máximo 80 px */
+    int comp = vert ? H - topo - 24 : W - 24;               /* comprimento disponível */
+    int fundo = vert ? W / 2 : (H - topo) / 2, minc = dk->pos == EST_DOCK_CIMA ? 40 : EST_ALVO_BAIXO;   /* o dock ocupa no máximo meia tela */
+    int max_n, nn = n > 0 ? n : 1, por, filas, larg, prof;
+    for (;;) {   /* muitos apps com célula grande: encolhe a célula até caber */
+        max_n = (comp - 2 * p + e) / (c + e); if (max_n < 1) max_n = 1;
+        por = nn < max_n ? nn : max_n; filas = (nn + por - 1) / por;
+        larg = por * c + (por - 1) * e + 2 * p; prof = filas * c + (filas - 1) * e + 2 * p - (c >= 80 ? 6 : 0);
+        if (prof <= fundo || c - 8 < minc) break;
+        c -= 8; if (c < 80) { e = 4; p = 6; }
+    }
+    dk->por_fila = por; dk->filas = filas;
+    int marg = c >= 80 ? 18 : 8;
+    if (!vert) {
+        dk->w = dk->esticado ? W : larg; dk->h = prof;
+        dk->x = dk->esticado ? 0 : (W - larg) / 2;
+        dk->y = dk->pos == EST_DOCK_CIMA ? topo + (dk->esticado ? 0 : 8) : H - prof - (dk->esticado ? 0 : marg);
+    } else {
+        dk->h = dk->esticado ? H - topo : larg; dk->w = prof;
+        dk->y = dk->esticado ? topo : topo + (H - topo - larg) / 2;
+        dk->x = dk->pos == EST_DOCK_ESQ ? (dk->esticado ? 0 : 8) : W - prof - (dk->esticado ? 0 : 8);
+    }
+    int ini = dk->esticado ? ((vert ? dk->h : dk->w) - (larg - 2 * p)) / 2 : p;   /* esticado: atalhos centrados no vidro */
+    for (int i = 0; i < n; i++) {
+        int k = i % por, f = i / por, a = ini + k * (c + e), b = p + f * (c + e);
+        int hc = c >= 80 ? c - 6 : c;
+        if (!vert) { cel[i][0] = dk->x + a; cel[i][1] = dk->y + b; cel[i][2] = c; cel[i][3] = hc; }
+        else { cel[i][0] = dk->x + b; cel[i][1] = dk->y + a; cel[i][2] = c; cel[i][3] = hc; }
+    }
+    dk->cel = c; return n;
+}
+/* ---- grade da tela inicial ---- */
+typedef struct { int curto, longo, cols, filas, cw, ch, x0, y0, nomes, recusou; } EstGrade;
+static __attribute__((unused)) int est_grade_cabe(int C, int L, int W, int H, int topo) {
+    if (C < 3 || L < 5 || C > 10 || L > 16 || C > L) return 0;
+    for (int o = 0; o < 2; o++) {   /* esta orientação e a outra */
+        int w = o ? H : W, h = (o ? W : H) - topo, cols = w >= h ? L : C, filas = w >= h ? C : L;
+        if (w / cols < 40 || h / filas < 40) return 0;
+    }
+    return 1;
+}
+static __attribute__((unused)) void est_grade_layout(EstGrade *g, int W, int H, int topo) {
+    memset(g, 0, sizeof *g); int C = 4, L = 7; const char *v = conf_le_itf("grade", "4x7");
+    if (sscanf(v, "%dx%d", &C, &L) != 2 || !est_grade_cabe(C, L, W, H, topo)) { g->recusou = strcmp(v, "4x7") != 0; C = 4; L = 7; }
+    g->curto = C; g->longo = L;
+    int h = H - topo, pais = W >= h; g->cols = pais ? L : C; g->filas = pais ? C : L;
+    g->cw = W / g->cols; g->ch = h / g->filas;
+    while (g->ch < EST_ALVO_BAIXO && g->filas > 3 && h - (g->filas - 1) * g->ch < EST_ALVO_BAIXO) { g->filas--; g->ch = h / g->filas; }
+    g->x0 = (W - g->cols * g->cw) / 2; g->y0 = topo;
+    const char *nm = conf_le_itf("grade_nomes", "auto");
+    g->nomes = !strcmp(nm, "sempre") ? 1 : !strcmp(nm, "nunca") ? 0 : g->ch >= 64;
+}
+/* ---- barra superior configurável ---- */
+enum { EB_MENU, EB_RELOGIO, EB_DATA, EB_AVISOS, EB_TEMP, EB_WIFI, EB_VOLUME, EB_BATERIA, EB_TECLADO, EB_VPN, EB_MEMORIA, EB_N };
+static __attribute__((unused)) const char *EB_ID[EB_N] = {"menu", "relogio", "data", "avisos", "temperatura", "wifi", "volume", "bateria", "teclado", "vpn", "memoria"};
+typedef struct { int item, x0, x1; } EstBarraZona;
+typedef struct {
+    int zona[3][EB_N], nzona[3];   /* itens de cada zona (esquerda, centro, direita), na ordem da esquerda para a direita */
+    int tem[EB_N];                 /* o item está em alguma zona (ler o dado só se tem) */
+    EstBarraZona z[EB_N]; int nz;  /* zonas de toque do último desenho (px reais) */
+} EstBarra;
+typedef struct {
+    time_t agora; char data_txt[48]; int bateria, carregando, cheia, tomada, wifi, vpn, avisos, temp_ok, temp, volume, vol_osd, teclado, ram_mb, cpu;
+} EstBarraDados;
+static __attribute__((unused)) const char *est_barra_padrao(const char *casca, int zona) {
+    if (!strcmp(casca, "sobmedida")) return zona == 0 ? "menu,relogio,data" : zona == 1 ? "" : "volume,wifi,bateria,teclado";
+    if (!strcmp(casca, "classica")) return zona == 0 ? "menu,relogio,data,teclado" : zona == 1 ? "" : "memoria,vpn,wifi,bateria";
+    return zona == 0 ? "menu,relogio,data,teclado" : zona == 1 ? "" : "memoria,avisos,vpn,wifi,bateria";
+}
+static __attribute__((unused)) int est_barra_item_id(const char *s) { for (int i = 0; i < EB_N; i++) if (!strcmp(s, EB_ID[i])) return i; return -1; }
+static __attribute__((unused)) void est_barra_le(EstBarra *b, const char *casca) {
+    static const char *K[3] = {"barra_esq", "barra_centro", "barra_dir"};
+    memset(b, 0, sizeof *b);
+    for (int z = 0; z < 3; z++) {
+        char v[200]; snprintf(v, sizeof v, "%s", conf_le_itf(K[z], est_barra_padrao(casca, z)));
+        for (char *s = NULL, *t = strtok_r(v, ",", &s); t; t = strtok_r(NULL, ",", &s)) {
+            int i = est_barra_item_id(t); if (i < 0 || b->tem[i]) continue;   /* item repetido: vale o 1º */
+            b->zona[z][b->nzona[z]++] = i; b->tem[i] = 1;
+        }
+    }
+}
+static __attribute__((unused)) int est_barra_item_em(const EstBarra *b, int x) {
+    for (int i = 0; i < b->nz; i++) if (x >= b->z[i].x0 && x < b->z[i].x1) return b->z[i].item;
+    return -1;
+}
+/* largura lógica de um item (0 = não aparece agora: avisos sem nada novo, VPN desligada, sem temperatura…) */
+static __attribute__((unused)) double est_barra_mede_(cairo_t *c, int it, const EstBarraDados *d, char *txt, size_t nt) {
+    static const char *dia[] = {"dom", "seg", "ter", "qua", "qui", "sex", "sáb"};
+    static const char *mes[] = {"jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"};
+    struct tm tm; localtime_r(&d->agora, &tm); cairo_text_extents_t te; txt[0] = 0;
+    switch (it) {
+    case EB_MENU: return 42;
+    case EB_TECLADO: return 42;
+    case EB_RELOGIO: strftime(txt, nt, "%H:%M", &tm); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 12); break;
+    case EB_DATA:   /* a casca põe a data traduzida em d->data_txt; sem ela, em português */
+        if (d->data_txt[0]) snprintf(txt, nt, "%s", d->data_txt); else snprintf(txt, nt, "%s, %d %s", dia[tm.tm_wday], tm.tm_mday, mes[tm.tm_mon]);
+        cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); break;
+    case EB_AVISOS: if (d->avisos <= 0) return 0; snprintf(txt, nt, "%d", d->avisos > 99 ? 99 : d->avisos); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); cairo_text_extents(c, txt, &te); return te.x_advance + 20;
+    case EB_TEMP: if (!d->temp_ok) return 0; snprintf(txt, nt, "%d°", d->temp); cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); break;
+    case EB_WIFI: return 20;
+    case EB_VOLUME: if (d->volume < 0) return 0; snprintf(txt, nt, "%d%%", d->volume); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); cairo_text_extents(c, txt, &te); return te.x_advance + 18;
+    case EB_BATERIA: if (d->bateria < 0) return 0; snprintf(txt, nt, "%d%%", d->bateria); cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); cairo_text_extents(c, txt, &te); return te.x_advance + 22;
+    case EB_VPN: if (!d->vpn) return 0; cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 10); cairo_text_extents(c, "VPN", &te); return te.x_advance + 16;
+    case EB_MEMORIA: if (d->ram_mb <= 0 && d->cpu < 0) return 0; snprintf(txt, nt, d->cpu >= 0 ? "RAM %dM  CPU %d%%" : "RAM %dM", d->ram_mb, d->cpu); cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); break;
+    }
+    if (!txt[0]) return 0;
+    cairo_text_extents(c, txt, &te); return te.x_advance;
+}
+static __attribute__((unused)) void est_barra_item_(cairo_t *c, int it, double x, double w, double L, const EstBarraDados *d, const char *txt, int c98) {
+    const char *c_txt = c98 ? T.texto : "#ffffff", *c_txt2 = c98 ? T.texto2 : "#b9d0e8", *c_ok = c98 ? T.ok : "#7ee081",
+               *c_per = c98 ? T.perigo : "#ff6b6b", *c_apag = c98 ? "#808080" : "#5b7894", *c_niv = c98 ? T.texto2 : "#e8eff6";
+    double base = L - 5;
+    switch (it) {
+    case EB_MENU:
+        if (c98) est_botao98(c, x, 1, 40, L - 3, "", NULL, 10, 0, 0);
+        else { est_cor(c, T.destaque, 1); est_ret(c, x, 1, 40, L - 2, 5); cairo_fill(c); }
+        est_cor(c, c_txt, 1);
+        for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { cairo_rectangle(c, x + 12 + j * 6, 3.5 + i * 5, 4, 3.5); cairo_fill(c); }
+        break;
+    case EB_TECLADO:
+        if (c98) est_botao98(c, x, 1, 40, L - 3, "", NULL, 10, 0, d->teclado != 0);
+        else { est_cor(c, d->teclado ? "#2e9e5b" : "#2d5a87", 1); est_ret(c, x, 1, 40, L - 2, 5); cairo_fill(c); }
+        est_cor(c, c_txt, 1); cairo_set_line_width(c, 1.1); est_ret(c, x + 9, 4.5, 22, 11, 2); cairo_stroke(c);
+        for (int i = 0; i < 4; i++) { cairo_rectangle(c, x + 12 + i * 4.5, 7, 2.5, 2); cairo_fill(c); }
+        cairo_rectangle(c, x + 14, 11, 12, 2); cairo_fill(c);
+        break;
+    case EB_RELOGIO: cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 12); est_cor(c, c_txt, 1); cairo_move_to(c, x, base); cairo_show_text(c, txt); break;
+    case EB_DATA: cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); est_cor(c, c_txt2, 1); cairo_move_to(c, x, base); cairo_show_text(c, txt); break;
+    case EB_TEMP: cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); est_cor(c, c_txt2, 1); cairo_move_to(c, x, base); cairo_show_text(c, txt); break;
+    case EB_MEMORIA: cairo_select_font_face(c, "DejaVu Sans", 0, 0); cairo_set_font_size(c, 11); est_cor(c, d->cpu > 80 ? (c98 ? T.perigo : "#ffb36b") : c_txt2, 1); cairo_move_to(c, x, base); cairo_show_text(c, txt); break;
+    case EB_AVISOS:
+        est_glifo(c, "sino", x + 7, L / 2.0, 13, c98 ? T.destaque : "#ffd84a", 1);
+        cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); est_cor(c, c98 ? T.destaque : "#ffd84a", 1);
+        cairo_move_to(c, x + 17, base); cairo_show_text(c, txt); break;
+    case EB_VOLUME: {
+        double cx = x + 6, cy = L / 2.0; est_cor(c, d->vol_osd ? (c98 ? T.destaque : "#ffe08a") : c_txt, 1);
+        cairo_move_to(c, cx - 5, cy - 2.5); cairo_line_to(c, cx - 2, cy - 2.5); cairo_line_to(c, cx + 2, cy - 6); cairo_line_to(c, cx + 2, cy + 6);
+        cairo_line_to(c, cx - 2, cy + 2.5); cairo_line_to(c, cx - 5, cy + 2.5); cairo_close_path(c); cairo_fill(c);
+        cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); cairo_move_to(c, x + 15, base); cairo_show_text(c, txt); break; }
+    case EB_BATERIA: {
+        double bx = x; int cap = d->bateria;
+        est_cor(c, c_txt, 1); cairo_set_line_width(c, 1.2); est_ret(c, bx, 4, 16, 10, 2); cairo_stroke(c);
+        cairo_rectangle(c, bx + 16, 7, 2, 4); cairo_fill(c);
+        est_cor(c, d->carregando ? c_ok : cap < 20 ? c_per : c_niv, 1); cairo_rectangle(c, bx + 2, 6, 12.0 * cap / 100, 6); cairo_fill(c);
+        if (d->tomada && !d->carregando && !c98) {
+            est_cor(c, "#1f3b57", 1); cairo_rectangle(c, bx + 3, 5, 11, 8); cairo_fill(c);
+            est_cor(c, "#ffd84a", 1); cairo_rectangle(c, bx + 5, 6.5, 4, 5); cairo_fill(c);
+            cairo_rectangle(c, bx + 9, 7.2, 3, 1.2); cairo_fill(c); cairo_rectangle(c, bx + 9, 9.8, 3, 1.2); cairo_fill(c);
+            cairo_rectangle(c, bx + 3, 8.5, 2, 1.2); cairo_fill(c);
+        }
+        if (d->carregando) {
+            if (!c98) { est_cor(c, "#1f3b57", 1); cairo_set_line_width(c, 3);
+                cairo_move_to(c, bx + 9, 3); cairo_line_to(c, bx + 6, 10); cairo_line_to(c, bx + 10, 9); cairo_line_to(c, bx + 7, 16); cairo_stroke(c); }
+            est_cor(c, "#ffd84a", 1); cairo_move_to(c, bx + 10, 2); cairo_line_to(c, bx + 5, 10); cairo_line_to(c, bx + 9, 10);
+            cairo_line_to(c, bx + 6, 17); cairo_line_to(c, bx + 12, 8); cairo_line_to(c, bx + 8, 8); cairo_close_path(c); cairo_fill(c);
+        }
+        cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 11); est_cor(c, c_txt, 1);
+        cairo_move_to(c, bx + 22, base); cairo_show_text(c, txt); break; }
+    case EB_WIFI: {
+        int q = d->wifi; double cx = x + 10, cy = L - 3;
+        for (int i = 0; i < 4; i++) {
+            est_cor(c, q >= 0 && i < q ? c_txt : c_apag, 1);
+            if (i == 0) { cairo_arc(c, cx, cy - 1, 1.6, 0, 2 * M_PI); cairo_fill(c); continue; }
+            cairo_set_line_width(c, 1.6); cairo_new_sub_path(c); cairo_arc(c, cx, cy, 3.6 * i + 1, -M_PI * 0.75, -M_PI * 0.25); cairo_stroke(c);
+        }
+        if (q < 0) { est_cor(c, c_per, 1); cairo_set_line_width(c, 1.8); cairo_move_to(c, cx + 3, cy - 9); cairo_line_to(c, cx + 9, cy - 3);
+            cairo_move_to(c, cx + 9, cy - 9); cairo_line_to(c, cx + 3, cy - 3); cairo_stroke(c); }
+        break; }
+    case EB_VPN: {
+        double lx = x + 5; est_cor(c, c_ok, 1); cairo_set_line_width(c, 1.5);
+        cairo_rectangle(c, lx - 5, 8, 10, 8); cairo_fill(c); cairo_new_sub_path(c); cairo_arc(c, lx, 8, 3.5, M_PI, 0); cairo_stroke(c);
+        cairo_select_font_face(c, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(c, 10); cairo_move_to(c, x + 14, base); cairo_show_text(c, "VPN"); break; }
+    }
+    (void)w; cairo_new_path(c);
+}
+/* desenha a barra: W e alt em px reais; a escala lógica é alt/20 (a barra de 29 px da Completa = 1,45) */
+static __attribute__((unused)) void est_barra_desenha(cairo_t *c, int W, int alt, EstBarra *b, const EstBarraDados *d) {
+    double esc = alt / 20.0, L = 20, Wl = W / esc; int c98 = EST_98;
+    cairo_save(c); cairo_scale(c, esc, esc);
+    if (c98) {
+        est_cor(c, T.fundo1, 1); cairo_rectangle(c, 0, 0, Wl, L); cairo_fill(c);
+        est_cor(c, EST_REL.luz2, 1); cairo_rectangle(c, 0, 0, Wl, 1 / esc); cairo_fill(c);
+        est_cor(c, EST_REL.sombra2, 1); cairo_rectangle(c, 0, L - 2 / esc, Wl, 1 / esc); cairo_fill(c);
+        est_cor(c, EST_REL.sombra, 1); cairo_rectangle(c, 0, L - 1 / esc, Wl, 1 / esc); cairo_fill(c);
+    } else { est_cor(c, T.barra, 1); cairo_rectangle(c, 0, 0, Wl, L); cairo_fill(c); }
+    char txt[EB_N][48]; double w[EB_N]; const double ESP = 8;
+    for (int i = 0; i < EB_N; i++) w[i] = b->tem[i] ? est_barra_mede_(c, i, d, txt[i], sizeof txt[i]) : 0;
+    /* larguras de cada zona; o que não couber sai do fim da zona (direita: sai o da ponta esquerda, o "último" lido de fora) */
+    int n[3]; double tot[3];
+    for (int z = 0; z < 3; z++) { n[z] = b->nzona[z]; }
+    for (int volta = 0; volta < 40; volta++) {
+        for (int z = 0; z < 3; z++) { tot[z] = 0; int vis = 0; for (int k = 0; k < n[z]; k++) { int it = b->zona[z][z == 2 ? b->nzona[2] - n[2] + k : k]; if (w[it] > 0) { tot[z] += w[it] + (vis ? ESP : 0); vis++; } } }
+        double e1 = 2 + tot[0], c0 = (Wl - tot[1]) / 2, c1 = c0 + tot[1], d0 = Wl - 6 - tot[2];
+        int ok = tot[1] > 0 ? (e1 + 6 <= c0 && c1 + 6 <= d0) : (e1 + 6 <= d0);
+        if (ok) break;
+        if (n[1] > 0 && tot[1] > 0 && (e1 + 6 > c0 || c1 + 6 > d0)) n[1]--;
+        else if (n[2] > 0 && n[2] >= n[0]) n[2]--;
+        else if (n[0] > 0) n[0]--;
+        else break;
+    }
+    b->nz = 0;
+    for (int z = 0; z < 3; z++) {
+        double x = z == 0 ? 2 : z == 1 ? (Wl - tot[1]) / 2 : Wl - 6 - tot[2];
+        for (int k = 0; k < n[z]; k++) {
+            int it = b->zona[z][z == 2 ? b->nzona[2] - n[2] + k : k]; if (w[it] <= 0) continue;
+            est_barra_item_(c, it, x, w[it], L, d, txt[it], c98);
+            int x0 = (int)((x - 4) * esc), x1 = (int)((x + w[it] + 4) * esc);
+            if (x1 - x0 < EST_ALVO_MIN) { int m = (x0 + x1) / 2; x0 = m - EST_ALVO_MIN / 2; x1 = m + EST_ALVO_MIN / 2; }
+            if (it == EB_MENU && x0 > 0 && x < 4) x0 = 0;
+            if (b->nz < EB_N) { b->z[b->nz].item = it; b->z[b->nz].x0 = x0 < 0 ? 0 : x0; b->z[b->nz].x1 = x1 > W ? W : x1; b->nz++; }
+            x += w[it] + ESP;
+        }
+    }
+    /* zonas vizinhas não se sobrepõem: corta no meio */
+    for (int i = 0; i < b->nz; i++) for (int j = 0; j < b->nz; j++)
+        if (i != j && b->z[i].x0 < b->z[j].x0 && b->z[i].x1 > b->z[j].x0) { int m = (b->z[i].x1 + b->z[j].x0) / 2; b->z[i].x1 = m; b->z[j].x0 = m; }
+    cairo_restore(c);
 }
 #endif

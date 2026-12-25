@@ -29,3 +29,4 @@ cap. %d · pág. %d	ch. %d · p. %d
 pág. %d	p. %d
  · %d vezes	 · %d times
 ‹ Voltar	‹ Back
+Não consegui abrir este arquivo (formato desconhecido ou danificado).	Could not open this file (unknown or damaged format).

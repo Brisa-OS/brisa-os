@@ -22,32 +22,36 @@ static Display *d; static Window win; static int W = 800, H = 451;
 static cairo_surface_t *sup; static cairo_t *cr;
 static const char *titulo, *msg;
 
-/* texto em várias linhas, quebrando nas palavras */
-static double paragrafo(const char *s, double x, double y, double tam, double maxw) {
-    char l[256] = "", tmp[256]; const char *p = s;
-    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(cr, tam * EST_FONTE);
-    while (*p) {
-        const char *e = strchr(p, ' '); if (!e) e = p + strlen(p);
-        snprintf(tmp, sizeof tmp, "%s%s%.*s", l, l[0] ? " " : "", (int)(e - p), p);
-        cairo_text_extents_t te; cairo_text_extents(cr, tmp, &te);
-        if (te.x_advance > maxw && l[0]) { est_texto(cr, l, x, y, tam, 0, 1, 0); y += tam * 1.45; snprintf(l, sizeof l, "%.*s", (int)(e - p), p); }
-        else snprintf(l, sizeof l, "%s", tmp);
-        p = *e ? e + 1 : e;
-    }
-    if (l[0]) { est_texto(cr, l, x, y, tam, 0, 1, 0); y += tam * 1.45; }
+/* texto em várias linhas, quebrando nas palavras (F6, 24/12: est_quebra; entrelinha cresce com o texto acima de 100%;
+   linhas só até ymax, a última com "…"). Com a fonte padrão sai igual ao parágrafo de antes. */
+static double paragrafo(const char *s, double x, double y, double tam, double maxw, double ymax) {
+    double k = EST_FONTE > 1 ? EST_FONTE : 1, lh = tam * 1.45 * k;
+    int maxl = (int)((ymax - y) / lh) + 1; if (maxl < 1) maxl = 1; if (maxl > 12) maxl = 12;
+    char l[12][160]; int n = est_quebra(cr, s, maxw, tam, 0, l, maxl);
+    for (int i = 0; i < n; i++) { est_texto(cr, l[i], x, y, tam, 0, 1, 0); y += lh; }
     return y;
 }
 static void desenha(void) {
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     double cw = W - 80, ch = H - 60, cx = 40, cy = 30;
     est_cartao(cr, cx, cy, cw, ch, 0);
-    est_cor(cr, T.perigo, 1); est_texto(cr, titulo, W / 2.0, cy + 58, 26, 1, 1, cw - 40);
-    est_cor(cr, T.texto, 1); paragrafo(msg, W / 2.0, cy + 110, 18, cw - 60);
     double bw = 200, bh = 56, bx = (W - bw) / 2, by = cy + ch - bh - 24;
+    est_cor(cr, T.perigo, 1); est_rotulo(cr, titulo, W / 2.0, cy + 58, cw - 40, 26, 1, 1);
+    est_cor(cr, T.texto, 1); paragrafo(msg, W / 2.0, cy + 110, 18, cw - 60, by - 14 - 18 * 0.3 * EST_FONTE);
     est_botao(cr, bx, by, bw, bh, _("OK"), T.destaque, 20); zona(bx - 10, by - 10, bw + 20, bh + 20, 1);
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite → curta/piso/"…" */
+    if (getenv("AVISO_JANELA_PNG")) {   /* F6 (24/12): prévia sem X; AVISO_JANELA_W/_H */
+        titulo = argc > 1 ? argv[1] : "Bateria fraca";
+        msg = argc > 2 ? argv[2] : "A bateria está em 5%. Ligue o carregador agora: com 3% o tablet desliga sozinho para proteger os seus arquivos e as configurações.";
+        tema_carrega(); idioma_inicia("aviso");
+        if (getenv("AVISO_JANELA_W")) W = atoi(getenv("AVISO_JANELA_W"));
+        if (getenv("AVISO_JANELA_H")) H = atoi(getenv("AVISO_JANELA_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        desenha(); cairo_surface_write_to_png(sup, getenv("AVISO_JANELA_PNG")); return 0;
+    }
     if (argc < 3) { fprintf(stderr, "uso: aviso-janela \"Título\" \"Texto\" [segundos]\n"); return 1; }
     titulo = argv[1]; msg = argv[2]; int seg = argc > 3 ? atoi(argv[3]) : 30;
     if (!(d = XOpenDisplay(NULL))) return 1;

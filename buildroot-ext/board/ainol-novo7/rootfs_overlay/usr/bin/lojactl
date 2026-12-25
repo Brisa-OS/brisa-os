@@ -183,6 +183,11 @@ instalar_um() {
   rm -f "$C/$arq"; ligar "$id"
 }
 
+# fontes (24/12, pacote "fontes", docs/36 §8.2): app com arquivos em usr/share/fonts/ → refaz o cache do fontconfig em
+# segundo plano depois de instalar/remover (sem ele cada app reescaneia a pasta na 1ª vez). Só no sistema de verdade.
+tem_fontes() { [ -z "$S" ] && [ -f "$I/$1.lista" ] && grep -q '^usr/share/fonts/' "$I/$1.lista"; }
+fontes_cache() { command -v fc-cache >/dev/null 2>&1 && { nice -n 19 fc-cache -s >/dev/null 2>&1 </dev/null & }; }
+
 instalar() {
   # (variáveis do sh são globais: o instalar_um usa "id"; aqui o app fica em "app")
   precisa_sd; app="$1"; [ -n "$app" ] || erro "uso: lojactl instalar ID"
@@ -192,7 +197,7 @@ instalar() {
   for bb in $dd; do em_dia "$bb" || instalar_um "$bb"; done   # bibliotecas primeiro
   instalar_um "$app"
   echo "$dd" > "$I/$app.depende"
-  bibs_orfas; marca_refaz; sync
+  bibs_orfas; marca_refaz; sync; tem_fontes "$app" && fontes_cache
   killall -HUP lancador menu-iniciar 2>/dev/null
   ok "{1} instalado" "$(nome_app "$app")"
 }
@@ -220,10 +225,11 @@ bibs_orfas() {
 
 remover() {
   precisa_sd; app="$1"; [ -f "$I/$app.lista" ] || erro "app '{1}' não está instalado" "$app"
+  fc=0; tem_fontes "$app" && fc=1
   remover_um "$app"; rm -f "$I/$app.depende"
   bibs_orfas >/dev/null
   find "$R" -mindepth 1 -depth -type d -empty -exec rmdir {} \; 2>/dev/null   # (15/12: sem -mindepth, remover o último app apagava a própria raiz)
-  marca_refaz; sync; killall -HUP lancador menu-iniciar 2>/dev/null
+  marca_refaz; sync; [ $fc = 1 ] && fontes_cache; killall -HUP lancador menu-iniciar 2>/dev/null
   ok "{1} removido" "$(nome_app "$app")"
 }
 

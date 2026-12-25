@@ -32,3 +32,8 @@ Personalizar	Customize
 Ajustes	Settings
 Buscar apps	Search apps
 Nenhum app encontrado	No apps found
+✓ Favorito	✓ Favorite
+Favoritar	Add to favorites
+Ver na Loja	See in the Store
+Toque de novo para desinstalar	Tap again to uninstall
+Desinstalar	Uninstall

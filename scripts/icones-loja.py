@@ -374,6 +374,30 @@ def d_copiados(c):   # Copiados (21/12, C13; ícone da imagem): prancheta com fo
     linha(c, [(92, 78), (92, 90), (101, 96)], '#5e35b1', 4)
 DESENHOS.update({'livros': d_livros, 'compartilhar': d_compartilhar, 'qr': d_qr})   # C5/C4/C12 (21/12)
 
+def d_fontes(c):   # Fontes extras (24/12, docs/36 §8.2): "Aa" em serifa e sem serifa sobre uma folha, com régua de corpo
+    fundo(c, '#ff8a65', '#c2410c')
+    caixa(c, 16, 20, 96, 88, 12, '#fff7ed')
+    linha(c, [(24, 90), (104, 90)], '#fdba74', 3)
+    c.select_font_face('DejaVu Serif', 0, 1); c.set_font_size(62); cor(c, '#7c2d12'); c.move_to(22, 88); c.show_text('A')
+    c.select_font_face('DejaVu Sans', 0, 0); c.set_font_size(50); cor(c, '#ea580c'); c.move_to(68, 88); c.show_text('a')
+    linha(c, [(26, 100), (102, 100)], '#c2410c', 4)
+    for x in (26, 45, 64, 83, 102): linha(c, [(x, 96), (x, 104)], '#c2410c', 3)
+DESENHOS.update({'fontes': d_fontes})
+
+def d_temas(c):   # Temas (24/12, docs/36 §13/§21, F5): janela em relevo dos anos 90 (cinza, barra azul-marinho) + paleta
+    fundo(c, '#7aa2d6', '#2c4f86')
+    caixa(c, 18, 24, 84, 72, 0, '#c0c0c0')
+    caixa(c, 18, 24, 84, 2, 0, '#ffffff'); caixa(c, 18, 24, 2, 72, 0, '#ffffff')
+    caixa(c, 18, 94, 84, 2, 0, '#404040'); caixa(c, 100, 24, 2, 72, 0, '#404040')
+    g = cairo.LinearGradient(22, 0, 98, 0); g.add_color_stop_rgba(0, *rgb('#000080')); g.add_color_stop_rgba(1, *rgb('#1084d0'))
+    c.rectangle(22, 28, 76, 14); c.set_source(g); c.fill()
+    caixa(c, 84, 30, 12, 10, 0, '#c0c0c0')
+    caixa(c, 26, 50, 44, 14, 0, '#ffffff'); caixa(c, 26, 50, 44, 2, 0, '#808080'); caixa(c, 26, 50, 2, 14, 0, '#808080')
+    caixa(c, 26, 72, 30, 16, 0, '#c0c0c0'); caixa(c, 26, 86, 30, 2, 0, '#404040'); caixa(c, 54, 72, 2, 16, 0, '#404040')
+    circ(c, 94, 90, 22, '#fff7ed')
+    for (x, y, h) in ((84, 82, '#c2410c'), (98, 78, '#2d6cdf'), (104, 92, '#2e9e5b'), (90, 98, '#e0a32e')): circ(c, x, y, 5, h)
+DESENHOS.update({'temas': d_temas})
+
 def oficial(arq):
     import gi
     gi.require_version('GdkPixbuf', '2.0'); gi.require_version('Gdk', '3.0')

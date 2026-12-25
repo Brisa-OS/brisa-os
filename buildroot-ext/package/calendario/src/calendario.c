@@ -143,10 +143,14 @@ static char aviso[120];
 
 /* ---------- desenho ---------- */
 static double grade_x0(void) { return 12; }
-static double grade_w(void) { return W - PAINEL_W - 30; }
+/* F6 (24/12): retrato (W < 600) = grade em cima, na largura toda, e o painel do dia embaixo (antes a grade ficava com
+   188 px e os números se encostavam) */
+static int retr(void) { return W < 600; }
+static double grade_w(void) { return retr() ? W - 32 : W - PAINEL_W - 30; }
+static double grade_card_h(void) { return retr() ? floor((H - TOPO) * 0.56) : H - TOPO - 14; }
 #define SEM_H 24
 static double cel_w(void) { return grade_w() / 7.0; }
-static double cel_h(void) { return (H - TOPO - 12 - SEM_H - 8) / 6.0; }
+static double cel_h(void) { return (TOPO + 6 + grade_card_h() - 2 - (TOPO + 10 + SEM_H)) / 6.0; }
 static double grade_y0(void) { return TOPO + 10 + SEM_H; }
 static void glifo_calendario(double cx, double cy, double s, const char *cor) {   /* ícone de calendário */
     est_cor(cr, cor, 1); cairo_set_line_width(cr, 2.2 * s / 24); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -165,22 +169,24 @@ static void desenha_cabecalho(void) {
     est_cor(cr, "#d94f4f", 1); est_ret(cr, 14, 11, 36, 36, 10); cairo_fill(cr);
     glifo_calendario(32, 30, 22, "#ffffff");
     char t[64]; snprintf(t, sizeof t, _("%s de %d"), _(MES_C[ver_m - 1]), ver_a);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, t, 62, 25, 17, 1, 0, W - 62 - 300);
+    double nav = retr() ? 196 : 300;   /* ‹ Hoje › (retrato: setas 44 e Hoje 72) */
+    est_cor(cr, T.barra_txt, 1); est_texto(cr, t, 62, 25, 17, 1, 0, W - 62 - nav);
     snprintf(t, sizeof t, _("hoje: %1$s, %2$d de %3$s"), _(DIA[dia_semana(hoje_a, hoje_m, hoje_d)]), hoje_d, _(MES[hoje_m - 1]));
-    est_cor(cr, "#b9d0e8", 1); est_texto(cr, t, 62, 45, 12, 0, 0, W - 62 - 300);
+    est_cor(cr, "#b9d0e8", 1); est_texto(cr, t, 62, 45, 12, 0, 0, W - 62 - nav);
     /* ‹  Hoje  › */
-    double x = W - 12 - 54;
-    est_cor(cr, "#ffffff", 0.12); est_ret(cr, x, 9, 54, 40, 12); cairo_fill(cr); seta(x + 27, 29, -1, "#ffffff"); zona(x - 4, 0, 62, TOPO, 2);
-    x -= 112;
+    double sw = retr() ? 44 : 54, hw = retr() ? 72 : 100;
+    double x = W - 12 - sw;
+    est_cor(cr, "#ffffff", 0.12); est_ret(cr, x, 9, sw, 40, 12); cairo_fill(cr); seta(x + sw / 2, 29, -1, "#ffffff"); zona(x - 4, 0, sw + 8, TOPO, 2);
+    x -= hw + 12;
     int e_hoje = ver_a == hoje_a && ver_m == hoje_m && sel_a == hoje_a && sel_m == hoje_m && sel_d == hoje_d;
-    est_cor(cr, e_hoje ? "#ffffff" : T.destaque, e_hoje ? 0.12 : 1); est_ret(cr, x, 9, 100, 40, 20); cairo_fill(cr);
-    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Hoje"), x + 50, 34, 14, 1, 1, 90); zona(x - 4, 0, 108, TOPO, 3);
-    x -= 66;
-    est_cor(cr, "#ffffff", 0.12); est_ret(cr, x, 9, 54, 40, 12); cairo_fill(cr); seta(x + 27, 29, 1, "#ffffff"); zona(x - 4, 0, 62, TOPO, 1);
+    est_cor(cr, e_hoje ? "#ffffff" : T.destaque, e_hoje ? 0.12 : 1); est_ret(cr, x, 9, hw, 40, 20); cairo_fill(cr);
+    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Hoje"), x + hw / 2, 34, 14, 1, 1, hw - 10); zona(x - 4, 0, hw + 8, TOPO, 3);
+    x -= sw + 12;
+    est_cor(cr, "#ffffff", 0.12); est_ret(cr, x, 9, sw, 40, 12); cairo_fill(cr); seta(x + sw / 2, 29, 1, "#ffffff"); zona(x - 4, 0, sw + 8, TOPO, 1);
 }
 static void desenha_grade(void) {
     double x0 = grade_x0(), cw = cel_w(), ch = cel_h(), y0 = grade_y0();
-    est_cartao(cr, x0 - 4, TOPO + 6, grade_w() + 8, H - TOPO - 14, 0);
+    est_cartao(cr, x0 - 4, TOPO + 6, grade_w() + 8, grade_card_h(), 0);
     for (int i = 0; i < 7; i++) {
         est_cor(cr, i == 0 ? "#d94f4f" : T.texto2, 1); est_texto(cr, (strcmp(idioma_atual(), "en") ? DIA_C : DIA_C_EN)[i], x0 + i * cw + cw / 2, TOPO + 28, 11.5, 1, 1, 0);
     }
@@ -213,6 +219,7 @@ static void desenha_grade(void) {
 }
 static void desenha_painel(void) {
     double px = W - PAINEL_W - 10, pw = PAINEL_W, py = TOPO + 6, ph = H - TOPO - 14;
+    if (retr()) { px = 8; pw = W - 16; py = TOPO + 6 + grade_card_h() + 8; ph = H - py - 8; }
     est_cartao(cr, px, py, pw, ph, 0);
     int ds = dia_semana(sel_a, sel_m, sel_d);
     char t[80]; snprintf(t, sizeof t, "%d", sel_d);
@@ -266,14 +273,17 @@ static void desenha_painel(void) {
 static void hora_txt(char *o, size_t n) { if (form_min < 0) snprintf(o, n, _("Dia todo")); else snprintf(o, n, "%02d:%02d", form_min / 60, form_min % 60); }
 static void desenha_form(void) {
     est_cor(cr, "#000000", 0.5); cairo_paint(cr); zonas_limpa();
+    if (est_tlog_ok) est_tlog(cr, "⧉camada", 0, 0, 0, 0, 0, 0, 0);   /* texto-apps: o formulário cobre a grade */
+    double k = EST_FONTE > 1 ? EST_FONTE : 1;   /* F6: rótulos e linhas crescem com o texto acima de 100% */
     /* no alto: o teclado virtual fica embaixo e encolhe a janela */
-    double fx = 40, fw = W - 80, fy = 10, fh = 196;
+    double fx = retr() ? 12 : 40, fw = W - 2 * fx, fy = 10, fh = 196 + 50 * (k - 1);
     est_cartao(cr, fx, fy, fw, fh, 0);
     char t[96]; snprintf(t, sizeof t, _("Novo compromisso · %1$s, %2$d de %3$s"), _(DIA[dia_semana(sel_a, sel_m, sel_d)]), sel_d, _(MES[sel_m - 1]));
     est_cor(cr, T.texto, 1); est_texto(cr, t, fx + 20, fy + 30, 15, 1, 0, fw - 40);
     /* hora: − valor + */
-    est_cor(cr, T.texto2, 1); est_texto(cr, _("Hora"), fx + 20, fy + 66, 13, 1, 0, 0);
-    double sx = fx + 90, sw = 200, cy = fy + 61;
+    double lx = 70 * k + 20;   /* largura da coluna dos rótulos (90 a 100%) */
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("Hora"), fx + 20, fy + 66, 13, 1, 0, lx - 24);
+    double sx = fx + lx, sw = retr() ? 150 : 200, cy = fy + 61;
     est_cor(cr, T.escuro ? "#0e151d" : "#e6eef6", 1); est_ret(cr, sx, cy - 19, sw, 38, 19); cairo_fill(cr);
     for (int k = 0; k < 2; k++) {
         double bx = k ? sx + sw - 19 : sx + 19;
@@ -283,19 +293,23 @@ static void desenha_form(void) {
     }
     char h[16]; hora_txt(h, sizeof h); est_cor(cr, T.texto, 1); est_texto(cr, h, sx + sw / 2, cy + 5, 15, 1, 1, 0);
     zona(sx - 6, cy - 26, 50, 52, 20); zona(sx + sw - 44, cy - 26, 50, 52, 21);
-    est_pilula(cr, sx + sw + 14, cy - 17, 112, 34, _("Dia todo"), "#5b7894", form_min >= 0, 12.5); zona(sx + sw + 10, cy - 24, 120, 48, 22);
+    double dw = fx + fw - 16 - (sx + sw + 14); if (dw > 112) dw = 112;
+    est_pilula(cr, sx + sw + 14, cy - 17, dw, 34, _("Dia todo"), "#5b7894", form_min >= 0, 12.5); zona(sx + sw + 10, cy - 24, dw + 8, 48, 22);
     /* texto */
-    est_cor(cr, T.texto2, 1); est_texto(cr, _("O quê"), fx + 20, fy + 116, 13, 1, 0, 0);
-    est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, fx + 90, fy + 90, fw - 110, 42, 10); cairo_fill(cr);
-    zona(fx + 90, fy + 90, fw - 110, 42, 23);
+    double ty = fy + 90 + 14 * (k - 1);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("O quê"), fx + 20, ty + 21 * k + 5, 13, 1, 0, lx - 24);
+    est_cor(cr, T.escuro ? "#0e151d" : "#eef3f8", 1); est_ret(cr, fx + lx, ty, fw - lx - 20, 42 * k, 10); cairo_fill(cr);
+    zona(fx + lx, ty, fw - lx - 20, 42 * k, 23);
     char v[140]; snprintf(v, sizeof v, "%s▏", form_txt);
     est_cor(cr, form_txt[0] ? T.texto : T.texto2, 1);
-    est_texto(cr, form_txt[0] ? v : _("▏ex.: dentista, reunião, aniversário"), fx + 102, fy + 117, 14, 0, 0, fw - 134);
+    est_texto(cr, form_txt[0] ? v : _("▏ex.: dentista, reunião, aniversário"), fx + lx + 12, ty + 21 * k + 6, 14, 0, 0, fw - lx - 44);
     /* botões */
     double by = fy + fh - 54;
-    est_pilula(cr, fx + 20, by, 140, 40, _("Cancelar"), "#8a9bb0", 1, 13.5); zona(fx + 16, by - 4, 148, 48, 24);
-    est_pilula(cr, fx + 176, by, 130, 40, _("Teclado"), "#5b7894", 1, 13.5); zona(fx + 172, by - 4, 138, 48, 26);
-    est_pilula(cr, fx + fw - 160, by, 140, 40, _("Salvar"), form_txt[0] ? T.ok : "#8a9bb0", 0, 13.5); zona(fx + fw - 164, by - 4, 148, 48, 25);
+    double b1 = 140, b2 = 130, x2 = fx + 176;
+    if (retr()) { b1 = b2 = (fw - 40 - 24) / 3; x2 = fx + 20 + b1 + 12; }   /* retrato: três iguais (antes o Teclado encostava no Salvar) */
+    est_pilula(cr, fx + 20, by, b1, 40, _("Cancelar"), T.texto2, 1, 13.5); zona(fx + 16, by - 4, b1 + 8, 48, 24);
+    est_pilula(cr, x2, by, b2, 40, _("Teclado"), "#5b7894", 1, 13.5); zona(x2 - 4, by - 4, b2 + 8, 48, 26);
+    est_pilula(cr, fx + fw - 20 - b1, by, b1, 40, _("Salvar"), form_txt[0] ? T.ok : "#8a9bb0", 0, 13.5); zona(fx + fw - 24 - b1, by - 4, b1 + 8, 48, 25);
 }
 static void desenha(void) {
     if (idioma_confere() && d) est_janela_app(d, win, _("Calendário"), "calendario");   /* idioma trocado ao vivo */
@@ -373,9 +387,12 @@ static void le_hoje(void) {
     hoje_a = tm->tm_year + 1900; hoje_m = tm->tm_mon + 1; hoje_d = tm->tm_mday;
 }
 int main(void) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam/"…" em vez de encolher (docs/36 §18) */
     le_hoje(); ver_a = sel_a = hoje_a; ver_m = sel_m = hoje_m; sel_d = hoje_d;
     if (getenv("CAL_PNG")) {   /* pré-visualização sem X */
         if (getenv("CAL_DATA")) { sscanf(getenv("CAL_DATA"), "%d-%d-%d", &sel_a, &sel_m, &sel_d); ver_a = sel_a; ver_m = sel_m; }
+        if (getenv("CAL_W")) W = atoi(getenv("CAL_W"));   /* F6: prévia em retrato */
+        if (getenv("CAL_H")) H = atoi(getenv("CAL_H"));
         tema_carrega(); idioma_inicia("calendario"); le_eventos(); if (getenv("CAL_EV")) ev_sel = atoi(getenv("CAL_EV"));
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         if (getenv("CAL_FORM")) { form = 1; form_min = 14 * 60 + 30; snprintf(form_txt, sizeof form_txt, "Dentista"); }
@@ -426,7 +443,7 @@ int main(void) {
             while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
             int dx = e.xmotion.x - px, dy = e.xmotion.y - py;
             /* arrastar para os lados na grade = trocar de mês */
-            if (!form && !arrastou && px < grade_w() + 20 && py > TOPO && abs(dx) > 60 && abs(dx) > 2 * abs(dy)) {
+            if (!form && !arrastou && px < grade_w() + 20 && py > TOPO && (!retr() || py < TOPO + 6 + grade_card_h()) && abs(dx) > 60 && abs(dx) > 2 * abs(dy)) {
                 arrastou = 1; muda_mes(dx < 0 ? 1 : -1); desenha();
             }
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && apertado) {

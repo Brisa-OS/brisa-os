@@ -51,25 +51,17 @@ static void carrega(const char *arq) {
     }
     fclose(f);
 }
-/* texto em até 2 linhas, quebrando nas palavras */
+/* texto em até 2 linhas, quebrando nas palavras (F6, 24/12: medido no tamanho real, com EST_FONTE; o que sobra da 2ª
+   linha vira "…"; entrelinha cresce com o texto acima de 100%. Com a fonte padrão sai igual) */
 static void texto2(const char *s, double x, double y, double tam, double maxw) {
-    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_NORMAL); cairo_set_font_size(cr, tam);
-    char l1[160] = "", tmp[160]; const char *p = s, *corte = NULL;
-    while (*p) {
-        const char *e = strchr(p, ' '); if (!e) e = p + strlen(p);
-        snprintf(tmp, sizeof tmp, "%.*s", (int)(e - s), s);
-        cairo_text_extents_t te; cairo_text_extents(cr, tmp, &te);
-        if (te.x_advance > maxw && corte) break;
-        corte = e; snprintf(l1, sizeof l1, "%s", tmp);
-        p = *e ? e + 1 : e;
-    }
-    est_texto(cr, l1, x, y, tam, 0, 0, maxw);
-    if (corte && *corte) est_texto(cr, corte + 1, x, y + tam + 4, tam, 0, 0, maxw);
+    char l[2][160]; int n = est_quebra(cr, s, maxw, tam, 0, l, 2);
+    for (int i = 0; i < n; i++) est_texto(cr, l[i], x, y + i * (tam * (EST_FONTE > 1 ? EST_FONTE : 1) + 4), tam, 0, 0, maxw);
 }
-#define CARD_H 76
-#define GRUPO_H 34
+#define KF (EST_FONTE > 1 ? EST_FONTE : 1)   /* F6: cartões e grupos crescem com o texto acima de 100% */
+#define CARD_H (76 * KF)
+#define GRUPO_H (34 * KF)
 static void desenha(void) {
-    if (idioma_confere()) est_janela_app(d, win, _(titulo), est_id.app);   /* idioma trocado ao vivo */
+    if (idioma_confere() && d) est_janela_app(d, win, _(titulo), est_id.app);   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     est_fundo(cr, W, H);
     double y0 = 0;
@@ -84,14 +76,14 @@ static void desenha(void) {
         Item *x = &it[i];
         if (x->grupo) {
             if (col) { y += CARD_H + m; col = 0; }
-            est_cor(cr, T.texto2, 1); est_texto(cr, _(x->rot), m + 4, y + 24, 15, 1, 0, W - 2 * m);
+            est_cor(cr, T.texto2, 1); est_texto(cr, _(x->rot), m + 4, y + 24 * KF, 15, 1, 0, W - 2 * m);
             y += GRUPO_H; continue;
         }
         double cx = m + col * (cw + m);
         if (y + CARD_H > y0 && y < H) {
             est_cartao(cr, cx, y, cw, CARD_H, 0);
-            est_cor(cr, T.texto, 1); est_texto(cr, _(x->rot), cx + 14, y + 26, 16, 1, 0, cw - 28);
-            est_cor(cr, T.texto2, 1); texto2(_(x->desc), cx + 14, y + 47, 11.5, cw - 28);
+            est_cor(cr, T.texto, 1); est_texto(cr, _(x->rot), cx + 14, y + 26 * KF, 16, 1, 0, cw - 28);
+            est_cor(cr, T.texto2, 1); texto2(_(x->desc), cx + 14, y + 47 * KF, 11.5, cw - 28);
             if (y + CARD_H > y0 + 4) zona(cx, y < y0 ? y0 : y, cw, (y < y0 ? y + CARD_H - y0 : CARD_H), i);
         }
         if (++col == 2) { col = 0; y += CARD_H + m; }
@@ -103,7 +95,7 @@ static void desenha(void) {
         double vis = H - y0, tot = vis + rol_max, bh = vis * vis / tot, by = y0 + (vis - bh) * rol / rol_max;
         est_cor(cr, T.texto2, 0.45); est_ret(cr, W - 6, by, 4, bh, 2); cairo_fill(cr);
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 static void roda(Item *x) {
     char c[1400], *o = c; const char *p;
@@ -116,10 +108,18 @@ static void roda(Item *x) {
     est_executa(c);
 }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite → curta/piso/"…" */
     if (argc < 2) { fprintf(stderr, "uso: painel ARQUIVO.painel\n"); return 1; }
     carrega(argv[1]);
     char classe[96]; const char *b = strrchr(argv[1], '/'); snprintf(classe, sizeof classe, "painel-%s", b ? b + 1 : argv[1]);
     char *pt = strstr(classe, ".painel"); if (pt) *pt = 0;
+    if (getenv("PAINEL_PNG")) {   /* F6 (24/12): prévia sem X; PAINEL_W/_H */
+        tema_carrega(); idioma_inicia(classe);
+        if (getenv("PAINEL_W")) W = atoi(getenv("PAINEL_W"));
+        if (getenv("PAINEL_H")) H = atoi(getenv("PAINEL_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        desenha(); cairo_surface_write_to_png(sup, getenv("PAINEL_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, classe)) return 0;
     char cat[32]; snprintf(cat, sizeof cat, "%.31s", classe);   /* catálogo painel-<nome> */

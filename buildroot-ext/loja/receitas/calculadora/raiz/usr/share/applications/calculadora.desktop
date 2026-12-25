@@ -4,3 +4,6 @@ Name=Calculadora
 Name[en]=Calculator
 X-Categoria=Utilitários
 Exec=calculadora
+X-Cortina=1
+X-Cortina-Nome=Calc.
+X-Cortina-Nome[en]=Calc.

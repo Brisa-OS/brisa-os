@@ -20,3 +20,23 @@ Nada nesta categoria.	Nothing in this category.
 %s entrou nos favoritos	%s added to favorites
 %s saiu dos favoritos	%s removed from favorites
 Loja	Store
+# 3.1 (24/12/2026): menu clean, segurar = opções do app, aba inicial
+Busca	Search
+Menu	Menu
+A última aberta	Last opened
+Segure o dedo num app para favoritar.	Long-press an app to add it to favorites.
+Ver todos os apps	See all apps
+%s saiu do dock	%s removed from the dock
+%s foi fixado no dock	%s pinned to the dock
+Abrir sempre em… (%s)	Always open in… (%s)
+Opções do menu	Menu options
+Favoritar	Add to favorites
+Desfavoritar	Remove from favorites
+Fixar no dock	Pin to dock
+Remover do dock	Remove from dock
+Ver na Loja	View in Store
+Desinstalar	Uninstall
+Toque de novo para desinstalar	Tap again to uninstall
+Abrir o menu sempre em…	Always open the menu in…
+O menu vai abrir em: %s	The menu will open in: %s
+Desinstalando %s…	Uninstalling %s…

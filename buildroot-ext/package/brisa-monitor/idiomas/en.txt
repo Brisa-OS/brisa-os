@@ -135,3 +135,4 @@ Abrir no painel (modo quiosque)	Open in the dashboard (kiosk mode)
 Vai abrir no painel	Will open in the dashboard
 Vai abrir na lista	Will open in the list
 Não consegui gravar a opção	Could not save the option
+NetBox: %d máquinas (%d físicos, %d rede, %d Linux, %d Windows)	NetBox: %d machines (%d physical, %d network, %d Linux, %d Windows)

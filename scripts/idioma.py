@@ -223,8 +223,32 @@ def cmd_verificar(lingua='en'):
             print('AVISO %s: %d textos sem tradução (aparecem em português)' % (rel, len(faltam)))
             avisos += 1
         print('ok    %s: %d traduzidos' % (rel, len(pares) - len(faltam)))
+    e2 = cmd_curtos()
+    erros += e2
     print('verificar %s: %d erro(s), %d aviso(s)' % (lingua, erros, avisos))
     return 1 if erros else 0
+
+
+def cmd_curtos():
+    """24/12 (docs/36 §8.4): cada abreviação do curtos.txt tem de ser mais curta que o texto (e a 2ª que a 1ª)"""
+    erros = 0
+    for arq in sorted(glob.glob(os.path.join(PKG, 'comum', 'curtos', '*.txt'))):
+        rel = os.path.relpath(arq, RAIZ); n_ok = 0
+        for n, ln in enumerate(open(arq, encoding='utf-8'), 1):
+            ln = ln.rstrip('\r\n')
+            if not ln or ln.startswith('#'):
+                continue
+            if '=' not in ln:
+                print('ERRO  %s:%d sem "=": %r' % (rel, n, ln)); erros += 1; continue
+            k, v = ln.split('=', 1); cs = [c for c in v.split('|') if c]
+            ant = k
+            for c in cs:
+                if len(c) >= len(ant):
+                    print('ERRO  %s:%d curta não é mais curta: %r → %r' % (rel, n, ant, c)); erros += 1
+                ant = c
+            n_ok += 1
+        print('ok    %s: %d abreviações' % (rel, n_ok))
+    return erros
 
 
 # ---- inventário (heurístico: conta literais que parecem texto para o usuário) ----

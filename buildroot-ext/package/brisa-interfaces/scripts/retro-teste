@@ -71,7 +71,7 @@ toca $BX $((SH - 20)) 1.2; v2=$([ -n "$(janela relogio)" ] && echo 1 || echo 0);
 confere RT6 $([ $v0 = 1 ] && [ $v1 = 0 ] && [ $v2 = 1 ] && echo 1 || echo 0) "botão «Mostrar a área de trabalho»: recolhe o app e, de novo, devolve" "visível antes=$v0, depois do 1º toque=$v1, do 2º=$v2"
 kill $(pidof relogio) 2>/dev/null; espera_sumir relogio 5
 # RT7 tema dos apps: prévia (sem janela) das Configurações na Retrô; o canto de baixo à direita é a face do tema
-( cd /tmp && EST_INTERFACE=retro CONF_PNG=$D/configuracoes-retro.png CONF_SEC=0 CONF_W=$SW CONF_H=$((SH - 62)) timeout 20 configuracoes > /dev/null 2>&1 )
+( cd /tmp && EST_INTERFACE=retro CONF_PNG=$D/configuracoes-retro.png CONF_SEC=tela CONF_W=$SW CONF_H=$((SH - 62)) timeout 20 configuracoes > /dev/null 2>&1 )
 confere RT7 $([ -s $D/configuracoes-retro.png ] && echo 1 || echo 0) "prévia das Configurações no tema Retrô gerada" "$(ls -l $D/configuracoes-retro.png 2>/dev/null | awk '{print $5}') bytes"
 T=$((P + F)); echo "" >> $REL
 echo "RESUMO: $P de $T passaram ($(( T ? 100 * P / T : 0 ))%), $F falharam. Capturas em $D/" >> $REL

@@ -286,3 +286,250 @@ reserva quando não há Wi-Fi (o PC precisa compartilhar a conexão)	fallback wh
 app para controlar o computador	app to control the computer
 O modo escolhido fica como padrão e volta sozinho quando o cabo é ligado num computador. O tablet sempre liga no modo Rede; o console de emergência (ttyACM0 no PC) fica em todos os modos.	The chosen mode becomes the default and comes back by itself when the cable is plugged into a computer. The tablet always starts in Network mode; the emergency console (ttyACM0 on the PC) stays on in every mode.
 Cabo USB: %s	USB cable: %s
+Wi-Fi e rede	Wi-Fi and network
+Redes sem fio, cabo USB como rede e servidores	Wireless networks, USB cable as network and servers
+Orientação e luz noturna	Orientation and night light
+Aparência	Appearance
+Interface, estilo, modo escuro, texto e papel de parede	Interface, style, dark mode, text and wallpaper
+Tela inicial	Home screen
+O que cada interface mostra na tela inicial	What each interface shows on the home screen
+Volume, teste do alto-falante e alarme	Volume, speaker test and alarm
+Dois toques, toque longo, calibração e teclado	Double tap, long press, calibration and keyboard
+PIN, tela de entrada e nome do tablet	PIN, welcome screen and tablet name
+Apps	Apps
+Apps padrão, Loja, jogos e ajustes dos apps	Default apps, Store, games and app settings
+Atualizações, idioma e hora, cabo USB e sobre	Updates, language and time, USB cable and about
+Menos opções ▴	Fewer options ▴
+Mais opções ▾	More options ▾
+Padrão (todas)	Default (all)
+vale para as interfaces sem ajuste próprio	applies to interfaces without their own setting
+a interface em uso: muda na hora	the interface in use: changes right away
+vale quando você trocar para ela	applies when you switch to it
+Ajustando	Adjusting
+(padrão)	(default)
+Automático	Automatic
+Brisa	Brisa
+Anos 90	90s
+Orientação	Orientation
+retrato (480×800)	portrait (480×800)
+paisagem (800×480)	landscape (800×480)
+Retrato	Portrait
+Paisagem	Landscape
+mora em Toque e teclado	lives in Touch and keyboard
+Toque ›	Touch ›
+AJUSTAR	ADJUST
+Copiar para outra interface	Copy to another interface
+a aparência desta para as que você marcar	this one's appearance to the ones you check
+Replicar para…	Copy to…
+ESTILO	STYLE
+Estilo dos apps	App style
+Automático: Brisa; na Retrô, Retrô	Automatic: Brisa; Retro on Retro
+TEXTO	TEXT
+Fonte	Font
+as instaladas; mais na Loja	the installed ones; more in the Store
+não instalada: usa a DejaVu Sans	not installed: uses DejaVu Sans
+Assim fica o texto: Configurações, 10:30, ç ã é	Text looks like this: Settings, 10:30, ç ã é
+o mesmo do padrão	same as the default
+Restaurar a aparência padrão	Restore the default appearance
+esta interface volta a seguir o padrão	this interface follows the default again
+estilo, tema, fonte e tamanho de fábrica	factory style, theme, font and size
+Toque de novo: restaurar	Tap again: restore
+Restaurar	Restore
+usa a barra e o menu do IceWM	uses the IceWM bar and menu
+BARRA SUPERIOR	TOP BAR
+SOB MEDIDA	SOB MEDIDA
+Blocos, cores e fundo	Blocks, colors and background
+segure o fundo da tela inicial	hold the home screen background
+Dock, barra superior, grade, cortina e a aba inicial do Menu, por interface, entram nesta seção na próxima versão.	Dock, top bar, grid, shade and the Menu's first tab, per interface, come to this section in the next version.
+ALARME	ALARM
+Volume mínimo do alarme	Minimum alarm volume
+o alarme sobe o volume até aqui enquanto toca	the alarm raises the volume to this while it rings
+CABO USB COMO REDE	USB CABLE AS NETWORK
+Navegador do Brisa	Brisa Browser
+Tempo, rádio e notícias	Weather, radio and news
+NAS (Arquivos e backup)	NAS (Files and backup)
+SERVIDORES DO BRISA	BRISA SERVERS
+configurado ✓	configured ✓
+não configurado	not configured
+VPN Fortinet	Fortinet VPN
+conectar fora de casa	connect away from home
+Abrir ›	Open ›
+Reiniciar o módulo	Restart the module
+quando o Wi-Fi não responde	when Wi-Fi does not respond
+Nome do tablet	Tablet name
+Aparece na tela de entrada (até 40 letras).	Shown on the welcome screen (up to 40 letters).
+Completo	Full
+Numérico	Numeric
+Só letras	Letters only
+o teclado do sistema	the system keyboard
+QWERTY compacto: números, ç, Tab, Ctrl e setas	compact QWERTY: numbers, ç, Tab, Ctrl and arrows
+teclas grandes: números e contas	big keys: numbers and math
+menor; ?123 mostra números e símbolos	smaller; ?123 shows numbers and symbols
+TOQUE	TOUCH
+Toque longo	Long press
+segurar o dedo: copiar, colar, selecionar e menus	hold your finger: copy, paste, select and menus
+TECLADO	KEYBOARD
+Modelo do teclado	Keyboard layout
+Testar o teclado	Test the keyboard
+mostrar ou esconder o teclado virtual	show or hide the on-screen keyboard
+Teste de toque	Touch test
+15 alvos e desenho livre, no Sobre → Testes	15 targets and free drawing, in About → Tests
+Sobre ›	About ›
+sem nome (aparece na entrada)	no name (shown on the welcome screen)
+tranca depois de %d min	locks after %d min
+tranca só ao fechar	locks only when closed
+Senhas	Passwords
+Senhas ›	Passwords ›
+NAVEGADOR PADRÃO	DEFAULT BROWSER
+O ícone "Navegador" e os atalhos de busca abrem este.	The "Browser" icon and search shortcuts open this one.
+"SEMPRE ABRIR COM"	"ALWAYS OPEN WITH"
+Nenhum: o Arquivos usa o app padrão de cada tipo (escolha no app Arquivos).	None: Files uses each type's default app (choose in the Files app).
+JOGOS	GAMES
+LOJA	STORE
+Relógio	Clock
+Notícias	News
+Loja	Store
+AJUSTES DOS APPS	APP SETTINGS
+o ⚙ do app	the app's ⚙
+ATUALIZAÇÕES	UPDATES
+Toque em "Procurar atualização" para ver se há versão nova.	Tap "Check for updates" to see if there is a new version.
+Apps da Loja	Store apps
+atualizam sozinhos	update by themselves
+só quando você pedir	only when you ask
+Apps ›	Apps ›
+IDIOMA E HORA	LANGUAGE AND TIME
+Agora	Now
+CABO USB	USB CABLE
+ligada	on
+Rede ›	Network ›
+Sobre o tablet	About the tablet
+diagnóstico e testes de CPU, GPU e toque	diagnostics and CPU, GPU and touch tests
+Reiniciar e desligar	Restart and power off
+gravada pelo cabo	written over the cable
+pela rede	over the network
+TÉCNICO	TECHNICAL
+Vertente	Variant
+Instalado em	Installed on
+%s (próximo boot: %s)	%s (next boot: %s)
+Lado em uso	Side in use
+A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 60%. Seus dados não são tocados.	The new version goes to the free side (A or B) and the current one is kept. If the new one does not boot, the tablet goes back to the previous one after 3 tries. To update, the battery must be above 60%. Your data is not touched.
+Copiar %s de «%s» para:	Copy %s from «%s» to:
+a aparência	the appearance
+a tela inicial	the home screen
+Nenhuma vem marcada. As outras interfaces não mudam.	None is checked. The other interfaces do not change.
+Replicar	Copy
+ e 	 and 
+Aparência copiada para %s.	Appearance copied to %s.
+Tela inicial copiada para %s.	Home screen copied to %s.
+Esta interface voltou a seguir o padrão.	This interface follows the default again.
+Aparência de fábrica.	Factory appearance.
+Nome do tablet salvo.	Tablet name saved.
+Nome do tablet apagado.	Tablet name cleared.
+O dock da Sob Medida agora mora em Configurações → Tela inicial.	The Sob Medida dock now lives in Settings → Home screen.
+Menu	Menu
+Hora	Time
+Data	Date
+Avisos	Notices
+Temperatura	Temperature
+Bateria	Battery
+VPN	VPN
+Memória e CPU	Memory and CPU
+Esquerda	Left
+Centro	Center
+Direita	Right
+Oculto	Hidden
+Embaixo	Bottom
+Em cima	Top
+À esquerda	Left
+À direita	Right
+Sempre	Always
+Nunca	Never
+Início	Home
+Recentes	Recent
+A última usada	The last one used
+não instalado	not installed
+Prévia	Preview
+Barra: %d itens	Bar: %d items
+Dock: %d apps, %s	Dock: %d apps, %s
+Grade: %d × %d	Grid: %d × %d
+Cortina: %s	Quick panel: %s
+Escolha a Clássica, a Completa ou a Sob Medida em "Ajustando" para mudar a barra, o dock, a grade e a cortina.	Choose Classic, Complete or Custom in "Adjusting" to change the bar, the dock, the grid and the quick panel.
+toque para mudar de lugar	tap to move it
+Na Sob Medida a barra mantém a ordem dela: aqui você escolhe o que aparece.	In Custom the bar keeps its own order: here you choose what shows.
+DOCK	DOCK
+Posição	Position
+Largura	Width
+centralizado ou de ponta a ponta	centered or edge to edge
+De ponta a ponta	Edge to edge
+Centralizado	Centered
+Tamanho dos ícones	Icon size
+de 40 a 128 px; fora do alto, no mínimo 56	40 to 128 px; away from the top, at least 56
+Nenhum app	No apps
+segure um app no Menu e toque em Fixar no dock	hold an app in the Menu and tap Pin to dock
+Para pôr um app no dock, segure-o no Menu (ou na gaveta da Sob Medida) e toque em Fixar no dock.	To add an app to the dock, hold it in the Menu (or in the Custom drawer) and tap Pin to dock.
+GRADE	GRID
+Colunas	Columns
+no retrato (na paisagem viram fileiras)	in portrait (rows in landscape)
+Fileiras	Rows
+no retrato	in portrait
+Nomes dos apps	App names
+automático: só quando o ícone tem espaço	automatic: only when the icon has room
+CORTINA	QUICK PANEL
+Cortina ligada	Quick panel on
+puxar a barra para baixo	pull the bar down
+deslizante	slider
+programa	program
+A cortina está cheia (16 botões).	The quick panel is full (16 buttons).
+PÔR NA CORTINA	ADD TO THE QUICK PANEL
+Pôr	Add
+MENU	MENU
+Abrir o Menu em	Open the Menu on
+na Sob Medida: a gaveta abre em Todos ou na categoria	in Custom: the drawer opens on All or on the category
+barra, dock, grade, cortina e menu	bar, dock, grid, quick panel and menu
+Restaurar o padrão	Restore the default
+só desta interface	this interface only
+A grade vai de 3 × 5 a 10 × 16.	The grid goes from 3 × 5 to 10 × 16.
+Não cabe: os ícones ficariam pequenos demais.	It does not fit: the icons would be too small.
+Tela inicial de fábrica nesta interface.	Factory home screen on this interface.
+# F5 (24/12): estilos da Loja e busca nas Configurações
+Mais estilos na Loja ›	More styles in the Store ›
+Anos 90 e outros, no pacote Temas	90s and others, in the Themes package
+Redes Wi-Fi	Wi-Fi networks
+Ligar ou desligar o Wi-Fi	Turn Wi-Fi on or off
+Senha do Wi-Fi	Wi-Fi password
+Redes salvas	Saved networks
+Cabo USB como rede	USB cable as network
+Servidores do Brisa	Brisa servers
+Detalhes da rede (IP)	Network details (IP)
+Horário da luz noturna	Night light schedule
+Interface	Interface
+Trocar de interface	Switch interface
+Mais estilos	More styles
+Barra superior	Top bar
+Dock	Dock
+Posição do dock	Dock position
+Grade de ícones	Icon grid
+Cortina	Shade
+Usar a cortina	Use the shade
+Pôr na cortina	Add to the shade
+Nomes dos ícones	Icon names
+Aba inicial do menu	Menu start tab
+Testar o alto-falante	Test the speaker
+Volume do alarme	Alarm volume
+PIN de bloqueio	Lock PIN
+Bloquear a tela	Lock the screen
+Tela de entrada	Login screen
+Navegador padrão	Default browser
+Sempre abrir com	Always open with
+Controle dos jogos	Game controller
+Ajustes dos apps	App settings
+Atualizações do sistema	System updates
+Voltar à versão anterior	Go back to the previous version
+Versão do sistema	System version
+Idioma	Language
+Teclado e touchpad pelo USB	Keyboard and touchpad over USB
+Informações técnicas	Technical information
+Buscar nas Configurações	Search Settings
+Digite o que procura: brilho, senha, fonte, volume…	Type what you are looking for: brightness, password, font, volume…
+Nada encontrado. Tente outra palavra.	Nothing found. Try another word.
+Resultados aproximados	Approximate results

@@ -4,3 +4,6 @@ Name=Copiados
 Name[en]=Copied
 X-Categoria=Utilitários
 Exec=copiados
+X-Cortina=1
+X-Cortina-Nome=Copiados
+X-Cortina-Nome[en]=Copied

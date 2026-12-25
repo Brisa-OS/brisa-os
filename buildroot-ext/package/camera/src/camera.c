@@ -16,6 +16,8 @@
  *      camera --teste-foto [ARQ]   (sem X: abre a câmera atual, espera 20 quadros, grava a foto e diz o formato)
  * Variáveis de teste: CAMERA_JANELA=1 (sem tela cheia), CAMERA_SAI=N (sai depois de N s), CAMERA_FOTO=N (foto aos N s),
  *      CAMERA_PNG=ARQ (ao sair, grava o retrato da janela), CAMERA_OPCOES=1 (começa nas Opções).
+ * 1.1 (24/12, F6b): texto responsivo (EST_TEXTO_RESPONSIVO); mensagens e textos das Opções quebram em linhas e o cartão
+ *      cresce. Prévia sem X, V4L2 nem EGL: CAMERA_TELA=sem|inativa|duas|opcoes + CAMERA_PNG/_W/_H (câmeras fictícias).
  */
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
@@ -497,23 +499,28 @@ static void desenha_opcoes(cairo_t *c) {
     est_cor(c, T.barra_txt, 1); est_texto(c, _("Opções da câmera"), 18, alt / 2.0 + 7, 19, 1, 0, W - 40);
     double x = 24, w = W - 48, y = alt + 16, h = 78;
     for (int k = 0; k < 3; k++, y += h + 12) {
-        est_cartao(c, x, y, w, h, 0);
-        char sub[200]; int lig;
+        /* F6b: título e linha de baixo quebram (até 2 linhas cada) e o cartão cresce; numa linha, igual a antes */
+        char sub[200]; int lig; const char *tit;
         if (k < 2) {
-            est_cor(c, T.texto, 1); est_texto(c, _(TITULO[k]), x + 18, y + 32, 17, 1, 0, w - 130);
+            tit = _(TITULO[k]);
             if (cams[k].achou) snprintf(sub, sizeof sub, "%s  (%s)", cams[k].dev, cams[k].card); else snprintf(sub, sizeof sub, "%s", _("Não encontrada"));
             lig = cfg_int(CHAVE[k], 1);
         } else {
-            est_cor(c, T.texto, 1); est_texto(c, _("Espelhar a prévia da dianteira"), x + 18, y + 32, 17, 1, 0, w - 130);
+            tit = _("Espelhar a prévia da dianteira");
             snprintf(sub, sizeof sub, "%s", _("Só na tela: a foto sai como as outras pessoas veem"));
             lig = espelhar;
         }
-        est_cor(c, T.texto2, 1); est_texto(c, sub, x + 18, y + 58, 13, 0, 0, w - 130);
+        char L[2][160]; int nt = est_quebra(c, tit, w - 130, 17, 1, L, 2), nsb = est_quebra(c, sub, w - 130, 13, 0, L, 2);
+        double lt = est_entrelinha(17), ls = est_entrelinha(13);
+        h = 78 + (nt - 1) * lt + (nsb - 1) * ls;
+        est_cartao(c, x, y, w, h, 0);
+        est_cor(c, T.texto, 1); est_texto_caixa(c, tit, x + 18, y + 32 - 17 * EST_FONTE * 0.95, w - 130, 17, 1, 2, 0);
+        est_cor(c, T.texto2, 1); est_texto_caixa(c, sub, x + 18, y + 58 + (nt - 1) * lt - 13 * EST_FONTE * 0.95, w - 130, 13, 0, 2, 0);
         interruptor(c, x + w - 84, y + (h - 34) / 2, lig);
         zona(x, y, w, h, k < 2 ? Z_TOG + k : Z_ESPELHO);
     }
-    est_cor(c, T.texto2, 1);
-    est_texto(c, _("Desative a câmera com defeito: com uma só ativa, o botão de trocar some."), x, y + 6, 13, 0, 0, w - 200);
+    est_cor(c, T.texto2, 1);   /* F6b: quebra na largura toda (o Voltar fica embaixo, à direita) */
+    est_texto_caixa(c, _("Desative a câmera com defeito: com uma só ativa, o botão de trocar some."), x, y + 6 + (EST_FONTE - 1) * 13 - 13 * EST_FONTE * 0.95, w, 13, 0, 4, 0);
     est_pilula(c, W - 24 - 170, H - 24 - 60, 170, 60, _("Voltar"), T.destaque, 0, 18);
     zona(W - 24 - 170, H - 24 - 60, 170, 60, Z_VOLTA);
 }
@@ -527,8 +534,10 @@ static void desenha(void) {
     if (!previa_visivel()) {   /* mensagem no lugar da prévia */
         const char *m = atual < 0 ? (cams[0].achou || cams[1].achou ? _("Nenhuma câmera ativa: ative uma em Opções") : _("Nenhuma câmera encontrada"))
                       : *erro ? _("Não consegui abrir a câmera") : _("Câmera em pausa");
-        cairo_set_source_rgb(cr, 1, 1, 1); est_texto(cr, m, (W - LAT) / 2.0, H / 2.0, 20, 1, 1, W - LAT - 40);
-        if (*erro && atual >= 0) { cairo_set_source_rgba(cr, 1, 1, 1, 0.7); est_texto(cr, erro, (W - LAT) / 2.0, H / 2.0 + 32, 13, 0, 1, W - LAT - 40); }
+        /* F6b: quebra em linhas (1ª linha na mesma base de antes; o resto desce) */
+        cairo_set_source_rgb(cr, 1, 1, 1);
+        double lh = est_entrelinha(20), hm = est_texto_caixa(cr, m, 20, H / 2.0 - 20 * EST_FONTE * 0.95, W - LAT - 40, 20, 1, 3, 1);
+        if (*erro && atual >= 0) { cairo_set_source_rgba(cr, 1, 1, 1, 0.7); est_texto_caixa(cr, erro, 20, H / 2.0 + 32 + (hm - lh) - 13 * EST_FONTE * 0.95, W - LAT - 40, 13, 0, 3, 1); }
     }
     /* Opções e Sair no alto */
     est_glifo(cr, "engrenagem", x0 + 40, 42, 30, "#ffffff", 0.95); zona(x0 + 4, 6, 72, 72, Z_OPC);
@@ -556,7 +565,7 @@ static void desenha(void) {
     cairo_set_source_rgba(cr, 1, 1, 1, 0.8); cairo_set_line_width(cr, 2); est_ret(cr, gx, gy, MW, MH, 10); cairo_stroke(cr);
     zona(gx - 10, gy - 14, MW + 20, MH + 26, Z_GAL);
 fim:
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 
 /* ---------- estado: liga a câmera só quando dá para ver ---------- */
@@ -629,7 +638,26 @@ static int teste_foto(const char *arq) {
 int main(int argc, char **argv) {
     const char *h = getenv("HOME"); char pasta[256]; snprintf(pasta, sizeof pasta, "%s/.estacao", h ? h : "/root");
     mkdir_p(pasta); snprintf(arq_cfg, sizeof arq_cfg, "%s/camera.conf", pasta);
+    EST_TEXTO_RESPONSIVO = 1;   /* F6b (24/12): rótulos com limite abreviam / "…" em vez de encolher sem fim */
     if (argc > 1 && !strcmp(argv[1], "--teste-foto")) return teste_foto(argc > 2 ? argv[2] : NULL);
+    if (getenv("CAMERA_TELA") && getenv("CAMERA_PNG")) {   /* prévia sem X/V4L2/EGL (F6b): câmeras fictícias */
+        const char *t = getenv("CAMERA_TELA"); arq_cfg[0] = 0;   /* não lê o camera.conf de verdade */
+        tema_carrega(); idioma_inicia("camera");
+        if (getenv("CAMERA_W")) W = atoi(getenv("CAMERA_W"));
+        if (getenv("CAMERA_H")) H = atoi(getenv("CAMERA_H"));
+        memset(cams, 0, sizeof cams);
+        if (strcmp(t, "sem")) {
+            snprintf(cams[TRAS].dev, sizeof cams[TRAS].dev, "/dev/video1"); snprintf(cams[TRAS].card, sizeof cams[TRAS].card, "sun4i-csi gc0308 (traseira, flat 24 pinos)");
+            snprintf(cams[DIANT].dev, sizeof cams[DIANT].dev, "/dev/video0"); snprintf(cams[DIANT].card, sizeof cams[DIANT].card, "USB 2.0 Camera: HD Webcam frontal");
+            cams[TRAS].achou = cams[DIANT].achou = 1;
+            cams[TRAS].ativa = cams[DIANT].ativa = strcmp(t, "inativa") != 0;
+        }
+        atual = cams[DIANT].ativa ? DIANT : -1;
+        if (!strcmp(t, "duas")) snprintf(erro, sizeof erro, "%s", "VIDIOC_STREAMON: Input/output error (o sensor não respondeu no barramento I2C)");
+        opcoes = !strcmp(t, "opcoes");
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        desenha(); cairo_surface_write_to_png(sup, getenv("CAMERA_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) return 1;
     tema_carrega(); idioma_inicia("camera");   /* antes de qualquer desenho (armadilha de 08/12) */
     if (est_ja_aberto(d, "camera")) return 0;

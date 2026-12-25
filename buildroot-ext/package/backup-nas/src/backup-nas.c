@@ -370,18 +370,18 @@ static void cabecalho(const char *titulo, const char *sub, int voltar) {
         dw = W < 600 ? 52 : 132; double dx = W - 12 - dw;
         est_cor(cr, "#ffffff", 0.12); est_ret(cr, dx, 8, dw, 44, 12); cairo_fill(cr);
         est_glifo(cr, "engrenagem", dx + (W < 600 ? dw / 2 : 24), 30, 20, "#ffffff", 1);
-        if (W >= 600) { est_cor(cr, "#ffffff", 1); est_texto(cr, _("Destino"), dx + 44, 35, 14, 1, 0, dw - 50); }
+        if (W >= 600) { est_cor(cr, "#ffffff", 1); est_rotulo(cr, _("Destino"), dx + 44, 35, dw - 50, 14, 1, 0); }
         if (!bg_pid && !acao) zona(dx, 8, dw, 44, 1);
         /* Restaurar… no cabeçalho (23/12: embaixo não cabia na janela do tablet, 418 px de altura em paisagem) */
         if (!bg_pid) { double rw = W < 600 ? 118 : 140, rx = dx - 8 - rw;
             est_cor(cr, "#ffffff", 0.12); est_ret(cr, rx, 8, rw, 44, 12); cairo_fill(cr);
             est_glifo(cr, "setas", rx + 22, 30, 18, "#ffffff", 1);
-            est_cor(cr, "#ffffff", 1); est_texto(cr, _("Restaurar"), rx + 40, 35, 14, 1, 0, rw - 46);
+            est_cor(cr, "#ffffff", 1); est_rotulo(cr, _("Restaurar"), rx + 40, 35, rw - 46, 14, 1, 0);
             if (!acao) zona(rx, 8, rw, 44, 3);
             dw += rw + 8; }
     }
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, titulo, tx, sub ? 27 : 36, sub ? 17 : 16, 1, 0, W - tx - dw - 24);
-    if (sub) { est_cor(cr, "#b9d0e8", 1); est_texto(cr, sub, tx, 45, 11.5, 0, 0, W - tx - dw - 24); }
+    est_cor(cr, T.barra_txt, 1); est_rotulo(cr, titulo, tx, sub ? 27 : 36, W - tx - dw - 24, sub ? 17 : 16, 1, 0);
+    if (sub) { est_cor(cr, "#b9d0e8", 1); est_rotulo(cr, sub, tx, 45, W - tx - dw - 24, 11.5, 0, 0); }
 }
 static void icone_estado(const char *k, double cx, double cy, double r, const char *cor) {
     est_cor(cr, cor, 1); cairo_arc(cr, cx, cy, r, 0, 2 * M_PI); cairo_fill(cr);
@@ -419,18 +419,18 @@ static double cartao_estado(double x, double y, double w) {
     else if (!strcmp(k, "cancelado")) { cor = CINZA; gl = "!"; tit = _("Último backup cancelado"); }
     else { cor = CINZA; gl = "nuvem"; tit = _("Nenhum backup ainda"); }
     icone_estado(gl, x + 40, y + 44, 26, cor);
-    est_cor(cr, cor, 1); est_texto(cr, tit, x + 80, y + 36, 16.5, 1, 0, w - 92);
+    est_cor(cr, cor, 1); est_rotulo(cr, tit, x + 80, y + 36, w - 92, 16.5, 1, 0);
     if (ult_quando) { char tm[24]; fmt_kb(tm, sizeof tm, ult_bytes / 1024.0); tempo_txt(time(NULL) - ult_quando, q, sizeof q);
         snprintf(l2, sizeof l2, _("Último: %s (%s) · %s"), ult_data, q, tm); }
     else snprintf(l2, sizeof l2, "%s", _("Toque em \"Fazer backup agora\" para o primeiro."));
-    est_cor(cr, T.texto2, 1); est_texto(cr, l2, x + 80, y + 58, 12.5, 0, 0, w - 92);
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, l2, x + 80, y + 58, w - 92, 12.5, 0, 0);
     const char *cor3 = T.texto2;
     if (bg_pid) snprintf(l3, sizeof l3, "%s", bg_cancelando ? _("Cancelando…") : bg_linha);
     else if (msg[0]) { snprintf(l3, sizeof l3, "%s", msg); cor3 = msg_erro ? T.perigo : T.ok; }
     else if (!strcmp(k, "falha") || !strcmp(k, "cancelado")) { char e[60]; tempo_txt(time(NULL) - est_quando, e, sizeof e); snprintf(l3, sizeof l3, "%s (%s)", est_msg, e); cor3 = !strcmp(k, "falha") ? T.perigo : T.texto2; }
     else if (!destino_ok()) { snprintf(l3, sizeof l3, "%s", _("Primeiro, toque em \"Destino\" e escolha onde guardar.")); cor3 = T.perigo; }
     else { char r[220]; resumo_destino(r, sizeof r); snprintf(l3, sizeof l3, _("Guardando em: %s"), r); }
-    est_cor(cr, cor3, 1); est_texto(cr, l3, x + 16, y + 96, 12.5, 0, 0, w - 32);
+    est_cor(cr, cor3, 1); est_rotulo(cr, l3, x + 16, y + 96, w - 32, 12.5, 0, 0);
     return h;
 }
 static double bloco_acao(double x, double y, double w) {
@@ -440,14 +440,14 @@ static double bloco_acao(double x, double y, double w) {
         if (p >= 0) snprintf(t, sizeof t, "%.0f%%", p * 100); else snprintf(t, sizeof t, "%s", "…");
         int pode_cancelar = !strcmp(bg_tipo, "enviar") && !bg_cancelando;
         double cw = pode_cancelar ? 120 : 0, bw = w - 32 - (cw ? cw + 12 : 0);
-        est_cor(cr, T.texto, 1); est_texto(cr, t, x + 16, y + 30, 18, 1, 0, 90);
+        est_cor(cr, T.texto, 1); est_rotulo(cr, t, x + 16, y + 30, 90, 18, 1, 0);
         if (bg_total > 0) { char c2[80]; snprintf(c2, sizeof c2, _("%ld de %ld arquivos"), bg_feitos < bg_total ? bg_feitos : bg_total, bg_total);
-            est_cor(cr, T.texto2, 1); est_texto(cr, c2, x + 16 + bw, y + 28, 12, 0, 2, bw - 80); }
+            est_cor(cr, T.texto2, 1); est_rotulo(cr, c2, x + 16 + bw, y + 28, bw - 80, 12, 0, 2); }
         est_cor(cr, T.texto2, T.escuro ? 0.2 : 0.15); est_ret(cr, x + 16, y + 42, bw, 12, 6); cairo_fill(cr);
         if (p > 0) { est_cor(cr, T.destaque, 1); est_ret(cr, x + 16, y + 42, bw * p < 12 ? 12 : bw * p, 12, 6); cairo_fill(cr); }
         else { /* sem total ainda: faixa que anda */
             struct timeval tv0; gettimeofday(&tv0, NULL); double ph = fmod((tv0.tv_sec % 1000 + tv0.tv_usec / 1e6) * 0.6, 1.0); est_cor(cr, T.destaque, 0.8); est_ret(cr, x + 16 + (bw - bw * 0.25) * ph, y + 42, bw * 0.25, 12, 6); cairo_fill(cr); }
-        est_cor(cr, T.texto2, 1); est_texto(cr, bg_arq[0] ? bg_arq : " ", x + 16, y + 78, 11.5, 0, 0, bw);
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, bg_arq[0] ? bg_arq : " ", x + 16, y + 78, bw, 11.5, 0, 0);
         if (cw) { double cx = x + w - 16 - cw, cy = y + (h - 46) / 2; est_pilula(cr, cx, cy, cw, 46, _("Cancelar"), T.perigo, 1, 14); zona(cx, cy, cw, 46, 4); }
         return h;
     }
@@ -456,26 +456,26 @@ static double bloco_acao(double x, double y, double w) {
     est_cor(cr, T.ok, 1); est_ret(cr, x, y, w, h, h / 2); cairo_fill(cr);
     double tw = larg(_("Fazer backup agora"), 18, 1), gx = x + w / 2 - tw / 2 - 18;
     est_glifo(cr, "nuvem", gx, y + h / 2, 22, "#ffffff", 1);
-    est_cor(cr, "#ffffff", 1); est_texto(cr, _("Fazer backup agora"), gx + 18, y + h / 2 + 6.5, 18, 1, 0, w - 70);
+    est_cor(cr, "#ffffff", 1); est_rotulo(cr, _("Fazer backup agora"), gx + 18, y + h / 2 + 6.5, w - 70, 18, 1, 0);
     zona(x, y, w, h, 2);
     return h;
 }
 static double cartao_agenda(double x, double y, double w) {
     double h = 112; est_cartao(cr, x, y, w, h, 0);
     est_glifo(cr, "calendario", x + 26, y + 24, 18, T.destaque, 1);
-    est_cor(cr, T.texto, 1); est_texto(cr, _("Backup automático"), x + 44, y + 29, 14, 1, 0, w - 60);
+    est_cor(cr, T.texto, 1); est_rotulo(cr, _("Backup automático"), x + 44, y + 29, w - 60, 14, 1, 0);
     double pw = (w - 32 - 2 * 8) / 3;
     for (int i = 0; i < NAG; i++) { double px = x + 16 + i * (pw + 8); est_pilula(cr, px, y + 42, pw, 44, _(AG_ROT[i]), T.destaque, agenda != i, 14); if (!bg_pid) zona(px, y + 42, pw, 44, 5 + i); }
-    char p[200]; proximo_txt(p, sizeof p); est_cor(cr, T.texto2, 1); est_texto(cr, p, x + 16, y + 104, 11.5, 0, 0, w - 32);
+    char p[200]; proximo_txt(p, sizeof p); est_cor(cr, T.texto2, 1); est_rotulo(cr, p, x + 16, y + 104, w - 32, 11.5, 0, 0);
     return h;
 }
 static double cartao_itens(double x, double y, double w) {
     double rh = 44, gap = 6, h = 40 + 5 * (rh + gap) + 4; est_cartao(cr, x, y, w, h, 0);
-    est_cor(cr, T.texto, 1); est_texto(cr, _("O que entra"), x + 16, y + 27, 14, 1, 0, w * 0.5);
+    est_cor(cr, T.texto, 1); est_rotulo(cr, _("O que entra"), x + 16, y + 27, w * 0.5, 14, 1, 0);
     double tot = 0; int tem = 0; for (int i = 0; i < NI; i++) if (item_on[i] && item_kb[i] >= 0) { tot += item_kb[i]; tem = 1; }
     char t[80], tk[24];
     if (tem) { fmt_kb(tk, sizeof tk, tot); snprintf(t, sizeof t, _("cerca de %s"), tk); } else snprintf(t, sizeof t, "%s", tam_pendente ? _("medindo…") : "");
-    est_cor(cr, T.texto2, 1); est_texto(cr, t, x + w - 16, y + 27, 12, 0, 2, w * 0.45);
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, t, x + w - 16, y + 27, w * 0.45, 12, 0, 2);
     double cw = (w - 32 - gap) / 2;
     for (int i = 0; i < NI; i++) {
         double cx = x + 16 + (i % 2) * (cw + gap), cy = y + 40 + (i / 2) * (rh + gap); int on = item_on[i];
@@ -492,14 +492,14 @@ static double cartao_itens(double x, double y, double w) {
         char sz[32] = "";
         if (item_kb[i] >= 0) { if (i == 2) snprintf(sz, sizeof sz, _n("%d app", "%d apps", item_n[i]), item_n[i]); else fmt_kb(sz, sizeof sz, item_kb[i]); }
         double sw = sz[0] ? larg(sz, 11, 0) + 12 : 0;
-        est_cor(cr, T.texto, on ? 1 : 0.75); est_texto(cr, _(ITEM_ROT[i]), tx, cy + rh / 2 + 5, 13, 0, 0, cx + cw - tx - sw - 4);
+        est_cor(cr, T.texto, on ? 1 : 0.75); est_rotulo(cr, _(ITEM_ROT[i]), tx, cy + rh / 2 + 5, cx + cw - tx - sw - 4, 13, 0, 0);
         if (sz[0]) { est_cor(cr, T.texto2, 1); est_texto(cr, sz, cx + cw - 8, cy + rh / 2 + 4.5, 11, 0, 2, 0); }
         if (!bg_pid) zona(cx, cy, cw, rh, 10 + i);
     }
     /* 10ª célula: o aviso das senhas */
     double cx = x + 16 + cw + gap, cy = y + 40 + 4 * (rh + gap);
     est_glifo(cr, "escudo", cx + 16, cy + rh / 2, 16, T.texto2, 0.8);
-    est_cor(cr, T.texto2, 1); est_texto(cr, _("Senhas ficam fora"), cx + 30, cy + rh / 2 + 4.5, 11.5, 0, 0, cw - 34);
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Senhas ficam fora"), cx + 30, cy + rh / 2 + 4.5, cw - 34, 11.5, 0, 0);
     return h;
 }
 static void desenha_principal(void) {
@@ -533,10 +533,10 @@ static void caixa(double x, double y, double w, double h, int f) {
         case F_CHAVE: ph = _("opcional: arquivo da chave (ex.: /mnt/sd/.ssh/id_ed25519)"); break;
         case F_URL: ph = _("ex.: http://192.168.0.10:8088/backup/tablet"); break;
         }
-        est_cor(cr, T.texto2, 0.7); est_texto(cr, ph, x + 14, y + h / 2 + 6, 14, 0, 0, w - 28 - (f == F_SENHA ? 2 * h : 0));
+        est_cor(cr, T.texto2, 0.7); est_rotulo(cr, ph, x + 14, y + h / 2 + 6, w - 28 - (f == F_SENHA ? 2 * h : 0), 14, 0, 0);
     } else {
         if (foco == f) est_mt_campo(cr, mostra, NULL, x + 14, y + h / 2 + 6, 16, f == F_SENHA ? w - 2 * h - 14 : w - 40, y + 10, h - 20);
-        est_cor(cr, T.texto, 1); double lw = est_texto(cr, mostra, x + 14, y + h / 2 + 6, 16, 0, 0, f == F_SENHA ? w - 2 * h - 14 : w - 40);
+        est_cor(cr, T.texto, 1); EST_TEXTO_RESPONSIVO = 0; double lw = est_texto(cr, mostra, x + 14, y + h / 2 + 6, 16, 0, 0, f == F_SENHA ? w - 2 * h - 14 : w - 40); EST_TEXTO_RESPONSIVO = 1;   /* campo em edição: encolhe, sem "…" */
         if (foco == f) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, x + 16 + lw, y + 12, 2, h - 24); cairo_fill(cr); }
     }
     zona(x, y, w, h, 20 + f);
@@ -545,12 +545,12 @@ static void caixa(double x, double y, double w, double h, int f) {
 }
 static void linha_msg(double y) {
     if (!msg[0] || acao) return;
-    est_cor(cr, msg_erro ? T.perigo : T.texto2, 1); est_texto(cr, msg, 18, y, 13.5, msg_erro, 0, W - 36);
+    est_cor(cr, msg_erro ? T.perigo : T.texto2, 1); est_rotulo(cr, msg, 18, y, W - 36, 13.5, msg_erro, 0);
 }
 static void desenha_destino(void) {
     double m = 14;
     if (foco >= 0) {   /* editando: só o campo, no alto (o teclado cobre a metade de baixo) */
-        est_cor(cr, T.texto2, 1); est_texto(cr, _(F_ROT[foco]), m, 26, 14, 1, 0, W);
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, _(F_ROT[foco]), m, 26, W, 14, 1, 0);
         caixa(m, 36, W - 2 * m, 58, foco);
         const int *cs = CAMPOS[tipo_ed]; int ult = 0; for (int k = 0; cs[k] >= 0; k++) ult = cs[k];
         double bw = (W - 3 * m) / 2;
@@ -570,7 +570,7 @@ static void desenha_destino(void) {
         est_cor(cr, T.texto2, 1);
         char dica[260]; snprintf(dica, sizeof dica, pastas_nas[0] ? _("Usa o NAS configurado no app Arquivos. Pastas conectadas: %s") :
                                  _("Usa o NAS configurado no app Arquivos (Arquivos → NAS). Nenhuma pasta conectada agora."), pastas_nas);
-        est_texto(cr, dica, m + 4, y + 12, 12.5, 0, 0, W - 2 * m); y += 24;
+        est_rotulo(cr, dica, m + 4, y + 12, W - 2 * m, 12.5, 0, 0); y += 24;
         if (npn) {
             double x = m;
             for (int i = 0; i < npn; i++) { double bw = 150; if (x + bw > W - m) break; est_pilula(cr, x, y, bw, 44, pn[i], T.ok, 1, 14); zona(x, y, bw, 44, 80 + i); x += bw + 10; }
@@ -579,8 +579,8 @@ static void desenha_destino(void) {
     }
     const int *cs = CAMPOS[tipo_ed]; double lw = W < 600 ? 0 : 104;
     for (int k = 0; cs[k] >= 0; k++) {
-        if (lw) { est_cor(cr, T.texto2, 1); est_texto(cr, _(F_ROT[cs[k]]), m + 4, y + 27, 14, 1, 0, lw - 8); caixa(m + lw, y, W - 2 * m - lw, 44, cs[k]); y += 50; }
-        else { est_cor(cr, T.texto2, 1); est_texto(cr, _(F_ROT[cs[k]]), m + 4, y + 14, 12.5, 1, 0, W); caixa(m, y + 20, W - 2 * m, 48, cs[k]); y += 74; }
+        if (lw) { est_cor(cr, T.texto2, 1); est_rotulo(cr, _(F_ROT[cs[k]]), m + 4, y + 27, lw - 8, 14, 1, 0); caixa(m + lw, y, W - 2 * m - lw, 44, cs[k]); y += 50; }
+        else { est_cor(cr, T.texto2, 1); est_rotulo(cr, _(F_ROT[cs[k]]), m + 4, y + 14, W, 12.5, 1, 0); caixa(m, y + 20, W - 2 * m, 48, cs[k]); y += 74; }
     }
     double bh = 52, by = H - bh - 30;
     if (by < y + 4) by = y + 4;
@@ -592,15 +592,15 @@ static void desenha_destino(void) {
 static void desenha_lista(void) {
     cabecalho(_("Restaurar um backup"), _("Mais novo primeiro. Tocar escolhe; você confirma antes."), 1);
     double m = 12, y = TOPO + 12;
-    if (acao == A_LISTAR) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Procurando backups no destino…"), m + 4, y + 30, 15, 0, 0, W); }
+    if (acao == A_LISTAR) { est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Procurando backups no destino…"), m + 4, y + 30, W, 15, 0, 0); }
     int cabe = (int)((H - y - 30) / 64); if (cabe > nbk) cabe = nbk;
     for (int i = 0; i < cabe; i++) {
         est_cartao(cr, m, y, W - 2 * m, 56, bk_conf == i);
         icone_estado("nuvem", m + 30, y + 28, 17, i == 0 ? T.ok : CINZA);
         char dt[40]; data_do_nome(bk_nome[i], dt, sizeof dt);
-        est_cor(cr, T.texto, 1); double tw = est_texto(cr, dt, m + 58, y + 34, 15.5, 1, 0, W * 0.5);
+        est_cor(cr, T.texto, 1); double tw = est_rotulo(cr, dt, m + 58, y + 34, W * 0.5, 15.5, 1, 0);
         char t[40]; if (bk_tam[i] >= 1048576) snprintf(t, sizeof t, "%s MB", idioma_dec(bk_tam[i] / 1048576.0, 1)); else snprintf(t, sizeof t, "%.0f KB", bk_tam[i] / 1024.0);
-        est_cor(cr, T.texto2, 1); est_texto(cr, t, W - m - 36, y + 34, 13, 0, 2, 140);
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, t, W - m - 36, y + 34, 140, 13, 0, 2);
         if (i == 0) { const char *mr = _("MAIS RECENTE"); double ew = larg(mr, 10, 1) + 14, ex = m + 58 + tw + 10;
             if (ex + ew < W - m - 130) { est_cor(cr, T.ok, T.escuro ? 0.28 : 0.15); est_ret(cr, ex, y + 20, ew, 19, 9.5); cairo_fill(cr); est_cor(cr, T.ok, 1); est_texto(cr, mr, ex + 7, y + 33.5, 10, 1, 0, 0); } }
         est_cor(cr, T.texto2, 0.7); cairo_set_line_width(cr, 2.4); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -614,10 +614,10 @@ static void desenha_lista(void) {
         est_cartao(cr, cx, cy, cw, ch, 0);
         icone_estado("!", cx + 40, cy + 44, 22, AMARELO);
         char dt[40], q[120]; data_do_nome(bk_nome[bk_conf], dt, sizeof dt); snprintf(q, sizeof q, _("Restaurar o backup de %s?"), dt);
-        est_cor(cr, T.texto, 1); est_texto(cr, q, cx + 74, cy + 50, 17, 1, 0, cw - 90);
+        est_cor(cr, T.texto, 1); est_rotulo(cr, q, cx + 74, cy + 50, cw - 90, 17, 1, 0);
         est_cor(cr, T.texto2, 1);
-        est_texto(cr, _("Os arquivos e ajustes do backup substituem os atuais."), cx + 22, cy + 96, 13.5, 0, 0, cw - 44);
-        est_texto(cr, _("Apps da lista que faltarem são reinstalados pela Loja."), cx + 22, cy + 120, 13.5, 0, 0, cw - 44);
+        est_rotulo(cr, _("Os arquivos e ajustes do backup substituem os atuais."), cx + 22, cy + 96, cw - 44, 13.5, 0, 0);
+        est_rotulo(cr, _("Apps da lista que faltarem são reinstalados pela Loja."), cx + 22, cy + 120, cw - 44, 13.5, 0, 0);
         double bw = (cw - 3 * 18) / 2, yb = cy + ch - 76;
         est_pilula(cr, cx + 18, yb, bw, 56, _("Restaurar"), T.perigo, 0, 16); zona(cx + 18, yb, bw, 56, 70);
         est_pilula(cr, cx + 36 + bw, yb, bw, 56, _("Cancelar"), T.texto2, 1, 16); zona(cx + 36 + bw, yb, bw, 56, 71);
@@ -752,6 +752,7 @@ static int agenda_main(int uma_vez) {
 }
 
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (docs/36 §18): est_texto/est_botao/est_pilula com limite → curta, piso 0,85×, "…" */
     if (getenv("BACKUP_MOTOR")) MOTOR = getenv("BACKUP_MOTOR");
     if (getenv("BACKUP_SD")) snprintf(SD, sizeof SD, "%s", getenv("BACKUP_SD"));
     if (getenv("BACKUP_TMP")) snprintf(RUN, sizeof RUN, "%s", getenv("BACKUP_TMP"));

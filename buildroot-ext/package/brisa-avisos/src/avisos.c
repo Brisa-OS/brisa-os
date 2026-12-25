@@ -119,7 +119,7 @@ static void desenha(void) {
     if (!na) snprintf(t, sizeof t, "%s", _("Nenhum aviso"));
     else if (nn) snprintf(t, sizeof t, _n("%d novo", "%d novos", nn), nn);
     else snprintf(t, sizeof t, _n("%d aviso", "%d avisos", na), na);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, t, m + 52, y + bh / 2 + 7, 18, 1, 0, W - 2 * m - 52 - 150);
+    est_cor(cr, T.barra_txt, 1); est_rotulo(cr, t, m + 52, y + bh / 2 + 7, W - 2 * m - 52 - 150, 18, 1, 0);
     if (na) { est_pilula(cr, W - m - 130, y + 4, 130, bh - 8, _("Limpar"), T.perigo, 1, 15); zona(W - m - 130, y, 130, bh, Z_LIMPAR); }
     y = bh + 16 + 8;
     double area = H - y;
@@ -137,7 +137,7 @@ static void desenha(void) {
     zona(0, y, W, area, Z_LISTA);
     if (!na) {
         est_glifo(cr, "sino", W / 2.0, y + 80, 56, T.texto2, 0.5);
-        est_cor(cr, T.texto2, 1); est_texto(cr, _("Os avisos de alarmes, bateria, backup, Monitor e loja aparecem aqui."), W / 2.0, y + 140, 15, 0, 1, W - 40);
+        est_cor(cr, T.texto2, 1); est_texto_caixa(cr, _("Os avisos de alarmes, bateria, backup, Monitor e loja aparecem aqui."), 20, y + 140 - 15 * EST_FONTE * 0.95, W - 40, 15, 0, 3, 1);   /* F6: quebra (1 linha = igual) */
     }
     double iy = y - rol;
     for (int i = 0; i < na; i++) {
@@ -149,8 +149,8 @@ static void desenha(void) {
             est_cor(cr, cor, 1); est_ret(cr, m + 12, iy + 14, 44, 44, 12); cairo_fill(cr);
             est_glifo(cr, glifo_de(a->origem), m + 34, iy + 36, 26, "#ffffff", 1);
             char q[40]; quando(a->t, q, sizeof q);
-            est_cor(cr, T.texto2, 1); double qw = est_texto(cr, q, W - m - 14, iy + 24, 12.5, 0, 2, 140);
-            est_cor(cr, a->alerta ? T.perigo : T.texto2, 1); est_texto(cr, a->origem, m + 70, iy + 24, 12.5, 1, 0, W - 2 * m - 100 - qw);
+            est_cor(cr, T.texto2, 1); double qw = est_rotulo(cr, q, W - m - 14, iy + 24, 140, 12.5, 0, 2);
+            est_cor(cr, a->alerta ? T.perigo : T.texto2, 1); est_rotulo(cr, a->origem, m + 70, iy + 24, W - 2 * m - 100 - qw, 12.5, 1, 0);
             if (a->novo) { est_cor(cr, T.destaque, 1); cairo_arc(cr, W - m - 22 - qw, iy + 20, 5, 0, 2 * M_PI); cairo_fill(cr); }
             int nl = quebra(a->txt, tw, tam, a->novo, lin, i == aberto_item ? 8 : 2);
             est_cor(cr, T.texto, 1);
@@ -167,7 +167,7 @@ static void desenha(void) {
         double cw = W - 40 < 480 ? W - 40 : 480, chh = 180, cx = (W - cw) / 2, cy = (H - chh) / 2;
         est_cartao(cr, cx, cy, cw, chh, 0);
         char q[120]; snprintf(q, sizeof q, _n("Apagar %d aviso?", "Apagar %d avisos?", na), na);
-        est_cor(cr, T.texto, 1); est_texto(cr, q, cx + 20, cy + 44, 18, 1, 0, cw - 40);
+        est_cor(cr, T.texto, 1); est_rotulo(cr, q, cx + 20, cy + 44, cw - 40, 18, 1, 0);
         double bw = (cw - 3 * 16) / 2, yb = cy + chh - 76;
         est_botao(cr, cx + 16, yb, bw, 58, _("Apagar"), T.perigo, 16); zona(cx + 16, yb, bw, 58, Z_D_SIM);
         est_botao(cr, cx + 32 + bw, yb, bw, 58, _("Cancelar"), T.texto2, 16); zona(cx + 32 + bw, yb, bw, 58, Z_D_NAO);
@@ -242,6 +242,7 @@ static int balao(const char *txt, int alerta) {
 static void ao_sinal(int s) { (void)s; sair = 1; }
 static void ao_usr1(int s) { (void)s; recarregar = 1; }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (docs/36 §18): est_texto/est_botao/est_pilula com limite → curta, piso 0,85×, "…" */
     const char *e = getenv("AVISOS_DIR");
     snprintf(DIRA, sizeof DIRA, "%s", e && *e ? e : "/root/.estacao");
     snprintf(ARQ, sizeof ARQ, "%s/avisos.txt", DIRA); snprintf(LIDO, sizeof LIDO, "%s/avisos.lido", DIRA);

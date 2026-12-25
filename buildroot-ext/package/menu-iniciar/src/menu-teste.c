@@ -12,12 +12,53 @@
  * (MENU_REAL=1: a Calculadora) e retrato.
  * Relatório: /tmp/menu-teste.txt (PASSOU/FALHOU por passo) e capturas em /tmp/menu-teste/.
  * Variáveis: MENU_BIN (padrão "menu-iniciar"), MENU_ANTIGO, MENU_SEMENTE, MENU_ICONES, MENU_REAL, RETRATO=0, ESTACAO_IDIOMAS.
+ * 3.1 (24/12, F4 "Menu clean"): o teste usa um estacao.conf SÓ DELE (EST_CONF=área/estacao.conf, cópia do de verdade sem
+ * menu_aba/dock; EST_INTERFACE=completa) e uma pasta de .lista da Loja de mentira (MENU_LOJA_INST). Passos novos: alvos
+ * ≥ 36 px (premissa de 24/12), nenhuma ★ vazia nem zona de estrela, segurar = folha (Favoritar, Fixar no dock, Ver na Loja,
+ * Desinstalar com 2º toque), ⋯ (Loja, Configurações, Abrir sempre em…, Opções do menu), chip Todos, Início sem a lista
+ * inteira, aba inicial (MA1–MA8: folha, favoritos, categoria, busca, recentes, última, segurar chip, sufixo @interface).
  */
 #include "teste-toque.h"
 
 #define AREA "/tmp/menu-teste-area"
-static char BIN[300], ANTIGO[300], APPS[300], REC[300], LOGA[300], ICONES[300];
+static char BIN[300], ANTIGO[300], APPS[300], REC[300], LOGA[300], ICONES[300], CONF[300], INST[300], TINI[300];
+/* estacao.conf do teste: grava/apaga uma chave (v NULL = apaga) e lê */
+static void conf_poe(const char *k, const char *v) {
+    char *b = tt_le_arq(CONF), tmp[320]; size_t n = strlen(k); snprintf(tmp, sizeof tmp, "%s.novo", CONF);
+    FILE *o = fopen(tmp, "w"); if (!o) { free(b); return; }
+    for (char *l = b, *nx; l && *l; l = nx) { nx = strchr(l, '\n'); if (nx) *nx++ = 0; else nx = l + strlen(l);
+        if (!(strncmp(l, k, n) == 0 && l[n] == '=')) fprintf(o, "%s\n", l); }
+    if (v) fprintf(o, "%s=%s\n", k, v);
+    fclose(o); rename(tmp, CONF); free(b);
+}
+static const char *conf_val(const char *k) {
+    static char r[700]; char *b = tt_le_arq(CONF); size_t n = strlen(k); r[0] = 0;
+    for (char *l = b; l && *l; ) { char *nx = strchr(l, '\n'); if (nx) *nx = 0;
+        if (!strncmp(l, k, n) && l[n] == '=') snprintf(r, sizeof r, "%s", l + n + 1);
+        if (!nx) break;
+        l = nx + 1; }
+    free(b); return r;
+}
+static void limpa_aba(void) { conf_poe("menu_aba", NULL); conf_poe("menu_aba@completa", NULL); conf_poe("menu_aba@classica", NULL); conf_poe("menu_aba_ultima@completa", NULL); }
 static pid_t app;
+/* teste geral 25/12 (o menu-teste DESLIGOU o tablet em 24/12): todo toque/arrasto/toque longo só acontece se o menu DO
+   TESTE (pid app, lançado com MENU_ABRE_LOG) está vivo; senão o toque cairia na casca de verdade embaixo (barra → menu real
+   → ⏻ → menu-energia). E nunca com uma janela do menu-energia na tela: fecha e não toca. */
+static int app_vivo(pid_t p) {
+    char f[64], st[256]; snprintf(f, sizeof f, "/proc/%d/stat", (int)p); FILE *g = fopen(f, "r"); if (!g) return 0;
+    int ok = fgets(st, sizeof st, g) != NULL; fclose(g); char *r = ok ? strrchr(st, ')') : NULL;
+    return r && r[1] == ' ' && r[2] != 'Z';
+}
+static int mt_bloqueios;
+static int pode_tocar(void) {
+    Window w[4];
+    if (tt_janelas_classe("menu-energia", w, 4)) { tt_roda_limpo("killall -q -TERM menu-energia"); mt_bloqueios++; fprintf(stderr, "menu-teste: menu-energia na tela: fechei e não toquei\n"); return 0; }
+    if (!app || !app_vivo(app)) { mt_bloqueios++; fprintf(stderr, "menu-teste: o menu do teste não está no ar: não toquei\n"); return 0; }
+    return 1;
+}
+#define tt_toque(x, y) do { if (pode_tocar()) (tt_toque)(x, y); } while (0)
+#define tt_arrasta(a, b, c, d, t) do { if (pode_tocar()) (tt_arrasta)(a, b, c, d, t); } while (0)
+#define tt_longo(a, b, c, d) do { if (pode_tocar()) (tt_longo)(a, b, c, d); } while (0)
 static char doom_base[64], doom_cmd[256];
 
 static int toca(int id) { int x, y; tt_est_le(); if (!tt_zona(id, &x, &y)) return 0; tt_toque(x, y); return 1; }
@@ -62,7 +103,11 @@ static void espera_sem_janela(int ms) {
 }
 static const char *DT = "1";   /* abrir com dois toques (23/12): o teste escolhe pelo EST_DOIS_TOQUES */
 static pid_t lanca(const char *bin, const char *idioma, const char *estado, int com_log, int area) {
-    static char e[9][420]; int k = 0; char *env[10];
+    static char e[14][420]; int k = 0; char *env[15];
+    snprintf(e[k], 420, "EST_CONF=%s", CONF); env[k] = e[k]; k++;
+    snprintf(e[k], 420, "EST_INTERFACE=completa"); env[k] = e[k]; k++;
+    snprintf(e[k], 420, "MENU_LOJA_INST=%s", INST); env[k] = e[k]; k++;
+    if (TINI[0]) { snprintf(e[k], 420, "MENU_TELA_INICIAL=%s", TINI); env[k] = e[k]; k++; }
     snprintf(e[k], 420, "EST_DOIS_TOQUES=%s", DT); env[k] = e[k]; k++;
     snprintf(e[k], 420, "MENU_ESTADO=%s", estado ? estado : tt_estado); env[k] = e[k]; k++;
     snprintf(e[k], 420, "MENU_RECENTES=%s", REC); env[k] = e[k]; k++;
@@ -121,7 +166,7 @@ static int alvos_pequenos(char *det, size_t n) {
         if (id == 10 || id == 11) continue;
         int cortado = id >= 100 && (cy - h / 2 <= c0 + 1 || cy + h / 2 >= Hh - 1 || cx - w / 2 <= 1 || cx + w / 2 >= Ww - 1);
         if (cortado) continue;
-        if (w < 44 || h < 44) { ruins++; size_t k = strlen(det); snprintf(det + k, n - k, " z%d(%.0fx%.0f)", id, w, h); }
+        if (w < 36 || h < 36) { ruins++; size_t k = strlen(det); snprintf(det + k, n - k, " z%d(%.0fx%.0f)", id, w, h); }
     }
     return ruins;
 }
@@ -183,15 +228,23 @@ static void tempos(void) {
 
 static void roda(void) {
     char det[600], b1[64], n1[64]; int c, f0, f1, fv0, fv1, z;
-    app = abre(NULL); tt_est_le();
+    limpa_aba(); app = abre(NULL); tt_est_le();
     int napps = tt_est_int("apps");
     tt_passo("M1", "abre no Início com os apps", !strcmp(tt_est("tela"), "menu") && !strcmp(tt_est("chip"), "Início") && napps >= 10, "chip=%s apps=%d", tt_est("chip"), napps);
     tt_png("inicio");
-    { int ox = 0, oy = 0; sscanf(tt_est("origem"), "%d %d", &ox, &oy); tt_calibra(ox + 30, oy + 30); }   /* marca: sem zona */
+    { int ox = 0, oy = 0; sscanf(tt_est("origem"), "%d %d", &ox, &oy); tt_calibra(ox + 30, oy + 30); }
+    /* 3.1: em (30,30) agora fica a busca (o ⊞ saiu): o toque de ajuste a foca; Esc solta e espera o teclado sair
+       (o "teclado esconder" é ignorado nos 3 s depois de abrir) */
+    tt_est_le(); if (tt_est_int("foco_busca")) { tt_tecla_ks(XK_Escape, 0); tt_ms(3500); tt_espera("teclado", "0", 3000); tt_ms(800); tt_est_le(); }
     if (!app || !tt_vivo(app)) { app = abre(NULL); }
     tt_est_le();
     int r = alvos_pequenos(det, sizeof det);
-    tt_passo("M2", "alvos de toque ≥ 44 px", r == 0, "%s", det);
+    tt_passo("M2", "alvos de toque ≥ 36 px (premissa de 24/12)", r == 0, "%s", det);
+    { int estr = 0, mais = 0, loja = 0, conf = 0; for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { int id;
+          if (sscanf(l, "z %d", &id) == 1) { if (id >= 2000) estr++; if (id == 6) mais = 1; if (id == 3) loja = 1; if (id == 4) conf = 1; } }
+      tt_passo("M2b", "clean: nenhuma zona de ★ nos apps; cabeçalho só com busca, ⏻ e ⋯", estr == 0 && mais && !loja && !conf && tt_zona(5, &(int){0}, &(int){0}),
+               "zonas de estrela %d, ⋯ %d, Loja/Config no cabeçalho %d/%d", estr, mais, loja, conf); }
+    toca_chip("Todos", NULL);   /* 3.1: o Início só tem Recentes/Favoritos; a grade longa é o chip Todos */
     int ic0 = tt_est_int("icones");
     tt_passo("M3", "ícones lidos sob demanda (só os que aparecem)", ic0 > 0 && ic0 < napps, "%d ícones lidos de %d apps", ic0, napps);
     { int x, y, z = 0; tt_est_le();   /* M3b (23/12): arrastar/segurar num app nunca o abre */
@@ -223,28 +276,47 @@ static void roda(void) {
     toca_chip(cat, &c);
     tt_passo("M6", "tocar no chip de uma categoria filtra a grade", !strcmp(tt_est("chip"), cat) && tt_est_int("visiveis") == c && c > 0, "chip=%s visíveis=%s (chip diz %d)", tt_est("chip"), tt_est("visiveis"), c);
     tt_png("categoria");
-    /* M7 favorito por toque longo (e desfaz) */
+    /* M7 segurar = folha do app; Favoritar (e de novo Desfavoritar) */
     f0 = tt_est_int("favoritos"); z = item(0, 'c', b1, n1, &fv0);
     if (z && tt_zona(z, &ox, &oy)) {
-        int x = ox, y = oy; tt_longo(x, y, 0, 0); tt_est_le(); f1 = tt_est_int("favoritos"); item(0, 'c', NULL, NULL, &fv1);
-        int ok1 = f1 == f0 + (fv0 ? -1 : 1) && fv1 == !fv0; char m1[200]; snprintf(m1, sizeof m1, "%s", tt_est("msg"));
-        tt_png("favorito");
+        int x = ox, y = oy; tt_longo(x, y, 0, 0); tt_est_le();
+        int folha_ok = !strcmp(tt_est("folha"), "app") && !strcmp(tt_est("folha_app"), b1);
+        int zf = tt_zona(21, &x, &y), zd = tt_zona(22, &x, &y);
+        tt_passo("M7a", "segurar um app abre a folha (Favoritar, Fixar no dock)", folha_ok && zf && zd, "folha=%s app=%s zonas fav %d dock %d", tt_est("folha"), tt_est("folha_app"), zf, zd);
+        tt_png("folha-app");
+        toca(21); tt_est_le(); f1 = tt_est_int("favoritos"); item(0, 'c', NULL, NULL, &fv1);
+        int ok1 = f1 == f0 + (fv0 ? -1 : 1) && fv1 == !fv0 && !tt_est("folha")[0]; char m1[200]; snprintf(m1, sizeof m1, "%s", tt_est("msg"));
         tt_ms(800); tt_est_le(); if (tt_zona(z, &x, &y)) tt_longo(x, y, 0, 0);
-        tt_est_le(); int f2 = tt_est_int("favoritos"), fv2; item(0, 'c', NULL, NULL, &fv2);
-        tt_passo("M7", "segurar o dedo num app alterna o favorito (e de novo desfaz)", ok1 && f2 == f0 && fv2 == fv0, "%s: favoritos %d → %d → %d, aviso «%s»", n1, f0, f1, f2, m1);
-    } else tt_passo("M7", "favorito por toque longo", 0, "sem item na categoria");
-    /* M8 estrela */
-    tt_ms(800); tt_est_le(); f0 = tt_est_int("favoritos"); z = item(0, 'c', b1, n1, &fv0);
-    if (z && toca(z - 1000 + 2000)) {
-        tt_est_le(); f1 = tt_est_int("favoritos"); item(0, 'c', NULL, NULL, &fv1); int sai = tt_vivo(app);
-        tt_ms(800); toca(z - 1000 + 2000); tt_est_le(); int f2 = tt_est_int("favoritos"), fv2; item(0, 'c', NULL, NULL, &fv2);
-        tt_passo("M8", "tocar na ★ alterna o favorito sem abrir o app", sai && fv1 == !fv0 && f1 == f0 + (fv0 ? -1 : 1) && fv2 == fv0 && f2 == f0, "favoritos %d → %d → %d", f0, f1, f2);
-    } else tt_passo("M8", "★ do app", 0, "sem zona da estrela");
+        toca(21); tt_est_le(); int f2 = tt_est_int("favoritos"), fv2; item(0, 'c', NULL, NULL, &fv2);
+        tt_passo("M7", "folha → Favoritar alterna o favorito (e de novo desfaz)", ok1 && f2 == f0 && fv2 == fv0, "%s: favoritos %d → %d → %d, aviso «%s»", n1, f0, f1, f2, m1);
+    } else tt_passo("M7", "favorito pela folha", 0, "sem item na categoria");
+    /* M8 Fixar no dock (dock@completa) e Remover */
+    tt_ms(800); tt_est_le(); z = item(0, 'c', b1, n1, NULL);
+    if (z && tt_zona(z, &ox, &oy)) {
+        char d0[700], d1[700], d2[700], k1[80]; snprintf(d0, sizeof d0, "%s", tt_est("dock")); snprintf(k1, sizeof k1, ",%s,", b1);
+        int x = ox, y = oy; tt_longo(x, y, 0, 0); toca(22); tt_ms(300); tt_est_le();
+        snprintf(d1, sizeof d1, ",%s,", tt_est("dock")); char cv1[700]; snprintf(cv1, sizeof cv1, "%s", conf_val("dock@completa"));
+        tt_ms(800); tt_est_le(); if (tt_zona(z, &x, &y)) tt_longo(x, y, 0, 0);
+        tt_est_le(); int diz_remover = tt_est_int("folha_dock");
+        toca(22); tt_ms(300); tt_est_le(); snprintf(d2, sizeof d2, "%s", tt_est("dock"));
+        tt_passo("M8", "folha → Fixar no dock grava dock@completa; de novo, Remover do dock", strstr(d1, k1) && strstr(cv1, b1) && diz_remover && !strcmp(d2, d0),
+                 "%s: dock «%s» → «%s» → «%s» (conf dock@completa=«%s»)", n1, d0, d1, d2, cv1);
+        conf_poe("dock@completa", NULL);
+    } else tt_passo("M8", "Fixar no dock", 0, "sem item na categoria");
+    /* MF1 toque fora fecha a folha sem fazer nada */
+    tt_est_le(); z = item(0, 'c', b1, n1, NULL);
+    if (z && tt_zona(z, &ox, &oy)) {
+        int ff = tt_est_int("favoritos"), x0 = 0, y0 = 0; tt_longo(ox, oy, 0, 0); tt_est_le(); int aberta = !strcmp(tt_est("folha"), "app");
+        sscanf(tt_est("origem"), "%d %d", &x0, &y0); tt_toque(x0 + 12, y0 + 12); tt_est_le();
+        tt_passo("MF1", "toque fora da folha fecha sem mudar nada (e sem fechar o menu)", aberta && !tt_est("folha")[0] && tt_est_int("favoritos") == ff && tt_vivo(app), "aberta=%d folha agora=«%s»", aberta, tt_est("folha"));
+    }
     /* M9 Favoritos */
     toca_chip("Favoritos", &c);
     tt_passo("M9", "chip Favoritos mostra só os favoritos", !strcmp(tt_est("chip"), "Favoritos") && tt_est_int("visiveis") == tt_est_int("favoritos"), "visíveis=%s favoritos=%s", tt_est("visiveis"), tt_est("favoritos"));
+    toca_chip("Todos", &c);
+    tt_passo("M10b", "chip Todos mostra todos os apps (com o título \"Todos os apps · N\")", !strcmp(tt_est("chip"), "Todos") && tt_est_int("visiveis") == napps && conta_itens('t') > 0, "chip=%s visíveis=%s de %d", tt_est("chip"), tt_est("visiveis"), napps);
     toca_chip("Início", NULL);
-    tt_passo("M10", "chip Início volta Recentes + Favoritos + Todos", !strcmp(tt_est("chip"), "Início") && tt_est_int("visiveis") == napps, "chip=%s visíveis=%s", tt_est("chip"), tt_est("visiveis"));
+    tt_passo("M10", "chip Início só com Recentes + Favoritos (sem repetir a lista inteira)", !strcmp(tt_est("chip"), "Início") && conta_itens('t') == 0 && conta_itens('c') == 0, "chip=%s itens 't' %d, recentes %s, favoritos %s", tt_est("chip"), conta_itens('t'), tt_est("recentes"), tt_est("favoritos"));
     /* M11 busca: teclado e campo à vista */
     toca(1); tt_espera("foco_busca", "1", 3000); tt_est_le();
     int Hj = tt_est_int("H");
@@ -288,13 +360,73 @@ static void roda(void) {
     app = abre(NULL); toca_chip("Internet", NULL); z = item(0, 'c', b1, n1, NULL);
     { char cmd[600]; int ok = z && toca_e_sai(z, cmd, sizeof cmd);
       tt_passo("M22", "tocar num app da grade abre o app", ok && cmd[0], "%s → «%s»", n1, cmd); }
-    /* M23–M25 atalhos do cabeçalho */
-    const char *at[3][3] = {{"M23", "configuracoes", "atalho Configurações"}, {"M24", "menu-energia", "atalho Energia (menu do Power)"}, {"M25", "loja", "atalho Loja"}};
-    int zat[3] = {4, 5, 3};
+    /* M23–M25: Energia no cabeçalho; Configurações, Loja e Opções do menu no ⋯ */
+    { app = abre(NULL); char cmd[600]; int ok = toca_e_sai(5, cmd, sizeof cmd);
+      tt_passo("M24", "⏻ no cabeçalho abre o menu do Power", ok && !strcmp(cmd, "menu-energia"), "comando=«%s»", cmd); }
+    const char *at[3][3] = {{"M23", "configuracoes", "⋯ → Configurações"}, {"M25", "loja", "⋯ → Loja"}, {"M25b", "configuracoes tela-inicial#menu", "⋯ → Opções do menu"}};
+    int zat[3] = {4, 3, 26};
     for (int i = 0; i < 3; i++) {
-        app = abre(NULL); char cmd[600]; int ok = toca_e_sai(zat[i], cmd, sizeof cmd);
-        tt_passo(at[i][0], at[i][2], ok && !strcmp(cmd, at[i][1]), "comando=«%s»", cmd);
+        app = abre(NULL); toca(6); tt_ms(300); tt_est_le(); int aberta = !strcmp(tt_est("folha"), "mais");
+        if (i == 0) tt_png("folha-mais");
+        char cmd[600]; int ok = aberta && toca_e_sai(zat[i], cmd, sizeof cmd);
+        tt_passo(at[i][0], at[i][2], ok && !strcmp(cmd, at[i][1]), "folha=%d comando=«%s»", aberta, cmd);
+        if (app) { tt_encerra(app); app = 0; }
     }
+    /* MU1–MU3: apps da Loja na folha (Ver na Loja, Desinstalar com 2º toque); app da imagem não tem esses itens */
+    app = abre(NULL);
+    { int x, y, zd = 0; digita_busca("doom"); tt_ms(3300); tt_est_le(); zd = item(0, 0, NULL, NULL, NULL);   /* teclado: "esconder" só vale 3 s depois de abrir */
+      if (zd && tt_zona(zd, &x, &y)) {
+          tt_longo(x, y, 0, 0); tt_espera("teclado", "0", 3000); tt_ms(1200); tt_est_le(); char lj[64]; snprintf(lj, sizeof lj, "%s", tt_est("folha_loja"));
+          int tem = tt_zona(23, &x, &y) && tt_zona(24, &x, &y);
+          tt_passo("MU1", "app da Loja: a folha tem Ver na Loja e Desinstalar", !strcmp(lj, "pacote-doom") && tem, "folha_loja=«%s» zonas %d", lj, tem);
+          int l0 = linhas_log(NULL, 0); toca(24); tt_est_le(); int armou = tt_est_int("desinst") && linhas_log(NULL, 0) == l0;
+          tt_png("folha-desinstalar");
+          toca(24); tt_est_le(); char ult[600]; int l1 = linhas_log(ult, sizeof ult);
+          tt_passo("MU2", "Desinstalar: 1º toque só arma, o 2º roda \"lojactl remover\" (menu continua aberto)", armou && l1 == l0 + 1 && !strcmp(ult, "lojactl remover pacote-doom") && tt_vivo(app), "armou=%d comando=«%s»", armou, ult);
+          tt_est_le(); zd = item(0, 0, NULL, NULL, NULL);
+          if (zd && tt_zona(zd, &x, &y)) { tt_longo(x, y, 0, 0); char cmd[600]; int ok = toca_e_sai(23, cmd, sizeof cmd);
+              tt_passo("MU3", "Ver na Loja abre \"loja --app <id>\"", ok && !strcmp(cmd, "loja --app pacote-doom"), "comando=«%s»", cmd); }
+      } else tt_passo("MU1", "app da Loja na folha", 0, "DOOM não achado");
+      if (app) { tt_encerra(app); app = 0; } }
+    app = abre(NULL); toca_chip("Todos", NULL);
+    { int x, y, zi = 0; char bb[64]; for (int k = 0; (zi = item(k, 't', bb, NULL, NULL)); k++) if (strcmp(bb, "doom") && tt_zona(zi, &x, &y) && y < tt_H - 130) break;
+      if (zi && tt_zona(zi, &x, &y)) { tt_longo(x, y, 0, 0); tt_est_le();
+          tt_passo("MU4", "app da imagem: a folha não oferece Loja nem Desinstalar", !strcmp(tt_est("folha"), "app") && !tt_est("folha_loja")[0] && !tt_zona(23, &x, &y) && !tt_zona(24, &x, &y), "app=%s folha_loja=«%s»", bb, tt_est("folha_loja")); }
+      tt_encerra(app); app = 0; }
+    /* MA1–MA8: aba inicial (menu_aba) */
+    limpa_aba();
+    app = abre(NULL); toca(6); tt_ms(300); toca(25); tt_ms(300); tt_est_le();
+    { int ab = !strcmp(tt_est("folha"), "aba"), zt = 0; tt_png("folha-aba");
+      for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { int id; char v[64]; if (sscanf(l, "abaop %d %63s", &id, v) == 2 && !strcmp(v, "todos")) zt = id; }
+      if (zt) toca(zt);
+      tt_ms(300); tt_est_le(); char cv[100]; snprintf(cv, sizeof cv, "%s", conf_val("menu_aba@completa"));
+      tt_encerra(app); app = abre(NULL);
+      tt_passo("MA1", "⋯ → Abrir sempre em… → Todos grava menu_aba@completa e o menu reabre em Todos", ab && zt && !strcmp(cv, "todos") && !strcmp(tt_est("chip"), "Todos"), "folha aba=%d conf=«%s» chip=%s", ab, cv, tt_est("chip"));
+      tt_encerra(app); app = 0; }
+    conf_poe("menu_aba@completa", "favoritos"); app = abre(NULL);
+    tt_passo("MA2", "menu_aba=favoritos abre em Favoritos", !strcmp(tt_est("chip"), "Favoritos") && !strcmp(tt_est("aba"), "favoritos"), "chip=%s aba=%s", tt_est("chip"), tt_est("aba"));
+    tt_encerra(app);
+    { const char *cat = chip("Jogos", NULL) ? "Jogos" : "Internet"; char v[64]; snprintf(v, sizeof v, "cat:%s", cat);
+      conf_poe("menu_aba@completa", v); app = abre(NULL);
+      tt_passo("MA3", "menu_aba=cat:<categoria> abre na categoria", !strcmp(tt_est("chip"), cat), "pedido %s, chip=%s", v, tt_est("chip")); tt_encerra(app); }
+    conf_poe("menu_aba@completa", "busca"); app = abre(NULL);
+    tt_passo("MA4", "menu_aba=busca abre com o campo focado e o teclado", tt_est_int("foco_busca") && tt_est_int("teclado"), "foco=%s teclado=%s", tt_est("foco_busca"), tt_est("teclado"));
+    tt_png("aba-busca"); tt_encerra(app);
+    conf_poe("menu_aba@completa", "recentes"); app = abre(NULL);
+    tt_passo("MA5", "menu_aba=recentes abre no Início com todos os recentes", !strcmp(tt_est("aba"), "recentes") && conta_itens('r') == tt_est_int("recentes"), "aba=%s itens r %d de %s", tt_est("aba"), conta_itens('r'), tt_est("recentes"));
+    tt_encerra(app);
+    conf_poe("menu_aba@completa", "ultima"); conf_poe("menu_aba_ultima@completa", NULL); app = abre(NULL);
+    { int c0 = !strcmp(tt_est("chip"), "Início"); toca_chip("Internet", NULL); tt_encerra(app); char cv[100]; snprintf(cv, sizeof cv, "%s", conf_val("menu_aba_ultima@completa"));
+      app = abre(NULL);
+      tt_passo("MA6", "menu_aba=ultima: reabre na última aba (guardada em menu_aba_ultima@completa)", c0 && !strcmp(cv, "cat:Internet") && !strcmp(tt_est("chip"), "Internet"), "1ª=%d conf=«%s» chip=%s", c0, cv, tt_est("chip"));
+      tt_encerra(app); }
+    conf_poe("menu_aba@completa", NULL); conf_poe("menu_aba_ultima@completa", NULL); app = abre(NULL);
+    { int zc = chip("Favoritos", NULL), x, y; if (zc && tt_zona(zc, &x, &y)) tt_longo(x, y, 0, 0); tt_est_le();
+      tt_passo("MA7", "segurar um chip = abrir sempre aqui (menu_aba@completa=favoritos)", !strcmp(conf_val("menu_aba@completa"), "favoritos") && tt_est("msg")[0], "conf=«%s» aviso «%s»", conf_val("menu_aba@completa"), tt_est("msg"));
+      tt_encerra(app); }
+    limpa_aba(); conf_poe("menu_aba", "favoritos"); conf_poe("menu_aba@classica", "todos"); app = abre(NULL);
+    tt_passo("MA8", "sufixo por interface: sem menu_aba@completa vale menu_aba; o @classica não vaza", !strcmp(tt_est("chip"), "Favoritos") && !strcmp(tt_est("interface"), "completa"), "chip=%s interface=%s", tt_est("chip"), tt_est("interface"));
+    tt_encerra(app); app = 0; limpa_aba();
     /* M26 repouso */
     app = abre(NULL); tt_ms(3000);
     long c1 = tt_cpu_ticks(app), fk1 = tt_forks(); tt_ms(10000); long c2 = tt_cpu_ticks(app), fk2 = tt_forks();
@@ -347,18 +479,19 @@ static void retrato(void) {
         if (access("/usr/bin/gira-tela", X_OK)) { tt_pula("R1", "retrato", "sem gira-tela (rode num Xvfb 480x800)"); return; }
         tt_roda_limpo("gira-tela atual > /tmp/gira-tela-atual 2>/dev/null");
         FILE *p = fopen("/tmp/gira-tela-atual", "r"); if (p) { if (fgets(antes, sizeof antes, p)) antes[strcspn(antes, "\n")] = 0; fclose(p); }
-        tt_roda_limpo("gira-tela direita >/dev/null 2>&1"); tt_ms(4000);
+        /* 25/12: girar só o X e o toque (o gira-tela grava tela_rotacao no estacao.conf DE VERDADE) */
+        tt_roda_limpo("xrandr -o right && xinput set-prop silead_ts 'Coordinate Transformation Matrix' 0 1 0 -1 0 1 0 0 1 2>/dev/null"); tt_ms(4000);
         XWindowAttributes a; XGetWindowAttributes(tt_d, tt_raiz, &a); tt_W = a.width; tt_H = a.height;
         tt_fim_toque(); if (!getenv("TOQUE")) tt_cria_uinput();
     }
     app = abre(NULL); char det[400];
     int r = alvos_pequenos(det, sizeof det);
-    tt_passo("R1", "retrato: abre e os alvos cabem (≥ 44 px)", tt_W < tt_H && r == 0 && tt_est_int("W") < tt_est_int("H"), "tela %dx%d janela %sx%s%s", tt_W, tt_H, tt_est("W"), tt_est("H"), det);
+    tt_passo("R1", "retrato: abre e os alvos cabem (≥ 36 px)", tt_W < tt_H && r == 0 && tt_est_int("W") < tt_est_int("H"), "tela %dx%d janela %sx%s%s", tt_W, tt_H, tt_est("W"), tt_est("H"), det);
     tt_png("retrato");
     /* colunas: itens da 1ª fileira (mesmo y) da maior categoria (o Início pode ter Recentes/Favoritos ocupando a tela) */
     { int melhor = 0; char nm[64] = "";
       for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { int zz, cc; char n2[64];
-          if (sscanf(l, "chip %d %d %63[^\n]", &zz, &cc, n2) == 3 && strcmp(n2, "Início") && strcmp(n2, "Favoritos") && cc > melhor) { melhor = cc; snprintf(nm, sizeof nm, "%s", n2); } }
+          if (sscanf(l, "chip %d %d %63[^\n]", &zz, &cc, n2) == 3 && strcmp(n2, "Início") && strcmp(n2, "Favoritos") && strcmp(n2, "Todos") && cc > melhor) { melhor = cc; snprintf(nm, sizeof nm, "%s", n2); } }
       if (nm[0]) toca_chip(nm, NULL); }
     int cols = 0; double y0 = -1;
     for (int k = 0; ; k++) { int z = item(k, 'c', NULL, NULL, NULL); double a, b, w, h; if (!z) break; if (!zona_ret(z, &a, &b, &w, &h)) continue;
@@ -369,13 +502,17 @@ static void retrato(void) {
     tt_passo("R3", "retrato: busca com o teclado aberto, campo à vista", comeca(n1, "doom") && zona_ret(1, &a1, &bb, &w1, &h1) && bb + h1 / 2 <= tt_est_int("H"), "1º=%s campo y=%.0f janela H=%s", n1, bb, tt_est("H"));
     tt_png("retrato-busca");
     tt_encerra(app); app = 0;   /* ao sair, o menu esconde o teclado */
-    if (!ja) { char c[80]; snprintf(c, sizeof c, "gira-tela %s >/dev/null 2>&1", antes); tt_roda_limpo(c); tt_ms(3000); }
+    if (!ja) {
+        if (!strcmp(antes, "normal")) tt_roda_limpo("xrandr -o normal && xinput set-prop silead_ts 'Coordinate Transformation Matrix' 1 0 0 0 1 0 0 0 1 2>/dev/null");
+        else { char c[80]; snprintf(c, sizeof c, "gira-tela %s >/dev/null 2>&1", antes); tt_roda_limpo(c); }
+        tt_ms(3000);
+    }
 }
 static void ao_sair(int s) { (void)s; if (app > 0) tt_encerra(app); tt_fim_toque(); _exit(2); }
 /* MD1–MD4: abrir com dois toques (23/12) */
 static void dois_toques(void) {
     int x = 0, y = 0, z = 0; char cmd[1100];
-    DT = "1"; app = abre(NULL); tt_est_le();
+    DT = "1"; app = abre(NULL); toca_chip("Todos", NULL); tt_est_le();
     for (int id = Z_TILE_T; id < Z_TILE_T + 200 && !z; id++) if (tt_zona(id, &x, &y) && y > 70 && y < tt_H - 130) z = id;
     if (!z) { tt_pula("MD1", "dois toques", "sem app fora da faixa de baixo"); tt_encerra(app); app = 0; return; }
     tt_passo("MD1", "opção ligada: o menu publica dois_toques=1", tt_est_int("dois_toques") == 1, "dois_toques=%s", tt_est("dois_toques"));
@@ -386,7 +523,7 @@ static void dois_toques(void) {
     if (vivo) { tt_toque(x, y); int saiu = espera_sair(app, 5000); if (saiu) app = 0; int l1 = linhas_log(cmd, sizeof cmd);
         tt_passo("MD3", "2º toque no mesmo app abre", saiu && l1 == l0 + 1, "saiu=%d log %d → %d (%s)", saiu, l0, l1, cmd); }
     if (app) { tt_encerra(app); app = 0; }
-    DT = "0"; app = abre(NULL); tt_est_le();
+    DT = "0"; app = abre(NULL); toca_chip("Todos", NULL); tt_est_le();
     l0 = linhas_log(NULL, 0);
     if (tt_zona(z, &x, &y)) tt_toque(x, y);
     int saiu = espera_sair(app, 5000); if (saiu) app = 0;
@@ -407,6 +544,12 @@ int main(void) {
              "grep -qil '^Name=DOOM' %s/*.desktop || printf '[Desktop Entry]\\nType=Application\\nName=DOOM\\nComment=Jogo de tiro clássico (teste do menu)\\nExec=doom\\nX-Categoria=Jogos\\n' > %s/doom.desktop; true",
              APPS, sem, APPS, APPS, APPS);
     tt_roda_limpo(cmd);
+    /* 3.1: conf e Loja só do teste. O DOOM (de mentira ou não) passa por app da Loja ("pacote-doom") */
+    snprintf(CONF, sizeof CONF, AREA "/estacao.conf"); snprintf(INST, sizeof INST, AREA "/instalados"); TINI[0] = 0;
+    snprintf(cmd, sizeof cmd, "C=/mnt/sd/estacao.conf; [ -f $C ] || C=/tmp/estacao.conf; grep -v -e '^menu_aba' -e '^dock' $C > %s 2>/dev/null; "
+             "mkdir -p %s; D=$(grep -il '^Name=DOOM' %s/*.desktop | head -1); echo \"usr/share/applications/$(basename $D)\" > %s/pacote-doom.lista; true", CONF, INST, APPS, INST);
+    tt_roda_limpo(cmd);
+    if (access("/usr/share/estacao/tela-inicial", R_OK)) { snprintf(TINI, sizeof TINI, AREA "/tela-inicial"); FILE *ti = fopen(TINI, "w"); if (ti) { fputs("navegador\narquivos\nloja\nconfiguracoes\napps\n", ti); fclose(ti); } }
     signal(SIGINT, ao_sair); signal(SIGTERM, ao_sair); signal(SIGHUP, ao_sair);
     Window ja[4];
     if (tt_janelas_classe("menu-iniciar", ja, 4)) { tt_anota("ERRO: o menu iniciar já está aberto; feche antes do teste.\n"); return 1; }
@@ -417,5 +560,7 @@ int main(void) {
     dois_toques();
     if (!so) retrato();
     tt_rm_rf(AREA);
+    { struct stat sb; int vazio = stat("/tmp/menu-energia-teste.log", &sb) != 0 || sb.st_size == 0;
+      tt_passo("MZ", "nenhuma ação de energia de verdade pedida (menu-energia-teste.log vazio)", vazio, "log %s; toques barrados pela guarda: %d", vazio ? "vazio" : "COM LINHAS", mt_bloqueios); }
     return tt_resumo();
 }

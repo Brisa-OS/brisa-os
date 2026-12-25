@@ -1,5 +1,5 @@
 /*
- * menu-iniciar 3.0 (22/12/2026): "menu iniciar" da Brisa (Xlib + cairo, toque), maximizado abaixo da barra.
+ * menu-iniciar 3.1 (24/12/2026; 3.0 de 22/12): "menu iniciar" da Brisa (Xlib + cairo, toque), maximizado abaixo da barra.
  * Apps: /usr/share/applications/<id>.desktop (inclui os da Loja, por link simbólico). Categoria: chave X-Categoria (pt) ou,
  * sem ela, mapeada das Categories do freedesktop. Ícone: /usr/share/estacao/icones/<nome-do-desktop>.png (senão padrao.png).
  * Histórico: 1.0 (coluna de categorias + grade), 2.0 (08/12, visual da Loja 3.0), 2.1 (15/12, idiomas).
@@ -16,10 +16,24 @@
  *   - leveza: ícones lidos só quando aparecem (e guardados já em 52 px); em repouso dorme no pselect sem prazo (o 2.1
  *     acordava 1×/s); ao abrir não lê PNG nenhum além dos da 1ª tela.
  *   - corrigido: Categories do freedesktop sem X-Categoria caíam na categoria errada (índices de antes de 29/11).
+ * 3.1 (24/12/2026, F4 "Menu clean", docs/36 §5): todas as funções mantidas, menos coisas na tela:
+ *   - cabeçalho = busca larga + ⏻ + ⋯ (o ⊞ decorativo, o título e a contagem saíram; uma fileira só também no retrato);
+ *   - ⋯ = folha com Loja, Configurações, "Abrir sempre em…" e Opções do menu (configuracoes tela-inicial#menu);
+ *   - chips: Início · Favoritos · Todos · categorias; ícone só no chip selecionado; "Todos · N" com letras-índice;
+ *   - Início só com Recentes (1 fileira) + Favoritos (sem repetir a lista inteira); vazio = dica + "Ver todos os apps";
+ *   - sem a ★ vazia em cada app (e sem a zona dela): só uma ★ pequena, sem toque, nos favoritos;
+ *   - segurar um app = folha com Favoritar/Desfavoritar, Fixar no dock/Remover do dock (chave dock@<interface>, docs/36
+ *     §3.5/§12; sem a chave vale o /usr/share/estacao/tela-inicial), Ver na Loja e Desinstalar (só apps da Loja; o 2º toque
+ *     confirma e roda "lojactl remover", que manda SIGHUP de volta);
+ *   - aba inicial: menu_aba (conf_le_itf: menu_aba@<interface> → menu_aba) = inicio | favoritos | recentes | todos |
+ *     cat:<Categoria> | busca | ultima (a última fica em menu_aba_ultima@<interface>); segurar um chip = "abrir sempre aqui".
  * Teste e prévia: MENU_APPS (pasta dos .desktop), MENU_ICONES, MENU_RECENTES (arquivo), MENU_ESTADO (estado + zonas para o
  * menu-teste), MENU_ABRE_LOG=<arquivo> (anota o comando em vez de abrir o app), MENU_PNG=<arquivo> (prévia sem X, com
- * MENU_W/MENU_H/MENU_CHIP=n/MENU_BUSCA/MENU_FOCO).
+ * MENU_W/MENU_H/MENU_CHIP=n/MENU_BUSCA/MENU_FOCO/MENU_FOLHA=mais|aba|app:<id>), MENU_LOJA_INST (pasta dos .lista da Loja),
+ * MENU_TELA_INICIAL (dock padrão). Configuração de teste: EST_CONF (estacao.h) e EST_INTERFACE.
  */
+#include <sys/file.h>
+#include <fcntl.h>
 #include <X11/Xlib.h>
 #include <X11/Xatom.h>
 #include <X11/Xutil.h>
@@ -48,9 +62,10 @@
 #endif
 static char APPS_DIR[300] = RAIZ "/usr/share/applications", ICONES[300] = RAIZ "/usr/share/estacao/icones";
 static char REC_ARQ[300] = "/root/.estacao/menu-recentes";
+static char LOJA_INST[300] = "/mnt/sd/loja/instalados", DOCK_PADRAO[300] = RAIZ "/usr/share/estacao/tela-inicial";
 #define MAX 192
 #define NREC 12          /* recentes guardados */
-#define TOPO (W < 600 ? 112 : 60)   /* cabeçalho; retrato: 2 fileiras (marca + botões, busca) */
+#define TOPO 60          /* cabeçalho: busca + ⏻ + ⋯ (3.1: uma fileira também no retrato) */
 #define CHIPS_H 60       /* faixa dos chips (chip de 44 px + folga) */
 #define TILE_MIN 104     /* largura mínima da célula da grade */
 #define TILE_H 104
@@ -58,7 +73,11 @@ static char REC_ARQ[300] = "/root/.estacao/menu-recentes";
 #define ICO 52
 #define SEC_H 34
 #define BTN 48           /* botões do cabeçalho (48×44) */
-enum { Z_BUSCA = 1, Z_LIMPA, Z_LOJA, Z_CONF, Z_ENERGIA, Z_LISTA = 10, Z_CHIPS = 11, Z_CHIP = 100, Z_TILE = 1000, Z_ESTRELA = 2000 };
+#define FL_LIN 56        /* linha da folha (⋯, segurar): 56 px, vale também na faixa de baixo (premissa de 24/12) */
+enum { Z_BUSCA = 1, Z_LIMPA, Z_LOJA, Z_CONF, Z_ENERGIA, Z_MAIS, Z_LISTA = 10, Z_CHIPS = 11, Z_VER_TODOS = 12,
+       Z_FORA = 20, Z_F_FAV, Z_F_DOCK, Z_F_LOJA_APP, Z_F_DESINST, Z_F_ABA, Z_F_OPCOES, Z_F_CARTAO,
+       Z_CHIP = 100, Z_ABA_OP = 300, Z_TILE = 1000 };
+enum { F_NADA, F_MAIS, F_APP, F_ABA };
 #define MAXT (NREC + 2 * MAX)
 
 /* N_: chaves em português (iguais ao X-Categoria das receitas); traduzidas só no desenho, com _() */
@@ -86,6 +105,12 @@ static char msg[160]; static double msg_ate;
 static volatile sig_atomic_t reler_apps, sair;
 static sigset_t mask_orig, mask_bloq;
 static const char *ABRE_LOG;
+/* 3.1: folhas (⋯, segurar um app, "Abrir sempre em…"), aba inicial e dock */
+static int folha, folha_app = -1, folha_desinst, folha_no_dock; static char folha_loja[64];   /* id da Loja ("" = app da imagem) */
+static int aba_recentes;                  /* aba "recentes": o Início mostra todos os recentes, não só 1 fileira */
+static char aba_conf[96] = "inicio";      /* menu_aba como ficou configurado ao abrir (para o "ultima" e a folha) */
+static char aba_ult_lida[96];             /* menu_aba_ultima ao abrir (só grava ao sair se mudou) */
+static int nabas_op; static char aba_op[NCATS + 8][48];   /* valores da folha "Abrir sempre em…" */
 
 static double agora(void) { struct timeval t; gettimeofday(&t, NULL); return t.tv_sec + t.tv_usec / 1e6; }
 static void aviso(const char *s) { snprintf(msg, sizeof msg, "%s", s); msg_ate = agora() + 2.5; }
@@ -278,7 +303,7 @@ static void filtra(void) {
     memset(ncat, 0, sizeof ncat); nfav = 0;
     for (int i = 0; i < napps; i++) { ncat[C_TODOS]++; ncat[apps[i].cat]++; if (apps[i].fav) { ncat[C_FAV]++; favv[nfav++] = i; } }
     int cur = chip_sel < nchips ? chips[chip_sel] : C_INICIO;
-    nchips = 0; chips[nchips++] = C_INICIO; chips[nchips++] = C_FAV;
+    nchips = 0; chips[nchips++] = C_INICIO; chips[nchips++] = C_FAV; chips[nchips++] = C_TODOS;   /* 3.1: "Todos" é chip */
     for (int c = C_INTERNET; c < NCATS; c++) if (ncat[c]) chips[nchips++] = c;
     chip_sel = 0; for (int i = 0; i < nchips; i++) if (chips[i] == cur) chip_sel = i;
     nrecv = 0;
@@ -293,8 +318,80 @@ static void filtra(void) {
         qsort(vis, nvis, sizeof(int), cmp_pont);
     } else {
         int c = chips[chip_sel];
-        for (int i = 0; i < napps; i++) if (c == C_INICIO || (c == C_FAV && apps[i].fav) || apps[i].cat == c) vis[nvis++] = i;
+        /* 3.1: o Início não repete a lista inteira (só Recentes + Favoritos, que têm listas próprias) */
+        for (int i = 0; i < napps; i++) if (c == C_TODOS || (c == C_FAV && apps[i].fav) || apps[i].cat == c) vis[nvis++] = i;
     }
+}
+/* ---------- aba inicial (menu_aba, docs/36 §3.5 e §5.2) ---------- */
+static const char *aba_de_chip(int i) {
+    static char b[48]; int c = i >= 0 && i < nchips ? chips[i] : C_INICIO;
+    if (c == C_INICIO) return aba_recentes ? "recentes" : "inicio";
+    if (c == C_FAV) return "favoritos";
+    if (c == C_TODOS) return "todos";
+    snprintf(b, sizeof b, "cat:%s", CATS[c]); return b;
+}
+/* nome para mostrar (traduzido) de um valor de menu_aba */
+static const char *aba_nome(const char *v) {
+    if (!strcmp(v, "favoritos")) return _("Favoritos");
+    if (!strcmp(v, "recentes")) return _("Recentes");
+    if (!strcmp(v, "todos")) return _("Todos");
+    if (!strcmp(v, "busca")) return _("Busca");
+    if (!strcmp(v, "ultima")) return _("A última aberta");
+    if (!strncmp(v, "cat:", 4)) return _(v + 4);
+    return _("Início");
+}
+/* aplica um valor (sem gravar): escolhe o chip; devolve 1 se pede a busca com o teclado */
+static int aba_aplica(const char *v) {
+    aba_recentes = 0; chip_sel = 0;
+    if (!strcmp(v, "recentes")) { aba_recentes = 1; return 0; }
+    if (!strcmp(v, "busca")) return 1;
+    int alvo = !strcmp(v, "favoritos") ? C_FAV : !strcmp(v, "todos") ? C_TODOS : C_INICIO;
+    if (!strncmp(v, "cat:", 4)) for (int c = C_INTERNET; c < NCATS; c++) if (!strcmp(v + 4, CATS[c])) alvo = c;
+    for (int i = 0; i < nchips; i++) if (chips[i] == alvo) chip_sel = i;   /* categoria sem apps agora: fica no Início */
+    return 0;
+}
+/* ao abrir: lê menu_aba (por interface) e aplica; "ultima" usa menu_aba_ultima */
+static int aba_inicial(void) {
+    snprintf(aba_conf, sizeof aba_conf, "%s", conf_le_itf("menu_aba", "inicio"));
+    snprintf(aba_ult_lida, sizeof aba_ult_lida, "%s", conf_le_itf("menu_aba_ultima", "inicio"));
+    return aba_aplica(!strcmp(aba_conf, "ultima") ? aba_ult_lida : aba_conf);
+}
+static void aba_grava(const char *k, const char *v) { char kk[64]; snprintf(kk, sizeof kk, "%s@%s", k, est_interface()); conf_grava(kk, v); }
+/* ao sair: com "ultima", guarda a aba atual (só se mudou: nada de escrever no SD à toa) */
+static void aba_guarda_ultima(void) {
+    if (strcmp(aba_conf, "ultima")) return;
+    const char *v = foco_busca || busca[0] ? "busca" : aba_de_chip(chip_sel);
+    if (strcmp(v, aba_ult_lida)) aba_grava("menu_aba_ultima", v);
+}
+/* opções da folha "Abrir sempre em…": Início, Favoritos, Recentes, Todos, Busca, as categorias com apps e "a última" */
+static void aba_opcoes(void) {
+    const char *fixos[] = {"inicio", "favoritos", "recentes", "todos", "busca"}; nabas_op = 0;
+    for (int i = 0; i < 5; i++) snprintf(aba_op[nabas_op++], 48, "%s", fixos[i]);
+    for (int c = C_INTERNET; c < NCATS; c++) if (ncat[c]) snprintf(aba_op[nabas_op++], 48, "cat:%s", CATS[c]);
+    snprintf(aba_op[nabas_op++], 48, "ultima");
+}
+/* ---------- dock (dock@<interface> → dock → /usr/share/estacao/tela-inicial) ---------- */
+/* F3 (24/12): leitura e gravação comuns do estacao.h (est_dock_le / est_dock_alterna), as mesmas das cascas */
+static void dock_le(char *out, size_t n) { setenv("EST_TELA_INICIAL", DOCK_PADRAO, 1); est_dock_le(out, n); }
+static int dock_tem(const char *base) { char l[700], k[80]; dock_le(l + 1, sizeof l - 2); l[0] = ','; strcat(l, ","); snprintf(k, sizeof k, ",%s,", base); return strstr(l, k) != NULL; }
+static void dock_alterna(App *a) {
+    setenv("EST_TELA_INICIAL", DOCK_PADRAO, 1); int entrou = est_dock_alterna(a->base);
+    if (!ABRE_LOG) est_executa("killall -q -HUP lancador brisa-classica");   /* a Sob Medida vê a troca pelo inotify do estacao.conf */
+    char m[160]; snprintf(m, sizeof m, entrou ? _("%s foi fixado no dock") : _("%s saiu do dock"), a->nome); aviso(m);
+}
+/* id do pacote da Loja que trouxe o atalho (procura "usr/share/applications/<base>.desktop" nos .lista); 0 = app da imagem */
+static int loja_id(const char *base, char *id, size_t n) {
+    DIR *dd = opendir(LOJA_INST); struct dirent *e; char alvo[120], p[600], l[400]; id[0] = 0;
+    if (!dd) return 0;
+    snprintf(alvo, sizeof alvo, "usr/share/applications/%s.desktop", base);
+    while (!id[0] && (e = readdir(dd))) {
+        size_t k = strlen(e->d_name); if (k < 7 || strcmp(e->d_name + k - 6, ".lista")) continue;
+        snprintf(p, sizeof p, "%s/%s", LOJA_INST, e->d_name); FILE *f = fopen(p, "r");
+        while (f && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n")] = 0; const char *q = l[0] == '/' ? l + 1 : l;
+            if (!strcmp(q, alvo)) { snprintf(id, n, "%.*s", (int)(k - 6), e->d_name); break; } }
+        if (f) fclose(f);
+    }
+    closedir(dd); return id[0] != 0;
 }
 static void recarrega(void) {
     est_marca_limpa(&mc); est_dois_toques_rele();   /* SIGHUP: a lista e a opção "dois toques" podem ter mudado */
@@ -321,7 +418,7 @@ static void alterna_favorito(App *a) {
 
 /* ---------- desenho ---------- */
 static int colunas(double lw) { int c = (int)((lw + GAP) / (TILE_MIN + GAP)); return c < 1 ? 1 : c; }
-static void desenha_tile(int i, char sec, double x, double y, double tw) {
+static void desenha_tile(int i, char sec, double x, double y, double tw, const char *letra) {
     App *a = &apps[i]; int t = ntile < MAXT ? ntile++ : MAXT - 1;
     tile_app[t] = i; tile_sec[t] = sec;
     if (y + TILE_H < zc0 || y > zc1) return;
@@ -340,19 +437,27 @@ static void desenha_tile(int i, char sec, double x, double y, double tw) {
     }
     hex(T.texto, 1); nome_app(a->nome, x + tw / 2, y + ICO + 26, tw - 8);
     zona_c(x, y, tw, TILE_H, Z_TILE + t);
-    double sx = x + tw - 15, sy = y + 15;   /* ★ no canto (toque 44×44) */
-    estrela(sx, sy, a->fav ? 8 : 7, a->fav);
-    zona_c(sx - 22 + 4, sy - 22 + 4, 44, 44, Z_ESTRELA + t);
+    /* 3.1: ★ só nos favoritos, pequena e sem zona (segurar o app = Favoritar/Desfavoritar); na lista de favoritos, nada */
+    if (a->fav && sec != 'f' && chips[chip_sel] != C_FAV) estrela(x + tw - 13, y + 13, 6, 1);
+    if (letra) { hex(T.destaque, 1); texto(letra, x + 8, y + 20, 13, 1, 0, 0); }   /* letra-índice do "Todos" */
 }
 /* grade de n apps (índices em v) a partir de y; devolve o y do fim */
 static double grade(const int *v, int n, char sec, double y, double m, double lw) {
     int cols = colunas(lw); double tw = (lw - GAP * (cols - 1)) / cols;
-    for (int k = 0; k < n; k++) desenha_tile(v[k], sec, m + (k % cols) * (tw + GAP), y + (k / cols) * (TILE_H + GAP), tw);
+    char ant = 0, le[4];
+    for (int k = 0; k < n; k++) {
+        const char *L = NULL;
+        if (sec == 't') {   /* 1º app de cada letra (nome dobrado: sem acento) ganha a letra no canto */
+            char c0 = apps[v[k]].dnome[0]; if (c0 >= 'a' && c0 <= 'z') c0 -= 32; else if (!(c0 >= 'A' && c0 <= 'Z')) c0 = '#';
+            if (c0 != ant) { le[0] = c0; le[1] = 0; L = le; ant = c0; }
+        }
+        desenha_tile(v[k], sec, m + (k % cols) * (tw + GAP), y + (k / cols) * (TILE_H + GAP), tw, L);
+    }
     return y + ((n + cols - 1) / cols) * (TILE_H + GAP);
 }
 static void secao(const char *tit, double y, double x, double w) { hex(T.texto, 1); texto(tit, x + 2, y + 21, 15, 1, w, 0); }
 static const char *chip_nome(int i) { return chips[i] == C_INICIO ? N_("Início") : CATS[chips[i]]; }
-static double chip_larg(int i) { return 12 + 22 + 7 + larg(_(chip_nome(i)), 13.5, 1) + 14; }
+static double chip_larg(int i) { return (i == chip_sel ? 12 + 22 + 7 : 16) + larg(_(chip_nome(i)), 13.5, 1) + (i == chip_sel ? 14 : 16); }
 static void desenha_chips(double y) {
     zona(0, y, W, 44, Z_CHIPS);
     double tot = 12; for (int i = 0; i < nchips; i++) tot += chip_larg(i) + 8;
@@ -365,9 +470,11 @@ static void desenha_chips(double y) {
         if (x + w > 0 && x < W) {
             if (sel) { hex(T.destaque, 1); ret(x, y, w, 44, 22); cairo_fill(cr); }
             else { hex(T.cartao, 1); ret(x, y, w, 44, 22); cairo_fill(cr); hex(T.texto2, 0.25); cairo_set_line_width(cr, 1); ret(x + 0.5, y + 0.5, w - 1, 43, 21.5); cairo_stroke(cr); }
-            if (chips[i] == C_INICIO) est_glifo(cr, "casa", x + 23, y + 22, 18, sel ? "#ffffff" : T.destaque, 1);
-            else est_icone_categoria(cr, CATS[chips[i]], x + 23, y + 22, 22, sel);
-            hex(sel ? "#ffffff" : T.texto, 1); texto(_(chip_nome(i)), x + 41, y + 27, 13.5, 1, 0, 0);
+            if (sel) {   /* 3.1: ícone só no chip selecionado (cabem mais chips, menos coisas competindo) */
+                if (chips[i] == C_INICIO) est_glifo(cr, "casa", x + 23, y + 22, 18, "#ffffff", 1);
+                else est_icone_categoria(cr, CATS[chips[i]], x + 23, y + 22, 22, 1);
+            }
+            hex(sel ? "#ffffff" : T.texto, 1); texto(_(chip_nome(i)), x + (sel ? 41 : 16), y + 27, 13.5, 1, 0, 0);
             double zx = x < 0 ? 0 : x, zw = (x + w > W ? W : x + w) - zx;
             if (zw >= 30) zona(zx, y, zw, 44, Z_CHIP + i);
         }
@@ -385,18 +492,12 @@ static void botao_cab(double x, const char *glifo, int z) {
     hex("#ffffff", 0.12); ret(x, 8, BTN, 44, 12); cairo_fill(cr);
     est_glifo(cr, glifo, x + BTN / 2.0, 30, 22, "#ffffff", 1); zona(x, 8, BTN, 44, z);
 }
+/* 3.1: busca larga + ⏻ + ⋯ (Loja e Configurações foram para o ⋯) */
 static void desenha_cabecalho(void) {
-    int retrato = W < 600;
     hex(T.barra, 1); cairo_rectangle(cr, 0, 0, W, TOPO); cairo_fill(cr);
-    hex(T.destaque, 1); ret(12, 10, 40, 40, 11); cairo_fill(cr);
-    est_glifo(cr, "grade", 32, 30, 22, "#ffffff", 1);
-    double bx_en = W - 12 - BTN, bx_conf = bx_en - 8 - BTN, bx_loja = bx_conf - 8 - BTN, brw = retrato ? bx_loja - 72 : 136;
-    hex(T.barra_txt, 1); texto(_("Aplicativos"), 62, 27, 17, 1, brw, 0);
-    char st[64]; snprintf(st, sizeof st, _n("%d app", "%d apps", napps), napps);
-    hex("#b9d0e8", 1); texto(st, 62, 45, 11.5, 0, brw, 0);
-    botao_cab(bx_loja, "sacola", Z_LOJA); botao_cab(bx_conf, "engrenagem", Z_CONF); botao_cab(bx_en, "energia", Z_ENERGIA);
-    /* campo de busca */
-    double fx = retrato ? 12 : 62 + brw + 10, fy = retrato ? 60 : 8, fw = retrato ? W - 24 : bx_loja - 10 - fx, fh = 44;
+    double bx_mais = W - 12 - BTN, bx_en = bx_mais - 8 - BTN;
+    botao_cab(bx_en, "energia", Z_ENERGIA); botao_cab(bx_mais, "pontos", Z_MAIS);
+    double fx = 12, fy = 8, fw = bx_en - 10 - fx, fh = 44;
     hex(T.cartao, 1); ret(fx, fy, fw, fh, fh / 2); cairo_fill(cr);
     if (foco_busca) { hex(T.destaque, 1); cairo_set_line_width(cr, 2.5); ret(fx + 1.25, fy + 1.25, fw - 2.5, fh - 2.5, fh / 2 - 1); cairo_stroke(cr); }
     lupa(fx + 24, fy + fh / 2, T.texto2);
@@ -432,20 +533,89 @@ static void desenha_lista(void) {
         secao(t, y, m, lw); y += SEC_H;
         if (nvis) y = grade(vis, nvis, 'b', y, m, lw);
         else { vazio(y, "pontos", _("Tente outra palavra (nome, função ou categoria)."), NULL); y += 170; }
-    } else if (c == C_INICIO) {
+    } else if (c == C_INICIO) {   /* 3.1: só Recentes + Favoritos ("Todos" é chip próprio) */
         if (nrecv) {
-            int cols = colunas(lw), n = nrecv < cols ? nrecv : cols;
+            int cols = colunas(lw), n = aba_recentes || nrecv < cols ? nrecv : cols;
             secao(_("Recentes"), y, m, lw); y += SEC_H; y = grade(recv_, n, 'r', y, m, lw) + 6;
         }
         if (nfav) { secao(_("Favoritos"), y, m, lw); y += SEC_H; y = grade(favv, nfav, 'f', y, m, lw) + 6; }
+        if (!nrecv && !nfav) {
+            vazio(y, "estrela", _("Nenhum favorito ainda."), _("Segure o dedo num app para favoritar.")); y += 190;
+            double bw = larg(_("Ver todos os apps"), 14, 1) + 48; if (bw > W - 40) bw = W - 40;
+            if (y + 56 <= H) { hex(T.destaque, 1); ret((W - bw) / 2, y, bw, 48, 24); cairo_fill(cr);
+                hex("#ffffff", 1); texto(_("Ver todos os apps"), W / 2.0, y + 29, 14, 1, bw - 24, 1); zona_c((W - bw) / 2, y, bw, 48, Z_VER_TODOS); }
+            y += 60;
+        }
+    } else if (c == C_TODOS) {
         snprintf(t, sizeof t, _("Todos os apps · %d"), nvis); secao(t, y, m, lw); y += SEC_H;
         y = grade(vis, nvis, 't', y, m, lw);
     } else if (nvis) y = grade(vis, nvis, 'c', y, m, lw);
-    else if (c == C_FAV) { vazio(y, "estrela", _("Nenhum favorito ainda."), _("Segure o dedo num app (ou toque na estrela dele) para favoritar.")); y += 190; }
+    else if (c == C_FAV) { vazio(y, "estrela", _("Nenhum favorito ainda."), _("Segure o dedo num app para favoritar.")); y += 190; }
     else { vazio(y, "grade", _("Nada nesta categoria."), NULL); y += 170; }
     cairo_restore(cr);
     rol_max = (int)(y + rolagem + 12 - H); if (rol_max < 0) rol_max = 0;
     if (com_chips) desenha_chips(TOPO + 8);
+}
+static void foca_busca(int sim);
+/* ---------- folhas (3.1): ⋯, segurar um app e "Abrir sempre em…" — cartão no meio, o resto esmaecido, toque fora fecha ---------- */
+static void fl_linha(double x, double y, double w, const char *glifo, const char *txt, const char *cor, int z) {
+    hex(T.texto2, 0.14); cairo_rectangle(cr, x + 16, y, w - 32, 1); cairo_fill(cr);
+    if (glifo) est_glifo(cr, glifo, x + 36, y + FL_LIN / 2.0, 22, cor ? cor : T.destaque, 1);
+    hex(cor ? cor : T.texto, 1); texto(txt, x + (glifo ? 64 : 20), y + FL_LIN / 2.0 + 5.5, 15, 0, w - (glifo ? 84 : 40), 0);
+    zona(x, y, w, FL_LIN, z);
+}
+static void fl_cartao(double *x, double *y, double w, double h) {
+    hex("#000000", 0.38); cairo_rectangle(cr, 0, 0, W, H); cairo_fill(cr);
+    *x = (W - w) / 2; *y = (H - h) / 2; if (*y < 8) *y = 8;
+    hex("#000000", 0.22); ret(*x + 1, *y + 4, w, h, 18); cairo_fill(cr);
+    hex(T.cartao, 1); ret(*x, *y, w, h, 18); cairo_fill(cr);
+    zona(*x, *y, w, h, Z_F_CARTAO);   /* toque no cartão fora das linhas não fecha */
+}
+static void desenha_folha(void) {
+    zonas_limpa(); zona(0, 0, W, H, Z_FORA);
+    double x, y, w = W - 32 < 380 ? W - 32 : 380;
+    if (folha == F_MAIS) {
+        fl_cartao(&x, &y, w, 52 + 4 * FL_LIN + 8);
+        hex(T.texto, 1); texto(_("Menu"), x + 20, y + 33, 16, 1, w - 40, 0); y += 52;
+        fl_linha(x, y, w, "sacola", _("Loja"), NULL, Z_LOJA); y += FL_LIN;
+        fl_linha(x, y, w, "engrenagem", _("Configurações"), NULL, Z_CONF); y += FL_LIN;
+        char t[120]; snprintf(t, sizeof t, _("Abrir sempre em… (%s)"), aba_nome(aba_conf));
+        fl_linha(x, y, w, "casa", t, NULL, Z_F_ABA); y += FL_LIN;
+        fl_linha(x, y, w, "grade", _("Opções do menu"), NULL, Z_F_OPCOES);
+    } else if (folha == F_APP && folha_app >= 0 && folha_app < napps) {
+        App *a = &apps[folha_app]; int nl = 2 + (folha_loja[0] ? 2 : 0);
+        fl_cartao(&x, &y, w, 64 + nl * FL_LIN + 8);
+        cairo_surface_t *s = ico_de(a);
+        if (s) { cairo_save(cr); cairo_translate(cr, x + 16, y + 12); cairo_scale(cr, 40.0 / ICO, 40.0 / ICO); ret(0, 0, ICO, ICO, ICO * 0.24); cairo_clip(cr);
+                 cairo_set_source_surface(cr, s, 0, 0); cairo_paint(cr); cairo_restore(cr); }
+        hex(T.texto, 1); texto(a->nome, x + 68, y + 38, 16, 1, w - 88, 0); y += 64;
+        fl_linha(x, y, w, "estrela", a->fav ? _("Desfavoritar") : _("Favoritar"), NULL, Z_F_FAV); y += FL_LIN;
+        fl_linha(x, y, w, "casa", folha_no_dock ? _("Remover do dock") : _("Fixar no dock"), NULL, Z_F_DOCK); y += FL_LIN;
+        if (folha_loja[0]) {
+            fl_linha(x, y, w, "sacola", _("Ver na Loja"), NULL, Z_F_LOJA_APP); y += FL_LIN;
+            fl_linha(x, y, w, NULL, folha_desinst ? _("Toque de novo para desinstalar") : _("Desinstalar"), T.perigo, Z_F_DESINST);
+        }
+    } else if (folha == F_ABA) {
+        aba_opcoes();
+        double ww = W - 32 < 600 ? W - 32 : 600; int cols = ww >= 540 ? 3 : 2;
+        int lin = (nabas_op + cols - 1) / cols; double bh = 52;
+        while (bh > 40 && 60 + lin * (bh + 6) + 10 > H - 16) bh -= 2;   /* ≥ 40 px (alvo base 36 + folga) */
+        fl_cartao(&x, &y, ww, 60 + lin * (bh + 6) + 10);
+        hex(T.texto, 1); texto(_("Abrir o menu sempre em…"), x + 20, y + 34, 16, 1, ww - 40, 0);
+        double bw = (ww - 32 - (cols - 1) * 6) / cols;
+        for (int i = 0; i < nabas_op; i++) {
+            double bx = x + 16 + (i % cols) * (bw + 6), by = y + 56 + (i / cols) * (bh + 6); int sel = !strcmp(aba_op[i], aba_conf);
+            if (sel) { hex(T.destaque, 1); ret(bx, by, bw, bh, 14); cairo_fill(cr); }
+            else { hex(T.texto2, 0.10); ret(bx, by, bw, bh, 14); cairo_fill(cr); }
+            hex(sel ? "#ffffff" : T.texto, 1); texto(aba_nome(aba_op[i]), bx + bw / 2, by + bh / 2 + 5, 13.5, sel, bw - 16, 1);
+            zona(bx, by, bw, bh, Z_ABA_OP + i);
+        }
+    } else folha = F_NADA;
+}
+static void folha_abre_app(int i) {
+    if (foco_busca) foca_busca(0);
+    folha = F_APP; folha_app = i; folha_desinst = 0; est_marca_limpa(&mc);
+    folha_no_dock = dock_tem(apps[i].base); loja_id(apps[i].base, folha_loja, sizeof folha_loja);
 }
 static void publica(void) {
     if (!tu_estado_abre("MENU_ESTADO")) return;
@@ -456,6 +626,12 @@ static void publica(void) {
             W, H, chip_nome(chip_sel), busca, foco_busca, teclado_vis, napps, nvis, aprox, nrecv, nfav);
     fprintf(f, "rol=%d\nrol_max=%d\nrol_chips=%d\nrol_chips_max=%d\nicones=%d\nconteudo=%.0f\nmsg=%s\n", rolagem, rol_max, rol_chips, rol_chips_max, ic, zc0, msg_ate > agora() ? msg : "");
     fprintf(f, "dois_toques=%d\nmarcado=%s\n", est_dois_toques(), mc.item >= 0 && mc.item < napps ? apps[mc.item].base : "");
+    { char dk[700]; dock_le(dk, sizeof dk);
+      fprintf(f, "versao=3.1\ninterface=%s\naba=%s\naba_conf=%s\nfolha=%s\nfolha_app=%s\nfolha_loja=%s\nfolha_dock=%d\ndesinst=%d\ndock=%s\nchip_n=%d\n",
+              est_interface(), foco_busca || busca[0] ? "busca" : aba_de_chip(chip_sel), aba_conf,
+              folha == F_MAIS ? "mais" : folha == F_APP ? "app" : folha == F_ABA ? "aba" : "",
+              folha == F_APP && folha_app >= 0 && folha_app < napps ? apps[folha_app].base : "", folha_loja, folha_no_dock, folha_desinst, dk, chip_sel); }
+    if (folha == F_ABA) for (int i = 0; i < nabas_op; i++) fprintf(f, "abaop %d %s\n", Z_ABA_OP + i, aba_op[i]);
     for (int t = 0; t < ntile; t++) fprintf(f, "item %d %s %c %d %s\n", Z_TILE + t, apps[tile_app[t]].base, tile_sec[t], apps[tile_app[t]].fav, apps[tile_app[t]].nome);
     for (int i = 0; i < nchips; i++) fprintf(f, "chip %d %d %s\n", Z_CHIP + i, chips[i] == C_INICIO ? napps : ncat[chips[i]], chip_nome(i));
     tu_estado_fecha();
@@ -470,6 +646,7 @@ static void desenha(void) {
     if (rolagem > rol_max) { rolagem = rol_max; zonas_limpa(); est_fundo(cr, W, H); desenha_lista(); }   /* a lista encolheu */
     desenha_cabecalho();
     if (d) est_mt_desenha(cr, W, H);
+    if (folha) desenha_folha();
     if (msg_ate > agora()) {   /* aviso flutuante embaixo (só informa; não pega toque) */
         double aw = larg(msg, 13, 0) + 40; if (aw > W - 24) aw = W - 24;
         double ax = (W - aw) / 2, ay = H - 48;
@@ -492,17 +669,52 @@ static void abre(const char *cmd) {
     sair = 1;
 }
 static void abre_app(int i) { grava_recente(apps[i].base); abre(apps[i].cmd); }
+/* 25/12: com a trava /tmp/tablet-teste.lock presa (teste automático), Desinstalar não roda de verdade: só anota */
+static int teste_trava_presa(void) {
+    int fd = open("/tmp/tablet-teste.lock", O_RDONLY | O_CLOEXEC), preso = 0;
+    if (fd >= 0) { preso = flock(fd, LOCK_SH | LOCK_NB) < 0; close(fd); }
+    if (preso) { FILE *f = fopen("/tmp/desinstalar-teste.log", "a"); if (f) { fputs("lojactl remover recusado: teste em andamento\n", f); fclose(f); } }
+    return preso;
+}
+/* comando que não fecha o menu (Desinstalar): no teste só anota */
+static void roda_fica(const char *cmd) {
+    if (ABRE_LOG) { FILE *f = fopen(ABRE_LOG, "a"); if (f) { fprintf(f, "%s\n", cmd); fclose(f); } }
+    else roda(cmd);
+}
 static void teclado(int sim) {
     if (sim == teclado_vis) return;
     teclado_vis = sim;
     if (d) { if (sim) est_foca(d, win); roda(sim ? "teclado mostrar" : "teclado esconder"); }
 }
 static void foca_busca(int sim) { foco_busca = sim; if (!sim) { est_mt.tudo = 0; est_mt.aberto = 0; } teclado(sim); }
+static void toque_folha(int z) {
+    char c[200]; App *a = folha_app >= 0 && folha_app < napps ? &apps[folha_app] : NULL;
+    if (z == Z_F_CARTAO) return;
+    if (folha == F_ABA && z >= Z_ABA_OP && z < Z_ABA_OP + nabas_op) {
+        snprintf(aba_conf, sizeof aba_conf, "%s", aba_op[z - Z_ABA_OP]); aba_grava("menu_aba", aba_conf);
+        snprintf(c, sizeof c, _("O menu vai abrir em: %s"), aba_nome(aba_conf)); aviso(c); folha = F_NADA; return;
+    }
+    switch (z) {
+    case Z_LOJA: folha = F_NADA; abre("loja"); return;
+    case Z_CONF: folha = F_NADA; abre("configuracoes"); return;
+    case Z_F_OPCOES: folha = F_NADA; abre("configuracoes tela-inicial#menu"); return;
+    case Z_F_ABA: folha = F_ABA; return;
+    case Z_F_FAV: if (a) alterna_favorito(a); folha = F_NADA; return;
+    case Z_F_DOCK: if (a) dock_alterna(a); folha = F_NADA; return;
+    case Z_F_LOJA_APP: if (folha_loja[0]) { snprintf(c, sizeof c, "loja --app %s", folha_loja); folha = F_NADA; abre(c); } return;
+    case Z_F_DESINST:
+        if (!folha_loja[0] || !a) return;
+        if (!folha_desinst) { folha_desinst = 1; return; }   /* 1º toque arma, 2º confirma */
+        snprintf(c, sizeof c, "lojactl remover %s", folha_loja); if (!teste_trava_presa()) roda_fica(c);   /* o lojactl manda SIGHUP: a lista se refaz */
+        snprintf(c, sizeof c, _("Desinstalando %s…"), a->nome); aviso(c); folha = F_NADA; return;
+    default: folha = F_NADA;   /* toque fora do cartão */
+    }
+}
 static void toque(int z) {
+    if (folha) { toque_folha(z); return; }
     if (est_mt.aberto) { est_mt_toque(z, d, win, busca, sizeof busca); rolagem = 0; filtra(); return; }
     if (!(z >= Z_TILE && z < Z_TILE + ntile)) est_marca_limpa(&mc);
-    if (z >= Z_CHIP && z < Z_CHIP + nchips) { chip_sel = z - Z_CHIP; rolagem = 0; filtra(); return; }
-    if (z >= Z_ESTRELA && z < Z_ESTRELA + ntile) { alterna_favorito(&apps[tile_app[z - Z_ESTRELA]]); return; }
+    if (z >= Z_CHIP && z < Z_CHIP + nchips) { chip_sel = z - Z_CHIP; aba_recentes = 0; rolagem = 0; filtra(); return; }
     if (z >= Z_TILE && z < Z_TILE + ntile) {   /* dois toques (23/12): o 1º marca, o 2º no mesmo app abre */
         if (est_toque_abre(&mc, tile_app[z - Z_TILE])) abre_app(tile_app[z - Z_TILE]);
         return;
@@ -510,9 +722,9 @@ static void toque(int z) {
     switch (z) {
     case Z_BUSCA: if (!foco_busca) foca_busca(1); break;
     case Z_LIMPA: busca[0] = 0; est_mt.tudo = 0; rolagem = 0; filtra(); break;
-    case Z_LOJA: abre("loja"); break;
-    case Z_CONF: abre("configuracoes"); break;
     case Z_ENERGIA: abre("menu-energia"); break;
+    case Z_MAIS: if (foco_busca) foca_busca(0); folha = F_MAIS; break;
+    case Z_VER_TODOS: for (int i = 0; i < nchips; i++) if (chips[i] == C_TODOS) chip_sel = i; rolagem = 0; filtra(); break;
     default: if (foco_busca) foca_busca(0);   /* toque fora do campo: fecha o teclado (a busca continua) */
     }
 }
@@ -536,6 +748,8 @@ static void caminhos(void) {
     if (getenv("MENU_ICONES") && *getenv("MENU_ICONES")) snprintf(ICONES, sizeof ICONES, "%s", getenv("MENU_ICONES"));
     if (getenv("MENU_RECENTES") && *getenv("MENU_RECENTES")) snprintf(REC_ARQ, sizeof REC_ARQ, "%s", getenv("MENU_RECENTES"));
     if (getenv("MENU_ABRE_LOG") && *getenv("MENU_ABRE_LOG")) ABRE_LOG = getenv("MENU_ABRE_LOG");
+    if (getenv("MENU_LOJA_INST") && *getenv("MENU_LOJA_INST")) snprintf(LOJA_INST, sizeof LOJA_INST, "%s", getenv("MENU_LOJA_INST"));
+    if (getenv("MENU_TELA_INICIAL") && *getenv("MENU_TELA_INICIAL")) snprintf(DOCK_PADRAO, sizeof DOCK_PADRAO, "%s", getenv("MENU_TELA_INICIAL"));
 }
 
 int main(void) {
@@ -544,7 +758,11 @@ int main(void) {
         W = getenv("MENU_W") ? atoi(getenv("MENU_W")) : 800; H = getenv("MENU_H") ? atoi(getenv("MENU_H")) : 414;   /* retrato: 480x734 */
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
         tema_carrega(); idioma_inicia("menu-iniciar"); recarrega();
+        if (aba_inicial()) foco_busca = teclado_vis = 1;
         if (getenv("MENU_CHIP")) { chip_sel = atoi(getenv("MENU_CHIP")); if (chip_sel >= nchips) chip_sel = 0; }
+        { const char *fl = getenv("MENU_FOLHA");   /* mais | aba | app:<id> */
+          if (fl && !strcmp(fl, "mais")) folha = F_MAIS; else if (fl && !strcmp(fl, "aba")) folha = F_ABA;
+          else if (fl && !strncmp(fl, "app:", 4)) for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, fl + 4)) folha_abre_app(i); }
         if (getenv("MENU_BUSCA")) snprintf(busca, sizeof busca, "%s", getenv("MENU_BUSCA"));
         if (getenv("MENU_FOCO")) foco_busca = teclado_vis = 1;
         filtra(); desenha();
@@ -567,6 +785,7 @@ int main(void) {
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | ButtonMotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win); est_mt_liga(d, win, desenha);
     sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
+    if (aba_inicial()) foca_busca(1);   /* menu_aba=busca: campo focado e teclado */
     int px = 0, py = 0, rol0 = 0, arrastou = 0, alvo = -1, horiz = 0; XEvent e; EstGesto gst = {0};
     sigset_t espera; sigemptyset(&espera);
     while (!sair) {
@@ -589,7 +808,8 @@ int main(void) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha();
         } else if (e.type == KeyPress) {
             KeySym ks0 = XLookupKeysym(&e.xkey, 0);
-            if (foco_busca) tecla_busca(&e.xkey);
+            if (folha) { if (ks0 == XK_Escape) folha = F_NADA; }
+            else if (foco_busca) tecla_busca(&e.xkey);
             else if (ks0 == XK_Escape) break;
             else {   /* teclado físico: digitar já busca */
                 char u[8], b[8]; KeySym k2; XLookupString(&e.xkey, b, sizeof b, &k2, NULL);
@@ -598,12 +818,15 @@ int main(void) {
             if (!sair) desenha();
         } else if (e.type == ButtonPress && e.xbutton.button == 3) {   /* segurar o dedo (brisa-texto): favorito / seleção no campo */
             int z = zona_em(e.xbutton.x, e.xbutton.y);
+            if (folha) { alvo = -2; continue; }
             if (z == Z_BUSCA && !est_mt.aberto) {
                 if (!foco_busca) { foca_busca(1); desenha(); }
                 est_mt_abre(e.xbutton.x, e.xbutton.y, 0); alvo = -2; desenha();
-            } else if (z >= Z_TILE && z < Z_ESTRELA + ntile) {
-                int t = z >= Z_ESTRELA ? z - Z_ESTRELA : z - Z_TILE;
-                if (t < ntile) { alterna_favorito(&apps[tile_app[t]]); alvo = -2; desenha(); }
+            } else if (z >= Z_TILE && z < Z_TILE + ntile) {   /* 3.1: segurar o app = folha com as opções dele */
+                folha_abre_app(tile_app[z - Z_TILE]); alvo = -2; desenha();
+            } else if (z >= Z_CHIP && z < Z_CHIP + nchips && !est_mt.aberto) {   /* segurar um chip = "abrir sempre aqui" */
+                char m[160]; snprintf(aba_conf, sizeof aba_conf, "%s", aba_de_chip(z - Z_CHIP)); aba_grava("menu_aba", aba_conf);
+                snprintf(m, sizeof m, _("O menu vai abrir em: %s"), aba_nome(aba_conf)); aviso(m); alvo = -2; desenha();
             }
         } else if (e.type == ButtonPress && (e.xbutton.button == 4 || e.xbutton.button == 5)) {
             rolagem += e.xbutton.button == 4 ? -(TILE_H + GAP) : TILE_H + GAP; desenha();
@@ -638,6 +861,7 @@ int main(void) {
             if (!sair) desenha();
         }
     }
+    aba_guarda_ultima();
     if (teclado_vis) roda("teclado esconder");
     solta_apps();
     cairo_destroy(cr); cairo_surface_destroy(sup);

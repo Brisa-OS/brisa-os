@@ -340,7 +340,9 @@ static void desenha_estante(void) {
     double pw = W < 600 ? 150 : 190;
     est_pilula(cr, W - m - pw, y, pw, bh, _("Abrir a pasta"), "#ffffff", 1, 15); zona(W - m - pw, y, pw, bh, Z_PASTA);
     y = bh + 16 + 8;
-    double area = H - y - (aviso[0] ? 50 : 0), ih = 84;
+    double kf = EST_FONTE > 1 ? EST_FONTE : 1, la = 0;   /* F6: aviso em até 3 linhas (sobe a lista), cartão cresce com o texto */
+    if (aviso[0]) { char L[3][160]; la = (est_quebra(cr, aviso, W - 2 * m - 12, 14, 1, L, 3) - 1) * est_entrelinha(14); }
+    double area = H - y - (aviso[0] ? 50 + la : 0), ih = 84 * kf;
     double maxrol = nliv * ih - area + 8; if (maxrol < 0) maxrol = 0;
     if (rol > maxrol) rol = maxrol;
     if (rol < 0) rol = 0;
@@ -348,29 +350,30 @@ static void desenha_estante(void) {
     zona(0, y, W, area, Z_LISTA); zc0 = y; zc1 = y + area;
     if (!nliv) {
         est_cor(cr, T.texto2, 1);
-        est_texto(cr, _("Nenhum livro ainda."), W / 2.0, y + 50, 18, 1, 1, W - 40);
-        est_texto(cr, _("Ponha arquivos EPUB, FB2 ou CBZ na pasta Livros"), W / 2.0, y + 82, 14.5, 0, 1, W - 40);
-        est_texto(cr, _("(pelo Compartilhar dá para mandar do celular)."), W / 2.0, y + 104, 14.5, 0, 1, W - 40);
+        double e = 0, p1 = 14.5 * EST_FONTE * 0.95;   /* F6: cada frase quebra em até 2 linhas e empurra a de baixo */
+        est_texto(cr, _("Nenhum livro ainda."), W / 2.0, y + 50 * kf, 18, 1, 1, W - 40);
+        e = est_texto_caixa(cr, _("Ponha arquivos EPUB, FB2 ou CBZ na pasta Livros"), 20, y + 82 * kf - p1, W - 40, 14.5, 0, 2, 1) - est_entrelinha(14.5);
+        est_texto_caixa(cr, _("(pelo Compartilhar dá para mandar do celular)."), 20, y + 82 * kf + 22 * kf + e - p1, W - 40, 14.5, 0, 2, 1);
     }
     for (int k = 0; k < nliv; k++) {
         double iy = y + k * ih - rol; if (iy + ih < y || iy > y + area) continue;
         Livro *l = &liv[k];
         est_cartao(cr, m, iy, W - 2 * m, ih - 8, 0);
         icone_livro(m + 12, iy + 10, 44, ih - 28, l->tipo);
-        est_cor(cr, T.texto, 1); est_texto(cr, l->tit, m + 70, iy + 32, 16.5, 1, 0, W - 2 * m - 90);
+        est_cor(cr, T.texto, 1); est_texto(cr, l->tit, m + 70, iy + 32 * kf, 16.5, 1, 0, W - 2 * m - 90);
         char s[120];
         if (l->quando) snprintf(s, sizeof s, _("%d%% lido"), (int)(l->pct * 100 + 0.5)); else snprintf(s, sizeof s, "%s", _("não começado"));
-        est_cor(cr, T.texto2, 1); est_texto(cr, s, m + 70, iy + 56, 13, 0, 0, 160);
+        est_cor(cr, T.texto2, 1); est_texto(cr, s, m + 70, iy + 56 * kf, 13, 0, 0, 160);
         if (l->quando) {   /* barrinha do progresso */
             double bx = m + 70 + 130, bw = W - 2 * m - 70 - 130 - 24; if (bw > 40) {
-                est_cor(cr, T.lateral, 1); est_ret(cr, bx, iy + 49, bw, 8, 4); cairo_fill(cr);
-                est_cor(cr, T.ok, 1); est_ret(cr, bx, iy + 49, fmax(8, bw * l->pct), 8, 4); cairo_fill(cr);
+                est_cor(cr, T.lateral, 1); est_ret(cr, bx, iy + 49 * kf, bw, 8, 4); cairo_fill(cr);
+                est_cor(cr, T.ok, 1); est_ret(cr, bx, iy + 49 * kf, fmax(8, bw * l->pct), 8, 4); cairo_fill(cr);
             }
         }
         zona_l(m, iy, W - 2 * m, ih - 8, Z_ITEM + k);
     }
     cairo_restore(cr);
-    if (aviso[0]) { est_cor(cr, T.perigo, 1); est_texto(cr, aviso, m + 6, H - 18, 14, 1, 0, W - 2 * m - 12); }
+    if (aviso[0]) { est_cor(cr, T.perigo, 1); est_texto_caixa(cr, aviso, m + 6, H - 18 - la - 14 * EST_FONTE * 0.95, W - 2 * m - 12, 14, 1, 3, 0); }
 }
 static void desenha_leitor(void) {
     cairo_set_source_rgb(cr, reflui ? 1 : 0.125, reflui ? 1 : 0.125, reflui ? 1 : 0.125); cairo_paint(cr);
@@ -464,7 +467,8 @@ static void desenha_busca(void) {
     est_cartao(cr, fx, 8, fw, bh - 16, 0);
     est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 2.5); est_ret(cr, fx + 1.5, 9.5, fw - 3, bh - 19, 12); cairo_stroke(cr);
     est_cor(cr, termo[0] ? T.texto : T.texto2, termo[0] ? 1 : 0.8);
-    double lw = est_texto(cr, termo[0] ? termo : _("Palavra ou trecho"), fx + 14, bh / 2 + 6, 16, 0, 0, fw - 28);
+    EST_TEXTO_RESPONSIVO = !termo[0];   /* campo com texto: encolhe como antes */
+    double lw = est_texto(cr, termo[0] ? termo : _("Palavra ou trecho"), fx + 14, bh / 2 + 6, 16, 0, 0, fw - 28); EST_TEXTO_RESPONSIVO = 1;
     est_cor(cr, T.destaque, 1); cairo_rectangle(cr, fx + 14 + (termo[0] ? lw : 0) + 2, 18, 2, bh - 36); cairo_fill(cr);
     zona(fx, 8, fw, bh - 16, Z_P_CAMPO);
     est_pilula(cr, W - bw - 8, 8, bw, bh - 16, _("Buscar"), "#ffffff", 1, 16); zona(W - bw - 8, 8, bw, bh - 16, Z_P_BUSCAR);
@@ -494,7 +498,7 @@ static void desenha_busca(void) {
 static void publica(void) {
     if (!tu_estado_abre("LIVROS_ESTADO")) return;
     FILE *f = tu_est_f;
-    { int ox = 0, oy = 0; Window ch; XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
+    { int ox = 0, oy = 0; Window ch; if (d) XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
     fprintf(f, "W=%d\nH=%d\ntela=%s\nlivros=%d\naberto=%s\nreflui=%d\ncap=%d\ncaps=%d\npag=%d\npags=%d\nletra=%.0f\nmarca=%ld\npct=%.3f\nbarra=%d\naviso=%s\nrol=%.0f\nteclado=0\ntela_cheia=%d\n",
             W, H, tela == T_LEITOR ? "leitor" : "estante", nliv, arq_aberto, reflui, cap, ncap, pag, npag, em, marca, doc ? percentual() : 0, barra, aviso, rol, tela_cheia);
     static const char *pn[] = {"nenhum", "sumario", "busca"};
@@ -507,7 +511,7 @@ static void publica(void) {
 }
 static void desenha(void) {
     if (!cr) return;
-    if (idioma_confere()) est_janela_app(d, win, _("Livros"), "livros");
+    if (idioma_confere() && d) est_janela_app(d, win, _("Livros"), "livros");
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     if (tela == T_LEITOR && doc && painel == P_SUMARIO) desenha_sumario();
     else if (tela == T_LEITOR && doc && painel == P_BUSCA) desenha_busca();
@@ -516,7 +520,7 @@ static void desenha(void) {
         desenha_estante();
         if (aviso[0] && !strcmp(aviso, _("Abrindo…"))) { cairo_rectangle(cr, 0, 0, W, H); cairo_set_source_rgba(cr, 0, 0, 0, 0.4); cairo_fill(cr); est_cor(cr, "#ffffff", 1); est_texto(cr, aviso, W / 2.0, H / 2.0, 22, 1, 1, W - 40); }
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
     publica();
 }
 static void poe_tela_cheia(int sim) {
@@ -582,10 +586,23 @@ static void toque(int z) {
 static void ao_sinal(int s) { (void)s; sair = 1; }
 static void sem_aviso(void *u, const char *m) { (void)u; (void)m; }   /* avisos da libmupdf (fontes, CSS) só poluíam o log */
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam / "…" em vez de encolher sem fim */
     const char *e = getenv("LIVROS_DIR");
     if (e && *e) { snprintf(DIRS[0], sizeof DIRS[0], "%s", e); ndirs = 1; }
     else { snprintf(DIRS[0], sizeof DIRS[0], "/root/Livros"); snprintf(DIRS[1], sizeof DIRS[1], "/root/Documentos"); ndirs = 2; tu_mkdir_p(DIRS[0]); }
     e = getenv("LIVROS_POS"); snprintf(POS, sizeof POS, "%s", e && *e ? e : "/root/.estacao/livros-posicoes");
+    if (getenv("LIVROS_PNG")) {   /* prévia sem X (F6, 24/12): LIVROS_TELA=0 estante | 1 estante vazia (com aviso) */
+        tema_carrega(); idioma_inicia("livros");
+        if (getenv("LIVROS_W")) W = atoi(getenv("LIVROS_W"));
+        if (getenv("LIVROS_H")) H = atoi(getenv("LIVROS_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        if (!(getenv("LIVROS_TELA") && atoi(getenv("LIVROS_TELA")) == 1)) {
+            static const char *tt[] = {"Dom Casmurro", "Memórias Póstumas de Brás Cubas — edição comentada e anotada", "Turma da Mônica 1"}, *tp[] = {"EPUB", "EPUB", "CBZ"};
+            liv = calloc(3, sizeof *liv); nliv = 3;
+            for (int i = 0; i < 3; i++) { snprintf(liv[i].tit, sizeof liv[i].tit, "%s", tt[i]); snprintf(liv[i].tipo, sizeof liv[i].tipo, "%s", tp[i]); liv[i].quando = i < 2 ? 1 : 0; liv[i].pct = i ? 0.07 : 0.62; }
+        } else snprintf(aviso, sizeof aviso, "%s", _("Não consegui abrir este arquivo (formato desconhecido ou danificado)."));
+        desenha(); cairo_surface_write_to_png(sup, getenv("LIVROS_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "livros: sem DISPLAY\n"); return 1; }
     tema_carrega();
     if (est_unico(d, "livros", argc > 1)) return 0;

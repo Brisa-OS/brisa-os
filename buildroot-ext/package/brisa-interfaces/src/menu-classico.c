@@ -291,6 +291,16 @@ static void recarrega(void) {
     if (cat_sel >= NCATS || (cat_sel > C_TODOS && !ncat_apps[cat_sel])) cat_sel = C_TODOS;
     filtra();
 }
+/* 24/12 (F4, docs/36 §3.5): aba inicial pela chave menu_aba (menu_aba@classica → menu_aba), a mesma do menu-iniciar.
+   Aqui não há Início/Recentes/Busca: favoritos → Favoritos, cat:<X> → a categoria (se tiver apps), o resto → o padrão de antes. */
+static int cat_inicial(void) {
+    const char *v = conf_le_itf("menu_aba", "inicio");
+    if (!strcmp(v, "ultima")) v = conf_le_itf("menu_aba_ultima", "inicio");
+    if (!strcmp(v, "favoritos")) return C_FAV;
+    if (!strcmp(v, "todos")) return C_TODOS;
+    if (!strncmp(v, "cat:", 4)) for (int c = C_INTERNET; c < NCATS; c++) if (!strcmp(v + 4, CATS[c]) && ncat_apps[c]) return c;
+    return ncat_apps[C_FAV] ? C_FAV : C_TODOS;
+}
 int main(int argc, char **argv) {
     if (argc > 1 && !strncmp(argv[1], "--icewm", 7)) return icewm(argc, argv);
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup);
@@ -305,7 +315,7 @@ int main(int argc, char **argv) {
     if (est_ja_aberto(d, "menu-classico")) return 0;
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     le_apps(); lista_cats();
-    cat_sel = ncat_apps[C_FAV] ? C_FAV : C_TODOS;
+    cat_sel = cat_inicial();
     filtra();
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, WhitePixel(d, scr));
     est_janela_app(d, win, _("Aplicativos"), "menu-classico");

@@ -29,12 +29,23 @@ console() {
 }
 echo "teste-usb $(date '+%d/%m %H:%M') ${TABLET_PATH:+(binários de $TABLET_PATH)}" | tee -a "$R"
 
+# 24/12: com a tela apagada o Wi-Fi cochila (wifi economia: estado=dormindo) e o teste, que troca o cabo de modo, ficava
+# sem caminho nenhum. Pelo cabo (ainda em "rede"): acende a tela e espera o Wi-Fi; a inibição vem com a trava abaixo.
+if ! W 'true' 10 >/dev/null 2>&1; then
+  TABLET_VIA=cabo timeout 20 scripts/ssh-tablet.sh 'p=$(cat /tmp/standby-tela.pid 2>/dev/null); [ -n "$p" ] && kill -USR2 $p; inibe-tela ligar $$; sleep 1; wifi tela acesa >/dev/null 2>&1; sleep 25' >/dev/null 2>&1 &
+  for i in $(seq 1 45); do W 'true' 5 >/dev/null 2>&1 && break; sleep 2; done
+  W 'true' 10 >/dev/null 2>&1 || { echo "Wi-Fi do tablet fora do ar (o teste troca o modo do cabo e precisa dele)" | tee -a "$R"; exit 2; }
+  info "Wi-Fi acordado pelo cabo"
+fi
+
+SEGID=$$   # 24/12: marca própria desta rodada (com um nome só, duas rodadas juntas viam a marca uma da outra e não se esperavam)
 # trava de testes do tablet, segurada por um processo lá (prazo 15 min); ao soltar, ele volta o cabo para "rede"
-W "rm -f /tmp/usb-teste.segura; setsid sh -c 'exec 3>&- 4>&- 5>&- 6>&- 7>&- 9>&-; timeout 900 flock /tmp/tablet-teste.lock sh -c \"echo \\\$\\\$ > /tmp/usb-teste.segura; n=0; while [ -e /tmp/usb-teste.segura ] && [ \\\$n -lt 900 ]; do sleep 1; n=\\\$((n+1)); done\"; ${PFX}usb-modo rede' </dev/null >/dev/null 2>&1 &" 15
-for i in $(seq 1 120); do W 'test -s /tmp/usb-teste.segura' 15 && break; sleep 5; done
-W 'test -s /tmp/usb-teste.segura' 15 || { echo "trava de testes do tablet ocupada há 10 min" | tee -a "$R"; exit 2; }
-solta() { W 'rm -f /tmp/usb-teste.segura' 15; }
+W "rm -f /tmp/usb-teste.segura.$SEGID; setsid sh -c 'exec 3>&- 4>&- 5>&- 6>&- 7>&- 9>&-; timeout 900 flock /tmp/tablet-teste.lock sh -c \"echo \\\$\\\$ > /tmp/usb-teste.segura.$SEGID; n=0; while [ -e /tmp/usb-teste.segura.$SEGID ] && [ \\\$n -lt 900 ]; do sleep 1; n=\\\$((n+1)); done\"; ${PFX}usb-modo rede' </dev/null >/dev/null 2>&1 &" 15
+for i in $(seq 1 120); do W "test -s /tmp/usb-teste.segura.$SEGID" 15 && break; sleep 5; done
+W "test -s /tmp/usb-teste.segura.$SEGID" 15 || { echo "trava de testes do tablet ocupada há 10 min" | tee -a "$R"; exit 2; }
+solta() { W "rm -f /tmp/usb-teste.segura.$SEGID" 15; }
 trap solta EXIT
+W "inibe-tela ligar \$(cat /tmp/usb-teste.segura.$SEGID)" 15   # tela acesa (e o Wi-Fi sem cochilar) enquanto a trava durar
 info "build $(W 'cat /etc/estacao-build; uname -v' 15 | tr '\n' ' ')"
 
 # ---- carga

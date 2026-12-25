@@ -228,7 +228,8 @@ static void desenha(void) {
         double tam = h * (strlen(r) > 3 ? 0.30 : 0.46); if (tam > 24) tam = 24;
         est_cor(cr, i == aperto || especial_ativo(t) ? "#ffffff" : T.texto, 1);
         if (t->ks == XK_space) { est_cor(cr, T.texto2, 0.6); cairo_rectangle(cr, x + w * 0.3, y + h * 0.62, w * 0.4, 2); cairo_fill(cr); }
-        else est_texto(cr, r, x + w / 2, y + h / 2 + tam * 0.36, tam, 1, 1, w - 4);
+        /* F6: a tecla não cresce com o texto; acima de 100% o rótulo fica no tamanho da tecla (curta/"…" se faltar) */
+        else est_rotulo(cr, r, x + w / 2, y + h / 2 + tam * 0.36, w - 4, EST_FONTE > 1 ? tam / EST_FONTE : tam, 1, 1);
     }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
@@ -246,7 +247,7 @@ static void balao(int i) {
     cairo_t *c = cairo_create(bsup);
     est_cor(c, T.destaque, 1); cairo_paint(c);
     const char *r = (shift || caps) ? tec[i]->rot_m : tec[i]->rot;
-    est_cor(c, "#ffffff", 1); est_texto(c, r, 32, 48, 34, 1, 1, 60);
+    est_cor(c, "#ffffff", 1); est_rotulo(c, r, 32, 48, 60, 34, 1, 1);
     cairo_destroy(c); cairo_surface_flush(bsup); XFlush(d);
 }
 /* tecla sob o dedo: só o miolo (zona morta de MORTA px em volta) */
@@ -308,6 +309,7 @@ static void define_dock(void) {
 }
 
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (docs/36 §18): est_texto/est_botao/est_pilula com limite → curta, piso 0,85×, "…" */
     const char *m = argc > 1 ? argv[1] : conf_le("teclado_modelo", "completo");
     modelo = !strcmp(m, "numerico") ? 1 : !strcmp(m, "letras") ? 2 : 0;
     if (getenv("TECLADO_PNG")) {   /* prévia sem X para conferir o layout: TECLADO_PNG=arquivo.png */

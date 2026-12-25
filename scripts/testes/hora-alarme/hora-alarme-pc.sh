@@ -38,7 +38,7 @@ timeout 400 $R/bin/sobmedida-teste > saida/sobmedida.out 2>&1
 cp /tmp/sobmedida-teste.txt saida/; rm -rf saida/sobmedida-teste; cp -r /tmp/sobmedida-teste saida/ 2>/dev/null
 # prévias: Configurações → Tela com a Clássica em uso
 printf 'interface=classica\n' > /tmp/estacao.conf
-for s in 0 1 2 3 4 5 6; do CONF_PNG=saida/conf-sec$s.png CONF_SEC=$s $R/bin/configuracoes 2>/dev/null; done
+for s in tela energia som wifi toque sistema apps; do CONF_PNG=saida/conf-sec$s.png CONF_SEC=$s $R/bin/configuracoes 2>/dev/null; done
 EOD
 RI=/srv/build/brisa-interfaces
 sudo -n unshare -m -p -f --mount-proc sh -c "mount --make-rprivate / ; mount -t tmpfs none /tmp; mkdir -p /usr/share/estacao/icones; \

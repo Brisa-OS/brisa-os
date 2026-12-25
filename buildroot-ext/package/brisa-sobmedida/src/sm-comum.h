@@ -28,6 +28,12 @@ typedef struct { int32_t px, bold, asc, alt, ng, off; } sm_fface;               
 typedef struct { uint32_t cp; int16_t adv64, bx, by; uint16_t w, h; uint32_t off; } sm_glifo;   /* bx/by: canto do bitmap em relação à origem (linha de base) */
 typedef struct { char magia[8]; int64_t mtime; int32_t n, tam, rsv, rsv2; } sm_icab;
 typedef struct { char base[60]; uint32_t off; } sm_ient;
+/* F3 (24/12): <cache>/cortina.bin — ícones da cortina (cortina.h) em A8 SM_CTI×SM_CTI: os glifos do sistema desenhados
+   pelo mesmo ct_glifo da Completa/Clássica, os PNG brancos com alfa dos programas (X-Cortina) e dos sistemas novos */
+#define SM_CT_MAGIA "BSMCTN01"
+#define SM_CTI 28   /* múltiplo de 4: o stride do A8 no cairo */
+typedef struct { char magia[8]; int64_t mtime; int32_t n, tam, rsv, rsv2; } sm_ctcab;
+typedef struct { char id[48]; uint32_t off; } sm_ctent;
 
 static __attribute__((unused)) void sm_cache_dir(char *o, size_t n) {
     const char *e = getenv("SOBMEDIDA_CACHE"); struct stat s;

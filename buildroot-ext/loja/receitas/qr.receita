@@ -8,3 +8,7 @@ EXEC="qr"
 ICONE="qr/icone.png"
 REV="3"
 JANELA="qr"
+# cortina (24/12, docs/36 §10.3): ícone em qr/raiz/usr/share/estacao/cortina/qr.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Código QR"
+CORTINA_NOME_en="QR code"

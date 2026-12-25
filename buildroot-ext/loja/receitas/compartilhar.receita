@@ -8,3 +8,7 @@ EXEC="compartilhar"
 ICONE="compartilhar/icone.png"
 REV="1"
 JANELA="compartilhar"
+# cortina (24/12, docs/36 §10.3): ícone em compartilhar/raiz/usr/share/estacao/cortina/compartilhar.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Compart."
+CORTINA_NOME_en="Share"

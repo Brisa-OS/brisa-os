@@ -1,0 +1,7 @@
+config BR2_PACKAGE_BRISA_FONTES
+	bool "brisa-fontes (Fontes extras, só para a loja)"
+	help
+	  Fontes livres extras para Configurações → Aparência → Fonte (docs/36 §8.2): DejaVu Sans Condensed,
+	  DejaVu Serif, Liberation Sans e Cantarell (regular e negrito), em /usr/share/fonts/brisa-extras, com as
+	  licenças, e a lista /usr/share/estacao/fontes.lista para o seletor. Só para a loja (receita "fontes");
+	  nunca na imagem do sistema (a imagem fica com DejaVu Sans e Sans Mono).

@@ -1,0 +1,6 @@
+config BR2_PACKAGE_BRISA_TEMAS
+	bool "brisa-temas (Temas dos apps, só para a loja)"
+	help
+	  Estilos extras para os apps do Brisa (docs/36 §13): /usr/share/estacao/temas/<nome>.tema (cores, relevo,
+	  métricas e cantos), lidos pelo estacao.h só quando estilo=<nome> pede. Hoje: "Anos 90" (C98). Só para a
+	  loja (receita "temas"); nunca na imagem do sistema.

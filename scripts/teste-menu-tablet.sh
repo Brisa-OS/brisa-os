@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# teste-menu-tablet.sh — teste automático do Menu iniciar 3.0 NO TABLET (22/12/2026), ao vivo de /tmp (Fluxo 1: nada gravado
+# teste-menu-tablet.sh — teste automático do Menu iniciar 3.0/3.1 NO TABLET (22/12/2026; 3.1 em 24/12), ao vivo de /tmp (Fluxo 1: nada gravado
 # em /usr nem na NAND). A área do teste fica em /tmp/menu-teste-area (cópia dos .desktop, recentes e registro do que abriria).
 #   - compila menu-iniciar + menu-teste com o toolchain do Buildroot e copia para /tmp/brisa-menu3 (md5 conferido);
 #   - compara o tempo de abrir com o /usr/bin/menu-iniciar da imagem (MENU_ANTIGO) e abre a Calculadora de verdade (MENU_REAL=1);
@@ -43,6 +43,8 @@ for i in 1 2 3 4 5 6; do
 done
 tar xf "$L/r.tar" -C "$L"; rm -f "$L/r.tar" "$L/.md5"
 echo "== quem segura /tmp/tablet-teste.lock:"; ss 'for d in /proc/[0-9]*; do ls -l $d/fd 2>/dev/null | grep -q tablet-teste.lock && echo "${d#/proc/} $(cat $d/comm)"; done; echo fim' || true
+# 24/12: no fim, o tablet volta à Completa e ao volume 25 (pedido do coordenador; o teste não troca a interface, mas garante)
+ss 'grep -q "^interface=completa" /mnt/sd/estacao.conf || brisa-interface trocar completa >/dev/null 2>&1; volume 25 >/dev/null 2>&1; grep "^interface" /mnt/sd/estacao.conf; volume' || true
 grep -E "TEMPO|FALHOU|PULADO|RESUMO" "$L/menu-teste.txt" || true
 echo "relatórios: $L"
 }

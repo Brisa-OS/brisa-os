@@ -306,7 +306,7 @@ static void desenha_painel(double x, double y, double w, double h) {
     double tx = h < 230 ? cx + r + 30 : cx, ty = h < 230 ? cy - 4 : cy + r + 42;
     int al = h < 230 ? 0 : 1;
     est_cor(cr, g ? T.perigo : T.texto2, 1); est_texto(cr, t, tx, ty, 30, 1, al, 0);
-    est_cor(cr, T.texto2, 1); est_texto(cr, g ? _("Gravando… toque para parar") : _("Toque para gravar"), tx, ty + 26, 13.5, 0, al, h < 230 ? x + w - tx - 14 : w - 20);
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, g ? _("Gravando… toque para parar") : _("Toque para gravar"), tx, ty + 26, h < 230 ? x + w - tx - 14 : w - 20, 13.5, 0, al);
     /* medidor de nível */
     double mw = h < 230 ? x + w - tx - 20 : w - 40, mx = h < 230 ? tx : x + 20, my = ty + 40;
     est_cor(cr, T.texto2, 0.2); est_ret(cr, mx, my, mw, 10, 5); cairo_fill(cr);
@@ -314,7 +314,7 @@ static void desenha_painel(double x, double y, double w, double h) {
     /* ganho do microfone: − N + */
     double gy = my + 16, gh = 44, bw = 52;
     char gt[64]; snprintf(gt, sizeof gt, _("Microfone: %d de %d"), ganho, NGANHO);
-    est_cor(cr, T.texto2, 1); est_texto(cr, gt, mx, gy + gh / 2 + 5, 13.5, 1, 0, mw - 2 * bw - 16);
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, gt, mx, gy + gh / 2 + 5, mw - 2 * bw - 16, 13.5, 1, 0);
     est_pilula(cr, mx + mw - 2 * bw - 8, gy, bw, gh, "−", ganho > 1 ? T.destaque : T.texto2, 1, 20); zona(mx + mw - 2 * bw - 8, gy, bw, gh, Z_G_MENOS);
     est_pilula(cr, mx + mw - bw, gy, bw, gh, "+", ganho < NGANHO ? T.destaque : T.texto2, 1, 20); zona(mx + mw - bw, gy, bw, gh, Z_G_MAIS);
 }
@@ -328,7 +328,7 @@ static void desenha_lista(double x, double y, double w, double h) {
     if (rol < 0) rol = 0;
     cairo_save(cr); cairo_rectangle(cr, x, y, w, h); cairo_clip(cr);
     zona(x, y, w, h, Z_LISTA); zc0 = y; zc1 = y + h;
-    if (!ng) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhuma gravação ainda."), x + w / 2, y + 60, 16, 0, 1, w - 20); }
+    if (!ng) { est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Nenhuma gravação ainda."), x + w / 2, y + 60, w - 20, 16, 0, 1); }
     double iy = y - rol;
     for (int i = 0; i < ng; i++) {
         double ih = i == sel ? ihs : ih0;
@@ -338,9 +338,9 @@ static void desenha_lista(double x, double y, double w, double h) {
             char du[32], dt[64]; fmt_t(g->dur, du, sizeof du);
             struct tm a; localtime_r(&g->mt, &a); snprintf(dt, sizeof dt, "%02d/%02d %02d:%02d · %ld KB", a.tm_mday, a.tm_mon + 1, a.tm_hour, a.tm_min, g->tam / 1024);
             est_glifo(cr, "som", x + 30, iy + 35, 24, tocando == i ? T.ok : T.destaque, 1);
-            est_cor(cr, T.texto, 1); est_texto(cr, g->nome, x + 56, iy + 30, 15.5, 1, 0, w - 56 - 80);
-            est_cor(cr, T.texto2, 1); est_texto(cr, dt, x + 56, iy + 52, 12.5, 0, 0, w - 56 - 80);
-            est_cor(cr, T.texto2, 1); est_texto(cr, du, x + w - 14, iy + 30, 14, 1, 2, 80);
+            est_cor(cr, T.texto, 1); est_rotulo(cr, g->nome, x + 56, iy + 30, w - 56 - 80, 15.5, 1, 0);
+            est_cor(cr, T.texto2, 1); est_rotulo(cr, dt, x + 56, iy + 52, w - 56 - 80, 12.5, 0, 0);
+            est_cor(cr, T.texto2, 1); est_rotulo(cr, du, x + w - 14, iy + 30, 80, 14, 1, 2);
             zona_l(x, iy, w, ih0, Z_ITEM + i);
             if (i == sel) {
                 double by = iy + 76, bh = 52, bw = (w - 16 - 3 * 8) / 3;
@@ -363,12 +363,12 @@ static void desenha_renomear(void) {
     zonas_limpa();
     double cw = W - 24 < 560 ? W - 24 : 560, chh = 196, cx = (W - cw) / 2, cy = H > 420 ? (H - chh) / 2 : 8;
     est_cartao(cr, cx, cy, cw, chh, 0);
-    est_cor(cr, T.texto, 1); est_texto(cr, _("Novo nome"), cx + 20, cy + 34, 17, 1, 0, cw - 40);
+    est_cor(cr, T.texto, 1); est_rotulo(cr, _("Novo nome"), cx + 20, cy + 34, cw - 40, 17, 1, 0);
     double fx = cx + 16, fy = cy + 50, fw = cw - 32, fh = 52;
     est_cor(cr, T.escuro ? "#0e151d" : "#eef4fa", 1); est_ret(cr, fx, fy, fw, fh, 12); cairo_fill(cr);
     est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 2.5); est_ret(cr, fx + 1, fy + 1, fw - 2, fh - 2, 12); cairo_stroke(cr);
     est_mt_campo(cr, nome_novo, NULL, fx + 14, fy + fh / 2 + 6, 16, fw - 28, fy + 10, fh - 20);
-    est_cor(cr, T.texto, 1); double lw = est_texto(cr, nome_novo, fx + 14, fy + fh / 2 + 6, 16, 0, 0, fw - 28);
+    est_cor(cr, T.texto, 1); EST_TEXTO_RESPONSIVO = 0; double lw = est_texto(cr, nome_novo, fx + 14, fy + fh / 2 + 6, 16, 0, 0, fw - 28); EST_TEXTO_RESPONSIVO = 1;   /* campo em edição: encolhe, sem "…" */
     if (!est_mt.tudo) { est_cor(cr, T.destaque, 1); cairo_rectangle(cr, fx + 16 + lw, fy + 12, 2, fh - 24); cairo_fill(cr); }
     zona(fx, fy, fw, fh, Z_R_CAMPO);
     double bw = (cw - 3 * 16) / 2, yb = cy + chh - 74;
@@ -383,14 +383,14 @@ static void desenha(void) {
     double m = 10;
     if (W > H) { double pw = W * 0.38; desenha_painel(m, m, pw, H - 2 * m - (aviso[0] ? 50 : 0)); desenha_lista(pw + 2 * m, m, W - pw - 3 * m, H - 2 * m); }
     else { double ph = 200; desenha_painel(m, m, W - 2 * m, ph); desenha_lista(m, ph + 2 * m, W - 2 * m, H - ph - 3 * m - (aviso[0] ? 50 : 0)); }
-    if (aviso[0]) { double aw = W > H ? W * 0.38 : W - 2 * m; est_cartao(cr, m, H - 52, aw, 42, 0); est_cor(cr, T.perigo, 1); est_texto(cr, aviso, m + 12, H - 25, 13, 1, 0, aw - 24); }
+    if (aviso[0]) { double aw = W > H ? W * 0.38 : W - 2 * m; est_cartao(cr, m, H - 52, aw, 42, 0); est_cor(cr, T.perigo, 1); est_rotulo(cr, aviso, m + 12, H - 25, aw - 24, 13, 1, 0); }
     if (dlg_apagar && sel >= 0) {
         cairo_rectangle(cr, 0, 0, W, H); cairo_set_source_rgba(cr, 0, 0, 0, 0.5); cairo_fill(cr);
         zonas_limpa();
         double cw = W - 40 < 480 ? W - 40 : 480, chh = 180, cx = (W - cw) / 2, cy = (H - chh) / 2;
         est_cartao(cr, cx, cy, cw, chh, 0);
         char q[300]; snprintf(q, sizeof q, _("Apagar \"%s\"?"), gv[sel].nome);
-        est_cor(cr, T.texto, 1); est_texto(cr, q, cx + 20, cy + 44, 17, 1, 0, cw - 40);
+        est_cor(cr, T.texto, 1); est_rotulo(cr, q, cx + 20, cy + 44, cw - 40, 17, 1, 0);
         double bw = (cw - 3 * 16) / 2, yb = cy + chh - 76;
         est_botao(cr, cx + 16, yb, bw, 58, _("Apagar"), T.perigo, 16); zona(cx + 16, yb, bw, 58, Z_D_SIM);
         est_botao(cr, cx + 32 + bw, yb, bw, 58, _("Cancelar"), T.texto2, 16); zona(cx + 32 + bw, yb, bw, 58, Z_D_NAO);
@@ -455,6 +455,7 @@ static void tecla_nome(XKeyEvent *k) {
 /* ---------------------------------------------------------------- principal */
 static void ao_sinal(int s) { (void)s; sair = 1; }
 int main(void) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (docs/36 §18): est_texto/est_botao/est_pilula com limite → curta, piso 0,85×, "…" */
     const char *e = getenv("GRAVADOR_DIR");
     snprintf(DIRG, sizeof DIRG, "%s", e && *e ? e : "/root/Gravacoes");
     ganho = ganho_le();

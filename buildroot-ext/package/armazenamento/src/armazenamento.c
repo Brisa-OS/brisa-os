@@ -49,26 +49,50 @@ static int montado(const char *m, char *dev, size_t n) {   /* m montado? devolve
 
 /* ---- desenho: linhas de informação e barras ---- */
 static double Y;   /* cursor vertical do conteúdo (com rolagem) */
-static void titulo(const char *t) { est_cor(cr, T.destaque, 1); est_texto(cr, t, ESQ + 18, Y + 18, 15, 1, 0, W - ESQ - 36); Y += 30; }
+/* F6 (24/12): k = o texto acima de 100% (as linhas crescem; abaixo, ficam); o que não cabe lado a lado empilha e quebra */
+#define KF (EST_FONTE > 1 ? EST_FONTE : 1)
+/* parágrafo a partir da linha de base y: cabe numa linha → est_texto de sempre; senão quebra; devolve a altura a mais */
+static double par(const char *t, double x, double y, double w, double tam, int neg, int maxl) {
+    if (est_mede(cr, t, tam, neg) <= w) { est_texto(cr, t, x, y, tam, neg, 0, w); return 0; }
+    return est_texto_caixa(cr, t, x, y - tam * EST_FONTE * 0.95, w, tam, neg, maxl, 0) - est_entrelinha(tam);
+}
+static void titulo(const char *t) { est_cor(cr, T.destaque, 1); est_rotulo(cr, t, ESQ + 18, Y + 18, W - ESQ - 36, 15, 1, 0); Y += 30 * KF; }
 static void linha(const char *rot, const char *fmt, ...) {
     char v[200]; va_list a; va_start(a, fmt); vsnprintf(v, sizeof v, fmt, a); va_end(a);
-    est_cor(cr, T.texto2, 1); est_texto(cr, rot, ESQ + 22, Y + 15, 12, 0, 0, 170);
-    est_cor(cr, T.texto, 1); est_texto(cr, v, ESQ + 200, Y + 15, 12.5, 1, 0, W - ESQ - 220); Y += 24;
+    double rc = 178 * KF, vx = ESQ + 22 + rc, vw = W - vx - 20;
+    if (est_mede(cr, rot, 12, 0) <= rc - 8 && est_mede(cr, v, 12.5, 1) <= vw) {   /* lado a lado (como sempre) */
+        est_cor(cr, T.texto2, 1); est_texto(cr, rot, ESQ + 22, Y + 15, 12, 0, 0, rc - 8);
+        est_cor(cr, T.texto, 1); est_texto(cr, v, vx, Y + 15, 12.5, 1, 0, vw); Y += 24 * KF; return;
+    }
+    double w = W - ESQ - 40;   /* não cabe: rótulo numa linha, valor embaixo (quebrando) */
+    est_cor(cr, T.texto2, 1); est_rotulo(cr, rot, ESQ + 22, Y + 15, w, 12, 0, 0);
+    est_cor(cr, T.texto, 1); double e = par(v, ESQ + 22, Y + 15 + 18 * KF, w, 12.5, 1, 3);
+    Y += (24 + 18) * KF + e;
 }
 static void barra(const char *rot, double usado, double tot, const char *extra) {
     char u[32], t[32], s[160]; tam(usado, u, sizeof u); tam(tot, t, sizeof t);
     double fr = tot > 0 ? usado / tot : 0; if (fr > 1) fr = 1;
-    est_cartao(cr, ESQ + 14, Y, W - ESQ - 28, 62, 0);
-    est_cor(cr, T.texto, 1); est_texto(cr, rot, ESQ + 28, Y + 22, 13.5, 1, 0, (W - ESQ) * 0.5);
     char lv[32]; tam(tot - usado, lv, sizeof lv); snprintf(s, sizeof s, _("%s de %s  ·  %s livres"), u, t, lv);
-    est_cor(cr, T.texto2, 1); est_texto(cr, s, W - 28, Y + 22, 12, 0, 2, (W - ESQ) * 0.48);
     double bx = ESQ + 28, bw = W - ESQ - 56;
-    est_cor(cr, T.texto2, 0.2); est_ret(cr, bx, Y + 32, bw, 10, 5); cairo_fill(cr);
-    est_cor(cr, fr > 0.9 ? T.perigo : fr > 0.75 ? "#d4a017" : T.destaque, 1); est_ret(cr, bx, Y + 32, bw * fr < 10 ? 10 : bw * fr, 10, 5); cairo_fill(cr);
-    if (extra && *extra) { est_cor(cr, T.texto2, 1); est_texto(cr, extra, bx, Y + 56, 11, 0, 0, bw); }
-    Y += 70;
+    /* F6: nome e números lado a lado quando cabem (como sempre); senão um embaixo do outro, e o cartão cresce */
+    double rw_ = est_mede(cr, rot, 13.5, 1), sw_ = est_mede(cr, s, 12, 0);
+    int junto = rw_ <= (W - ESQ) * 0.5 && sw_ <= (W - ESQ) * 0.48 && rw_ + sw_ + 16 <= bw;   /* tablet 24/12: cada um cabia, os dois juntos não */
+    double dy = junto ? 0 : 18 * KF, ex = 0;
+    if (extra && *extra && est_mede(cr, extra, 11, 0) > bw) ex = est_entrelinha(11);   /* nota em 2 linhas */
+    est_cartao(cr, ESQ + 14, Y, W - ESQ - 28, 62 + dy + ex, 0);
+    if (junto) {
+        est_cor(cr, T.texto, 1); est_texto(cr, rot, ESQ + 28, Y + 22, 13.5, 1, 0, (W - ESQ) * 0.5);
+        est_cor(cr, T.texto2, 1); est_texto(cr, s, W - 28, Y + 22, 12, 0, 2, (W - ESQ) * 0.48);
+    } else {
+        est_cor(cr, T.texto, 1); est_rotulo(cr, rot, bx, Y + 22, bw, 13.5, 1, 0);
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, s, bx, Y + 22 + dy, bw, 12, 0, 0);
+    }
+    est_cor(cr, T.texto2, 0.2); est_ret(cr, bx, Y + 32 + dy, bw, 10, 5); cairo_fill(cr);
+    est_cor(cr, fr > 0.9 ? T.perigo : fr > 0.75 ? "#d4a017" : T.destaque, 1); est_ret(cr, bx, Y + 32 + dy, bw * fr < 10 ? 10 : bw * fr, 10, 5); cairo_fill(cr);
+    if (extra && *extra) { est_cor(cr, T.texto2, 1); par(extra, bx, Y + 56 + dy, bw, 11, 0, 2); }
+    Y += 70 + dy + ex;
 }
-static void nota(const char *t) { est_cor(cr, T.texto2, 1); est_texto(cr, t, ESQ + 22, Y + 14, 11.5, 0, 0, W - ESQ - 40); Y += 22; }
+static void nota(const char *t) { est_cor(cr, T.texto2, 1); double e = par(t, ESQ + 22, Y + 14, W - ESQ - 40, 11.5, 0, 5); Y += 22 * KF + e; }
 
 /* ---- abas ---- */
 static void aba_nand(void) {
@@ -126,6 +150,7 @@ static void aba_pendrive(void) {
         if (livre(m, &t, &u)) { barra(r, u, t, _("aparece no Arquivos como Pendrive")); npen++; } } fclose(f); }
     if (!npen) { nota(_("Nenhum pendrive conectado. Ligue pelo adaptador OTG (micro-USB): ele aparece aqui e no Arquivos.")); return; }
     Y += 4; double bw = 220;
+    if (bw > W - ESQ - 36) bw = W - ESQ - 36;
     est_botao(cr, ESQ + 18, Y, bw, 50, _("Ejetar (pode tirar)"), T.perigo, 14); zona(ESQ + 18, Y, bw, 50, 50); Y += 60;
 }
 /* NAS: lido por um processo à parte (curl com tempo-limite) que grava /tmp/armazenamento-nas.txt */
@@ -201,11 +226,14 @@ static void aba_apps(void) {
     double mx = napps ? apps[0].bytes : 1;
     for (int i = 0; i < napps; i++) {
         tam(apps[i].bytes, t, sizeof t);
-        est_cor(cr, apps[i].bib ? T.texto2 : T.texto, 1); est_texto(cr, apps[i].nome, ESQ + 22, Y + 16, 12.5, !apps[i].bib, 0, 250);
-        double bx = ESQ + 290, bw = W - ESQ - 400;
-        est_cor(cr, T.texto2, 0.2); est_ret(cr, bx, Y + 7, bw, 9, 4.5); cairo_fill(cr);
-        est_cor(cr, apps[i].bib ? "#8a9bb0" : T.destaque, 1); est_ret(cr, bx, Y + 7, bw * apps[i].bytes / mx < 9 ? 9 : bw * apps[i].bytes / mx, 9, 4.5); cairo_fill(cr);
-        est_cor(cr, T.texto, 1); est_texto(cr, t, W - 24, Y + 16, 12, 0, 2, 90); Y += 26;
+        /* F6: tela estreita (retrato): sem a barra e o nome até o tamanho */
+        double bx = ESQ + 290, bw = W - ESQ - 400, nw = bw >= 40 ? 250 : W - ESQ - 22 - 24 - 90 - 8;
+        est_cor(cr, apps[i].bib ? T.texto2 : T.texto, 1); est_rotulo(cr, apps[i].nome, ESQ + 22, Y + 16, nw, 12.5, !apps[i].bib, 0);
+        if (bw >= 40) {
+            est_cor(cr, T.texto2, 0.2); est_ret(cr, bx, Y + 7, bw, 9, 4.5); cairo_fill(cr);
+            est_cor(cr, apps[i].bib ? "#8a9bb0" : T.destaque, 1); est_ret(cr, bx, Y + 7, bw * apps[i].bytes / mx < 9 ? 9 : bw * apps[i].bytes / mx, 9, 4.5); cairo_fill(cr);
+        }
+        est_cor(cr, T.texto, 1); est_rotulo(cr, t, W - 24, Y + 16, 90, 12, 0, 2); Y += 26 * KF;
     }
     nota(_("Para remover um app: Loja → toque no app → Remover."));
 }
@@ -234,14 +262,14 @@ static void aba_ram(void) {
 }
 
 static void desenha(void) {
-    if (idioma_confere()) est_janela_app(d, win, _("Armazenamento"), "armazenamento");   /* idioma trocado ao vivo */
+    if (idioma_confere() && d) est_janela_app(d, win, _("Armazenamento"), "armazenamento");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
     /* conteúdo (rola) */
     cairo_save(cr); cairo_rectangle(cr, ESQ, 0, W - ESQ, H); cairo_clip(cr);
     Y = 10 - rolagem; double y0 = Y;
     switch (aba) { case 0: aba_nand(); break; case 1: aba_sd(); break; case 2: aba_pendrive(); break;
                    case 3: aba_nas(); break; case 4: aba_apps(); break; case 5: aba_ram(); break; }
-    if (aviso[0]) { Y += 4; est_cor(cr, T.texto, 1); est_texto(cr, aviso, ESQ + 22, Y + 14, 13, 1, 0, W - ESQ - 40); Y += 24; }
+    if (aviso[0]) { Y += 4; est_cor(cr, T.texto, 1); double e = par(aviso, ESQ + 22, Y + 14, W - ESQ - 40, 13, 1, 3); Y += 24 * KF + e; }
     rol_max = (int)(Y - y0) - H + 20; if (rol_max < 0) rol_max = 0;
     cairo_restore(cr);
     /* abas */
@@ -250,7 +278,7 @@ static void desenha(void) {
         double y = 8 + i * (ABA_H + 4);
         est_botao(cr, 8, y, ESQ - 16, ABA_H, _(ABAS[i]), i == aba ? T.destaque : "#5b7894", 13.5); zona(8, y, ESQ - 16, ABA_H, 100 + i);
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 static void entra_aba(int a) {
     aba = a; rolagem = 0; aviso[0] = 0;
@@ -266,6 +294,15 @@ static void toque(int z) {
     if (z == 51) nas_busca();
 }
 int main(void) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite → curta/piso/"…" */
+    if (getenv("ARMAZENAMENTO_PNG")) {   /* F6 (24/12): prévia sem X (dados da máquina que roda); _W/_H; _TELA = aba */
+        tema_carrega(); idioma_inicia("armazenamento");
+        if (getenv("ARMAZENAMENTO_W")) W = atoi(getenv("ARMAZENAMENTO_W"));
+        if (getenv("ARMAZENAMENTO_H")) H = atoi(getenv("ARMAZENAMENTO_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        entra_aba(getenv("ARMAZENAMENTO_TELA") ? atoi(getenv("ARMAZENAMENTO_TELA")) : 0);
+        desenha(); cairo_surface_write_to_png(sup, getenv("ARMAZENAMENTO_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, "armazenamento")) return 0;
     tema_carrega(); idioma_inicia("armazenamento");

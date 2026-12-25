@@ -19,7 +19,8 @@
 #include "idioma.h"
 
 #define MAXF 512
-#define BARRA_B 64      /* barra de botões da foto */
+#define BARRA_B barra_b()   /* barra de botões da foto: 64 px; F6: 120 (duas fileiras) quando os rótulos não cabem */
+static int barra_b(void);
 #define CEL_W 190
 #define CEL_H 150
 static char pasta[PATH_MAX] = "/root/Imagens", arq[MAXF][256]; static int nf, atual = -1;
@@ -78,14 +79,27 @@ static void abre_foto(int i) {
     foto = carrega(arq[i], W * 2, (H - BARRA_B) * 2, giro);   /* até 2x a tela: zoom com detalhe */
     if (!foto) snprintf(msg, sizeof msg, _("Não consegui abrir %s"), arq[i]); else msg[0] = 0;
 }
+static int linhas_bot(void);
+static int barra_b(void) { return linhas_bot() == 2 ? 120 : 64; }
 static const char *BOTOES[] = {"◀", "▶", N_("Girar"), "−", "+", N_("Definir fundo"), N_("Galeria")};
 #define NBOT 7
+/* F6: duas fileiras (4 + 3) quando algum rótulo, mesmo abreviado e no piso (0,85×), não cabe numa fileira só */
+static int linhas_bot(void) {
+    if (!cr || EST_98) return 1;
+    double bw = (W - 8.0 * (NBOT + 1)) / NBOT;
+    for (int k = 2; k < NBOT; k++) {
+        const char *l = _(BOTOES[k]), *c = est_curto(l, 1); double w = est_mede(cr, l, 13, 1);
+        if (c) { double wc = est_mede(cr, c, 13, 1); if (wc < w) w = wc; }
+        if (w * 0.85 > bw - 10) return 2;
+    }
+    return 1;
+}
 static void desenha(void) {
     if (idioma_confere() && d) est_janela_app(d, win, _("Imagens"), "imagens");   /* idioma trocado ao vivo */
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
     if (atual < 0) {   /* galeria */
         est_fundo(cr, W, H);
-        est_faixa(cr, W, pasta, 40);
+        est_faixa(cr, W, "", 40); est_cor(cr, T.barra_txt, 1); est_rotulo(cr, pasta, 14, 26, W - 28, 14, 1, 0);   /* F6: caminho longo abrevia */
         int c = colunas(); double larg = (double)(W - 10) / c;
         for (int i = 0; i < nf; i++) {
             double x = 5 + (i % c) * larg + (larg - CEL_W + 10) / 2, y = 46 + (i / c) * CEL_H - rolagem;
@@ -96,10 +110,12 @@ static void desenha(void) {
                 int mw = cairo_image_surface_get_width(mini[i]), mh = cairo_image_surface_get_height(mini[i]);
                 cairo_set_source_surface(cr, mini[i], x + (CEL_W - 10 - mw) / 2.0, y + 6 + (CEL_H - 40 - mh) / 2.0); cairo_paint(cr);
             }
-            est_cor(cr, T.texto, 1); est_texto(cr, arq[i], x + (CEL_W - 10) / 2.0, y + CEL_H - 18, 11, 0, 1, CEL_W - 24);
+            est_cor(cr, T.texto, 1); est_rotulo(cr, arq[i], x + (CEL_W - 10) / 2.0, y + CEL_H - 18, CEL_W - 24, 11, 0, 1);
             if (y >= 40) zona(x, y, CEL_W - 10, CEL_H - 10, 100 + i);
         }
-        if (!nf) { est_cor(cr, T.texto2, 1); est_texto(cr, _("Nenhuma imagem nesta pasta."), W / 2.0, H / 2.0, 15, 0, 1, 0); }
+        if (!nf) { const char *v = _("Nenhuma imagem nesta pasta."); est_cor(cr, T.texto2, 1);
+            if (est_mede(cr, v, 15, 0) <= W - 30) est_rotulo(cr, v, W / 2.0, H / 2.0, W - 30, 15, 0, 1);
+            else est_texto_caixa(cr, v, 15, H / 2.0 - est_entrelinha(15), W - 30, 15, 0, 3, 1); }
     } else {           /* foto */
         cairo_set_source_rgb(cr, 0, 0, 0); cairo_paint(cr);
         if (foto) {
@@ -112,17 +128,24 @@ static void desenha(void) {
             cairo_pattern_set_filter(cairo_get_source(cr), CAIRO_FILTER_GOOD); cairo_paint(cr); cairo_restore(cr);
         }
         char t[300]; snprintf(t, sizeof t, "%d / %d  ·  %s", atual + 1, nf, arq[atual]);
-        est_cor(cr, "#000000", 0.5); cairo_rectangle(cr, 0, 0, W, 26); cairo_fill(cr);
-        est_cor(cr, "#ffffff", 1); est_texto(cr, msg[0] ? msg : t, 10, 18, 12, 0, 0, W - 20);
-        est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, H - BARRA_B, W, BARRA_B); cairo_fill(cr);
-        double bw = (W - 8.0 * (NBOT + 1)) / NBOT;
+        double k = EST_FONTE > 1 ? EST_FONTE : 1;   /* F6: a faixa do nome cresce com o texto */
+        est_cor(cr, "#000000", 0.5); cairo_rectangle(cr, 0, 0, W, 26 * k); cairo_fill(cr);
+        est_cor(cr, "#ffffff", 1); est_rotulo(cr, msg[0] ? msg : t, 10, 18 * k, W - 20, 12, 0, 0);
+        int BB = BARRA_B, nl = BB > 64 ? 2 : 1;
+        est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, H - BB, W, BB); cairo_fill(cr);
         for (int k = 0; k < NBOT; k++) {
-            double bx = 8 + k * (bw + 8);
-            est_botao(cr, bx, H - BARRA_B + 8, bw, BARRA_B - 16, _(BOTOES[k]), k == 5 ? T.ok : k == 6 ? "#5b7894" : T.destaque, k < 2 ? 22 : 13);
-            zona(bx, H - BARRA_B + 8, bw, BARRA_B - 16, 10 + k);
+            int fil = nl == 2 && k >= 4, nb = nl == 1 ? NBOT : fil ? NBOT - 4 : 4, col = fil ? k - 4 : k;
+            double bw = (W - 8.0 * (nb + 1)) / nb, bx = 8 + col * (bw + 8), zh = nl == 1 ? BB : 56, zy = H - BB + (nl == 2 ? 4 + fil * 56 : 0);
+            const char *cor = k == 5 ? T.ok : k == 6 ? "#5b7894" : T.destaque; double tam = k < 2 ? 22 : 13, by = zy + (nl == 1 ? 8 : 4), bh = nl == 1 ? BB - 16 : 48;
+            if (EST_98) est_botao(cr, bx, by, bw, bh, _(BOTOES[k]), cor, tam);
+            else {   /* F6: rótulo com abreviação (retrato: 7 botões de ~59 px) */
+                est_botao(cr, bx, by, bw, bh, "", cor, tam);
+                est_cor(cr, "#ffffff", 1); est_rotulo(cr, _(BOTOES[k]), bx + bw / 2, by + bh / 2 + tam * 0.36, bw - 10, tam, 1, 1);
+            }
+            zona(bx, zy, bw, zh, 10 + k);   /* faixa de baixo: zona da altura da fileira (≥ 56 px) */
         }
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 static void define_fundo(void) {
     char cmd[PATH_MAX + 400], q[PATH_MAX + 300]; size_t k = 0; char p[PATH_MAX + 260];
@@ -151,6 +174,17 @@ int main(int argc, char **argv) {
         else { snprintf(pasta, sizeof pasta, "%s", alvo); char *b = strrchr(pasta, '/');
                if (b) { snprintf(inicial, sizeof inicial, "%s", b + 1); if (b == pasta) b[1] = 0; else *b = 0; }
                else { snprintf(inicial, sizeof inicial, "%s", alvo); snprintf(pasta, sizeof pasta, "."); } }
+    }
+    EST_TEXTO_RESPONSIVO = 1;   /* F6: est_texto com limite abrevia em vez de encolher até 8 px */
+    if (getenv("GALERIA_PNG")) {   /* F6 (24/12): prévia sem X. GALERIA_DIR (pasta), GALERIA_TELA=1 (1ª foto aberta), _W/_H */
+        tema_carrega(); idioma_inicia("imagens");
+        if (getenv("GALERIA_W")) W = atoi(getenv("GALERIA_W"));
+        if (getenv("GALERIA_H")) H = atoi(getenv("GALERIA_H"));
+        if (getenv("GALERIA_DIR")) snprintf(pasta, sizeof pasta, "%s", getenv("GALERIA_DIR"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        le_pasta(); limites();
+        if (getenv("GALERIA_TELA") && atoi(getenv("GALERIA_TELA")) == 1 && nf) abre_foto(0);
+        desenha(); cairo_surface_write_to_png(sup, getenv("GALERIA_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
     tema_carrega();   /* antes de qualquer desenho (lição de 08/12) */

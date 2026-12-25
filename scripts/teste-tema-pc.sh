@@ -63,7 +63,7 @@ previas() {
   for t in completa classica retro; do
     d=$O/previas/$t; mkdir -p "$d"; export EST_INTERFACE=$t HOME=/tmp
     ( cd /tmp
-      CONF_PNG=$d/configuracoes.png CONF_SEC=0 "$B/configuracoes"
+      CONF_PNG=$d/configuracoes.png CONF_SEC=tela "$B/configuracoes"
       LOJA_PNG=$d/loja.png "$B/loja"
       ARQ_PNG=$d/arquivos.png "$B/arquivos"
       CAL_PNG=$d/calendario.png "$B/calendario"

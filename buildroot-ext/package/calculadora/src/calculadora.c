@@ -48,14 +48,20 @@ static void tecla(const char *t) {
     else { op = o; char a[40]; snprintf(a, sizeof a, "%s", visor); snprintf(conta, sizeof conta, "%s %s", a, t); }
     novo = 1;
 }
+/* F6: tamanho que faz um NÚMERO caber (número não leva "…"): mesmos passos de 0,5 px do est_texto (a 100% sai igual) */
+static double cabe(const char *s, double tam, int neg, double maxw) {
+    double px = tam * EST_FONTE; while (px > 8 && est_mede_px(cr, s, px, neg) > maxw) px -= 0.5;
+    return px / EST_FONTE;
+}
 static void desenha(void) {
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
+    double k = EST_FONTE > 1 ? EST_FONTE : 1;   /* F6: o visor cresce com o texto */
     est_fundo(cr, W, H);
     /* visor */
-    double vx = 12, vy = TOPO + 10, vw = W - 24, vh = 92;
+    double vx = 12, vy = TOPO + 10, vw = W - 24, vh = 92 * k;
     est_cartao(cr, vx, vy, vw, vh, 0);
-    est_cor(cr, T.texto2, 1); est_texto(cr, conta, vx + vw - 16, vy + 28, 16, 0, 2, vw - 30);
-    est_cor(cr, T.texto, 1); est_texto(cr, visor, vx + vw - 16, vy + 76, 44, 1, 2, vw - 30);
+    est_cor(cr, T.texto2, 1); est_texto(cr, conta, vx + vw - 16, vy + 28 * k, cabe(conta, 16, 0, vw - 30), 0, 2, vw - 30);
+    est_cor(cr, T.texto, 1); est_texto(cr, visor, vx + vw - 16, vy + 76 * k, cabe(visor, 44, 1, vw - 30), 1, 2, vw - 30);
     /* teclado 4x5 */
     double gy = vy + vh + 10, m = 8, bw = (W - 24 - m * 3) / 4.0, bh = (H - gy - 10 - m * 4) / 5.0;
     for (int l = 0; l < 5; l++) for (int c = 0; c < 4; c++) {
@@ -66,9 +72,19 @@ static void desenha(void) {
         else { est_cartao(cr, x, y, bw, bh, 0); est_cor(cr, T.texto, 1); est_texto(cr, t, x + bw / 2, y + bh / 2 + 10, 28, 1, 1, 0); }
         zona(x, y, bw, bh, l * 4 + c);
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 int main(void) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam / "…" em vez de encolher sem fim */
+    if (getenv("CALCULADORA_PNG")) {   /* prévia sem X (F6, 24/12): uma conta no meio */
+        tema_carrega(); idioma_inicia("calculadora");
+        if (getenv("CALCULADORA_W")) W = atoi(getenv("CALCULADORA_W"));
+        if (getenv("CALCULADORA_H")) H = atoi(getenv("CALCULADORA_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        const char *k[] = {"1", "2", "3", "4", ",", "5", "×", "6", "7", "8", "9"};
+        for (unsigned i = 0; i < sizeof k / sizeof *k; i++) tecla(k[i]);
+        desenha(); cairo_surface_write_to_png(sup, getenv("CALCULADORA_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) return 1;
     if (est_ja_aberto(d, "calculadora")) return 0;   /* já aberto: traz para a frente */
     tema_carrega(); idioma_inicia("calculadora");

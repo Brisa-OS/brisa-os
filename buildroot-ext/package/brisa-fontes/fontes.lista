@@ -1,0 +1,7 @@
+# Fontes extras do Brisa (pacote da loja "fontes", docs/36 §8.2). Uma fonte por linha, campos separados por TAB:
+# id	nome visível	família fontconfig	arquivo regular	arquivo negrito
+# id = valor de fonte_familia no estacao.conf. A DejaVu Sans (id "sans", padrão) é da imagem e não aparece aqui.
+condensada	DejaVu Sans Condensed	DejaVu Sans Condensed	/usr/share/fonts/brisa-extras/DejaVuSansCondensed.ttf	/usr/share/fonts/brisa-extras/DejaVuSansCondensed-Bold.ttf
+serif	DejaVu Serif	DejaVu Serif	/usr/share/fonts/brisa-extras/DejaVuSerif.ttf	/usr/share/fonts/brisa-extras/DejaVuSerif-Bold.ttf
+liberation	Liberation Sans	Liberation Sans	/usr/share/fonts/brisa-extras/LiberationSans-Regular.ttf	/usr/share/fonts/brisa-extras/LiberationSans-Bold.ttf
+cantarell	Cantarell	Cantarell	/usr/share/fonts/brisa-extras/Cantarell-Regular.otf	/usr/share/fonts/brisa-extras/Cantarell-Bold.otf

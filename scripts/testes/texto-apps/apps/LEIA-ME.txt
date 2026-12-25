@@ -1,0 +1,11 @@
+apps/<app>.sh (F6, 24/12): configuração da prévia de um app no texto-apps.sh, lida com "." (shell do servidor).
+  TELAS="0 1"            telas a desenhar (valor de $tl)
+  CC_EXTRA="..."         argumentos extras do gcc (fontes de apoio, -D, libs)
+  previa_app() { ... }   roda a prévia; variáveis: $B (pasta dos binários), $a (app), $tl (tela), $W $H (janela),
+                         $p (PNG de saída), $X (/tmp/fx, fixtures), $R (raiz no servidor). EST_TEXTO_LOG/EST_CONF já vêm no ambiente.
+  fixture_app() { ... }  (opcional) cria dados de teste em $X/<app>
+O nome <app> é a 1ª coluna da tabela TAB do texto-apps.sh. Sem o arquivo vale o padrão: <APP>_PNG/_W/_H/_TELA/_DIR.
+apps/<app>.conhecido (o regex pode ter "|"; o motivo não): casos aceitos pelo analisa.py (contam como PASSOU* e saem listados no relatório), uma linha cada:
+  regra|regex do texto|motivo        regra = fora | sobre | miudo. Ex.: fora|^(Emuladores|Desenvolvimento)$|chips roláveis na horizontal
+Painel opaco por cima (diálogo, formulário, menu): no modo log, o app anota uma divisa de camada, e as caixas de antes
+não contam como sobrepostas às de depois:  if (est_tlog_ok) est_tlog(cr, "⧉camada", 0, 0, 0, 0, 0, 0, 0);

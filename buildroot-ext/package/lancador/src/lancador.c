@@ -1,4 +1,6 @@
 /*
+ * 3.6 (24/12/2026, F3 do docs/36 §19): cortina do cortina.h, dock por interface (posição/alinhamento/célula, 1 toque),
+ *     barra configurável (est_barra_desenha), grade=CxL; publica dock_*, barra_itens, zb e ct no estado.
  * lancador 2.0: tela inicial touch estilo celular (Xlib + cairo).
  * - Barra de status: hora, data, Wi-Fi (sinal/rede), bateria, memória livre.
  * - Grade de cartões arredondados com ícone PNG + nome.
@@ -50,6 +52,7 @@
 #include "idioma.h"
 #include <sys/stat.h>
 #include "info-cliente.h"
+#include "cortina.h"
 #ifndef SEM_IMLIB
 #include "fundo-cache.h"
 #endif
@@ -108,12 +111,17 @@ static cairo_surface_t *carrega_ico(const char *base) {
 }
 /* tela inicial limpa: só os .desktop listados (na ordem do arquivo); sem o arquivo, todos */
 static char inicio_lista[24][64]; static int n_inicio = -1;
+static char dock_lista[800];
+/* 3.6 (F3): a lista do dock é por interface (est_dock_le: dock@completa → dock → /usr/share/estacao/tela-inicial;
+   LANCADOR_INICIO troca o arquivo nos testes). Sem chave e sem arquivo: a grade antiga com todos os apps. */
 static void le_tela_inicial(void) {
-    const char *ti = getenv("LANCADOR_INICIO"); FILE *f = fopen(ti && *ti ? ti : RAIZ "/usr/share/estacao/tela-inicial", "r"); char l[128]; n_inicio = -1;
-    if (!f) return;
-    n_inicio = 0;
-    while (n_inicio < 24 && fgets(l, sizeof l, f)) { l[strcspn(l, "\r\n #")] = 0; if (l[0]) snprintf(inicio_lista[n_inicio++], 64, "%s", l); }
-    fclose(f);
+    const char *ti = getenv("LANCADOR_INICIO"); if (ti && *ti) setenv("EST_TELA_INICIAL", ti, 1);
+    else if (RAIZ[0]) setenv("EST_TELA_INICIAL", RAIZ "/usr/share/estacao/tela-inicial", 1);
+    est_dock_le(dock_lista, sizeof dock_lista); n_inicio = -1;
+    const char *arq = getenv("EST_TELA_INICIAL");
+    if (!dock_lista[0] && !conf_le_itf("dock", NULL) && access(arq && *arq ? arq : EST_DOCK_PADRAO_ARQ, R_OK) != 0) return;
+    n_inicio = 0; char tmp[800]; snprintf(tmp, sizeof tmp, "%s", dock_lista);
+    for (char *sv = NULL, *t = strtok_r(tmp, ",", &sv); t && n_inicio < 24; t = strtok_r(NULL, ",", &sv)) snprintf(inicio_lista[n_inicio++], 64, "%s", t);
 }
 static int pos_inicio(const char *base) { for (int i = 0; i < n_inicio; i++) if (!strcmp(inicio_lista[i], base)) return i; return -1; }
 static int cmp_inicio(const void *a, const void *b) { return ((App *)a)->x - ((App *)b)->x; }
@@ -151,23 +159,24 @@ static void le_apps(void) {
 #define DOCK_CEL 112   /* célula do dock (alvo de toque bem maior que o ícone) */
 #define DOCK_ESP 8
 #define DOCK_PAD 14
+static EstBarra bar; static EstDock dk; static int dock_nomes = 1; static int rel_dx, rel_dy;   /* 3.6: relógio desviado do dock */
 static int dock_x, dock_y, dock_w, dock_h;
 static int n_atual;                                   /* apps da loja com atualização (instalados/<id>.versao com "*") */
 static int chip_x0 = -1, chip_x1, chip_y0, chip_y1;   /* aviso "N atualizações" (toque abre a Loja) */
 static int alrm_x0 = -1, alrm_x1, alrm_y0, alrm_y1;   /* próximo alarme do app Relógio (toque abre os Alarmes) */
 static void layout(void) {
-    if (n_inicio >= 0) {   /* tela limpa: dock centrado embaixo */
-        int n = napps > 0 ? napps : 1, max_n = (W - 2 * DOCK_PAD - 24) / (DOCK_CEL + DOCK_ESP);
-        if (n > max_n) n = max_n;
-        /* mais de uma fileira quando não cabe (retrato 480x800, 19/12): o vidro cresce para cima e abriga todas */
-        int filas = napps > 0 ? (napps + n - 1) / n : 1;
-        dock_w = n * DOCK_CEL + (n - 1) * DOCK_ESP + 2 * DOCK_PAD; dock_h = filas * DOCK_CEL + (filas - 1) * DOCK_ESP + 2 * DOCK_PAD - 6;
-        dock_x = (W - dock_w) / 2; dock_y = H - dock_h - 18;
-        for (int i = 0; i < napps; i++) {
-            int c = i % n, l = i / n;
-            apps[i].w = DOCK_CEL; apps[i].h = DOCK_CEL - 6;
-            apps[i].x = dock_x + DOCK_PAD + c * (DOCK_CEL + DOCK_ESP); apps[i].y = dock_y + DOCK_PAD + l * (DOCK_CEL + DOCK_ESP);
-        }
+    est_tela(W, H);
+    if (n_inicio >= 0) {   /* 3.6 (F3): dock por interface — posição, alinhamento, célula (dock_cel ou a da grade) */
+        EstGrade g; est_grade_layout(&g, W, H, BARRA);
+        int pad = conf_le_itf("grade", NULL) ? (g.cw < g.ch ? g.cw : g.ch) : DOCK_CEL;
+        est_dock_cfg(&dk, pad > 128 ? 128 : pad);
+        static int cel[MAXAPPS][4]; est_dock_layout(&dk, napps, W, H, BARRA, cel);
+        dock_x = dk.x; dock_y = dk.y; dock_w = dk.w; dock_h = dk.h;
+        for (int i = 0; i < napps; i++) { apps[i].x = cel[i][0]; apps[i].y = cel[i][1]; apps[i].w = cel[i][2]; apps[i].h = cel[i][3]; }
+        const char *nm = conf_le_itf("grade_nomes", "auto");
+        dock_nomes = !strcmp(nm, "sempre") ? 1 : !strcmp(nm, "nunca") ? 0 : dk.cel >= 64;
+        rel_dx = dk.pos == EST_DOCK_ESQ ? dk.x + dk.w : 0; rel_dy = dk.pos == EST_DOCK_CIMA ? dk.y + dk.h - BARRA : 0;
+        if (!napps) dock_w = dock_h = 1;   /* dock vazio: continua no modo da tela limpa (relógio) */
         return;
     }
     /* sem a lista da tela inicial: grade com todos (modo antigo) */
@@ -299,26 +308,11 @@ static void dbg(const char *fmt, ...) {
 }
 static Window painelw; static int painel; static cairo_surface_t *supp; static cairo_t *crp;
 static int PW = 800;
-#define NT 12
-#define TH 70
-/* retrato (480 px, 19/12): 4 colunas e 3 fileiras (com 5 colunas os blocos ficavam com 82 px e os nomes cortados) */
-#define NCOL (PW < 600 ? 4 : 6)   /* 19/12: 11 blocos (Orientação): 6 colunas em paisagem mantêm 2 fileiras */
-#define NLIN ((NT + NCOL - 1) / NCOL)
-#define PH (12 + NLIN * (TH + 10) + 4 + 142)   /* paisagem: 318, como antes */
-enum { T_WIFI, T_VPN, T_ACORDADO, T_ECONOMIA, T_ESCURO, T_TECLADO, T_GIRA, T_CAPTURA, T_APPS, T_ARMAZ, T_AJUSTES, T_AVISOS };
-static const char *TNOME[NT] = {"Wi-Fi", "VPN", N_("Não hibernar"), N_("Economia"), N_("Modo escuro"), N_("Teclado"), N_("Retrato"), N_("Capturar tela"), N_("Apps abertos"), N_("Armazenamento"), N_("Ajustes"), N_("Avisos")};
-static int vpn_ligada(void) { return access("/sys/class/net/ppp0", F_OK) == 0; }
-/* estados lidos de fora (processos: iw, amixer, pidof) só ao abrir e a cada 5 s; o desenho só usa o cache
-   (29/11: cada redesenho criava 4 processos, ~0,5 s no A8, e a cortina ficava instável) */
-static struct { int wifi, teclado, brilho, volume; char ssid[64]; } est;
+/* 3.6 (24/12, F3 do docs/36 §10–11): a cortina vem do cortina.h (lista configurável por interface, programas com
+   X-Cortina, toque = ação, segurar = ajustes, visual novo); a altura segue o conteúdo */
+#define PH (ct.H > 0 ? ct.H : 318)
 static int avisos_nl; static void avisos_conta(void); static void publica_estado(void);
-static void atualiza_estados(void) {
-    est.wifi = conf_le_int("wifi_ligado", 1); est.teclado = pidof_teclado(); est.brilho = brilho(0);
-    int v = le_volume("amixer get 'Power Amplifier' 2>/dev/null"); if (v >= 0) est.volume = vol = v;
-    avisos_conta();
-    est.ssid[0] = 0;
-    if (est.wifi && wifi_sinal() >= 0) est_wifi("ssid", est.ssid, sizeof est.ssid);
-}
+static void atualiza_estados(void) { ct_estado(); }
 static int tem_cmd(const char *c) { char p[96]; snprintf(p, sizeof p, "/usr/bin/%s", c); return access(p, X_OK) == 0; }
 
 /* ---- avisos não lidos (Brisa Avisos, 22/12): /root/.estacao/avisos.txt (seq<TAB>...) e avisos.lido ("lido até").
@@ -401,170 +395,64 @@ static void tempo_talvez(void) {
     if (p == 0) { if (d) close(ConnectionNumber(d)); tempo_filho(); }
     if (p > 0) { tempo_pedidos++; publica_estado(); }
 }
-static int acordado(void) { return access("/tmp/nao-hibernar", F_OK) == 0; }
-static int tile_ligado(int t) {
-    switch (t) {
-    case T_WIFI: return est.wifi;
-    case T_VPN: return vpn_ligada();
-    case T_ACORDADO: return acordado();
-    case T_ECONOMIA: return conf_le_int("economia", 0);
-    case T_ESCURO: return T.escuro;
-    case T_TECLADO: return est.teclado;
-    case T_GIRA: return PW < 600;   /* aceso = em retrato */
-    case T_AVISOS: return avisos_nl > 0;   /* aceso = há aviso não lido */
-    }
-    return -1;   /* atalho simples (sem estado) */
-}
-/* ícones (cairo, linhas brancas), centrados em (x, y), tamanho ~s */
-static void ico(int t, double x, double y, double s) {
-    cairo_t *c = cr; cairo_new_path(c);   /* o texto deixa o ponto atual no fim da palavra: sem isto saía um risco até o ícone */
-    if (t == T_AVISOS) { est_glifo(c, "sino", x, y, s, "#ffffff", 1); return; }
-    cairo_save(c); cairo_translate(c, x, y); cairo_scale(c, s / 24.0, s / 24.0);
-    cairo_set_source_rgb(c, 1, 1, 1); cairo_set_line_width(c, 2.2); cairo_set_line_cap(c, CAIRO_LINE_CAP_ROUND); cairo_set_line_join(c, CAIRO_LINE_JOIN_ROUND);
-    switch (t) {
-    case T_WIFI: for (int i = 1; i <= 3; i++) { cairo_new_sub_path(c); cairo_arc(c, 0, 8, 5.5 * i, -M_PI * 0.78, -M_PI * 0.22); cairo_stroke(c); } cairo_arc(c, 0, 8, 1.8, 0, 2 * M_PI); cairo_fill(c); break;
-    case T_VPN: cairo_rectangle(c, -7, -1, 14, 11); cairo_stroke(c); cairo_new_sub_path(c); cairo_arc(c, 0, -3, 5, M_PI, 0); cairo_line_to(c, 5, -1); cairo_move_to(c, -5, -1); cairo_line_to(c, -5, -3); cairo_stroke(c); cairo_arc(c, 0, 4.5, 1.6, 0, 2 * M_PI); cairo_fill(c); break;
-    case T_ACORDADO:   /* xícara de café */
-        cairo_move_to(c, -8, -3); cairo_line_to(c, -6, 9); cairo_line_to(c, 5, 9); cairo_line_to(c, 7, -3); cairo_close_path(c); cairo_stroke(c);
-        cairo_new_sub_path(c); cairo_arc(c, 8, 2, 3.5, -M_PI / 2, M_PI / 2); cairo_stroke(c);
-        for (int i = -1; i <= 1; i++) { cairo_move_to(c, i * 4 - 1, -11); cairo_curve_to(c, i * 4 + 2, -9, i * 4 - 3, -7, i * 4, -5); cairo_stroke(c); } break;
-    case T_ECONOMIA:   /* folha */
-        cairo_move_to(c, -8, 9); cairo_curve_to(c, -10, -6, 2, -10, 10, -10); cairo_curve_to(c, 10, 2, 2, 10, -8, 9); cairo_stroke(c); cairo_move_to(c, -8, 9); cairo_line_to(c, 3, -2); cairo_stroke(c); break;
-    case T_ESCURO: cairo_arc(c, 0, 0, 9, 0, 2 * M_PI); cairo_fill(c); cairo_set_operator(c, CAIRO_OPERATOR_CLEAR); cairo_arc(c, 5, -4, 8, 0, 2 * M_PI); cairo_fill(c); cairo_set_operator(c, CAIRO_OPERATOR_OVER); break;
-    case T_TECLADO: ret_arred(-11, -7, 22, 14, 2.5); cairo_stroke(c); for (int i = 0; i < 4; i++) { cairo_rectangle(c, -7.5 + i * 4.5, -3.5, 2.5, 2.5); cairo_fill(c); } cairo_rectangle(c, -5, 2, 10, 2); cairo_fill(c); break;
-    case T_GIRA:   /* aparelho + seta circular (orientação) */
-        ret_arred(-5, -9, 10, 18, 2); cairo_stroke(c);
-        cairo_new_sub_path(c); cairo_arc(c, 0, 0, 11, -M_PI * 0.15, M_PI * 0.55); cairo_stroke(c);
-        cairo_move_to(c, -3.4, 10.5); cairo_line_to(c, -5.5, 7); cairo_move_to(c, -3.4, 10.5); cairo_line_to(c, 0.5, 12); cairo_stroke(c); break;
-    case T_CAPTURA: ret_arred(-11, -6, 22, 15, 3); cairo_stroke(c); cairo_rectangle(c, -4, -10, 8, 4); cairo_fill(c); cairo_arc(c, 0, 1.5, 4.5, 0, 2 * M_PI); cairo_stroke(c); break;
-    case T_APPS: for (int i = 0; i < 2; i++) for (int j = 0; j < 2; j++) { ret_arred(-10 + j * 11, -10 + i * 11, 9, 9, 2); cairo_stroke(c); } break;
-    case T_ARMAZ: for (int i = 0; i < 3; i++) { ret_arred(-10, -10 + i * 7.5, 20, 5.5, 1.5); cairo_stroke(c); } break;
-    case T_AJUSTES: for (int i = 0; i < 8; i++) { double a = i * M_PI / 4; cairo_move_to(c, 7 * cos(a), 7 * sin(a)); cairo_line_to(c, 10.5 * cos(a), 10.5 * sin(a)); cairo_stroke(c); }
-        cairo_arc(c, 0, 0, 6.5, 0, 2 * M_PI); cairo_stroke(c); cairo_arc(c, 0, 0, 2.5, 0, 2 * M_PI); cairo_stroke(c); break;
-    case 100:   /* sol (brilho) */
-        cairo_arc(c, 0, 0, 5, 0, 2 * M_PI); cairo_stroke(c);
-        for (int i = 0; i < 8; i++) { double a = i * M_PI / 4; cairo_move_to(c, 8 * cos(a), 8 * sin(a)); cairo_line_to(c, 11 * cos(a), 11 * sin(a)); cairo_stroke(c); } break;
-    case 101:   /* alto-falante (volume) */
-        cairo_move_to(c, -10, -4); cairo_line_to(c, -5, -4); cairo_line_to(c, 1, -9); cairo_line_to(c, 1, 9); cairo_line_to(c, -5, 4); cairo_line_to(c, -10, 4); cairo_close_path(c); cairo_fill(c);
-        for (int i = 1; i <= 2; i++) { cairo_new_sub_path(c); cairo_arc(c, 1, 0, 4.5 * i, -M_PI / 3.5, M_PI / 3.5); cairo_stroke(c); } break;
-    }
-    cairo_restore(c);
-}
-static double tile_x(int t) { double tw = (PW - (NCOL + 1) * 12) / (double)NCOL; return 12 + (t % NCOL) * (tw + 12); }
-static double tile_y(int t) { return 12 + (t / NCOL) * (TH + 10); }
-#define SLIDER_Y0 (12 + NLIN * (TH + 10) + 4)
-#define SLIDER_X0 64
-static int SLIDER_X1(void) { return PW - 84; }
 static int arraste_slider = -1;   /* 0 = brilho, 1 = volume, enquanto o dedo arrasta */
+static int painel_ap = CT_Z_NADA;  /* zona apertada (realce) */
 static void desenha_painel(void) {
-    cairo_t *salvo = cr; cr = crp; char s[64];
-    cairo_push_group(cr);   /* buffer duplo: sem piscar */
-    est_cor(cr, T.lateral, 1); cairo_paint(cr);
-    double tw = (PW - (NCOL + 1) * 12) / (double)NCOL;
-    for (int t = 0; t < NT; t++) {
-        double x = tile_x(t), y = tile_y(t); int on = tile_ligado(t);
-        if (t == T_VPN && !tem_cmd("vpn-fortinet") && !tem_cmd("vpn")) on = -2;   /* VPN não instalada */
-        est_cor(cr, on == 1 ? T.destaque : on == -2 ? "#3a4654" : "#4a5d72", 1); ret_arred(x, y, tw, TH, 12); cairo_fill(cr);
-        ico(t, x + tw / 2, y + 26, 24);
-        const char *nome = _(TNOME[t]); char rot[64];
-        if (t == T_WIFI && on == 1 && est.ssid[0]) { snprintf(rot, sizeof rot, "%s", est.ssid); nome = rot; }
-        if (t == T_WIFI && on != 1) nome = _("Wi-Fi desligado");
-        if (t == T_AVISOS && avisos_nl > 0) { snprintf(rot, sizeof rot, "%s (%d)", _(TNOME[t]), avisos_nl); nome = rot; }
-        if (t == T_WIFI) {   /* "›" no canto: segurar abre as configurações do Wi-Fi */
-            est_cor(cr, "#ffffff", 0.7); cairo_set_line_width(cr, 2); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
-            cairo_move_to(cr, x + tw - 16, y + 9); cairo_line_to(cr, x + tw - 11, y + 14); cairo_line_to(cr, x + tw - 16, y + 19); cairo_stroke(cr);
-        }
-        hex("#ffffff", on == -2 ? 0.45 : 1); texto(nome, x + tw / 2, y + TH - 11, 12, 1, 1, tw - 8);
-    }
-    /* brilho e volume: barras deslizantes (toque ou arraste em qualquer ponto da barra) */
-    int val[2] = {est.brilho, est.volume};
-    for (int i = 0; i < 2; i++) {
-        double y = SLIDER_Y0 + i * 56, x0 = SLIDER_X0, x1 = SLIDER_X1(), v = (val[i] < 0 ? 0 : val[i]) / 100.0;
-        ico(100 + i, 32, y + 22, 26);
-        est_cor(cr, "#ffffff", 0.18); ret_arred(x0, y + 15, x1 - x0, 14, 7); cairo_fill(cr);
-        est_cor(cr, T.destaque, 1); ret_arred(x0, y + 15, (x1 - x0) * v < 14 ? 14 : (x1 - x0) * v, 14, 7); cairo_fill(cr);
-        hex("#ffffff", 1); cairo_arc(cr, x0 + (x1 - x0) * v, y + 22, 13, 0, 2 * M_PI); cairo_fill(cr);
-        snprintf(s, sizeof s, "%d%%", val[i] < 0 ? 0 : val[i]); hex("#ffffff", 1); texto(s, PW - 42, y + 28, 15, 1, 1, 70);
-    }
-    /* alça: arrastar para cima fecha */
-    hex("#ffffff", 0.5); ret_arred(PW / 2.0 - 30, PH - 14, 60, 6, 3); cairo_fill(cr);
-    cairo_pop_group_to_source(cr); cairo_paint(cr);
+    cairo_t *c = crp; char h[16], dt[64]; time_t t = time(NULL); struct tm tm; localtime_r(&t, &tm);
+    static const char *dia[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
+    static const char *mes[] = {N_("jan"), N_("fev"), N_("mar"), N_("abr"), N_("mai"), N_("jun"), N_("jul"), N_("ago"), N_("set"), N_("out"), N_("nov"), N_("dez")};
+    strftime(h, sizeof h, "%H:%M", &tm); snprintf(dt, sizeof dt, _("%1$s, %2$d %3$s"), _(dia[tm.tm_wday]), tm.tm_mday, _(mes[tm.tm_mon]));
+    ct.arraste = arraste_slider;
+    cairo_push_group(c);   /* buffer duplo: sem piscar */
+    ct_desenha_cairo(c, PW, painel_ap, h, dt);
+    cairo_pop_group_to_source(c); cairo_paint(c);
     if (painel) XRaiseWindow(d, painelw);   /* sempre por cima (ver abre_painel) */
-    cairo_surface_flush(supp); if (d) XFlush(d); cr = salvo;
+    cairo_surface_flush(supp); if (d) XFlush(d);
     publica_estado();
 }
+static void painel_prepara(void) {   /* lista (pode ter mudado), estados e altura */
+    ct_carrega("completa"); ct.W = PW; ct_estado(); ct_layout(PW, H - BARRA);
+    if (d && painelw && painel) { XMoveResizeWindow(d, painelw, 0, BARRA, PW, PH); cairo_xlib_surface_set_size(supp, PW, PH); }
+}
 static void move_painel(int y) { XMoveWindow(d, painelw, 0, y); XFlush(d); }
+static void publica_estado(void);
 static void abre_painel(void) {
     if (painel) { dbg("abre: já aberta"); return; }
-    painel = 1; atualiza_estados(); move_painel(BARRA); XMapRaised(d, painelw); desenha_painel();   /* sem animação: mais leve */
+    if (!ct_ligada()) { dbg("abre: cortina desligada (cortina_ligada=0)"); return; }
+    painel = 1; painel_ap = CT_Z_NADA; painel_prepara();
+    XMoveResizeWindow(d, painelw, 0, BARRA, PW, PH); cairo_xlib_surface_set_size(supp, PW, PH);
+    XMapRaised(d, painelw); desenha_painel();   /* sem animação: mais leve */
     /* o Matchbox reempilha as janelas dele depois do toque na barra e a cortina ficava POR BAIXO do app aberto
        (29/11): levanta de novo depois que ele termina */
     XSync(d, False); usleep(120000); XRaiseWindow(d, painelw); XSync(d, False);
     int g = XGrabPointer(d, painelw, True, ButtonPressMask | ButtonReleaseMask | PointerMotionMask, GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
     dbg("abre: mapeada, grab=%d (0=ok)", g);
-
+    publica_estado();   /* F3: o teste lê a lista da cortina (ct_publica) */
 }
 static void fecha_painel(void) {
     if (!painel) return;
     dbg("fecha");
     XUngrabPointer(d, CurrentTime);
-    XUnmapWindow(d, painelw); XFlush(d); painel = 0; arraste_slider = -1;
+    XUnmapWindow(d, painelw); XFlush(d); painel = 0; arraste_slider = -1; painel_ap = CT_Z_NADA; publica_estado();
 }
 static void executa(const char *cmd);
 static void slider_valor(int i, int x, int final) {
-    double v = (double)(x - SLIDER_X0) / (SLIDER_X1() - SLIDER_X0); if (v < 0) v = 0; if (v > 1) v = 1;
-    if (i == 0) { if (brilho_max < 0) brilho_max = le_int("/sys/class/backlight/backlight/max_brightness", 10);
-        int alvo = (int)(v * brilho_max + 0.5), atual = le_int("/sys/class/backlight/backlight/brightness", 1);
-        if (alvo < 1) alvo = 1;
-        if (alvo != atual) { FILE *f = fopen("/sys/class/backlight/backlight/brightness", "w"); if (f) { fprintf(f, "%d", alvo); fclose(f); } }
-        est.brilho = brilho_max ? 100 * alvo / brilho_max : 0;
-        if (final) { FILE *f = fopen("/mnt/sd/brilho", "w"); if (f) { fprintf(f, "%d", alvo); fclose(f); } }   /* NAND: só ao soltar */
-    }
-    else {
-        int nv = (int)(v * 100 + 0.5); if (nv == est.volume && !final) { return; }
-        est.volume = vol = nv;
-        static long ult; struct timespec ts; clock_gettime(CLOCK_MONOTONIC, &ts); long ms = ts.tv_sec * 1000 + ts.tv_nsec / 1000000;
-        if (final || ms - ult >= 160) {   /* amixer em segundo plano, no máximo ~6x/s; o valor final sempre */
-            ult = ms; char c[96]; snprintf(c, sizeof c, "amixer set 'Power Amplifier' %d%% >/dev/null 2>&1", nv); executa(c); }
-        if (final) { char c[64]; snprintf(c, sizeof c, "VOLUME_SEM_AVISO=1 volume %d >/dev/null 2>&1", nv); executa(c); }   /* grava (ponto único) */
-    }
+    ct_slider(i, x, final); if (i == 1) vol = ct.volume;
     desenha_painel();
 }
-static void acao_tile(int t) {
-    switch (t) {
-    case T_WIFI:   /* toque = liga/desliga (Brisa Wi-Fi, 08/12); segurar = configurações (acao_tile_longo) */
-        executa("wifi alterna"); est.wifi = !est.wifi; est.ssid[0] = 0; desenha_painel(); break;
-    case T_VPN: if (tem_cmd("vpn-fortinet")) { fecha_painel(); executa("vpn-fortinet"); } else if (tem_cmd("vpn")) { fecha_painel(); executa("painel /usr/share/estacao/paineis/vpn.painel"); } break;
-    case T_ACORDADO:   /* não hibernar: a tela não apaga sozinha até desligar (não fica gravado) */
-        if (acordado()) executa("rm -f /tmp/nao-hibernar; killall standby-tela; S=$(sed -n 's/^standby=//p' /mnt/sd/estacao.conf 2>/dev/null); [ \"${S:-30}\" = 0 ] && S=999999; standby-tela ${S:-30} > /tmp/standby.log 2>&1");
-        else executa("touch /tmp/nao-hibernar; killall standby-tela; standby-tela 999999 > /tmp/standby.log 2>&1");
-        usleep(250000); desenha_painel(); break;
-    case T_ECONOMIA: conf_grava("economia", conf_le_int("economia", 0) ? "0" : "1"); executa("energia acesa"); desenha_painel(); break;
-    case T_ESCURO: conf_grava("tema", T.escuro ? "claro" : "escuro"); executa("aplicar-tema"); usleep(300000); tema_carrega(); desenha_painel(); break;
-    case T_TECLADO: executa("teclado"); usleep(400000); est.teclado = tecl_atual = pidof_teclado(); desenha_painel(); desenha_barra(); break;
-    case T_GIRA:   /* paisagem <-> retrato (o gira-tela reinicia o lançador) */
-        fecha_painel(); executa("[ \"$(gira-tela atual)\" = normal ] && gira-tela direita || gira-tela normal"); break;
-    case T_CAPTURA: fecha_painel(); executa("captura 2"); break;
-    case T_APPS: fecha_painel(); executa("alternador"); break;
-    case T_ARMAZ: if (tem_cmd("armazenamento")) { fecha_painel(); executa("armazenamento"); } break;
-    case T_AJUSTES: fecha_painel(); executa("configuracoes"); break;
-    case T_AVISOS: fecha_painel(); executa("avisos"); break;
+static void desenha_barra(void); static void desenha_tudo(int apertado);
+static void acao_tile_r(int r) {
+    if (r & CT_R_CASCA) {   /* tema trocado ou teclado: a casca relê */
+        usleep(350000); tema_carrega(); tecl_atual = pidof_teclado(); ct_estado();
+        if (!(r & CT_R_FECHA)) { desenha_painel(); desenha_barra(); desenha_tudo(-1); }
     }
+    if (r & CT_R_FECHA) fecha_painel();
+    else if (painel) desenha_painel();   /* também tira o realce quando nada mudou */
 }
-static void acao_tile_longo(int t) {
-    if (t == T_WIFI) { fecha_painel(); executa("configuracoes wifi"); }
-    else if (t == T_ECONOMIA || t == T_ACORDADO) { fecha_painel(); executa("configuracoes energia"); }   /* 23/12: Energia e bateria */
-    else acao_tile(t);
-}
-static int tile_em(int x, int y) {
-    double tw = (PW - (NCOL + 1) * 12) / (double)NCOL;
-    for (int t = 0; t < NT; t++) if (x >= tile_x(t) - 5 && x < tile_x(t) + tw + 5 && y >= tile_y(t) - 4 && y < tile_y(t) + TH + 4) return t;
-    return -1;
-}
-static int slider_em(int x, int y) {
-    for (int i = 0; i < 2; i++) { double sy = SLIDER_Y0 + i * 56; if (y >= sy - 4 && y < sy + 48 && x >= SLIDER_X0 - 30 && x <= SLIDER_X1() + 30) return i; }
-    return -1;
-}
+static void acao_tile(int t) { acao_tile_r(ct_toque(t, 0)); }
+static void acao_tile_longo(int t) { acao_tile_r(ct_toque(t, 1)); }
+static int tile_em(int x, int y) { int z = ct_em(x, y); return z >= 0 || z == CT_Z_EDITAR || z == CT_Z_AJUSTES ? z : -1000; }
+static int slider_em(int x, int y) { int z = ct_em(x, y); return z == CT_Z_SL0 ? 0 : z == CT_Z_SL1 ? 1 : -1; }
 /* barra de status: janela DOCK própria no topo (substitui o matchbox-panel) */
 static Window barra; static cairo_surface_t *supb; static cairo_t *crb;
 static int vpn_x0 = -1, vpn_x1 = -1;   /* área do cadeado da VPN na barra (px reais) */
@@ -579,109 +467,65 @@ static void publica_estado(void) {
     if (av_x0 >= 0) fprintf(f, "z 1 %d %d %d %d\n", (av_x0 + av_x1) / 2, BARRA / 2, av_x1 - av_x0, BARRA);
     if (temp_x0 >= 0) fprintf(f, "z 2 %d %d %d %d\n", (temp_x0 + temp_x1) / 2, (temp_y0 + temp_y1) / 2, temp_x1 - temp_x0, temp_y1 - temp_y0);
     fprintf(f, "dois_toques=%d\nmarcado=%d\naberturas=%d\n", est_dois_toques(), mc.item, aberturas);
+    /* 3.6 (F3): dock, barra e cortina */
+    static const char *POS[] = {"baixo", "cima", "esquerda", "direita"};
+    fprintf(f, "dock_lista=%s\ndock_pos=%s\ndock_alinha=%s\ndock_cel=%d\ndock_vidro=%d %d %d %d\ndock_nomes=%d\ndock_filas=%d\n", dock_lista, POS[dk.pos],
+            dk.esticado ? "esticado" : "centro", dk.cel, dock_x, dock_y, dock_w, dock_h, dock_nomes, dk.filas);
+    fprintf(f, "barra_itens=");
+    for (int z = 0; z < 3; z++) { for (int k = 0; k < bar.nzona[z]; k++) fprintf(f, "%s%s", k ? "," : "", EB_ID[bar.zona[z][k]]); fprintf(f, z < 2 ? "|" : "\n"); }
+    for (int i = 0; i < bar.nz; i++) fprintf(f, "zb %s %d %d\n", EB_ID[bar.z[i].item], bar.z[i].x0, bar.z[i].x1);
     for (int i = 0; i < napps; i++) fprintf(f, "z %d %d %d %d %d\n", 100 + i, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2, apps[i].w, apps[i].h);
-    if (painel) { double tw = (PW - (NCOL + 1) * 12) / (double)NCOL;
-        fprintf(f, "z 3 %d %d %d %d\n", (int)(tile_x(T_AVISOS) + tw / 2), BARRA + (int)(tile_y(T_AVISOS) + TH / 2), (int)tw, TH); }
+    if (painel) {
+        for (int i = 0; i < ct.n; i++) if (ct.b[i].sis >= 0 && !strcmp(CT_SIS[ct.b[i].sis].id, "avisos"))
+            fprintf(f, "z 3 %d %d %d %d\n", ct.b[i].x + ct.b[i].w / 2, BARRA + ct.b[i].y + ct.b[i].h / 2, ct.b[i].w, ct.b[i].h);
+        ct_publica(f, BARRA);
+    }
     fclose(f); rename(t, a);
 }
-static double txt_dir(const char *s, double x, double tam, int negrito, const char *cor) {
-    cairo_select_font_face(cr, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
-    cairo_set_font_size(cr, tam); cairo_text_extents_t te; cairo_text_extents(cr, s, &te);
-    x -= te.x_advance; hex(cor, 1); cairo_move_to(cr, x, BARRA_L - 5); cairo_show_text(cr, s); return x;
-}
-static void desenha_barra(void) {
-    cairo_t *salvo = cr; cr = crb; int W_real = W;
-    cairo_save(cr); cairo_scale(cr, ESC_B, ESC_B); W = (int)(W_real / ESC_B);
-    est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, 0, W, BARRA_L); cairo_fill(cr);
-    time_t t = time(NULL); struct tm *tm = localtime(&t); char s[64];
+/* dados da barra: só o que ela mostra é lido (item escondido não custa nada) */
+static void barra_dados(EstBarraDados *b) {
+    memset(b, 0, sizeof *b); b->agora = time(NULL); b->bateria = -1; b->wifi = -1; b->volume = -1; b->cpu = -1;
+    struct tm tm; localtime_r(&b->agora, &tm);
     static const char *dia[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
     static const char *mes[] = {N_("jan"), N_("fev"), N_("mar"), N_("abr"), N_("mai"), N_("jun"), N_("jul"), N_("ago"), N_("set"), N_("out"), N_("nov"), N_("dez")};
-    /* ⊞ menu iniciar (toque em x < 56) */
-    hex("#2d6cdf", 1); ret_arred(2, 1, 40, BARRA_L - 2, 5); cairo_fill(cr);
-    hex("#ffffff", 1);
-    for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++) { cairo_rectangle(cr, 14 + j * 6, 3.5 + i * 5, 4, 3.5); cairo_fill(cr); }
-    strftime(s, sizeof s, "%H:%M", tm);
-    cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 12);
-    hex("#ffffff", 1); cairo_move_to(cr, 50, BARRA_L - 5); cairo_show_text(cr, s);
-    snprintf(s, sizeof s, _("%1$s, %2$d %3$s"), _(dia[tm->tm_wday]), tm->tm_mday, _(mes[tm->tm_mon]));   /* en: "Tue, Dec 15" */
-    cairo_select_font_face(cr, "DejaVu Sans", 0, 0); cairo_set_font_size(cr, 11);
-    hex("#b9d0e8", 1); cairo_move_to(cr, 92, BARRA_L - 5); cairo_show_text(cr, s);
-    /* ⌨ teclado virtual (liga/desliga) */
-    hex(tecl_atual ? "#2e9e5b" : "#2d5a87", 1); ret_arred(TECLA_X0, 1, TECLA_X1 - TECLA_X0, BARRA_L - 2, 5); cairo_fill(cr);
-    hex("#ffffff", 1); cairo_set_line_width(cr, 1.1); ret_arred(TECLA_X0 + 9, 4.5, 22, 11, 2); cairo_stroke(cr);
-    for (int i = 0; i < 4; i++) { cairo_rectangle(cr, TECLA_X0 + 12 + i * 4.5, 7, 2.5, 2); cairo_fill(cr); }
-    cairo_rectangle(cr, TECLA_X0 + 14, 11, 12, 2); cairo_fill(cr);
-    double x = W - 6;
-    /* bateria */
-    int cap = le_int("/sys/class/power_supply/axp20x-battery/capacity", -1);
-    if (cap >= 0) {
-        int carr = 0; FILE *f = fopen("/sys/class/power_supply/axp20x-battery/status", "r");
-        int cheia = 0;
-        if (f) { char st[32] = ""; if (fgets(st, sizeof st, f)) { if (!strncmp(st, "Charging", 8)) carr = 1; if (!strncmp(st, "Full", 4)) cheia = 1; } fclose(f); }
-        /* % real (calibrado, est_bateria_real; o AXP209 para em ~97%, que vira 100%) */
-        cap = cheia ? 100 : est_bateria_real(cap);
-        int tomada = le_int("/sys/class/power_supply/axp20x-usb/online", 0) || le_int("/sys/class/power_supply/axp20x-ac/online", 0);
-        snprintf(s, sizeof s, "%d%%", cap); x = txt_dir(s, x, 11, 1, "#ffffff") - 22;
-        hex("#ffffff", 1); cairo_set_line_width(cr, 1.2); ret_arred(x, 4, 16, 10, 2); cairo_stroke(cr);
-        cairo_rectangle(cr, x + 16, 7, 2, 4); cairo_fill(cr);
-        hex(carr ? "#7ee081" : cap < 20 ? "#ff6b6b" : "#e8eff6", 1); cairo_rectangle(cr, x + 2, 6, 12.0 * cap / 100, 6); cairo_fill(cr);
-        if (tomada && !carr) {   /* na fonte sem carregar (USB fraca/bateria cheia): plugue dentro da bateria */
-            hex("#1f3b57", 1); cairo_rectangle(cr, x + 3, 5, 11, 8); cairo_fill(cr);
-            hex("#ffd84a", 1); cairo_rectangle(cr, x + 5, 6.5, 4, 5); cairo_fill(cr);
-            cairo_rectangle(cr, x + 9, 7.2, 3, 1.2); cairo_fill(cr); cairo_rectangle(cr, x + 9, 9.8, 3, 1.2); cairo_fill(cr);
-            cairo_rectangle(cr, x + 3, 8.5, 2, 1.2); cairo_fill(cr);
+    snprintf(b->data_txt, sizeof b->data_txt, _("%1$s, %2$d %3$s"), _(dia[tm.tm_wday]), tm.tm_mday, _(mes[tm.tm_mon]));   /* en: "Tue, Dec 15" */
+    if (bar.tem[EB_BATERIA]) {
+        int cap = le_int("/sys/class/power_supply/axp20x-battery/capacity", -1);
+        if (cap >= 0) {
+            FILE *f = fopen("/sys/class/power_supply/axp20x-battery/status", "r"); char st[32] = "";
+            if (f) { if (!fgets(st, sizeof st, f)) st[0] = 0; fclose(f); }
+            b->carregando = !strncmp(st, "Charging", 8); b->cheia = !strncmp(st, "Full", 4);
+            b->bateria = b->cheia ? 100 : est_bateria_real(cap);   /* % real (calibrado; o AXP209 para em ~97%) */
+            b->tomada = le_int("/sys/class/power_supply/axp20x-usb/online", 0) || le_int("/sys/class/power_supply/axp20x-ac/online", 0);
         }
-        if (carr) {   /* raio amarelo por cima */
-            hex("#1f3b57", 1); cairo_set_line_width(cr, 3);
-            cairo_move_to(cr, x + 9, 3); cairo_line_to(cr, x + 6, 10); cairo_line_to(cr, x + 10, 9); cairo_line_to(cr, x + 7, 16); cairo_stroke(cr);
-            hex("#ffd84a", 1); cairo_move_to(cr, x + 10, 2); cairo_line_to(cr, x + 5, 10); cairo_line_to(cr, x + 9, 10);
-            cairo_line_to(cr, x + 6, 17); cairo_line_to(cr, x + 12, 8); cairo_line_to(cr, x + 8, 8); cairo_close_path(cr); cairo_fill(cr);
-        }
-        x -= 8;
     }
-    /* Wi-Fi: leque de arcos */
-    int q = wifi_sinal(); double cx = x - 8, cy = BARRA_L - 3;
-    for (int i = 0; i < 4; i++) {
-        hex(q >= 0 && i < q ? "#ffffff" : "#5b7894", 1);
-        if (i == 0) { cairo_arc(cr, cx, cy - 1, 1.6, 0, 2 * M_PI); cairo_fill(cr); continue; }
-        cairo_set_line_width(cr, 1.6); cairo_new_sub_path(cr);
-        cairo_arc(cr, cx, cy, 3.6 * i + 1, -M_PI * 0.75, -M_PI * 0.25); cairo_stroke(cr);
+    if (bar.tem[EB_WIFI]) b->wifi = wifi_sinal();
+    b->vpn = bar.tem[EB_VPN] && access("/sys/class/net/ppp0", F_OK) == 0;
+    b->avisos = bar.tem[EB_AVISOS] ? avisos_nl : 0;
+    if (bar.tem[EB_TEMP]) { int tp; if (tempo_le(&tp)) { b->temp_ok = 1; b->temp = tp; } }
+    b->vol_osd = vol_ate > b->agora && vol >= 0;
+    if (b->vol_osd) b->volume = vol;
+    else if (bar.tem[EB_VOLUME]) { int v = le_int(getenv("VOLUME_ARQ") && *getenv("VOLUME_ARQ") ? getenv("VOLUME_ARQ") : "/root/.estacao/volume", -1); b->volume = v >= 0 ? v : vol; }
+    b->teclado = tecl_atual;
+    if (bar.tem[EB_MEMORIA]) {
+        FILE *f = fopen("/proc/meminfo", "r"); long mt = 0, ma = 0; char l[128];
+        if (f) { while (fgets(l, sizeof l, f)) { sscanf(l, "MemTotal: %ld", &mt); sscanf(l, "MemAvailable: %ld", &ma); } fclose(f); }
+        b->ram_mb = mt ? (int)(ma / 1024) : 0; b->cpu = cpu_atual;
+        if (W < 600) b->ram_mb = 0, b->cpu = -1;   /* retrato: RAM e CPU somem (como antes) */
     }
-    if (q < 0) {   /* desconectado: X vermelho sobre o leque */
-        hex("#ff6b6b", 1); cairo_set_line_width(cr, 1.8);
-        cairo_move_to(cr, cx + 3, cy - 9); cairo_line_to(cr, cx + 9, cy - 3);
-        cairo_move_to(cr, cx + 9, cy - 9); cairo_line_to(cr, cx + 3, cy - 3); cairo_stroke(cr);
+}
+static void desenha_barra(void) {
+    cairo_t *salvo = cr; cr = crb;
+    EstBarraDados bd; barra_dados(&bd);
+    EstBarra b2 = bar;   /* o "Vol N%" dos botões físicos aparece por 3 s mesmo sem o item volume na barra */
+    if (bd.vol_osd && !b2.tem[EB_VOLUME]) { memmove(&b2.zona[2][1], &b2.zona[2][0], sizeof(int) * b2.nzona[2]); b2.zona[2][0] = EB_VOLUME; b2.nzona[2]++; b2.tem[EB_VOLUME] = 1; }
+    est_barra_desenha(cr, W, BARRA, &b2, &bd);
+    memcpy(bar.z, b2.z, sizeof bar.z); bar.nz = b2.nz;
+    av_x0 = av_x1 = vpn_x0 = vpn_x1 = -1;
+    for (int i = 0; i < bar.nz; i++) {
+        if (bar.z[i].item == EB_AVISOS) { av_x0 = bar.z[i].x0; av_x1 = bar.z[i].x1; }
+        if (bar.z[i].item == EB_VPN) { vpn_x0 = bar.z[i].x0; vpn_x1 = bar.z[i].x1; }
     }
-    x = cx - 20;
-    /* VPN ligada (29/11): cadeado verde; tocar abre o app da VPN */
-    vpn_x0 = vpn_x1 = -1;
-    if (access("/sys/class/net/ppp0", F_OK) == 0) {
-        double lx = x - 10; hex("#7ee081", 1); cairo_set_line_width(cr, 1.5);
-        cairo_rectangle(cr, lx - 5, 8, 10, 8); cairo_fill(cr);
-        cairo_new_sub_path(cr); cairo_arc(cr, lx, 8, 3.5, M_PI, 0); cairo_stroke(cr);
-        vpn_x0 = (int)((lx - 14) * ESC_B); vpn_x1 = (int)((lx + 10) * ESC_B);
-        x = txt_dir("VPN", lx - 8, 10, 1, "#7ee081") - 10;
-    }
-    /* avisos não lidos (22/12): sino + número; tocar abre a central de avisos. Some se não couber antes da tecla ⌨ */
-    av_x0 = av_x1 = -1;
-    if (avisos_nl > 0 && x - 34 > TECLA_X1 + 6) {
-        snprintf(s, sizeof s, "%d", avisos_nl > 99 ? 99 : avisos_nl);
-        double xn = txt_dir(s, x, 11, 1, "#ffd84a");
-        est_glifo(cr, "sino", xn - 9, BARRA_L / 2.0, 13, "#ffd84a", 1);
-        av_x0 = (int)((xn - 22) * ESC_B); av_x1 = (int)((x + 6) * ESC_B);
-        x = xn - 26;
-    }
-    /* volume (aparece por 3 s depois de mexer nos botões físicos) */
-    if (vol_ate > time(NULL) && vol >= 0) { snprintf(s, sizeof s, "Vol %d%%", vol); x = txt_dir(s, x, 11, 1, "#ffe08a") - 10; }
-    /* memória e CPU */
-    FILE *f = fopen("/proc/meminfo", "r"); long mt = 0, ma = 0; char l[128];
-    if (f) { while (fgets(l, sizeof l, f)) { sscanf(l, "MemTotal: %ld", &mt); sscanf(l, "MemAvailable: %ld", &ma); } fclose(f); }
-    /* retrato (19/12): na barra estreita RAM e CPU ficariam em cima da tecla ⌨; somem quando não há espaço */
-    if (x - 130 > TECLA_X1) {
-        if (mt) { snprintf(s, sizeof s, "RAM %ldM", ma / 1024); x = txt_dir(s, x, 11, 0, "#b9d0e8") - 10; }
-        int c = cpu_atual; if (c >= 0) { snprintf(s, sizeof s, "CPU %d%%", c); txt_dir(s, x, 11, 0, c > 80 ? "#ffb36b" : "#b9d0e8"); }
-    }
-    cairo_restore(cr); W = W_real;
     cairo_surface_flush(supb); if (d) XFlush(d);
     cr = salvo; publica_estado();
 }
@@ -697,18 +541,23 @@ static double texto_sombra(const char *s_, double x, double y, double tam, int n
 /* redesenha a barra só quando algo que ela mostra mudou (cada redesenho custa X + GPU) */
 static void barra_atualiza(int forca) {
     static char ant[200]; char sig[200];
-    cpu_atual = cpu_uso(); tecl_atual = pidof_teclado(); avisos_conta();
+    if (bar.tem[EB_MEMORIA]) cpu_atual = cpu_uso();
+    if (bar.tem[EB_TECLADO]) tecl_atual = pidof_teclado();
+    if (bar.tem[EB_AVISOS]) avisos_conta();
     time_t t = time(NULL); struct tm *tm = localtime(&t);
-    long mt = 0, ma = 0; char l[128]; FILE *f = fopen("/proc/meminfo", "r");
-    if (f) { while (fgets(l, sizeof l, f)) { sscanf(l, "MemTotal: %ld", &mt); sscanf(l, "MemAvailable: %ld", &ma); } fclose(f); }
-    char st[16] = ""; f = fopen("/sys/class/power_supply/axp20x-battery/status", "r"); if (f) { if (!fgets(st, sizeof st, f)) st[0] = 0; fclose(f); }
+    long ma = 0; char l[128]; FILE *f;
+    if (bar.tem[EB_MEMORIA] && (f = fopen("/proc/meminfo", "r"))) { while (fgets(l, sizeof l, f)) sscanf(l, "MemAvailable: %ld", &ma); fclose(f); }
+    char st[16] = "";
+    if (bar.tem[EB_BATERIA] && (f = fopen("/sys/class/power_supply/axp20x-battery/status", "r"))) { if (!fgets(st, sizeof st, f)) st[0] = 0; fclose(f); }
     /* 22/12 (L12): só o que a barra mostra (carregando / cheia). Com o carregador e a bateria em ~98% o AXP alterna
        "Not charging" ↔ "Discharging" a cada poucos segundos, e cada troca redesenhava a barra */
     snprintf(st, sizeof st, "%c", !strncmp(st, "Charging", 8) ? 'C' : !strncmp(st, "Full", 4) ? 'F' : '-');
-    snprintf(sig, sizeof sig, "%d|%d:%d|%d|%s|%d%d|%d|%d|%d|%ld|%d|%d|%d", avisos_nl, tm->tm_hour, tm->tm_min,
-             le_int("/sys/class/power_supply/axp20x-battery/capacity", -1), st,
-             le_int("/sys/class/power_supply/axp20x-usb/online", 0), le_int("/sys/class/power_supply/axp20x-ac/online", 0),
-             wifi_sinal(), access("/sys/class/net/ppp0", F_OK) == 0, vol_ate > t ? vol : -1, ma / 1024 / 8, cpu_atual / 10, tecl_atual, T.escuro);
+    int tp = -999; if (bar.tem[EB_TEMP]) tempo_le(&tp);
+    snprintf(sig, sizeof sig, "%d|%d:%d|%d|%s|%d%d|%d|%d|%d|%ld|%d|%d|%d|%d", avisos_nl, tm->tm_hour, tm->tm_min,
+             bar.tem[EB_BATERIA] ? le_int("/sys/class/power_supply/axp20x-battery/capacity", -1) : -1, st,
+             bar.tem[EB_BATERIA] ? le_int("/sys/class/power_supply/axp20x-usb/online", 0) : 0, bar.tem[EB_BATERIA] ? le_int("/sys/class/power_supply/axp20x-ac/online", 0) : 0,
+             bar.tem[EB_WIFI] ? wifi_sinal() : 0, bar.tem[EB_VPN] && access("/sys/class/net/ppp0", F_OK) == 0, vol_ate > t ? vol : -1, ma / 1024 / 8,
+             bar.tem[EB_MEMORIA] ? cpu_atual / 10 : 0, tecl_atual, T.escuro, tp);
     /* 22/12 (L12 do lancador-teste): RAM e CPU entram na assinatura em faixas (8 MB, 10%): com o valor exato a barra
        era redesenhada a cada 10 s em repouso (~50 ms de CPU no A13, 13 tiques em 25 s); o número mostrado é o da hora */
     if (forca || strcmp(sig, ant)) { snprintf(ant, sizeof ant, "%s", sig); snprintf(barra_sig, sizeof barra_sig, "%s", sig); barra_desenhos++; desenha_barra(); }
@@ -718,16 +567,18 @@ static void desenha_app(int i, int apertado) {
     if (dock_w) {   /* no dock: célula de vidro só quando apertada (ou marcada pelo 1º toque, 3.5) */
         if (apertado || marc) { cairo_set_source_rgba(cr, 1, 1, 1, marc ? 0.30 : 0.22); ret_arred(a->x, a->y, a->w, a->h, 18); cairo_fill(cr); }
         if (marc) { cairo_set_source_rgba(cr, 1, 1, 1, 0.95); cairo_set_line_width(cr, 2.5); ret_arred(a->x + 1.25, a->y + 1.25, a->w - 2.5, a->h - 2.5, 17); cairo_stroke(cr); }
+        /* 3.6: ícone = clamp(min(w, h − rótulo) × 0,62, 28, 60); com a célula de 112 fica igual (60 px, 8 do topo) */
+        double rot = dock_nomes ? 24 : 0, is = fmin(a->w * 0.6, a->h - rot - 8); if (a->w >= 100) is = 60;
+        if (is > 60) is = 60;
+        if (is < 28) is = 28;
         if (a->ico) {
             int iw = cairo_image_surface_get_width(a->ico), ih = cairo_image_surface_get_height(a->ico);
-            double esc = 60.0 / (iw > ih ? iw : ih);
-            cairo_save(cr); cairo_translate(cr, a->x + (a->w - iw * esc) / 2, a->y + 8); cairo_scale(cr, esc, esc);
+            double esc = is / (iw > ih ? iw : ih), iy = a->w >= 100 && dock_nomes ? 8 : (a->h - rot - is) / 2;
+            cairo_save(cr); cairo_translate(cr, a->x + (a->w - iw * esc) / 2, a->y + iy); cairo_scale(cr, esc, esc);
             cairo_set_source_surface(cr, a->ico, 0, 0); cairo_paint(cr); cairo_restore(cr);
         }
-        cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD);
-        double tam = 13 * EST_FONTE; cairo_set_font_size(cr, tam); cairo_text_extents_t te; cairo_text_extents(cr, a->nome, &te);
-        while (te.x_advance > a->w - 8 && tam > 9) { tam -= 0.5; cairo_set_font_size(cr, tam); cairo_text_extents(cr, a->nome, &te); }
-        cairo_set_source_rgba(cr, 1, 1, 1, 1); cairo_move_to(cr, a->x + (a->w - te.x_advance) / 2, a->y + a->h - 12); cairo_show_text(cr, a->nome);
+        if (!dock_nomes) return;
+        cairo_set_source_rgba(cr, 1, 1, 1, 1); est_rotulo(cr, a->nome, a->x + a->w / 2.0, a->y + a->h - 12, a->w - 8, 13, 1, 1);
         return;
     }
     /* grade antiga (sem lista da tela inicial) */
@@ -748,7 +599,7 @@ static void desenha_relogio(void) {
     static const char *dia[] = {N_("domingo"), N_("segunda-feira"), N_("terça-feira"), N_("quarta-feira"), N_("quinta-feira"), N_("sexta-feira"), N_("sábado")};
     static const char *mes[] = {N_("janeiro"), N_("fevereiro"), N_("março"), N_("abril"), N_("maio"), N_("junho"), N_("julho"), N_("agosto"), N_("setembro"), N_("outubro"), N_("novembro"), N_("dezembro")};
     ult_minuto = tm->tm_hour * 60 + tm->tm_min;
-    double x = 40, y = BARRA + 96;
+    double x = 40 + rel_dx, y = BARRA + 96 + rel_dy;
     strftime(s_, sizeof s_, "%H:%M", tm); double rw = texto_sombra(s_, x - 3, y, 72, 1, 0, 1);
     {   /* temperatura (22/12): ao lado do relógio; tocar abre o Tempo */
         int tp; temp_x0 = -1;
@@ -807,7 +658,7 @@ static void desenha_relogio(void) {
     }
 }
 static void desenha_dock(void) {
-    if (!dock_w) return;
+    if (!dock_w || !napps) return;
     cairo_set_source_rgba(cr, 0, 0, 0, 0.18); ret_arred(dock_x, dock_y + 3, dock_w, dock_h, 26); cairo_fill(cr);
     cairo_set_source_rgba(cr, T.escuro ? 0.06 : 0.10, T.escuro ? 0.09 : 0.15, T.escuro ? 0.13 : 0.22, 0.62);
     ret_arred(dock_x, dock_y, dock_w, dock_h, 26); cairo_fill(cr);
@@ -840,7 +691,7 @@ static void desenha_tudo(int apertado) {
     publica_estado();
 }
 static void desenha(void) {
-    if (recarregar) { recarregar = 0; tema_carrega(); idioma_confere(); carrega_fundo(); est_marca_limpa(&mc); est_dois_toques_rele(); recarrega_apps(); conta_atualizacoes();
+    if (recarregar) { recarregar = 0; tema_carrega(); idioma_confere(); est_barra_le(&bar, "completa"); if (painel) painel_prepara(); carrega_fundo(); est_marca_limpa(&mc); est_dois_toques_rele(); recarrega_apps(); conta_atualizacoes();
                       if (d && tem_cmd("despertador")) executa("despertador"); }   /* alarmes do Relógio (sai na hora se já roda) */
     desenha_tudo(-1);
 }
@@ -857,7 +708,7 @@ int main(void) {
     signal(SIGCHLD, SIG_IGN); signal(SIGHUP, sig_hup); signal(SIGUSR1, sig_usr1);
     if (getenv("LANCADOR_PNG")) {   /* pré-visualização sem X: tela inicial + barra num PNG */
         W = getenv("LANCADOR_W") ? atoi(getenv("LANCADOR_W")) : 800; H = getenv("LANCADOR_H") ? atoi(getenv("LANCADOR_H")) : 480;   /* retrato: 480x800 */
-        PW = W; tema_carrega(); idioma_inicia("lancador"); le_apps(); conta_atualizacoes(); layout();
+        PW = W; tema_carrega(); idioma_inicia("lancador"); est_barra_le(&bar, "completa"); le_apps(); conta_atualizacoes(); layout();
         cairo_surface_t *tudo = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H);
         sup = cairo_surface_create_for_rectangle(tudo, 0, 0, W, H); cr = cairo_create(sup);
         recarregar = 0; carrega_fundo(); desenha_tudo(getenv("LANCADOR_APERTA") ? atoi(getenv("LANCADOR_APERTA")) : -1);
@@ -865,15 +716,16 @@ int main(void) {
         cpu_atual = 3; tecl_atual = 0; desenha_barra();
         cairo_surface_write_to_png(tudo, getenv("LANCADOR_PNG"));
         if (getenv("LANCADOR_PAINEL")) {   /* prévia da cortina (19/12) */
+            painel_prepara(); ct.brilho = 60; ct.volume = 40;
             supp = cairo_image_surface_create(CAIRO_FORMAT_RGB24, PW, PH); crp = cairo_create(supp);
-            est.brilho = 60; est.volume = 40; desenha_painel(); cairo_surface_write_to_png(supp, getenv("LANCADOR_PAINEL"));
+            desenha_painel(); cairo_surface_write_to_png(supp, getenv("LANCADOR_PAINEL"));
         }
         return 0;
     }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "sem DISPLAY\n"); return 1; }
     /* tema carregado já na abertura (08/12): antes só no 1º desenho (Expose); no boot o Expose demorava > 5 s, a barra
        redesenhava antes com as cores do tema nulas e o lançador caía (SIGSEGV em est_cor, tela preta sem ícones) */
-    tema_carrega(); idioma_inicia("lancador");
+    tema_carrega(); idioma_inicia("lancador"); est_barra_le(&bar, "completa");
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     le_apps(); layout();
     XSetWindowAttributes at; at.background_pixel = WhitePixel(d, scr);
@@ -916,7 +768,7 @@ int main(void) {
             if (khome) XGrabKey(d, khome, mods[m], RootWindow(d, scr), True, GrabModeAsync, GrabModeAsync);
         }
     }
-    int sel = -1, barra_x = -1, barra_y = 0, p_y0 = 0, p_x0 = 0, p_arrastou = 0, p_tile = -1, p_slider = -1, p_dentro = 0, sel_rolou = 0; Time p_t0 = 0; XEvent e;
+    int sel = -1, barra_x = -1, barra_y = 0, p_y0 = 0, p_x0 = 0, p_arrastou = 0, p_tile = -1000, p_slider = -1, p_dentro = 0, sel_rolou = 0; Time p_t0 = 0; XEvent e;
     for (;;) {
         /* a cada 10 s: barra (só se mudou), relógio da tela inicial (só na virada do minuto) e cortina aberta */
         while (!XPending(d)) {
@@ -928,7 +780,8 @@ int main(void) {
                 time_t t = time(NULL); struct tm *tm = localtime(&t);
                 if (mc.item >= 0 && time(NULL) - mc_t >= 8) { est_marca_limpa(&mc); desenha_tudo(-1); }   /* 3.5: marca esquecida */
                 else if (dock_w && tm->tm_hour * 60 + tm->tm_min != ult_minuto) { conta_atualizacoes(); desenha_tudo(-1); }
-                if (painel && arraste_slider < 0) { atualiza_estados(); desenha_painel(); }
+                if (painel && arraste_slider < 0) { static Cortina ant; static int min_ant = -1; time_t tt = time(NULL); int mi = (int)(tt / 60);   /* F3: redesenha só se o estado ou o minuto mudou */
+                    memcpy(&ant, &ct, sizeof ct); atualiza_estados(); if (memcmp(&ant, &ct, sizeof ct) || mi != min_ant) { min_ant = mi; desenha_painel(); } }
             }
             if (recarregar) { desenha(); desenha_barra(); if (painel) desenha_painel(); }
             if (mostrar_volume) { mostrar_volume = 0; int v = le_volume("amixer get 'Power Amplifier' 2>/dev/null"); if (v >= 0) vol = v; vol_ate = time(NULL) + 3; desenha_barra();   /* quem gravou foi o "volume" */ if (painel) desenha_painel(); }
@@ -961,6 +814,7 @@ int main(void) {
                 p_y0 = y; p_x0 = x; p_arrastou = 0; p_tile = tile_em(x, y); p_dentro = 1; p_t0 = e.xbutton.time;
                 /* sobre uma barra deslizante: o 1º movimento decide (lateral = valor; para cima = fechar) */
                 p_slider = slider_em(x, y); arraste_slider = -1;
+                if (p_tile != -1000 && p_slider < 0) { painel_ap = p_tile; desenha_painel(); }   /* realce na hora */
             } else if (e.type == MotionNotify) {
                 while (XCheckTypedEvent(d, MotionNotify, &e)) ;
                 /* só vale o gesto que COMEÇOU com um toque dentro da cortina: o dedo que acabou de abrir ainda se
@@ -980,16 +834,17 @@ int main(void) {
                 if (arraste_slider >= 0) { slider_valor(arraste_slider, x, 1); arraste_slider = -1; continue; }
                 if (p_slider >= 0 && !p_arrastou) { slider_valor(p_slider, x, 1); p_slider = -1; continue; }   /* toque na barra */
                 p_slider = -1;
-                if (!p_arrastou && p_tile >= 0 && p_tile == tile_em(x, y)) {
+                if (painel_ap != CT_Z_NADA) { painel_ap = CT_Z_NADA; if (p_arrastou || p_tile != tile_em(x, y)) desenha_painel(); }
+                if (!p_arrastou && p_tile != -1000 && p_tile == tile_em(x, y)) {
                     if (e.xbutton.time - p_t0 >= 450) acao_tile_longo(p_tile); else acao_tile(p_tile);
                 }
-                p_tile = -1;
+                p_tile = -1000;
             }
             continue;
         }
         /* ---- barra: ⊞ = menu iniciar, ⌨ = teclado, cadeado = VPN (toque); arrastar para baixo = cortina.
            Na tela inicial a faixa logo abaixo da barra também vale (a borda de cima do touch é imprecisa) ---- */
-        int na_barra = e.xany.window == barra || (e.xany.window == win && e.type != MotionNotify && e.xbutton.y < BARRA + 22);
+        int na_barra = e.xany.window == barra || (e.xany.window == win && e.type != MotionNotify && e.xbutton.y < BARRA + (dock_w && dk.pos == EST_DOCK_CIMA ? 4 : 22));
         if (e.type == ButtonPress && na_barra) { barra_x = e.xbutton.x; barra_y = e.xbutton.y_root; continue; }
         if (e.type == MotionNotify && barra_x >= 0) {
             while (XCheckTypedEvent(d, MotionNotify, &e)) ;
@@ -1002,15 +857,22 @@ int main(void) {
             if (e.xbutton.y_root - barra_y > 30) { barra_x = -1; p_dentro = 0; p_slider = -1; abre_painel(); continue; }
             int xr = e.xbutton.x;
             /* 4 = hora/data da barra (abre o Calendário, se instalado) */
-            int ta = barra_x < 64 ? 0 : (barra_x >= TECLA_X0 * ESC_B - 12 && barra_x <= TECLA_X1 * ESC_B + 12) ? 1 : (av_x0 >= 0 && barra_x >= av_x0 && barra_x <= av_x1) ? 5 : (vpn_x0 >= 0 && barra_x >= vpn_x0 && barra_x <= vpn_x1) ? 3 : barra_x < TECLA_X0 * ESC_B - 12 ? 4 : 2;
-            int tb = xr < 64 ? 0 : (xr >= TECLA_X0 * ESC_B - 12 && xr <= TECLA_X1 * ESC_B + 12) ? 1 : (av_x0 >= 0 && xr >= av_x0 && xr <= av_x1) ? 5 : (vpn_x0 >= 0 && xr >= vpn_x0 && xr <= vpn_x1) ? 3 : xr < TECLA_X0 * ESC_B - 12 ? 4 : 2;
-            if (ta == tb) {
-                if (ta == 0) executa("menu-iniciar");
-                else if (ta == 1) { executa("teclado"); usleep(300000); tecl_atual = pidof_teclado(); desenha_barra(); }
-                else if (ta == 3) executa("vpn-fortinet");
-                else if (ta == 5) executa("avisos");
-                else if (ta == 4 && tem_cmd("calendario")) executa("calendario");
-                else if (ta == 4 && tem_cmd("relogio")) executa("relogio");
+            /* 3.6 (F3): itens da barra configurável (zonas do est_barra_desenha) */
+            int ta = est_barra_item_em(&bar, barra_x), tb = est_barra_item_em(&bar, xr);
+            if (ta < 0 && barra_x < 64) ta = EB_MENU;   /* canto esquerdo: sempre o menu, como antes */
+            if (tb < 0 && xr < 64) tb = EB_MENU;
+            if (ta >= 0 && ta == tb) {
+                if (ta == EB_MENU) executa("menu-iniciar");
+                else if (ta == EB_TECLADO) { executa("teclado"); usleep(300000); tecl_atual = pidof_teclado(); desenha_barra(); }
+                else if (ta == EB_VPN) executa("vpn-fortinet");
+                else if (ta == EB_AVISOS) executa("avisos");
+                else if (ta == EB_TEMP && tem_cmd("tempo")) executa("tempo");
+                else if (ta == EB_WIFI) executa("configuracoes wifi");
+                else if (ta == EB_BATERIA) executa("configuracoes energia");
+                else if (ta == EB_VOLUME) executa("configuracoes som");
+                else if ((ta == EB_DATA || ta == EB_RELOGIO) && tem_cmd(ta == EB_DATA ? "calendario" : "relogio")) executa(ta == EB_DATA ? "calendario" : "relogio");
+                else if ((ta == EB_DATA || ta == EB_RELOGIO) && tem_cmd("calendario")) executa("calendario");
+                else if ((ta == EB_DATA || ta == EB_RELOGIO) && tem_cmd("relogio")) executa("relogio");
             }
             barra_x = -1; continue;
         }
@@ -1023,8 +885,8 @@ int main(void) {
             else if (chip_x0 >= 0 && e.xbutton.x >= chip_x0 && e.xbutton.x <= chip_x1 && e.xbutton.y >= chip_y0 && e.xbutton.y <= chip_y1) sel = 1000;
             else if (alrm_x0 >= 0 && e.xbutton.x >= alrm_x0 && e.xbutton.x <= alrm_x1 && e.xbutton.y >= alrm_y0 && e.xbutton.y <= alrm_y1) sel = 1002;
             /* relógio grande (08/12): hora → Relógio, data → Calendário; com só um dos dois instalado, ele vale para tudo */
-            else if (dock_w && e.xbutton.x >= 24 && e.xbutton.x <= 380 && e.xbutton.y >= BARRA + 22 && e.xbutton.y <= BARRA + 140) {
-                int rel = tem_cmd("relogio"), cal = tem_cmd("calendario"), na_data = e.xbutton.y > BARRA + 106;
+            else if (dock_w && e.xbutton.x >= 24 + rel_dx && e.xbutton.x <= 380 + rel_dx && e.xbutton.y >= BARRA + 22 + rel_dy && e.xbutton.y <= BARRA + 140 + rel_dy) {
+                int rel = tem_cmd("relogio"), cal = tem_cmd("calendario"), na_data = e.xbutton.y > BARRA + 106 + rel_dy;
                 if (rel || cal) sel = (rel && (!cal || !na_data)) ? 1003 : 1001;
             }
             for (int i = 0; i < napps && sel < 0; i++)
@@ -1044,7 +906,8 @@ int main(void) {
             else if (s == 1002) executa("relogio alarmes");
             else if (s == 1003) executa("relogio");
             else if (s == 1004) executa("tempo");
-            else if (est_toque_abre(&mc, s)) { desenha_tudo(-1); abre_cmd(apps[s].cmd); }   /* dois toques: o 2º no mesmo app abre */
+            else if (dock_w) { est_marca_limpa(&mc); desenha_tudo(-1); abre_cmd(apps[s].cmd); }   /* 3.6 (F3): o dock abre com 1 toque */
+            else if (est_toque_abre(&mc, s)) { desenha_tudo(-1); abre_cmd(apps[s].cmd); }   /* grade antiga: dois toques (o 2º no mesmo app abre) */
             else { mc_t = time(NULL); desenha_tudo(-1); }                                    /* 1º toque: só marca */
         }
     }

@@ -4,7 +4,7 @@
 #   scripts/17-publica-github.sh codigo [repo...]      exporta, limpa e envia o código (todos os repos de
 #                                                      scripts/github/repos.conf, ou só os pedidos)
 #   scripts/17-publica-github.sh estavel <pasta> <tag> versão estável a partir de releases/<pasta> (ex.: beta-0.7)
-#   scripts/17-publica-github.sh instavel              versão instável (pré-lançamento "instavel") com build/linux-leve
+#   scripts/17-publica-github.sh instavel              versão instável (pré-lançamento "instavel") com build/linux-leve; ROTULO=alfa muda o título
 #   scripts/17-publica-github.sh loja                  apps compilados da loja (release "pacotes" do brisa-loja)
 #   scripts/17-publica-github.sh fontes                código-fonte e licenças de terceiros (make legal-info)
 #   scripts/17-publica-github.sh vitrine [repo...]     só a vitrine: descrição em inglês, tópicos e página (sem enviar código)
@@ -220,7 +220,7 @@ case "${1:-}" in
     ( cd "$T" && sha256sum $(ls | grep -v SHA256SUMS) > SHA256SUMS )
     sed "s|@BUILD@|${BUILD:-?}|g; s|@DATA@|$(date '+%d/%m/%Y %H:%M')|g" "$MOD/notas-instavel.md" > "$T/notas.md"
     limpa_e_confere "$T"
-    sobe_release brisa-os instavel "Brisa — instável (build ${BUILD:-?})" "$T/notas.md" 1 $(ls "$T"/* | grep -v notas.md) ;;
+    sobe_release brisa-os instavel "Brisa — ${ROTULO:-instável} (build ${BUILD:-?})" "$T/notas.md" 1 $(ls "$T"/* | grep -v notas.md) ;;
   loja)   # incremental: sobe só os pacotes que faltam, troca catálogo/ícones e apaga os que saíram da loja
     L="$P/loja"; T=$(mktemp -d); trap 'rm -rf "$T"' EXIT; R="$DONO/brisa-loja"
     cp "$L/loja.lista" "$L/loja.json" "$T/"

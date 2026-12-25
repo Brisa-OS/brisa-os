@@ -5,6 +5,7 @@
  *   sobmedida-prep fonte <escala%>          atlas de glifos (sm-comum.h) → <cache>/fonte-<escala>.bin
  *   sobmedida-prep icones                   ícones 64×64 dos .desktop → <cache>/icones.bin
  *   sobmedida-prep fundo <W> <H> <origem>   recorte do papel de parede (fundo-cache.h, o mesmo do lançador)
+ *   sobmedida-prep cortina                  ícones da cortina (cortina.h) → <cache>/cortina.bin (o "icones" também refaz)
  *   sobmedida-prep tudo <escala%>           fonte + ícones
  *   sobmedida-prep png <raw> <W> <H> <png>  quadro cru da casca (xRGB) → PNG (prévias, teste)
  *   sobmedida-prep compara <a.png> <b.png>  % de pixels diferentes (canal com diferença > 40), para o teste
@@ -20,6 +21,8 @@
 #include <unistd.h>
 #include "fundo-cache.h"
 #include "sm-comum.h"
+#include "estacao.h"
+#include "cortina.h"
 
 static int grava_atomico(const char *arq, const void *buf, size_t n) {
     char tmp[600]; snprintf(tmp, sizeof tmp, "%s.novo%d", arq, (int)getpid());
@@ -119,6 +122,36 @@ static int icones(void) {
     printf("icones %s %d ícones %zu bytes\n", arq, nn, tot);
     return ok ? 0 : 1;
 }
+/* ------------------------------------------------------------------ cortina (F3) */
+static char ct_ids[96][48]; static int ct_nids;
+static void ct_junta(const char *id, const char *nome, void *u) { (void)nome; (void)u; if (ct_nids < 96) snprintf(ct_ids[ct_nids++], 48, "app:%s", id); }
+static int cortina_cache(void) {
+    char dir[300], arq[400]; sm_cache_dir(dir, sizeof dir); mkdir(dir, 0755);
+    snprintf(arq, sizeof arq, "%s/cortina.bin", dir);
+    const char *ad = sm_apps_dir(); struct stat st; int64_t mt = stat(ad, &st) == 0 ? (int64_t)st.st_mtime : 0;
+    ct_nids = 0;
+    for (int i = 0; i < CT_NSIS; i++) snprintf(ct_ids[ct_nids++], 48, "%s", CT_SIS[i].id);
+    const char *extra[] = {"editar", "brilho", "volume"}; for (int i = 0; i < 3; i++) snprintf(ct_ids[ct_nids++], 48, "@%s", extra[i]);
+    ct_programas(ct_junta, NULL);
+    size_t pix = (size_t)SM_CTI * SM_CTI, n = sizeof(sm_ctcab) + ct_nids * sizeof(sm_ctent), tot = n + ct_nids * pix;
+    unsigned char *buf = calloc(1, tot); if (!buf) return 1;
+    sm_ctcab *c = (sm_ctcab *)buf; memcpy(c->magia, SM_CT_MAGIA, 8); c->mtime = mt; c->n = ct_nids; c->tam = SM_CTI;
+    sm_ctent *ent = (sm_ctent *)(buf + sizeof(sm_ctcab));
+    for (int i = 0; i < ct_nids; i++) {
+        const char *id = ct_ids[i]; CtBotao b; memset(&b, 0, sizeof b); b.sis = -1;
+        if (!strncmp(id, "app:", 4)) { snprintf(b.id, sizeof b.id, "%s", id + 4); ct_icone_(&b, ""); }
+        else if (id[0] != '@') { snprintf(b.id, sizeof b.id, "%s", id); b.sis = ct_sis_idx(id); ct_icone_(&b, "sistema/"); }
+        snprintf(ent[i].id, sizeof ent[i].id, "%s", id[0] == '@' ? id + 1 : !strncmp(id, "app:", 4) ? id : id); ent[i].off = n + i * pix;
+        cairo_surface_t *a = cairo_image_surface_create_for_data(buf + ent[i].off, CAIRO_FORMAT_A8, SM_CTI, SM_CTI, SM_CTI);
+        cairo_t *cr = cairo_create(a); cairo_set_source_rgba(cr, 1, 1, 1, 1);
+        if (id[0] == '@') ct_glifo(cr, id + 1, SM_CTI / 2.0, SM_CTI / 2.0, SM_CTI - 4);
+        else ct_icone_desenha(cr, &b, SM_CTI / 2.0, SM_CTI / 2.0, SM_CTI - 4);
+        cairo_destroy(cr); cairo_surface_flush(a); cairo_surface_destroy(a);
+    }
+    int ok = grava_atomico(arq, buf, tot); free(buf);
+    printf("cortina %s %d ícones %zu bytes\n", arq, ct_nids, tot);
+    return ok ? 0 : 1;
+}
 /* ------------------------------------------------------------------ fundo, png, compara */
 static int fundo(int W, int H, const char *origem) {
     cairo_surface_t *f = fc_fundo(origem, W, H); if (!f) { printf("sem fundo\n"); return 1; }
@@ -154,8 +187,9 @@ static int compara(const char *a, const char *b) {
 }
 int main(int argc, char **argv) {
     if (argc >= 3 && !strcmp(argv[1], "fonte")) return fonte(atoi(argv[2]));
-    if (argc >= 2 && !strcmp(argv[1], "icones")) return icones();
-    if (argc >= 3 && !strcmp(argv[1], "tudo")) return fonte(atoi(argv[2])) | icones();
+    if (argc >= 2 && !strcmp(argv[1], "icones")) { tema_carrega(); return icones() | cortina_cache(); }
+    if (argc >= 2 && !strcmp(argv[1], "cortina")) { tema_carrega(); return cortina_cache(); }
+    if (argc >= 3 && !strcmp(argv[1], "tudo")) { tema_carrega(); return fonte(atoi(argv[2])) | icones() | cortina_cache(); }
     if (argc >= 5 && !strcmp(argv[1], "fundo")) return fundo(atoi(argv[2]), atoi(argv[3]), argv[4]);
     if (argc >= 6 && !strcmp(argv[1], "png")) return png(argv[2], atoi(argv[3]), atoi(argv[4]), argv[5]);
     if (argc >= 4 && !strcmp(argv[1], "compara")) return compara(argv[2], argv[3]);

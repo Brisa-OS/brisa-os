@@ -82,3 +82,34 @@ Não achei %s	Could not find %s
 Nada digitado.	Nothing typed.
 Teclado	Keyboard
 Pronto	Done
+# F3 (24/12): cortina.h
+Não hibernar	Stay awake
+Acordado	Awake
+Economia	Saver
+Modo escuro	Dark mode
+Escuro	Dark
+Retrato	Portrait
+Girar	Rotate
+Capturar tela	Screenshot
+Capturar	Capture
+Apps abertos	Open apps
+Armazenamento	Storage
+Espaço	Storage
+Ajustes	Settings
+Personalizar	Customize
+Editar	Edit
+Luz noturna	Night light
+Luz	Light
+Bloquear agora	Lock now
+Bloquear	Lock
+Silenciar	Mute
+Mudo	Mute
+Cabo USB	USB cable
+USB	USB
+PROGRAMAS	PROGRAMS
+ligada	on
+desligada	off
+desligado	off
+ligando…	turning on…
+não instalada	not installed
+sem rede	no network

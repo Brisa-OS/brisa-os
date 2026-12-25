@@ -323,13 +323,13 @@ static void cartao_pos(int i, double *x, double *y, double *w, double *h) {
 static void desenha(void) {
     cairo_push_group(cr); zonas_limpa();
     est_fundo(cr, W, H);
-    if (!nj) { est_cor(cr, T.texto2, 1); est_texto(cr, "Nenhum app aberto.", W / 2.0, H / 2.0 - 10, 18, 0, 1, 0); }
+    if (!nj) { est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Nenhum app aberto."), W / 2.0, H / 2.0 - 10, W - 40, 18, 0, 1); }
     for (int i = 0; i < nj && i < 9; i++) {
         double x, y, w, h; cartao_pos(i, &x, &y, &w, &h);
         est_cartao(cr, x, y, w, h, 0); zona(x, y, w - 56, h, 100 + i);
         est_desenha_icone(cr, jan[i].ico, x + (w - 56) / 2, y + 16, 56);
-        est_cor(cr, T.texto, 1); est_texto(cr, jan[i].nome, x + w / 2, y + 100, 15, 1, 1, w - 20);
-        est_cor(cr, T.texto2, 1); est_texto(cr, jan[i].classe, x + w / 2, y + 124, 12, 0, 1, w - 20);
+        est_cor(cr, T.texto, 1); est_rotulo(cr, jan[i].nome, x + w / 2, y + 100, w - 20, 15, 1, 1);
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, jan[i].classe, x + w / 2, y + 124, w - 20, 12, 0, 1);
         /* ✕ no canto (alvo de 48x48) */
         est_cor(cr, T.perigo, 1); est_ret(cr, x + w - 50, y + 6, 44, 40, 10); cairo_fill(cr);
         est_cor(cr, "#ffffff", 1); cairo_set_line_width(cr, 3); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
@@ -343,9 +343,10 @@ static void desenha(void) {
     est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, H - RODAPE, W, RODAPE); cairo_fill(cr);
     est_botao(cr, 14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, _("Tela inicial"), T.destaque, 16); zona(14, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 2);
     if (nj) { est_botao(cr, W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, _("Fechar todos"), T.perigo, 16); zona(W / 2.0 + 7, H - RODAPE + 12, W / 2.0 - 21, RODAPE - 24, 3); }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
 }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite → curta/piso/"…" */
     if (argc == 3 && !strcmp(argv[1], "--fecha")) {   /* teste (22/12): fecha uma janela pelo caminho do ✕ e mede */
         if (!(d = XOpenDisplay(NULL))) return 1;
         raiz = DefaultRootWindow(d);
@@ -372,6 +373,17 @@ int main(int argc, char **argv) {
         setenv("ALTERNADOR_SEM_ICONE", "1", 1); le_janelas();
         for (int i = 0; i < nj; i++) printf("0x%lx|%s|%s|%s\n", (unsigned long)jan[i].w, jan[i].nome, jan[i].classe, jan[i].base);
         XCloseDisplay(d); return 0;
+    }
+    if (getenv("ALTERNADOR_PNG")) {   /* F6 (24/12): prévia sem X, com janelas de exemplo; ALTERNADOR_W/_H/_TELA (0 = 5 apps, 1 = nenhum) */
+        tema_carrega(); idioma_inicia("alternador");
+        if (getenv("ALTERNADOR_W")) W = atoi(getenv("ALTERNADOR_W"));
+        if (getenv("ALTERNADOR_H")) H = atoi(getenv("ALTERNADOR_H"));
+        static const char *EX[][2] = {{"Arquivos", "Documentos"}, {"Navegador Brisa", "Previsão do tempo para os próximos dias"}, {"Configurações", "configuracoes"},
+                                      {"Calculadora", "calculadora"}, {"Música", "Uma canção com um nome bem comprido.mp3"}};
+        nj = getenv("ALTERNADOR_TELA") && atoi(getenv("ALTERNADOR_TELA")) == 1 ? 0 : 5;
+        for (int i = 0; i < nj; i++) { snprintf(jan[i].nome, sizeof jan[i].nome, "%s", EX[i][0]); snprintf(jan[i].classe, sizeof jan[i].classe, "%s", EX[i][1]); }
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        desenha(); cairo_surface_write_to_png(sup, getenv("ALTERNADOR_PNG")); return 0;
     }
     /* só um alternador: se já existe, este pedido fecha o outro */
     int lk = open("/tmp/alternador.lock", O_CREAT | O_RDWR, 0644);

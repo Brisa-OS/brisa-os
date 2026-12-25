@@ -6,6 +6,7 @@
   loja.py empacotar OUT RECEITAS LOJA           -> LOJA/pacotes/*.tar.gz, loja.lista, loja.json, icones/
   loja.py verificar OUT RECEITAS                -> só confere as bibliotecas (NEEDED) de apps e imagem; erro = sai com 1
   loja.py orfaos ARQ-LISTA INFO.json            -> pacotes que saíram da config mas deixaram arquivos no target
+  loja.py cortina RECEITAS                      -> só confere os ícones de cortina (CORTINA="1"); não precisa do build
 
 Ideia: os apps das receitas são compilados no MESMO build da imagem (mesmo toolchain e
 bibliotecas), mas tudo o que só eles usam é tirado da imagem pelo post-fakeroot.sh
@@ -276,16 +277,82 @@ def checa_exec(recs, d):
         if v.get('SEM_DESKTOP') != '1':
             j = janela_de(v)
             exes.append((i, ("unico '%s' %s" % (j, v['EXEC'])) if j else v['EXEC']))
+        if v.get('CORTINA_EXEC'):
+            exes.append(('%s (CORTINA_EXEC)' % i, v['CORTINA_EXEC']))
         for f in glob.glob(os.path.join(d, i, 'raiz', 'usr', 'share', 'applications', '*.desktop')):
             for l in open(f, encoding='utf-8', errors='replace'):
-                if l.startswith('Exec='):
-                    exes.append(('%s (%s)' % (i, os.path.basename(f)), l[5:].rstrip('\n').split('%')[0]))
+                if l.startswith(('Exec=', 'X-Cortina-Exec=')):
+                    exes.append(('%s (%s)' % (i, os.path.basename(f)), l.split('=', 1)[1].rstrip('\n').split('%')[0]))
     prob = []
     for i, e in exes:
         if len(e.encode()) > EXEC_MAX:
             prob.append('%s: Exec com %d bytes (máximo %d): mova o comando para um script' % (i, len(e.encode()), EXEC_MAX))
         if subprocess.run(['sh', '-n', '-c', e], capture_output=True).returncode != 0:
             prob.append('%s: Exec com erro de sintaxe do sh: %s' % (i, e))
+    return prob
+
+# Ícone de cortina (24/12, docs/36 §10.3): receita com CORTINA="1" leva <id>/raiz/usr/share/estacao/cortina/<id>.png,
+# 48×48, branco com alfa, ≤ 4 KB (a casca pinta a cor do tema sobre o alfa). Gerador: scripts/icones-cortina.py.
+# Leitura do PNG só com a biblioteca padrão (o build do servidor não precisa de cairo/PIL no Python).
+import struct, zlib
+def _le_png(caminho):
+    """(largura, altura, tipo de cor, [linhas de bytes RGBA/GA]) de um PNG de 8 bits sem entrelaçamento"""
+    b = open(caminho, 'rb').read()
+    if b[:8] != b'\x89PNG\r\n\x1a\n': raise ValueError('não é PNG')
+    p, idat, ihdr = 8, b'', None
+    while p < len(b):
+        n, t = struct.unpack('>I4s', b[p:p + 8]); dado = b[p + 8:p + 8 + n]; p += 12 + n
+        if t == b'IHDR': ihdr = struct.unpack('>IIBBBBB', dado)
+        elif t == b'IDAT': idat += dado
+    w, h, prof, tipo, _, _, entr = ihdr
+    if prof != 8 or entr or tipo not in (4, 6): return w, h, tipo, None
+    bpp = 4 if tipo == 6 else 2; cru = zlib.decompress(idat); linhas, ant = [], bytearray(w * bpp)
+    for y in range(h):
+        f = cru[y * (w * bpp + 1)]; l = bytearray(cru[y * (w * bpp + 1) + 1:(y + 1) * (w * bpp + 1)])
+        for x in range(len(l)):
+            a = l[x - bpp] if x >= bpp else 0; up = ant[x]; ul = ant[x - bpp] if x >= bpp else 0
+            if f == 1: l[x] = (l[x] + a) & 255
+            elif f == 2: l[x] = (l[x] + up) & 255
+            elif f == 3: l[x] = (l[x] + (a + up) // 2) & 255
+            elif f == 4:
+                pa, pb, pc = abs(up - ul), abs(a - ul), abs(a + up - 2 * ul)
+                l[x] = (l[x] + (a if pa <= pb and pa <= pc else up if pb <= pc else ul)) & 255
+        linhas.append(bytes(l)); ant = l
+    return w, h, tipo, linhas
+
+def confere_png_cortina(caminho):
+    """lista de problemas: 48×48, ≤ 4 KB, branco com alfa (todo pixel visível é branco)"""
+    prob = []
+    if os.path.getsize(caminho) > 4096: prob.append('%d bytes (máximo 4096)' % os.path.getsize(caminho))
+    try: w, h, tipo, linhas = _le_png(caminho)
+    except Exception as e: return prob + ['ilegível (%s)' % e]
+    if (w, h) != (48, 48): prob.append('%d×%d (tem de ser 48×48)' % (w, h))
+    if linhas is None: return prob + ['formato de cor %d sem alfa de 8 bits (use RGBA ou cinza+alfa)' % tipo]
+    bpp = 4 if tipo == 6 else 2; vis = 0
+    for l in linhas:
+        for x in range(0, len(l), bpp):
+            if l[x + bpp - 1]:
+                vis += 1
+                if any(v < 250 for v in l[x:x + bpp - 1]):
+                    return prob + ['tem pixel colorido (o ícone de cortina é só branco com alfa)']
+    if not vis: prob.append('transparente por inteiro')
+    return prob
+
+def checa_cortina(recs, d):
+    """lista de problemas das receitas com CORTINA="1": falta o PNG, ou ele não é 48×48 / branco com alfa / ≤ 4 KB;
+    nome curto da cortina com mais de 10 caracteres"""
+    prob = []
+    for i, v in sorted(recs.items()):
+        if v.get('CORTINA') != '1':
+            continue
+        png = os.path.join(d, i, 'raiz', 'usr', 'share', 'estacao', 'cortina', i + '.png')
+        if not os.path.isfile(png):
+            prob.append('%s: CORTINA="1" sem o ícone %s (scripts/icones-cortina.py)' % (i, os.path.relpath(png, d)))
+        else:
+            prob += ['%s: ícone de cortina: %s' % (i, x) for x in confere_png_cortina(png)]
+        for k in ['CORTINA_NOME'] + ['CORTINA_NOME_' + lg for lg in IDIOMAS]:
+            if len(v.get(k, '')) > 10:
+                prob.append('%s: %s "%s" passa de 10 caracteres' % (i, k, v[k]))
     return prob
 
 def cmd_empacotar(out, d, loja, so_verificar=False):
@@ -306,7 +373,7 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
         os.makedirs(os.path.join(loja, 'pacotes'), exist_ok=True)
         os.makedirs(os.path.join(loja, 'icones'), exist_ok=True)
     recs = receitas(d)
-    prob = checa_exec(recs, d)
+    prob = checa_exec(recs, d) + checa_cortina(recs, d)
     if prob:
         for x in prob:
             print('loja: ERRO no atalho: ' + x, file=sys.stderr)
@@ -479,6 +546,15 @@ def cmd_empacotar(out, d, loja, so_verificar=False):
                     desk += 'Name[%s]=%s\n' % (lg, v['NOME_' + lg])
                 if v.get('DESCRICAO_' + lg):
                     desk += 'Comment[%s]=%s\n' % (lg, v['DESCRICAO_' + lg])
+            if v.get('CORTINA') == '1':   # 24/12 (docs/36 §10.3): pode entrar na cortina; ícone em raiz/.../cortina/<id>.png
+                desk += 'X-Cortina=1\n'
+                if v.get('CORTINA_NOME'):
+                    desk += 'X-Cortina-Nome=%s\n' % v['CORTINA_NOME']
+                for lg in IDIOMAS:
+                    if v.get('CORTINA_NOME_' + lg):
+                        desk += 'X-Cortina-Nome[%s]=%s\n' % (lg, v['CORTINA_NOME_' + lg])
+                if v.get('CORTINA_EXEC'):
+                    desk += 'X-Cortina-Exec=%s\n' % v['CORTINA_EXEC']
             desk = desk.encode()
             extras.append(('usr/share/applications/loja-%s.desktop' % i, desk, 0o644))
         if ico72:
@@ -569,6 +645,14 @@ def cmd_orfaos(lista, info_json):
     print('órfãos (saem da imagem): %s' % ' '.join(orf), file=sys.stderr)
     print('\n'.join(orf))
 
+def cmd_cortina(d):
+    prob = checa_cortina(receitas(d), d)
+    for x in prob:
+        print('loja: ERRO na cortina: ' + x, file=sys.stderr)
+    n = sum(1 for v in receitas(d).values() if v.get('CORTINA') == '1')
+    print('loja: %d receita(s) com CORTINA="1", %d problema(s)' % (n, len(prob)))
+    sys.exit(1 if prob else 0)
+
 if __name__ == '__main__':
     c, a = sys.argv[1], sys.argv[2:]
-    {'fragmento': cmd_fragmento, 'excluir': cmd_excluir, 'empacotar': cmd_empacotar, 'verificar': lambda o, r: cmd_empacotar(o, r, None, True), 'orfaos': cmd_orfaos}[c](*a)
+    {'fragmento': cmd_fragmento, 'excluir': cmd_excluir, 'empacotar': cmd_empacotar, 'verificar': lambda o, r: cmd_empacotar(o, r, None, True), 'orfaos': cmd_orfaos, 'cortina': cmd_cortina}[c](*a)

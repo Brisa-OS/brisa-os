@@ -52,7 +52,7 @@ export DISPLAY=:0 PATH=$D:$PATH ESTACAO_IDIOMAS=$D/idiomas
 echo "== bloqueio"
 RETRATO=0 BLOQUEIO_BIN=$D/bloqueio-tela timeout 400 $D/bloqueio-teste; killall bloqueio-tela 2>/dev/null
 echo "== previas"; mkdir -p $P
-for t in completa classica retro; do EST_INTERFACE=$t CONF_PNG=$P/configuracoes-$t.png CONF_SEC=0 ./configuracoes; done
+for t in completa classica retro; do EST_INTERFACE=$t CONF_PNG=$P/configuracoes-$t.png CONF_SEC=tela ./configuracoes; done
 EST_INTERFACE=classica CLASSICA_PNG=$P/classica-fundo.png CLASSICA_FUNDO=$D/fundos/01-recife-cosmico.jpg ./brisa-classica
 EST_INTERFACE=classica CLASSICA_PNG=$P/classica-retrato.png CLASSICA_W=480 CLASSICA_H=800 CLASSICA_FUNDO=$D/fundos/01-recife-cosmico.jpg ./brisa-classica
 EST_INTERFACE=classica CLASSICA_PNG=$P/classica-sem-fundo.png CLASSICA_FUNDO=/nao-existe ./brisa-classica

@@ -100,18 +100,27 @@ static void aviso(const char *s) { snprintf(msg, sizeof msg, "%s", s); msg_ate =
 static void hex(const char *s, double a) { est_cor(cr, s, a); }
 static void ret(double x, double y, double w, double h, double r) { est_ret(cr, x, y, w, h, r); }
 /* texto cortado com "…" se passar de maxw; alinh 0 esq, 1 centro, 2 dir; devolve a largura */
+/* F6 (24/12): antes do "…", tenta a abreviação do idioma (est_curto, como o est_rotulo); não encolhe (a 100% sai igual
+   ao de sempre) e anota a caixa no EST_TEXTO_LOG (texto-apps) */
 static double texto(const char *s, double x, double y, double tam, int negrito, double maxw, int alinh) {
     char base[256], b[260]; snprintf(base, sizeof base, "%s", s); snprintf(b, sizeof b, "%s", base);
     tam *= EST_FONTE;
     cairo_select_font_face(cr, "DejaVu Sans", 0, negrito ? CAIRO_FONT_WEIGHT_BOLD : CAIRO_FONT_WEIGHT_NORMAL);
     cairo_set_font_size(cr, tam);
     cairo_text_extents_t te; cairo_text_extents(cr, b, &te);
+    int abr = 0, cortou = 0;
+    if (maxw > 0 && te.x_advance > maxw)
+        for (int n = 1; n <= 2; n++) { const char *k = est_curto(s, n); if (!k) break;
+            snprintf(base, sizeof base, "%s", k); snprintf(b, sizeof b, "%s", k); cairo_text_extents(cr, b, &te); abr = 1;
+            if (te.x_advance <= maxw) break; }
     size_t l = strlen(base);
     while (maxw > 0 && te.x_advance > maxw && l > 1) {
         do l--; while (l > 0 && (base[l] & 0xC0) == 0x80);
-        base[l] = 0; snprintf(b, sizeof b, "%s…", base); cairo_text_extents(cr, b, &te);
+        base[l] = 0; snprintf(b, sizeof b, "%s…", base); cairo_text_extents(cr, b, &te); cortou = 1;
     }
-    cairo_move_to(cr, alinh == 1 ? x - te.x_advance / 2 : alinh == 2 ? x - te.x_advance : x, y); cairo_show_text(cr, b);
+    double x0 = alinh == 1 ? x - te.x_advance / 2 : alinh == 2 ? x - te.x_advance : x;
+    cairo_move_to(cr, x0, y); cairo_show_text(cr, b); cairo_new_path(cr);
+    if (est_tlog_ok) est_tlog(cr, b, x0, y, te.x_advance, tam, cortou, abr, est_piso(tam)); else if (cortou) EST_TEXTO_CORTES++;
     return te.x_advance;
 }
 static double larg(const char *s, double tam, int negrito) {
@@ -905,9 +914,11 @@ static void ao_sinal(int s) { (void)s; sair = 1; }
 static int erro_x(Display *dp, XErrorEvent *e) { (void)dp; fprintf(stderr, "loja: erro do X %d (pedido %d)\n", e->error_code, e->request_code); return 0; }
 
 int main(int argc, char **argv) {
-    const char *cat_pedida = NULL, *aviso_arg = NULL;
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam/"…" em vez de encolher (docs/36 §18) */
+    const char *cat_pedida = NULL, *aviso_arg = NULL, *app_pedido = NULL;
     for (int i = 1; i + 1 < argc; i++) {
         if (!strcmp(argv[i], "--categoria")) cat_pedida = argv[++i];
+        else if (!strcmp(argv[i], "--app")) app_pedido = argv[++i];   /* 24/12 (menu 3.1: segurar → Ver na Loja): abre a página do app */
         else if (!strcmp(argv[i], "--aviso")) aviso_arg = argv[++i];
     }
     if (getenv("LOJA_BASE") && *getenv("LOJA_BASE")) { snprintf(BASE, sizeof BASE, "%s", getenv("LOJA_BASE")); snprintf(LOGA, sizeof LOGA, "%s/acao.log", BASE); }
@@ -953,6 +964,7 @@ int main(int argc, char **argv) {
     carrega();
     aba = n_pend() ? A_ATUAL : A_INICIO; filtra();
     if (cat_pedida) for (int i = 0; i < nabas; i++) if (!strcasecmp(abas[i], cat_pedida)) { aba = i; cat_fixa = 1; filtra(); }
+    if (app_pedido) for (int i = 0; i < n; i++) if (!strcmp(it[i].id, app_pedido)) { abre_det(i); break; }
     if (aviso_arg) { snprintf(aviso_fixo, sizeof aviso_fixo, "%s", _(aviso_arg)); snprintf(msg, sizeof msg, "%s", aviso_fixo); }
     if (tem_sd) executa("atualizar", NULL);
     int px = 0, py = 0, rol0 = 0, arrastou = 0, alvo = -1, horiz = 0; XEvent e; EstGesto gst = {0};

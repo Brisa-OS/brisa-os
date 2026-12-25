@@ -12,9 +12,12 @@
 export DISPLAY=${DISPLAY:-:0}
 C=/mnt/sd/estacao.conf; [ -d /mnt/sd/lost+found ] || C=/tmp/estacao.conf
 salva_atual() { r=normal; [ -f $C ] && while IFS='=' read k v; do [ "$k" = tela_rotacao ] && r=$v; done < $C; echo "$r"; }
-grava() {
-  [ -f $C ] && { grep -v '^tela_rotacao=' $C > $C.novo; } || : > $C.novo
-  echo "tela_rotacao=$1" >> $C.novo; mv $C.novo $C
+grava() {   # 25/12 (teste geral): troca a linha no mesmo lugar e não regrava se já está igual (antes ia para o fim:
+            # o md5 do estacao.conf mudava a cada giro de teste, mesmo voltando ao valor de antes)
+  [ "$(salva_atual)" = "$1" ] && grep -q '^tela_rotacao=' $C 2>/dev/null && return 0
+  if [ -f $C ] && grep -q '^tela_rotacao=' $C; then sed "s/^tela_rotacao=.*/tela_rotacao=$1/" $C > $C.novo
+  else { [ -f $C ] && cat $C; echo "tela_rotacao=$1"; } > $C.novo; fi
+  mv $C.novo $C
 }
 matriz() {
   case "$1" in

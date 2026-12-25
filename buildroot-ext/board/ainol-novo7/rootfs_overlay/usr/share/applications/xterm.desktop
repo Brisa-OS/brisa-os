@@ -6,3 +6,6 @@ Exec=com-teclado xterm -fa DejaVuSansMono -fs 11
 Icon=xterm_48x48.xpm
 Type=Application
 Categories=System;
+X-Cortina=1
+X-Cortina-Nome=Terminal
+X-Cortina-Nome[en]=Terminal

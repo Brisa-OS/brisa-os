@@ -30,11 +30,27 @@ static __attribute__((unused)) void fc_retrato(const char *origem, char *o, size
     if (l > 4 && !strcmp(origem + l - 4, ".jpg")) snprintf(o, n, "%.*s-retrato.jpg", (int)(l - 4), origem);
     else snprintf(o, n, "%s.retrato", origem);
 }
-static __attribute__((unused)) cairo_surface_t *fc_fundo(const char *origem0, int W, int H) {
+/* 24/12 (F2b, docs/36 §12.2): papel de parede por interface. "<origem>@<interface>" (ex.: /root/.fundo@classica) vale
+   por cima da origem; arquivo VAZIO = "sem imagem" nessa interface. A interface vem do estacao.h (est_interface()). */
+static __attribute__((unused)) const char *fc_itf(const char *origem0, char *o, size_t n, int *nenhum) {
+    *nenhum = 0;
+#ifdef ESTACAO_H
+    struct stat s; const char *itf = est_interface();
+    if (itf && *itf) { snprintf(o, n, "%s@%s", origem0, itf);
+        if (stat(o, &s) == 0) { if (s.st_size == 0) *nenhum = 1; return o; } }
+#else
+    (void)o; (void)n;
+#endif
+    return origem0;
+}
+static __attribute__((unused)) cairo_surface_t *fc_fundo(const char *origem00, int W, int H) {
+    char oi[320]; int nenhum; const char *origem0 = fc_itf(origem00, oi, sizeof oi, &nenhum);
+    if (nenhum) return NULL;
     char ret[320]; const char *origem = origem0; struct stat so;
     if (H > W) { fc_retrato(origem0, ret, sizeof ret); if (stat(ret, &so) == 0) origem = ret; }
     if (W <= 0 || H <= 0 || stat(origem, &so) != 0) return NULL;
     char arq[96]; fc_arquivo(arq, sizeof arq, W, H);
+    if (origem0 != origem00) { const char *a = strrchr(origem0, '@'); size_t k = strlen(arq); if (a) snprintf(arq + k, sizeof arq - k, "%s", a); }
     cairo_surface_t *f = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H);
     if (cairo_surface_status(f) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(f); return NULL; }
     int st = cairo_image_surface_get_stride(f);

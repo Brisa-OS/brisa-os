@@ -181,7 +181,9 @@ static void desenha(void) {
         static const char *DIAS[] = {N_("domingo"), N_("segunda-feira"), N_("terça-feira"), N_("quarta-feira"), N_("quinta-feira"), N_("sexta-feira"), N_("sábado")};
         snprintf(dt, sizeof dt, "%s, %02d/%02d", _(DIAS[a.tm_wday]), a.tm_mday, a.tm_mon + 1);
         y = W > H ? H * 0.27 : H * 0.10;
-        est_cor(cr, ctxt, 1); est_texto(cr, hm, cx, y, 58, 1, 1, 0);
+        /* F6 (24/12): o relógio grande fica no tamanho de referência acima de 100% (é mostrador, não texto corrido:
+           crescendo, cobria a data e o nome do tablet) */
+        est_cor(cr, ctxt, 1); est_texto(cr, hm, cx, y, EST_FONTE > 1 ? 58 / EST_FONTE : 58, 1, 1, 0);
         est_cor(cr, ctxt2, 1); est_texto(cr, dt, cx, y + 34, 16, 0, 1, W > H ? W * 0.44 : W - 40);
         if (entrada) {   /* tela de entrada: nome do tablet */
             char nome[64]; snprintf(nome, sizeof nome, "%s", conf_le("nome_tablet", ""));
@@ -417,6 +419,7 @@ static int pid_vivo(void) {
     return p > 1 && p != getpid() && kill(p, 0) == 0 ? p : 0;
 }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite → curta/piso/"…" */
     const char *e = getenv("BLOQUEIO_DIR");
     snprintf(DIRB, sizeof DIRB, "%s", e && *e ? e : "/root/.estacao");
     snprintf(PINARQ, sizeof PINARQ, "%s/pin", DIRB); snprintf(FALHAS, sizeof FALHAS, "%s/pin-falhas", DIRB);

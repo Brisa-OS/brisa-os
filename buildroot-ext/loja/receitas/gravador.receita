@@ -8,3 +8,7 @@ EXEC="gravador"
 ICONE="gravador/icone.png"
 REV="3"
 JANELA="gravador"
+# cortina (24/12, docs/36 §10.3): ícone em gravador/raiz/usr/share/estacao/cortina/gravador.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Gravador"
+CORTINA_NOME_en="Recorder"

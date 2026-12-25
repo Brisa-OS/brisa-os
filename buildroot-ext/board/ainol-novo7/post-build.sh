@@ -54,3 +54,7 @@ install -D -m 0644 "$COMUM/idioma.sh" "$1/usr/lib/estacao/idioma.sh"
 for f in "$COMUM"/idiomas/*.txt; do
   [ -f "$f" ] && install -D -m 0644 "$f" "$1/usr/share/estacao/idiomas/$(basename "$f" .txt)/comum.txt"
 done
+# 24/12 (docs/36 §8.4): abreviações por idioma para o est_rotulo (package/comum/curtos/<código>.txt)
+for f in "$COMUM"/curtos/*.txt; do
+  [ -f "$f" ] && install -D -m 0644 "$f" "$1/usr/share/estacao/idiomas/$(basename "$f" .txt)/curtos.txt"
+done

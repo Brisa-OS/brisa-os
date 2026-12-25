@@ -1,9 +1,10 @@
 ################################################################################
 # menu-iniciar — Menu iniciar da Brisa. 3.0 (22/12/2026): busca no topo (sem acento, aproximada; package/comum/busca.h,
 # a mesma da Loja 4.0), categorias em chips, Recentes + Favoritos + Todos, atalhos Loja/Configurações/Energia,
-# ícones sob demanda. menu-teste: teste automático no tablet (uinput/XTest; relatório /tmp/menu-teste.txt).
+# ícones sob demanda. 3.1 (24/12, F4 "Menu clean", docs/36 §5): busca + ⏻ + ⋯, chip Todos, segurar = folha do app
+# (Favoritar, Fixar no dock, Loja, Desinstalar), aba inicial menu_aba. menu-teste: teste automático no tablet (uinput/XTest; relatório /tmp/menu-teste.txt).
 ################################################################################
-MENU_INICIAR_VERSION = 3.0
+MENU_INICIAR_VERSION = 3.1
 MENU_INICIAR_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/menu-iniciar/src
 MENU_INICIAR_SITE_METHOD = local
 MENU_INICIAR_LICENSE = GPL-3.0+

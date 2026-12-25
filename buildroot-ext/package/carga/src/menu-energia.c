@@ -81,7 +81,20 @@ static void desenha(void) {
     }
     cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
 }
+/* 25/12: um teste automático com a trava /tmp/tablet-teste.lock segura NUNCA desliga nem reinicia o tablet pelo menu
+ * (em 24/12 20:56 um toque do teste geral caiu no "Desligar" e o tablet ficou desligado 4 h). Só anota. */
+static int teste_rodando(void) {
+    int fd = open("/tmp/tablet-teste.lock", O_RDONLY | O_CLOEXEC);
+    if (fd < 0) return 0;
+    int preso = flock(fd, LOCK_SH | LOCK_NB) < 0;
+    close(fd); return preso;
+}
 static void executa(int qual) {
+    if (teste_rodando() || getenv("MENU_ABRE_LOG")) {
+        FILE *f = fopen("/tmp/menu-energia-teste.log", "a");
+        if (f) { fprintf(f, "%s recusado: teste em andamento\n", qual == 1 ? "desligar" : "reiniciar"); fclose(f); }
+        exit(0);
+    }
     executando = qual; desenha(); XSync(d, False);
     est_executa(qual == 1 ? "desligar" : "sync; reboot");
     sleep(30);   /* o sistema vai cair; se não cair, fecha o menu */

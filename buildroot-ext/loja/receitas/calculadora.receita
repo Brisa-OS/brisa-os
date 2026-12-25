@@ -8,3 +8,7 @@ EXEC="calculadora"
 SEM_DESKTOP="1"
 ICONE="calculadora/raiz/usr/share/estacao/icones/calculadora.png"
 REV="1"
+# cortina (24/12, docs/36 §10.3): ícone em calculadora/raiz/usr/share/estacao/cortina/calculadora.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Calc."
+CORTINA_NOME_en="Calc."

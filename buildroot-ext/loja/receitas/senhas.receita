@@ -8,3 +8,7 @@ EXEC="senhas"
 ICONE="senhas/icone.png"
 REV="3"
 JANELA="senhas"
+# cortina (24/12, docs/36 §10.3): ícone em senhas/raiz/usr/share/estacao/cortina/senhas.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Senhas"
+CORTINA_NOME_en="Passwords"

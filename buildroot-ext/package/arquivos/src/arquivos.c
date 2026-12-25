@@ -316,7 +316,8 @@ static void pinta_lista(int so_lista) {
     int lw = (int)CW_, lh = LINHA - 8;
     for (int i = 0; i < ne; i++) {
         double y = y0 + 4 + i * LINHA - rolagem; if (y > H || y + LINHA < y0) continue;
-        cairo_set_source_surface(cr, linha_img(i, lw, lh), X, (int)y); cairo_paint(cr);
+        if (getenv("EST_TEXTO_LOG") && *getenv("EST_TEXTO_LOG")) { cairo_save(cr); cairo_translate(cr, X, (int)y); linha_pinta(cr, i, lw, lh, i == marcado); cairo_restore(cr); }   /* F6: texto-apps (caixas na posição real) */
+        else { cairo_set_source_surface(cr, linha_img(i, lw, lh), X, (int)y); cairo_paint(cr); }
         if (!so_lista && y >= y0 - 10) { zona(X + CW_ - 70, y, 70, lh, 2000 + i); zona(X, y, CW_ - 72, lh, 1000 + i); }
     }
     if (!ne) {
@@ -476,14 +477,14 @@ static void pinta(int so_lista) {
                 char s[64]; snprintf(s, sizeof s, _("%s Sempre usar para .%s"), com_sempre ? "☑" : "☐", ex);
                 est_pilula(cr, mx + 18, fy, 300, 46, s, com_sempre ? T.ok : "#5b7894", !com_sempre, 14); zona(mx + 18, fy, 300, 46, 650);
             }
-            est_pilula(cr, mx + mw - 168, fy, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(mx + mw - 168, fy, 150, 46, 651);
+            est_pilula(cr, mx + mw - 168, fy, 150, 46, _("Cancelar"), T.texto2, 1, 14); zona(mx + mw - 168, fy, 150, 46, 651);
         } else if (modo == CONFIRMA) {
             double ph = 170, py = (H - ph) / 2; char q[300];
             est_cartao(cr, px, py, pw, ph, 0);
             snprintf(q, sizeof q, _("Excluir \"%s\"?"), ent[sel].nome);
             est_cor(cr, T.texto, 1); est_texto(cr, q, px + pw / 2, py + 44, 15, 1, 1, pw - 30);
             est_cor(cr, T.texto2, 1); est_texto(cr, ent[sel].pasta ? _("A pasta e tudo dentro dela serão apagados.") : _("Não dá para desfazer."), px + pw / 2, py + 70, 12, 0, 1, pw - 30);
-            est_pilula(cr, px + 16, py + 100, pw / 2 - 24, 52, _("Cancelar"), "#8a9bb0", 1, 15); zona(px + 16, py + 100, pw / 2 - 24, 52, 400);
+            est_pilula(cr, px + 16, py + 100, pw / 2 - 24, 52, _("Cancelar"), T.texto2, 1, 15); zona(px + 16, py + 100, pw / 2 - 24, 52, 400);
             est_pilula(cr, px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, _("Excluir"), T.perigo, 0, 15); zona(px + pw / 2 + 8, py + 100, pw / 2 - 24, 52, 401);
         } else if (modo == LUGCONF) {
             double mw = 420, mx = (W - mw) / 2, ph = 44 + (NTL - 1) * 48 + 62, py = (H - ph) / 2; if (py < 4) py = 4;
@@ -540,7 +541,7 @@ static void pinta(int so_lista) {
             { char so[270]; snprintf(so, sizeof so, "%s", vis); size_t k = strlen(so); if (k >= 3) so[k - 3] = 0;   /* sem o "▏" */
               est_mt_campo(cr, so, vis, px - 30, py + 73, 16, (txt_nas == 2 ? pw - 40 : pw + 60), py + 52, 28); }   /* seleção (Selecionar 2.1) */
             est_cor(cr, T.texto, 1); est_texto(cr, vis, px - 30, py + 73, 16, 0, 0, (txt_nas == 2 ? pw - 40 : pw + 60));
-            est_pilula(cr, px - 40, py + 100, 150, 46, _("Cancelar"), "#8a9bb0", 1, 14); zona(px - 40, py + 100, 150, 46, 500);
+            est_pilula(cr, px - 40, py + 100, 150, 46, _("Cancelar"), T.texto2, 1, 14); zona(px - 40, py + 100, 150, 46, 500);
             est_pilula(cr, px + 120, py + 100, 120, 46, _("Teclado"), "#5b7894", 1, 14); zona(px + 120, py + 100, 120, 46, 502);
             est_pilula(cr, px + pw + 40 - 150, py + 100, 150, 46, _("OK"), T.ok, 0, 14); zona(px + pw + 40 - 150, py + 100, 150, 46, 501);
         }
@@ -727,6 +728,7 @@ static void toque(int z) {
     }
 }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam/"…" em vez de encolher (docs/36 §18) */
     op_le();
     op.dois_toques = est_dois_toques();   /* 24/12: "Abrir com dois toques" global (Configurações → Toque e teclado) */
     if (argc > 1) snprintf(dir_atual, sizeof dir_atual, "%s", argv[1]);

@@ -3,7 +3,7 @@
 # app "avisos" (lista com os não lidos realçados + balão no alto da tela). 0.1 21/12/2026. Vai NA IMAGEM (o comando
 # precisa existir para quem avisa). avisos-teste: teste automático (relatório /tmp/avisos-teste.txt).
 ################################################################################
-BRISA_AVISOS_VERSION = 0.1
+BRISA_AVISOS_VERSION = 0.2
 BRISA_AVISOS_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-avisos/src
 BRISA_AVISOS_SITE_METHOD = local
 BRISA_AVISOS_LICENSE = GPL-3.0+
@@ -19,6 +19,8 @@ define BRISA_AVISOS_INSTALL_TARGET_CMDS
 	$(INSTALL) -D -m 0755 $(@D)/avisos-teste $(TARGET_DIR)/usr/bin/avisos-teste
 	$(INSTALL) -D -m 0755 $(@D)/aviso $(TARGET_DIR)/usr/bin/aviso
 	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-avisos/avisos.desktop $(TARGET_DIR)/usr/share/applications/avisos.desktop
+	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-avisos/extra/avisos.png $(TARGET_DIR)/usr/share/estacao/icones/avisos.png
+	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-avisos/extra/32/avisos.png $(TARGET_DIR)/usr/share/estacao/icones/32/avisos.png
 	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/brisa-avisos/idiomas/*.txt; do \
 		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/avisos.txt || exit 1; \
 	done

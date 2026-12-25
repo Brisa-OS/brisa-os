@@ -3,7 +3,7 @@
 # "aviso", que colidia com o comando da central Brisa Avisos e o sobrescrevia na imagem),
 # guarda da bateria (aviso 5%, desliga 3%), desligar (apaga a marca do AXP), watchdog.
 ################################################################################
-CARGA_VERSION = 1.4
+CARGA_VERSION = 1.5
 CARGA_SITE = $(BR2_EXTERNAL_AINOL_PATH)/package/carga/src
 CARGA_SITE_METHOD = local
 CARGA_LICENSE = GPL-3.0+
@@ -31,5 +31,7 @@ define CARGA_INSTALL_TARGET_CMDS
 	for f in $(BR2_EXTERNAL_AINOL_PATH)/package/carga/idiomas/*.txt; do \
 		$(INSTALL) -D -m 0644 $$f $(TARGET_DIR)/usr/share/estacao/idiomas/$$(basename $$f .txt)/carga.txt || exit 1; \
 	done
+	# ícone de cortina (24/12, docs/36 §10.3; gerado por scripts/icones-cortina.py)
+	$(INSTALL) -D -m 0644 $(BR2_EXTERNAL_AINOL_PATH)/package/carga/extra/cortina/sistema/desligar.png $(TARGET_DIR)/usr/share/estacao/cortina/sistema/desligar.png
 endef
 $(eval $(generic-package))

@@ -20,6 +20,9 @@
  *   VIDEOS_SW=1: decodifica na CPU (sem o VPU).
  * - Tela: vídeo em cima; barra com ▶/⏸, progresso (tocar = pular), tempo, tela cheia, ✕.
  *   Tocar no vídeo mostra/esconde a barra. Mostra se a decodificação é hardware ou software.
+ * - 3.3 (24/12, F6b do docs/36): janela estreita (retrato, sobretudo com o Brisa YT) = barra em DUAS fileiras
+ *   (tempo | progresso | duração em cima; ▶, velocidade, legenda, tela cheia, ✕ embaixo); antes o progresso ficava com
+ *   largura 0. A paisagem continua igual. Prévia sem X/GStreamer: VIDEOS_PNG=arq VIDEOS_W/_H VIDEOS_TELA=arquivo|rede|vivo.
  */
 #include <signal.h>
 #include <X11/Xlib.h>
@@ -43,7 +46,8 @@
 #include <sys/socket.h>
 #include "estacao.h"
 
-#define BARRA 78
+#define BARRA1 78    /* barra de uma fileira (paisagem) */
+#define BARRA2 128   /* duas fileiras (janela estreita) */
 static Display *d; static Window win, vwin; static int W = 800, H = 480, scr, VW = 800, VH = 402;
 static cairo_surface_t *sup; static cairo_t *cr;
 static GstElement *pipe_; static int tocando, mostra_barra = 1, tela_cheia, fim, hw = -1;
@@ -645,44 +649,68 @@ static void rede_vai(int t) {   /* (re)abre o fluxo em t segundos */
     monta_pipeline();
 }
 /* ---- interface ---- */
+/* F6 (24/12): botão da barra com rótulo que abrevia (est_rotulo) no lugar do est_texto que encolhia até 8 px */
+static void botao_b(double x, double y, double w, double h, const char *rot, const char *cor, double tam) {
+    if (EST_98) { est_botao(cr, x, y, w, h, rot, cor, tam); return; }
+    est_botao(cr, x, y, w, h, "", cor, tam); est_cor(cr, "#ffffff", 1); est_rotulo(cr, rot, x + w / 2, y + h / 2 + tam * 0.36, w - 10, tam, 1, 1);
+}
 static void tempo(gint64 ns, char *o, size_t n) { int s = ns > 0 ? (int)(ns / GST_SECOND) : 0; snprintf(o, n, "%d:%02d", s / 60, s % 60); }
+/* geometria da barra (desenho, toque no progresso e tamanho do vídeo usam a mesma conta). Uma fileira enquanto o
+   progresso tiver ≥ 160 px; senão duas: o progresso ganha a largura toda e os botões descem. */
+typedef struct { int duas; double h, y0, bx, bw, by, yb; } GeoB;
+static GeoB geo(void) {
+    GeoB g; g.duas = W - 340 - (rede_url[0] ? 156 : 0) < 160;
+    g.h = g.duas ? BARRA2 : BARRA1; g.y0 = H - g.h;
+    if (g.duas) { g.bx = 62; g.bw = W - 124; g.by = g.y0 + 30; g.yb = g.y0 + 62; }
+    else {   /* o progresso termina antes da duração, que termina antes do 1º botão da direita (antes a duração caía
+                em cima de "Tela cheia"/velocidade) */
+        char t2[16]; tempo(dur_ns, t2, sizeof t2);
+        double tw = cr ? est_mede_px(cr, t2, 12 * EST_FONTE, 0) : 36 * EST_FONTE, dir = W - (rede_url[0] ? 326 : 172) - 8;
+        g.bx = 150; g.bw = dir - tw - 10 - g.bx; g.by = g.y0 + 34; g.yb = g.y0 + 12;
+    }
+    if (g.bw < 0) g.bw = 0;
+    return g;
+}
 static void layout(void) {
-    VW = W; VH = mostra_barra ? H - BARRA : H; if (VH < 10) VH = 10;
+    GeoB g = geo();
+    VW = W; VH = mostra_barra ? H - (int)g.h : H; if (VH < 10) VH = 10;
     XMoveResizeWindow(d, vwin, 0, 0, VW, VH);
 }
 static void desenha(void) {
     if (!mostra_barra) return;
     cairo_push_group(cr); zonas_limpa(); tema_carrega();
-    double y0 = H - BARRA;
-    est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, y0, W, BARRA); cairo_fill(cr);
-    est_botao(cr, 10, y0 + 12, 70, 54, "", T.ok, 20); zona(10, y0 + 12, 70, 54, 1);
-    est_cor(cr, "#ffffff", 1); double cx = 45, cy = y0 + 39;
+    GeoB g = geo();
+    double y0 = g.y0, yb = g.yb;   /* yb: topo dos botões (y0 + 12 numa fileira) */
+    est_cor(cr, T.barra, 1); cairo_rectangle(cr, 0, y0, W, g.h); cairo_fill(cr);
+    est_botao(cr, 10, yb, 70, 54, "", T.ok, 20); zona(10, yb, 70, 54, 1);
+    est_cor(cr, "#ffffff", 1); double cx = 45, cy = yb + 27;
     if (tocando) { cairo_rectangle(cr, cx - 10, cy - 12, 7, 24); cairo_rectangle(cr, cx + 3, cy - 12, 7, 24); cairo_fill(cr); }
     else { cairo_move_to(cr, cx - 8, cy - 13); cairo_line_to(cr, cx - 8, cy + 13); cairo_line_to(cr, cx + 13, cy); cairo_close_path(cr); cairo_fill(cr); }
-    double bx = 150, bw = W - 340 - (rede_url[0] ? 156 : 0), by = y0 + 34;
+    double bx = g.bx, bw = g.bw, by = g.by;
     est_cor(cr, "#ffffff", 0.25); est_ret(cr, bx, by, bw, 10, 5); cairo_fill(cr);
     if (dur_ns > 0) { est_cor(cr, T.destaque, 1); est_ret(cr, bx, by, bw * pos_ns / dur_ns, 10, 5); cairo_fill(cr); }
     if (!rede_vivo) zona(bx, by - 16, bw, 42, 2);   /* ao vivo não há para onde pular */
     char t1[16], t2[16]; tempo(pos_ns, t1, sizeof t1); tempo(dur_ns, t2, sizeof t2);
-    est_cor(cr, T.barra_txt, 1); est_texto(cr, t1, bx - 10, by + 10, 12, 0, 2, 0); est_texto(cr, t2, bx + bw + 10, by + 10, 12, 0, 0, 0);
+    if (g.duas) { est_cor(cr, T.barra_txt, 1); est_rotulo(cr, t1, bx - 8, by + 10, bx - 14, 12, 0, 2); est_rotulo(cr, t2, bx + bw + 8, by + 10, W - bx - bw - 14, 12, 0, 0); }
+    else { est_cor(cr, T.barra_txt, 1); est_rotulo(cr, t1, bx - 10, by + 10, bx - 94, 12, 0, 2); est_rotulo(cr, t2, bx + bw + 10, by + 10, 70, 12, 0, 0); }
     char inf[320]; snprintf(inf, sizeof inf, "%s%s", msg[0] ? msg : nome, hw < 0 ? "" : hw ? "  ·  hardware (VPU + GPU)" : "  ·  software (CPU) + GPU");
-    est_cor(cr, "#b9d0e8", 1); est_texto(cr, inf, bx, y0 + 22, 11, 0, 0, bw);
+    est_cor(cr, "#b9d0e8", 1); if (bw > 20) est_rotulo(cr, inf, bx, g.duas ? y0 + 17 : y0 + 22, bw, 11, 0, 0);
     if (rede_url[0]) {   /* 3.2: velocidade e legenda (o servidor refaz o vídeo a partir da posição atual) */
         char v[16], l[16]; url_param("v", v, sizeof v); url_param("leg", l, sizeof l);
         int iv = idx_de(VEL_URL, 5, v[0] ? v : "1", 1), il = idx_de(LEG_URL, 4, l, 0);
         if (rede_vivo) {   /* ao vivo: no lugar dos botões, o selo AO VIVO (sem toque) */
-            est_cor(cr, "#d93025", 1); est_ret(cr, W - 326, y0 + 24, 150, 30, 15); cairo_fill(cr);
-            est_cor(cr, "#ffffff", 1); cairo_arc(cr, W - 306, y0 + 39, 5, 0, 2 * M_PI); cairo_fill(cr);
-            est_texto(cr, "AO VIVO", W - 244, y0 + 45, 14, 1, 1, 0);
+            est_cor(cr, "#d93025", 1); est_ret(cr, W - 326, yb + 12, 150, 30, 15); cairo_fill(cr);
+            est_cor(cr, "#ffffff", 1); cairo_arc(cr, W - 306, yb + 27, 5, 0, 2 * M_PI); cairo_fill(cr);
+            est_rotulo(cr, "AO VIVO", W - 244, yb + 33, 120, 14, 1, 1);
         } else {
-            est_botao(cr, W - 326, y0 + 12, 72, 54, VEL_TXT[iv], iv == 1 ? "#5b7894" : T.destaque, 14); zona(W - 326, y0 + 12, 72, 54, 5);
-            est_botao(cr, W - 250, y0 + 12, 74, 54, LEG_TXT[il], il ? T.destaque : "#5b7894", 13); zona(W - 250, y0 + 12, 74, 54, 6);
+            botao_b(W - 326, yb, 72, 54, VEL_TXT[iv], iv == 1 ? "#5b7894" : T.destaque, 14); zona(W - 326, yb, 72, 54, 5);
+            botao_b(W - 250, yb, 74, 54, LEG_TXT[il], il ? T.destaque : "#5b7894", 13); zona(W - 250, yb, 74, 54, 6);
         }
     }
-    est_botao(cr, W - 172, y0 + 12, 90, 54, tela_cheia ? "Janela" : "Tela cheia", "#5b7894", 13); zona(W - 172, y0 + 12, 90, 54, 3);
-    est_botao(cr, W - 74, y0 + 12, 64, 54, "✕", T.perigo, 20); zona(W - 74, y0 + 12, 64, 54, 4);
-    cairo_pop_group_to_source(cr); cairo_rectangle(cr, 0, y0, W, BARRA); cairo_fill(cr);
-    cairo_surface_flush(sup); XFlush(d);
+    botao_b(W - 172, yb, 90, 54, tela_cheia ? "Janela" : "Tela cheia", "#5b7894", 13); zona(W - 172, yb, 90, 54, 3);
+    est_botao(cr, W - 74, yb, 64, 54, "✕", T.perigo, 20); zona(W - 74, yb, 64, 54, 4);
+    cairo_pop_group_to_source(cr); cairo_rectangle(cr, 0, y0, W, g.h); cairo_fill(cr);
+    cairo_surface_flush(sup); if (d) XFlush(d);
 }
 /* 16/12 (Alan): vídeo tocando = tela não apaga. Avisa o standby-tela (SIGUSR1 recomeça a contagem, como o controle
    virtual dos jogos) a cada 10 s enquanto toca. Pausado/fim: a tela volta a apagar normalmente. A guarda da bateria
@@ -705,7 +733,8 @@ static void alterna_tela_cheia(void) {
 }
 static void pula(int x) {
     if (dur_ns <= 0) return;
-    double bx = 150, bw = W - 340 - (rede_url[0] ? 156 : 0), f = (x - bx) / bw; if (f < 0) f = 0; if (f > 1) f = 1;
+    GeoB g = geo(); if (g.bw <= 0) return;
+    double f = (x - g.bx) / g.bw; if (f < 0) f = 0; if (f > 1) f = 1;
     if (rede_url[0]) { rede_vai((int)(f * dur_ns / GST_SECOND)); desenha(); return; }
     gst_element_seek_simple(pipe_, GST_FORMAT_TIME, GST_SEEK_FLAG_FLUSH | GST_SEEK_FLAG_KEY_UNIT, (gint64)(f * dur_ns));
 }
@@ -733,7 +762,23 @@ static void barramento(void) {
     }
     gst_object_unref(bus);
 }
+/* prévia sem X nem GStreamer (F6b, 24/12): só a barra, com valores de exemplo */
+static int previa(const char *png) {
+    const char *t = getenv("VIDEOS_TELA"), *e; if (!t) t = "arquivo";
+    W = (e = getenv("VIDEOS_W")) ? atoi(e) : 800; H = (e = getenv("VIDEOS_H")) ? atoi(e) : 418;
+    sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); tema_carrega();
+    pos_ns = 83 * GST_SECOND; dur_ns = 1267 * GST_SECOND; hw = 1; tocando = 1;
+    snprintf(nome, sizeof nome, "Como montar um computador do zero: guia completo para iniciantes.mp4");
+    if (strcmp(t, "arquivo")) {
+        snprintf(rede_url, sizeof rede_url, "http://10.0.0.5:8097/yt/video?id=abc&v=1.5&leg=pt");
+        snprintf(nome, sizeof nome, "Como montar um computador do zero: guia completo para iniciantes com todas as peças");
+        rede_vivo = !strcmp(t, "vivo");
+    }
+    desenha(); cairo_surface_write_to_png(sup, png); return 0;
+}
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6: est_texto com limite abrevia em vez de encolher até 8 px */
+    if (getenv("VIDEOS_PNG")) return previa(getenv("VIDEOS_PNG"));
     if (argc < 2) { execlp("arquivos", "arquivos", "/root/Videos", (char *)NULL); return 1; }
     gst_init(&argc, &argv);
     if (!(getenv("VIDEOS_SW") && *getenv("VIDEOS_SW") == '1')) prioriza_hardware();
@@ -754,7 +799,7 @@ int main(int argc, char **argv) {
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, "Vídeos", "videos");
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | StructureNotifyMask | KeyPressMask);
-    vwin = XCreateSimpleWindow(d, win, 0, 0, W, H - BARRA, 0, 0, BlackPixel(d, scr));
+    vwin = XCreateSimpleWindow(d, win, 0, 0, W, H - (int)geo().h, 0, 0, BlackPixel(d, scr));
     /* ButtonPress também: sem ele o press sobe para a janela-mãe, que leva o grab implícito, e o release nunca
        chegava ao vídeo (tocar no vídeo não escondia a barra, 16/12) */
     XSelectInput(d, vwin, ButtonPressMask | ButtonReleaseMask | ExposureMask);

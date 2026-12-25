@@ -7,3 +7,7 @@ CATEGORIA="Escritório"
 EXEC="calendario"
 ICONE="calendario/icone.png"
 REV="2"
+# cortina (24/12, docs/36 §10.3): ícone em calendario/raiz/usr/share/estacao/cortina/calendario.png (scripts/icones-cortina.py)
+CORTINA="1"
+CORTINA_NOME="Calendário"
+CORTINA_NOME_en="Calendar"

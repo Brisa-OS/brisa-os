@@ -41,7 +41,7 @@ export HOME=$D
 echo "== prévias"
 for t in classica completa; do export EST_INTERFACE=$t
   for s in 0 3 8; do CONF_PNG=$P/$t-configuracoes-$s.png CONF_SEC=$s ./configuracoes; done
-  CONF_PNG=$P/$t-configuracoes-retrato.png CONF_SEC=0 CONF_W=480 CONF_H=734 ./configuracoes
+  CONF_PNG=$P/$t-configuracoes-retrato.png CONF_SEC=tela CONF_W=480 CONF_H=734 ./configuracoes
   LOJA_BASE=$D/lojab LOJA_PNG=$P/$t-loja.png LOJA_ABA=0 ./loja
   MENU_CLASSICO_PNG=$P/$t-menu-classico.png ./menu-classico
   ARQ_PNG=$P/$t-arquivos.png ARQ_DIR=$D/arq ./arquivos
@@ -52,12 +52,12 @@ CLASSICA_PNG=$P/classica-casca.png CLASSICA_FUNDO=/nao-existe ./brisa-classica
 CLASSICA_PNG=$P/classica-cortina.png CLASSICA_PAINEL=1 CLASSICA_FUNDO=/nao-existe ./brisa-classica
 CLASSICA_PNG=$P/classica-casca-retrato.png CLASSICA_W=480 CLASSICA_H=800 CLASSICA_FUNDO=/nao-existe ./brisa-classica
 NOTAS_PNG=$P/classica-notas.png ./notas; CONTATOS_PNG=$P/classica-contatos.png ./contatos; TAREFAS_PNG=$P/classica-tarefas.png ./tarefas
-EST_INTERFACE=completa CONF_PNG=$P/antes-completa-configuracoes-0.png CONF_SEC=0 ./configuracoes-antes
-EST_INTERFACE=completa CONF_PNG=$P/antes-completa-configuracoes-retrato.png CONF_SEC=0 CONF_W=480 CONF_H=734 ./configuracoes-antes
+EST_INTERFACE=completa CONF_PNG=$P/antes-completa-configuracoes-0.png CONF_SEC=tela ./configuracoes-antes
+EST_INTERFACE=completa CONF_PNG=$P/antes-completa-configuracoes-retrato.png CONF_SEC=tela CONF_W=480 CONF_H=734 ./configuracoes-antes
 echo "== completa antes x novo (cmp dos PNG)"
 for f in configuracoes-0 configuracoes-retrato; do cmp -s $P/antes-completa-$f.png $P/completa-$f.png && echo "$f IGUAL" || echo "$f DIFERENTE"; done
 echo "== custo"; ./mede-tema
-for t in completa classica; do read t0 _ < /proc/uptime; EST_INTERFACE=$t CONF_PNG=$D/x.png CONF_SEC=0 ./configuracoes; read t1 _ < /proc/uptime; echo "prévia Configurações $t: $t0 -> $t1 s (uptime)"; done
+for t in completa classica; do read t0 _ < /proc/uptime; EST_INTERFACE=$t CONF_PNG=$D/x.png CONF_SEC=tela ./configuracoes; read t1 _ < /proc/uptime; echo "prévia Configurações $t: $t0 -> $t1 s (uptime)"; done
 ls $P | wc -l
 RUN
 ss 'cat > /tmp/c98/run.sh' < /tmp/c98-run.sh; rm -f /tmp/c98-run.sh

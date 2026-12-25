@@ -443,63 +443,82 @@ static unsigned long hash_qr(void) {
 static void publica(void) {
     if (!tu_estado_abre("COMPARTILHAR_ESTADO")) return;
     FILE *f = tu_est_f;
-    { int ox = 0, oy = 0; Window ch; XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
+    { int ox = 0, oy = 0; Window ch; if (d) XTranslateCoordinates(d, win, DefaultRootWindow(d), 0, 0, &ox, &oy, &ch); fprintf(f, "origem=%d %d\n", ox, oy); }
     fprintf(f, "W=%d\nH=%d\nligado=%d\npid=%d\ncodigo=%s\nip=%s\nporta=%d\nparado=%s\nrecebidos=%d\nbaixados=%d\namplo=%d\nteclado=0\nqr_texto=%s\nqr_hash=%lu\nqr_largura=%d\nqr_area=%.0f %.0f %.0f\n",
             W, H, ligado, srv_pid, cod, ip, porta, parado, n_receb, n_baix, amplo, q_txt, hash_qr(), q ? q->width : 0, qx, qy, qs);
     tu_estado_fecha();
 }
+/* F6 (24/12): número/endereço encolhe para caber (sem "…"; mesmos passos do est_texto, a 100% sai igual) */
+static double cabe(const char *s, double tam, int neg, double maxw) {
+    double px = tam * EST_FONTE; while (px > 8 && est_mede_px(cr, s, px, neg) > maxw) px -= 0.5;
+    return px / EST_FONTE;
+}
+/* F6: rótulo de botão (negrito): o texto inteiro se couber até o piso de 0,85× (o est_texto do botão encolhe até lá);
+   senão a abreviação do curtos.txt que couber (a 100% sai igual quando o texto já cabia) */
+static const char *rot_cabe(const char *s, double tam, double maxw) {
+    double px = tam * EST_FONTE; if (est_mede_px(cr, s, est_piso(px) + 0.5, 1) <= maxw) return s;
+    const char *u = s;
+    for (int n = 1; n <= 2; n++) { const char *c = est_curto(s, n); if (c) { u = c; if (est_mede_px(cr, c, est_piso(px) + 0.5, 1) <= maxw) break; } }
+    return u;
+}
+/* F6: frase que quebra em até maxl linhas, com a linha de base da 1ª em "base" (como o est_texto); devolve a altura
+   EXTRA (0 com uma linha só: o layout de antes fica igual). alinh 1 = centrada em x. */
+static double frase(const char *s, double x, double base, double w, double tam, int neg, int maxl, int alinh) {
+    double px = tam * EST_FONTE, x0 = alinh == 1 ? x - w / 2 : x;
+    return est_texto_caixa(cr, s, x0, base - px * 0.95, w, tam, neg, maxl, alinh) - est_entrelinha(tam);
+}
 static void desenha(void) {
     if (!cr) return;
-    if (idioma_confere()) est_janela_app(d, win, _("Compartilhar"), "compartilhar");
+    if (idioma_confere() && d) est_janela_app(d, win, _("Compartilhar"), "compartilhar");
     cairo_push_group(cr); zonas_limpa(); tema_carrega(); est_fundo(cr, W, H);
-    double m = 12;
+    double m = 12, k = EST_FONTE > 1 ? EST_FONTE : 1;   /* F6: espaçamento das linhas cresce com o texto */
     if (amplo && q) {
         est_cor(cr, "#ffffff", 1); cairo_paint(cr);
         double lado = (W < H ? W : H) - 16; desenha_qr((W - lado) / 2, (H - lado) / 2, lado); zona(0, 0, W, H, Z_AMPLO);
-        cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d); publica(); return;
+        cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return;
     }
     int pais = W > H * 1.15;
     if (!ligado) {
         double cw = W - 2 * m < 560 ? W - 2 * m : 560, y = pais ? 24 : 60;
         est_glifo(cr, "setas", W / 2.0, y + 44, 64, T.destaque, 1); y += 100;
-        est_cor(cr, T.texto, 1); est_texto(cr, _("Celular ↔ tablet, sem cabo"), W / 2.0, y, 20, 1, 1, cw); y += 30;
-        est_cor(cr, T.texto2, 1); est_texto(cr, _("Ligue e abra o endereço no navegador do celular,"), W / 2.0, y, 14.5, 0, 1, cw); y += 22;
-        est_texto(cr, _("na mesma rede Wi-Fi: mande e baixe arquivos."), W / 2.0, y, 14.5, 0, 1, cw); y += 22;
-        if (parado[0] && !strcmp(parado, "ocioso")) { est_cor(cr, T.perigo, 1); est_texto(cr, _("Desligou sozinho: 15 minutos sem uso."), W / 2.0, y + 4, 14, 1, 1, cw); }
-        else if (parado[0] && strncmp(parado, "desligado", 9)) { est_cor(cr, T.perigo, 1); est_texto(cr, parado, W / 2.0, y + 4, 14, 1, 1, cw); }
-        y += 26;
+        est_cor(cr, T.texto, 1); y += frase(_("Celular ↔ tablet, sem cabo"), W / 2.0, y, cw, 20, 1, 2, 1); y += 30 * k;
+        est_cor(cr, T.texto2, 1); y += frase(_("Ligue e abra o endereço no navegador do celular,"), W / 2.0, y, cw, 14.5, 0, 2, 1); y += 22 * k;
+        y += frase(_("na mesma rede Wi-Fi: mande e baixe arquivos."), W / 2.0, y, cw, 14.5, 0, 2, 1); y += 22 * k;
+        if (parado[0] && !strcmp(parado, "ocioso")) { est_cor(cr, T.perigo, 1); y += frase(_("Desligou sozinho: 15 minutos sem uso."), W / 2.0, y + 4, cw, 14, 1, 2, 1); }
+        else if (parado[0] && strncmp(parado, "desligado", 9)) { est_cor(cr, T.perigo, 1); y += frase(parado, W / 2.0, y + 4, cw, 14, 1, 2, 1); }
+        y += 26 * k;
         double bw = cw < 420 ? cw : 420, bx = (W - bw) / 2;
         if (ip[0]) { est_botao(cr, bx, y, bw, 64, _("Ligar"), T.ok, 20); zona(bx, y, bw, 64, Z_LIGAR); }
-        else { est_cor(cr, T.perigo, 1); est_texto(cr, _("Sem Wi-Fi: conecte para compartilhar."), W / 2.0, y + 36, 16, 1, 1, cw); }
+        else { est_cor(cr, T.perigo, 1); y += frase(_("Sem Wi-Fi: conecte para compartilhar."), W / 2.0, y + 36, cw, 16, 1, 2, 1); }
         y += 76;
-        est_pilula(cr, bx, y, bw, 56, _("Abrir a pasta Compartilhado"), T.destaque, 0, 16); zona(bx, y, bw, 56, Z_PASTA);
+        est_pilula(cr, bx, y, bw, 56, rot_cabe(_("Abrir a pasta Compartilhado"), 16, bw - 16), T.destaque, 0, 16); zona(bx, y, bw, 56, Z_PASTA);
     } else {
         double lado = pais ? H - 2 * m : (W - 2 * m < H * 0.42 ? W - 2 * m : H * 0.42);
         double colx = pais ? m : m, colw = pais ? W - 3 * m - lado : W - 2 * m;
         double qx0 = pais ? W - m - lado : (W - lado) / 2, qy0 = m;
         desenha_qr(qx0, qy0, lado); if (q) zona(qx0, qy0, lado, lado, Z_QR);
         double y = pais ? m + 4 : qy0 + lado + 14;
-        est_cor(cr, T.ok, 1); est_texto(cr, _("● Compartilhando"), colx, y + 18, 16, 1, 0, colw); y += 34;
-        est_cor(cr, T.texto2, 1); est_texto(cr, _("No celular, leia o código ou abra:"), colx, y + 12, 13.5, 0, 0, colw); y += 22;
+        est_cor(cr, T.ok, 1); est_rotulo(cr, _("● Compartilhando"), colx, y + 18 * k, colw, 16, 1, 0); y += 34 * k;
+        est_cor(cr, T.texto2, 1); y += frase(_("No celular, leia o código ou abra:"), colx, y + 12 * k, colw, 13.5, 0, 2, 0); y += 22 * k;
         char end[120]; snprintf(end, sizeof end, "http://%s:%d", ip, porta);
-        est_cor(cr, T.texto, 1); est_texto(cr, end, colx, y + 22, 22, 1, 0, colw); y += 38;
-        est_cor(cr, T.texto2, 1); est_texto(cr, _("Código:"), colx, y + 12, 13.5, 0, 0, colw); y += 16;
+        est_cor(cr, T.texto, 1); est_texto(cr, end, colx, y + 22 * k, cabe(end, 22, 1, colw), 1, 0, colw); y += 38 * k;
+        est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Código:"), colx, y + 12 * k, colw, 13.5, 0, 0); y += 16 * k;
         char c2[16]; snprintf(c2, sizeof c2, "%.3s %.3s", cod, cod + 3);
-        est_cor(cr, T.destaque, 1); est_texto(cr, c2, colx, y + 40, 42, 1, 0, colw); y += 56;
+        est_cor(cr, T.destaque, 1); est_texto(cr, c2, colx, y + 40 * k, cabe(c2, 42, 1, colw), 1, 0, colw); y += 56 * k;
         char fim[160]; time_t t = ultimo + tempo_srv; struct tm tm; localtime_r(&t, &tm);
         snprintf(fim, sizeof fim, _("Sem uso, desliga sozinho às %02d:%02d."), tm.tm_hour, tm.tm_min);
-        est_cor(cr, T.texto2, 1); est_texto(cr, fim, colx, y + 10, 12.5, 0, 0, colw); y += 22;
+        est_cor(cr, T.texto2, 1); y += frase(fim, colx, y + 10 * k, colw, 12.5, 0, 2, 0); y += 22 * k;
         if (n_receb || n_baix) {
             char r[120]; snprintf(r, sizeof r, _("Recebidos: %d · Baixados: %d"), n_receb, n_baix);
-            est_cor(cr, T.texto, 1); est_texto(cr, r, colx, y + 10, 13.5, 1, 0, colw); y += 20;
-            for (int i = nev - 1; i >= 0 && y < H - 140; i--) { char l[260]; snprintf(l, sizeof l, "%s %s", evs[i].tipo == 1 ? "↓" : "↑", evs[i].nome); est_cor(cr, T.texto2, 1); est_texto(cr, l, colx + 6, y + 10, 12.5, 0, 0, colw - 6); y += 18; }
+            est_cor(cr, T.texto, 1); est_rotulo(cr, r, colx, y + 10 * k, colw, 13.5, 1, 0); y += 20 * k;
+            for (int i = nev - 1; i >= 0 && y < H - 140; i--) { char l[260]; snprintf(l, sizeof l, "%s %s", evs[i].tipo == 1 ? "↓" : "↑", evs[i].nome); est_cor(cr, T.texto2, 1); est_rotulo(cr, l, colx + 6, y + 10 * k, colw - 6, 12.5, 0, 0); y += 18 * k; }
         }
         double by = H - m - 58, bw = (colw - 10) / 2;
         if (!pais && by < y + 4) by = y + 4;
-        est_botao(cr, colx, by, bw, 58, _("Desligar"), T.perigo, 17); zona(colx, by, bw, 58, Z_DESLIGAR);
-        est_pilula(cr, colx + bw + 10, by, bw, 58, _("Abrir a pasta"), T.destaque, 0, 16); zona(colx + bw + 10, by, bw, 58, Z_PASTA);
+        est_botao(cr, colx, by, bw, 58, rot_cabe(_("Desligar"), 17, bw - 10), T.perigo, 17); zona(colx, by, bw, 58, Z_DESLIGAR);
+        est_pilula(cr, colx + bw + 10, by, bw, 58, rot_cabe(_("Abrir a pasta"), 16, bw - 16), T.destaque, 0, 16); zona(colx + bw + 10, by, bw, 58, Z_PASTA);
     }
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); XFlush(d);
+    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
     publica();
 }
 static void toque(int z) {
@@ -513,9 +532,24 @@ static void toque(int z) {
 }
 static void ao_sinal(int s) { (void)s; sair = 1; }
 int main(int argc, char **argv) {
+    EST_TEXTO_RESPONSIVO = 1;   /* F6 (24/12): rótulos com limite abreviam / "…" em vez de encolher sem fim */
     config();
     if (argc > 1 && !strcmp(argv[1], "--servidor")) { idioma_inicia("compartilhar"); return servidor(); }
     if (argc > 1 && !strcmp(argv[1], "--desligar")) { FILE *f = fopen(EST, "r"); char l[64]; while (f && fgets(l, sizeof l, f)) if (!strncmp(l, "pid=", 4)) kill(atoi(l + 4), SIGTERM); if (f) fclose(f); return 0; }
+    if (getenv("COMPARTILHAR_PNG")) {   /* prévia sem X (F6, 24/12): COMPARTILHAR_TELA=0 desligado | 1 ligado */
+        tema_carrega(); idioma_inicia("compartilhar");
+        if (getenv("COMPARTILHAR_W")) W = atoi(getenv("COMPARTILHAR_W"));
+        if (getenv("COMPARTILHAR_H")) H = atoi(getenv("COMPARTILHAR_H"));
+        sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);
+        snprintf(ip, sizeof ip, "192.168.100.123");
+        if (getenv("COMPARTILHAR_TELA") && atoi(getenv("COMPARTILHAR_TELA")) == 1) {
+            ligado = 1; porta = 8080; snprintf(cod, sizeof cod, "482913"); ultimo = time(NULL); tempo_srv = 900; n_receb = 2; n_baix = 1; nev = 3;
+            for (int i = 0; i < 3; i++) { evs[i].tipo = i == 1 ? 2 : 1; evs[i].t = ultimo; snprintf(evs[i].nome, sizeof evs[i].nome, "%s", i ? "foto-praia.jpg" : "relatorio-anual-da-associacao-de-moradores-2026.pdf"); }
+            char t[200]; snprintf(t, sizeof t, "http://%s:%d/?c=%s", ip, porta, cod); snprintf(q_txt, sizeof q_txt, "%s", t);
+            q = QRcode_encodeString(t, 0, QR_ECLEVEL_M, QR_MODE_8, 1);
+        }
+        desenha(); cairo_surface_write_to_png(sup, getenv("COMPARTILHAR_PNG")); return 0;
+    }
     if (!(d = XOpenDisplay(NULL))) { fprintf(stderr, "compartilhar: sem DISPLAY\n"); return 1; }
     tema_carrega();
     if (est_ja_aberto(d, "compartilhar")) return 0;
