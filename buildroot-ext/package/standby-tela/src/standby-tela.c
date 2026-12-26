@@ -18,6 +18,10 @@
  *      processo filho com prazo de 2 s: X fora do ar, reiniciando ou travado não derruba nem prende o standby.
  *   Inibido: o tempo recomeça (nova conferência a cada ciclo, ~1 fork por ciclo só com a tela acesa).
  *   O Power continua apagando na hora (é o usuário pedindo); a guarda da bateria (3%) desliga de qualquer jeito.
+ * Toque acelera (26/12, "o menu está lento"): com o schedutil a CPU fica em 240–432 MHz parada e leva 50–100 ms para subir
+ *   (rate_limit 50 ms); o 1º quadro depois de um toque saía 2,3× mais lento (Configurações: 148 ms em vez de 63). No 1º evento
+ *   do touch com a tela acesa, scaling_min_freq = scaling_max_freq (respeita o modo econômico e a tela apagada); 1 s sem
+ *   toque, volta ao mínimo de antes. Duas escritas por gesto, nenhum processo. TOQUE_ACELERA=0 desliga.
  */
 #include <errno.h>
 #include <sys/wait.h>
@@ -36,6 +40,18 @@
 #include <unistd.h>
 #include <signal.h>
 
+#define CPUF "/sys/devices/system/cpu/cpu0/cpufreq/"
+static int acel_on = -1; static char acel_min[16]; static double acel_ult;
+static int le_s(const char *a, char *o, size_t n) { int f = open(a, O_RDONLY); if (f < 0) return 0; int k = read(f, o, n - 1); close(f); if (k <= 0) return 0; o[k] = 0; o[strcspn(o, "\n")] = 0; return 1; }
+static void escreve_s(const char *a, const char *v) { int f = open(a, O_WRONLY); if (f < 0) return; if (write(f, v, strlen(v)) < 0) {} close(f); }
+static void acelera(int sim, double t) {
+    if (acel_on < 0) { const char *e = getenv("TOQUE_ACELERA"); acel_on = !(e && *e == '0') && access(CPUF "scaling_min_freq", W_OK) == 0 ? 0 : 2; }
+    if (acel_on == 2) return;
+    if (sim) { acel_ult = t; if (acel_on) return; char mx[16];
+        if (!le_s(CPUF "scaling_min_freq", acel_min, sizeof acel_min) || !le_s(CPUF "scaling_max_freq", mx, sizeof mx)) return;
+        escreve_s(CPUF "scaling_min_freq", mx); acel_on = 1; }
+    else if (acel_on == 1) { escreve_s(CPUF "scaling_min_freq", acel_min); acel_on = 0; }
+}
 static int abre_por_nome(const char *nome) {
     glob_t g; char n[128]; int fd = -1;
     if (glob("/sys/class/input/event*/device/name", 0, NULL, &g)) return -1;
@@ -155,7 +171,7 @@ int main(int argc, char **argv) {
     const double LONGO = 1.5;
     struct input_event ev;
     for (;;) {
-        if (atividade) { atividade = 0; if (ligada) { ultimo = agora(); esmaece(0); } }
+        if (atividade) { atividade = 0; if (ligada) { ultimo = agora(); esmaece(0); acelera(1, ultimo); } }
         if (acender) { acender = 0; if (!ligada) { ligada = 1; tela(1, ft); } ultimo = agora(); esmaece(0); }
         struct pollfd p[2] = {{fp, POLLIN, 0}, {ft, POLLIN, 0}};
         int n = ft >= 0 ? 2 : 1;
@@ -173,22 +189,23 @@ int main(int argc, char **argv) {
         if (ligada && !esmaecida && espera <= (seg > 10 ? 5000 : 0)) avisou = 0;   /* sem inibição: volta a avisar */
         if (ligada && espera <= 0) {
             if (inibido()) { esmaece(0); ultimo = agora(); continue; }   /* pediu durante o escurecido */
-            tela(0, ft); ligada = 0; continue;
+            acelera(0, 0); tela(0, ft); ligada = 0; continue;
         }
         if (ligada && seg > 10) {   /* 5 s antes: escurece */
             if (espera <= 5000) esmaece(1); else espera -= 5000;
         }
+        if (acel_on == 1) { int e3 = (int)((acel_ult + 1.0 - agora()) * 1000) + 1; if (e3 <= 0) { acelera(0, 0); } else if (espera < 0 || e3 < espera) espera = e3; }
         if (poll(p, n, espera) < 0) continue;   /* EINTR (SIGUSR1): trata a atividade no topo */
         if (p[0].revents & POLLIN)
             while (read(fp, &ev, sizeof ev) == sizeof ev)
                 if (ev.type == EV_KEY && ev.code == KEY_POWER) {
                     if (ev.value == 1) apertou = agora();
                     else if (ev.value == 0 && apertou) {   /* soltou antes de 1,5 s: toque curto */
-                        apertou = 0; ligada = !ligada; tela(ligada, ft); ultimo = agora();
+                        apertou = 0; ligada = !ligada; if (!ligada) acelera(0, 0); tela(ligada, ft); ultimo = agora();
                     }
                 }
         if (n > 1 && (p[1].revents & POLLIN))
             while (read(ft, &ev, sizeof ev) == sizeof ev)
-                if (ligada) { ultimo = agora(); esmaece(0); }   /* apagada: toques engolidos pelo grab */
+                if (ligada) { ultimo = agora(); esmaece(0); acelera(1, ultimo); }   /* apagada: toques engolidos pelo grab */
     }
 }

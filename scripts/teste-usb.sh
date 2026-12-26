@@ -8,6 +8,7 @@
 #   U7 Caps Lock pelo HID acende e apaga o LED do notebook (ida e volta)   U8 texto pelo HID numa janela de teste (com foco)
 #   U9 touchpad: movimento e clique na janela de teste                     U10 rede: ECM (1.30), SSH pelo cabo, ip-tablet.sh = cabo
 #   U11 usb-teste no tablet (modos, app, aviso) ≥ 90%                       U12 fim: rede + console
+#   U13 (25/12) estacao.conf do tablet igual ao do começo (md5) e usb_padrao devolvido; o trap devolve mesmo com erro
 # Uso: scripts/teste-usb.sh [TABLET_PATH=/tmp/usb para testar binários avulsos]
 # Relatório: logs/teste-usb-AAAAMMDD-HHMM.txt
 cd "$(dirname "$0")/.." || exit 1
@@ -43,7 +44,11 @@ SEGID=$$   # 24/12: marca própria desta rodada (com um nome só, duas rodadas j
 W "rm -f /tmp/usb-teste.segura.$SEGID; setsid sh -c 'exec 3>&- 4>&- 5>&- 6>&- 7>&- 9>&-; timeout 900 flock /tmp/tablet-teste.lock sh -c \"echo \\\$\\\$ > /tmp/usb-teste.segura.$SEGID; n=0; while [ -e /tmp/usb-teste.segura.$SEGID ] && [ \\\$n -lt 900 ]; do sleep 1; n=\\\$((n+1)); done\"; ${PFX}usb-modo rede' </dev/null >/dev/null 2>&1 &" 15
 for i in $(seq 1 120); do W "test -s /tmp/usb-teste.segura.$SEGID" 15 && break; sleep 5; done
 W "test -s /tmp/usb-teste.segura.$SEGID" 15 || { echo "trava de testes do tablet ocupada há 10 min" | tee -a "$R"; exit 2; }
-solta() { W "rm -f /tmp/usb-teste.segura.$SEGID" 15; }
+# 25/12 (usb_padrao virou "carga" sozinho): o conf do tablet como estava no começo (md5 e usb_padrao), devolvido no fim
+C0=$(W 'md5sum < /mnt/sd/estacao.conf | cut -c1-32; usb-modo padrao' 15 | tr '\n' ' '); set -- $C0; MD0=$1; PAD0=${2:-rede}
+info "conf do tablet no começo: md5 $MD0, usb_padrao=$PAD0"
+devolve_conf() { [ -n "$MD0" ] && W "[ \"\$(usb-modo padrao)\" = $PAD0 ] || usb-modo padrao $PAD0" 15; }
+solta() { devolve_conf; W "rm -f /tmp/usb-teste.segura.$SEGID" 15; }
 trap solta EXIT
 W "inibe-tela ligar \$(cat /tmp/usb-teste.segura.$SEGID)" 15   # tela acesa (e o Wi-Fi sem cochilar) enquanto a trava durar
 info "build $(W 'cat /etc/estacao-build; uname -v' 15 | tr '\n' ' ')"
@@ -110,4 +115,6 @@ pc=$(echo "$T" | sed -n 's/^RESULTADO .*(\([0-9]*\)%)/\1/p')
 # ---- fim
 W 'usb-modo rede' 20 >/dev/null; espera_bcd 1.30
 console; r=$?; [ $r = 0 ] && [ "$(W 'cat /tmp/usb-modo' 15)" = rede ]; p U12 $? "(fim em rede, console ok)"
+C1=$(W 'md5sum < /mnt/sd/estacao.conf | cut -c1-32; usb-modo padrao' 15 | tr '\n' ' '); set -- $C1
+[ "$1" = "$MD0" ] && [ "${2:-}" = "$PAD0" ]; p U13 $? "(conf do tablet: md5 $MD0 → $1, usb_padrao $PAD0 → ${2:-?})"
 echo "RESULTADO $ok/$n ($((ok * 100 / n))%)" | tee -a "$R"

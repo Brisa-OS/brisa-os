@@ -161,7 +161,14 @@ static void tt_bruto(int sx, int sy, int *rx, int *ry) {
     if (*ry < tt_ay0) *ry = tt_ay0;
     if (*ry > tt_ay1) *ry = tt_ay1;
 }
+/* 26/12: o toque virtual não passa pelo silead_ts que o standby-tela lê; avisa-o como faz o controle virtual dos jogos
+   (SIGUSR1 = atividade: recomeça o tempo da tela e acelera a CPU como num toque de verdade) */
+static void tt_avisa_standby(void) {
+    static pid_t sp = -1; if (sp < 0) { sp = 0; FILE *f = fopen("/tmp/standby-tela.pid", "r"); if (f) { int v; if (fscanf(f, "%d", &v) == 1) sp = v; fclose(f); } }
+    if (sp > 0 && kill(sp, SIGUSR1) < 0) sp = 0;
+}
 static void tt_baixa(int x, int y) {
+    tt_avisa_standby();
     if (tt_xtest) { XTestFakeMotionEvent(tt_d, -1, x, y, 0); XTestFakeButtonEvent(tt_d, 1, True, 0); XSync(tt_d, False); return; }
     int rx, ry; tt_bruto(x, y, &rx, &ry);
     tt_emite(EV_ABS, ABS_MT_SLOT, 0); tt_emite(EV_ABS, ABS_MT_TRACKING_ID, ++tt_tid);

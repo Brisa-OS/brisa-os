@@ -1,4 +1,6 @@
 /*
+ * 1.5 (25/12/2026, docs/36 §23): segurar um app do dock = pílula [◀] [Tirar da dock] [▶] (est_dock_menu_*; ▲/▼ no dock de
+ *     lado); publica dock_menu= e as zonas 9400–9402.
  * 1.4 (24/12/2026, F3 do docs/36 §19): cortina do cortina.h, dock por interface (1 toque), barra configurável, grade=CxL.
  * brisa-classica — interface "Brisa Clássica" (22/12/2026, F1 do docs/34-interfaces.md).
  * É o lançador 2.2 da BETA 0.6 (tela inicial com cartões, barra de status fina, ⊞ do menu, ⌨ do teclado e a cortina
@@ -199,6 +201,8 @@ static void le_apps(void) {
     qsort(apps, napps, sizeof(App), n_inicio >= 0 ? cmp_inicio : cmp_nome);
 }
 static int dock_x, dock_y, dock_w, dock_h; static EstDock dk; static int dock_nomes = 1;
+static char dm_base[64]; static int dm_z = -1;   /* 1.5: pílula do dock aberta (app segurado) e a zona apertada nela */
+static int dm_idx(void) { if (!dm_base[0]) return -1; for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, dm_base)) return i; return -1; }
 /* 1.4 (F3): dock com a lista da tela inicial (posição, alinhamento e célula por interface; quebra em fileiras) */
 static int com_dock(void) { return !retro && n_inicio >= 0 && napps > 0; }
 /* relógio grande: área (para redesenhar só ela a cada minuto), no espaço livre que o dock deixa */
@@ -487,11 +491,15 @@ static void publica_estado(void) {
         static const char *POS[] = {"baixo", "cima", "esquerda", "direita"};
         fprintf(f, "dock_lista=%s\ndock_pos=%s\ndock_alinha=%s\ndock_cel=%d\ndock_vidro=%d %d %d %d\ndock_nomes=%d\ndock_filas=%d\n", dock_lista, POS[dk.pos],
                 dk.esticado ? "esticado" : "centro", dk.cel, dock_x, dock_y, dock_w, dock_h, dock_nomes, dk.filas);
+        if (n_inicio >= 0) for (int i = 0; i < napps; i++) fprintf(f, "dv %s %d %d\n", apps[i].base, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2);   /* 25/12 (§24): ícones do dock na tela, na ordem */
         if (painel) ct_publica(f, BARRA);
     }
     for (int i = 0; i < napps; i++) fprintf(f, "app=%s %d %d %d %d\n", apps[i].base, apps[i].x, apps[i].y, apps[i].w, apps[i].h);
     fprintf(f, "dois_toques=%d\nmarcado=%d\naberturas=%d\n", est_dois_toques(), mc.item, aberturas);   /* 1.3 */
     for (int i = 0; i < napps; i++) fprintf(f, "z %d %d %d %d %d\n", 100 + i, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2, apps[i].w, apps[i].h);
+    fprintf(f, "dock_menu=%s\n", dm_idx() >= 0 ? dm_base : "");   /* 1.5 */
+    if (dm_idx() >= 0) for (int i = 0; i < est_nz; i++) if (est_z[i].id >= EST_DM_ESQ && est_z[i].id <= EST_DM_DIR)
+        fprintf(f, "z %d %.0f %.0f %.0f %.0f\n", est_z[i].id, est_z[i].x + est_z[i].w / 2, est_z[i].y + est_z[i].h / 2, est_z[i].w - 12, est_z[i].h - 12);
     fclose(f); rename(tmp, arq);
 }
 /* rx/ry/rw/rh > 0: redesenha só essa área (relógio a cada minuto); 0 = tela toda */
@@ -505,7 +513,14 @@ static void desenha_area(int apertado, int rx, int ry, int rw, int rh) {
     else if (retro) { hex("#1f7a7a", 1); cairo_paint(cr); }
     else est_fundo(cr, W, H);
     if (!retro) { desenha_relogio(); desenha_dock(); }
-    for (int i = 0; i < napps; i++) desenha_app(i, i == apertado);
+    for (int i = 0; i < napps; i++) desenha_app(i, i == apertado || (dock_w && i == dm_idx()));
+    if (rw <= 0) {   /* 1.5: pílula do dock (segurar o ícone); o redesenho parcial do relógio não mexe nas zonas */
+        zonas_limpa();
+        if (dock_w && dm_idx() >= 0) { App *a = &apps[dm_idx()];
+            est_dock_menu_desenha(cr, a->base, dm_idx(), napps, a->x, a->y, a->w, a->h, W, H, dk.pos == EST_DOCK_ESQ || dk.pos == EST_DOCK_DIR, BARRA); }
+        else dm_base[0] = 0;
+    } else if (dock_w && dm_idx() >= 0) { App *a = &apps[dm_idx()];
+        est_dock_menu_desenha(cr, a->base, dm_idx(), napps, a->x, a->y, a->w, a->h, W, H, dk.pos == EST_DOCK_ESQ || dk.pos == EST_DOCK_DIR, BARRA); }
     if (mc.item >= 0 && mc.item < napps && est_dois_toques()) {   /* 1.3: dica acima do atalho marcado */
         App *a = &apps[mc.item]; const char *t = _("toque de novo para abrir");
         cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
@@ -826,6 +841,22 @@ int main(int argc, char **argv) {
             }
             barra_x = -1; continue;
         }
+        if (e.type == ButtonPress && e.xbutton.button == 3 && sel >= 0 && sel < 1000 && dock_w && !sel_rolou) {
+            /* 1.5: o brisa-texto manda o botão 3 com o dedo ainda na tela (segurar 0,7 s): abre a pílula do dock já */
+            snprintf(dm_base, sizeof dm_base, "%s", apps[sel].base); dm_z = -1; sel = -1; est_marca_limpa(&mc); desenha(-1); continue;
+        }
+        if (e.type == ButtonPress && e.xbutton.button == 1 && dm_base[0]) {   /* 1.5: pílula aberta: só ela responde */
+            dm_z = zona_em(e.xbutton.x, e.xbutton.y);
+            if (dm_z < EST_DM_ESQ || dm_z > EST_DM_DIR) { dm_z = -1; dm_base[0] = 0; desenha(-1); }   /* toque fora: fecha (e só fecha) */
+            continue;
+        }
+        if (e.type == ButtonRelease && e.xbutton.button == 1 && dm_z >= 0) {
+            int z = zona_em(e.xbutton.x, e.xbutton.y), fechar = 0;
+            if (z == dm_z) { char b[64]; snprintf(b, sizeof b, "%s", dm_base);
+                if (est_dock_menu_acao(b, z, &fechar)) { recarrega_apps(); layout(); }
+                if (fechar) dm_base[0] = 0; }
+            dm_z = -1; desenha(-1); continue;
+        }
         if (e.type == ButtonPress && e.xbutton.button == 1) {
             sel = -1; sel_rolou = 0; est_gesto_aperta(&gest, &e.xbutton);
             if (dock_w) {   /* 1.2: relógio grande — hora (em cima) → Relógio, data (embaixo) → Calendário */
@@ -843,7 +874,12 @@ int main(int argc, char **argv) {
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && sel >= 0) {
             int s = sel; sel = -1;
             /* 1.3 (NO6): só o toque curto e parado abre; arrastar, deslizar ou segurar não abre nada */
-            if (!est_gesto_clique(&gest, &e.xbutton)) { if (s < 1000) desenha(-1); continue; }
+            if (!est_gesto_clique(&gest, &e.xbutton)) {
+                /* 1.5: segurar parado (≥ 500 ms) um app do dock = pílula (sem o brisa-texto, ou com o toque longo desligado) */
+                if (s < 1000 && dock_w && gest.maxd2 <= (long)gest.lim * gest.lim && ((e.xbutton.time - gest.t0) & 0xffffffffUL) >= 500) {
+                    snprintf(dm_base, sizeof dm_base, "%s", apps[s].base); dm_z = -1; est_marca_limpa(&mc); }
+                if (s < 1000) desenha(-1);
+                continue; }
             if (s >= 1001) abre_hora_data(s == 1001);
             else if (dock_w) { est_marca_limpa(&mc); desenha(-1); abre_cmd(apps[s].cmd); }   /* 1.4 (F3): o dock abre com 1 toque */
             else if (est_toque_abre(&mc, s)) { desenha(-1); abre_cmd(apps[s].cmd); }   /* grade e Retrô: dois toques (o 2º no mesmo atalho abre) */

@@ -1,0 +1,76 @@
+#!/bin/sh
+# vigia-x-teste [fase…] — teste automático do vigia-x (25/12/2026; DIRETRIZ BÁSICA de 20/12). Roda no tablet por SSH:
+#   timeout 130 flock /tmp/tablet-teste.lock vigia-x-teste preso      (uma fase por vez: cada uma cabe em 120 s)
+# Fases:
+#   repouso      V1 conecta (x=ok) e V2 custo parado em 60 s (tiques e filhos do vigia; forks do sistema só informados)
+#   preso        V3 kill -STOP no X: nada antes de 50 s, "anotado" até 80 s, com o log salvo; kill -CONT: x=ok de novo
+#   cancela      V4 STOP por 30 s e CONT: sem_resposta, nenhum log novo, volta a x=ok
+#   standby      V5 tela apagada (bl_power 4 + "energia apagada") por 70 s: continua x=ok, nenhum log
+#   atualizacao  V6 um "atualiza-sistema" rodando + X preso 70 s: não reinicia (sem_resposta_durante_atualizacao)
+# O vigia de teste roda de VX_BIN (padrão /usr/sbin/vigia-x) SEMPRE com VX_SO_ANOTA=1 (o "reinício" vira um log em
+# /tmp/vigia-x-teste/logs). Enquanto o X fica parado, /tmp/vigia-x-so-anota faz o vigia da IMAGEM também só anotar.
+# Relatório: /tmp/vigia-x-teste.txt (PASSOU/FALHOU por passo). Nunca reinicia o tablet.
+D=/tmp/vigia-x-teste; R=/tmp/vigia-x-teste.txt; BIN=${VX_BIN:-/usr/sbin/vigia-x}; export DISPLAY=${DISPLAY:-:0}
+mkdir -p $D/logs; [ "${VX_TESTE_CONTINUA:-}" = 1 ] || : > $R
+ok=0; falha=0
+passo() { if [ "$2" = 1 ]; then ok=$((ok + 1)); r=PASSOU; else falha=$((falha + 1)); r=FALHOU; fi
+          echo "$1 $r $3" | tee -a $R; }
+est() { cat $D/estado 2>/dev/null; }
+tq() { read -r a < /proc/$1/stat 2>/dev/null || { echo 0; return; }; set -- ${a#*) }; echo $(( ${12} + ${13} )); }
+XP=$(pidof X Xorg | cut -d' ' -f1)
+[ -n "$XP" ] || { echo "sem X" | tee -a $R; exit 3; }
+if dmesg | grep -qiE "lima.*(page fault|mmu)"; then echo "GPU lima com erro: não roda" | tee -a $R; exit 3; fi
+VP=""
+sobe() { rm -f $D/estado; VX_SO_ANOTA=1 VX_ESTADO=$D/estado VX_LOGDIR=$D/logs VX_PRAZO=${VX_PRAZO:-60} $BIN 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- </dev/null >/dev/null 2>&1 &
+         VP=$!; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do [ "$(est)" = x=ok ] && return 0; sleep 1; done; return 1; }
+desce() { [ -n "$VP" ] && kill $VP 2>/dev/null; wait $VP 2>/dev/null; VP=""; }
+solta_x() { kill -CONT $XP 2>/dev/null; rm -f /tmp/vigia-x-so-anota; }
+trap 'solta_x; desce; rm -f $D/atualiza-sistema' EXIT INT TERM
+nlogs() { ls $D/logs 2>/dev/null | wc -l; }
+espera_ok() { for i in $(seq 1 $1); do [ "$(est)" = x=ok ] && return 0; sleep 1; done; return 1; }
+prende() { touch /tmp/vigia-x-so-anota; kill -STOP $XP; }
+
+for F in ${*:-repouso}; do
+  case $F in
+  repouso)
+    sobe; passo V1 $([ "$(est)" = x=ok ] && echo 1 || echo 0) "conecta no X e responde (estado: $(est))"
+    sleep 5; t0=$(tq $VP); f0=$(sed -n 's/^processes //p' /proc/stat)
+    sleep 60; t1=$(tq $VP); f1=$(sed -n 's/^processes //p' /proc/stat)
+    filhos=$(grep -l "^PPid:[[:space:]]*$VP$" /proc/[0-9]*/status 2>/dev/null | wc -l)
+    passo V2 $([ $((t1 - t0)) -le 2 ] && [ "$filhos" = 0 ] && echo 1 || echo 0) "repouso 60 s: $((t1 - t0)) tiques do vigia, $filhos filhos; forks do sistema +$((f1 - f0)) (outros serviços), RSS $(sed -n 's/^VmRSS:[[:space:]]*//p' /proc/$VP/status)"
+    desce ;;
+  preso)
+    sobe; n0=$(nlogs); prende; t=0; cedo=""; achou=0
+    while [ $t -lt 85 ]; do sleep 5; t=$((t + 5)); e=$(est)
+      case "$e" in x=anotado*) achou=$t; break ;; esac
+      [ $t -lt 50 ] && case "$e" in x=ok|x=sem_resposta*) ;; *) cedo="$e" ;; esac
+    done
+    solta_x; n1=$(nlogs); arq=$(ls -t $D/logs | head -1)
+    tem=0; [ -n "$arq" ] && grep -q "== dmesg" "$D/logs/$arq" && grep -q "== ps" "$D/logs/$arq" && tem=1
+    passo V3 $([ $achou -ge 55 ] && [ $achou -le 80 ] && [ -z "$cedo" ] && [ $((n1 - n0)) = 1 ] && [ $tem = 1 ] && echo 1 || echo 0) \
+      "X parado (SIGSTOP): detectado em ~${achou} s (aceito 55–80), logs novos $((n1 - n0)) com dmesg/ps=$tem${cedo:+, cedo: $cedo}"
+    espera_ok 15; passo V3b $([ "$(est)" = x=ok ] && echo 1 || echo 0) "SIGCONT: o vigia volta a x=ok ($(est))"
+    desce ;;
+  cancela)
+    sobe; n0=$(nlogs); prende; sleep 30; e30=$(est); solta_x; espera_ok 15; e=$(est); n1=$(nlogs)
+    passo V4 $(case "$e30" in x=sem_resposta*) [ "$e" = x=ok ] && [ $n1 = $n0 ] && echo 1 || echo 0 ;; *) echo 0 ;; esac) \
+      "STOP 30 s → «$e30», CONT → «$e», logs novos $((n1 - n0))"
+    desce ;;
+  standby)
+    sobe; n0=$(nlogs); bl=$(ls /sys/class/backlight/*/bl_power 2>/dev/null | head -1)
+    [ -n "$bl" ] && echo 4 > $bl; energia apagada >/dev/null 2>&1; ruim=""
+    for i in $(seq 1 14); do sleep 5; case "$(est)" in x=ok|x=sem_resposta*) ;; *) ruim="$(est)" ;; esac; done
+    energia acesa >/dev/null 2>&1; [ -n "$bl" ] && echo 0 > $bl; n1=$(nlogs)
+    passo V5 $([ -z "$ruim" ] && [ "$(est)" = x=ok ] && [ $n1 = $n0 ] && echo 1 || echo 0) "tela apagada 70 s: estado $(est)${ruim:+ (houve $ruim)}, logs novos $((n1 - n0))"
+    desce ;;
+  atualizacao)
+    printf '#!/bin/sh\nsleep 120\n' > $D/atualiza-sistema; chmod +x $D/atualiza-sistema; $D/atualiza-sistema & AP=$!
+    sobe; n0=$(nlogs); prende; sleep 70; e=$(est); solta_x; kill $AP 2>/dev/null; espera_ok 15; n1=$(nlogs)
+    passo V6 $(case "$e" in x=sem_resposta_durante_atualizacao*) [ $n1 = $n0 ] && echo 1 || echo 0 ;; *) echo 0 ;; esac) \
+      "atualiza-sistema rodando + X parado 70 s: «$e», logs novos $((n1 - n0))"
+    desce; rm -f $D/atualiza-sistema ;;
+  *) echo "fase desconhecida: $F" ;;
+  esac
+done
+tot=$((ok + falha)); echo "RESUMO: $ok de $tot passaram" | tee -a $R
+[ $falha = 0 ]

@@ -33,10 +33,24 @@ manifesto() {
 }
 campo() { sed -n "s/^$1=//p" $T/manifesto.txt | head -1; }
 instalado() { cat /etc/estacao-build 2>/dev/null || echo "?"; }
-# bateria mínima para gravar o sistema (Alan, 29/11): mais de 60%, mesmo na tomada (queda de energia no meio
-# da gravação deixaria o volume novo pela metade; o seletor protege, mas não vale arriscar)
-BAT_MIN=60
-bateria() { cat /sys/class/power_supply/axp20x-battery/capacity 2>/dev/null; }
+# bateria mínima para gravar o sistema: mais de 20% (Alan, 26/12; era 60% desde 29/11), mesmo na tomada (queda de energia
+# no meio da gravação deixaria o volume novo pela metade; o seletor protege). O número é o % REAL, o mesmo da barra
+# (tabela do est_bateria_real / guarda-bateria), não o % do AXP, que despenca no fim. ATUALIZA_BAT_MIN só para teste.
+BAT_MIN=${ATUALIZA_BAT_MIN:-20}
+bateria() {
+  a=$(cat ${ATUALIZA_PS:-/sys/class/power_supply}/axp20x-battery/capacity 2>/dev/null) || return
+  case "$a" in ''|*[!0-9]*) return ;; esac
+  pa=0; pr=0
+  set -- 0 0 3 0 5 2 10 5 15 7 20 10 25 12 30 14 35 17 40 22 45 26 50 31 55 39 60 45 65 51 70 60 75 68 80 82 85 91 90 96 97 100
+  while [ $# -ge 2 ]; do
+    if [ "$a" -le "$1" ]; then
+      if [ "$1" = "$pa" ]; then echo $2; else echo $((pr + ($2 - pr) * (a - pa) / ($1 - pa))); fi
+      return
+    fi
+    pa=$1; pr=$2; shift 2
+  done
+  echo 100
+}
 confere_bateria() {
   B=$(bateria); [ -n "$B" ] || erro "não consegui ler a bateria"
   [ "$B" -gt $BAT_MIN ] || erro "bateria em {1}%: carregue acima de {2}% para atualizar o sistema" "$B" "$BAT_MIN"

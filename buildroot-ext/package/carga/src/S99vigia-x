@@ -1,0 +1,11 @@
+#!/bin/sh
+# Vigia da sessão gráfica (25/12): o watchdog (S04watchdog) só cobre o kernel. O vigia-x reinicia o tablet se o X ficar
+# 60 s sem responder ou a GPU lima der erro fatal (log em /mnt/sd/logs/travamentos/). "semvigiax" no cmdline desliga;
+# /tmp/vigia-x-so-anota (testes que param o X de propósito) troca o reinício por um log. Volta sozinho se cair.
+case "$1" in
+start)
+  grep -qw semvigiax /proc/cmdline && exit 0
+  rm -f /tmp/.vigia-x-parar
+  ( sleep 30; while [ ! -e /tmp/.vigia-x-parar ]; do HOME=/root /usr/sbin/vigia-x; sleep 10; done ) < /dev/null > /dev/null 2>&1 & ;;
+stop) : > /tmp/.vigia-x-parar; killall vigia-x 2>/dev/null ;;
+esac

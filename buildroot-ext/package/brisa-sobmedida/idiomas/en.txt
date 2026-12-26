@@ -37,3 +37,6 @@ Favoritar	Add to favorites
 Ver na Loja	See in the Store
 Toque de novo para desinstalar	Tap again to uninstall
 Desinstalar	Uninstall
+◀ Mover para a esquerda	◀ Move left
+Tirar da dock	Remove from dock
+Mover para a direita ▶	Move right ▶

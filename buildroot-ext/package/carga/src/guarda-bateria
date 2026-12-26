@@ -2,7 +2,9 @@
 # guarda-bateria: protege a bateria contra a descarga total (06/12; a bateria zerada deixou de carregar).
 # Fora da tomada, a cada minuto:
 #   ≤ 10% reais (ou < 3,55 V)                 → aviso na tela (uma vez por descarga; ~25 min antes do fim)
-#   ≤ 3% (ou < 3,45 V) em 2 leituras seguidas → aviso e desligamento limpo ("desligar")
+#   ≤ 3% REAIS, o mesmo número da barra (ou < 3,45 V) em 2 leituras seguidas → aviso e desligamento limpo ("desligar")
+# 26/12 (Alan: chegou a 2% na barra e não desligou): antes o corte era ≤ 3% do AXP = ~1% real (0–1% na barra), tarde
+# demais com o AXP despencando no fim; agora o corte usa o % real, como o aviso e a barra.
 # 23/12 (Configurações → Energia e bateria): o aviso vale a chave bateria_aviso (5/10/15/20, padrão 10) do estacao.conf,
 # relida a cada 5 leituras só com builtins (sem processo). O desligamento em 3% não muda (proteção da bateria).
 # Log em /tmp/guarda-bateria.log. Parâmetros de teste: GB_INTERVALO (s), GB_PS (pasta do power_supply), GB_CONF, GB_CSV.
@@ -55,14 +57,14 @@ while sleep "$INT"; do
   c=$(cat $B/capacity 2>/dev/null) || continue
   v=$(cat $B/voltage_now 2>/dev/null); v=${v:-4000000}
   ca=$c; real "$ca"; c=$r                           # c = % real (igual à barra); ca = % do AXP
-  if [ $ca -le 3 ] || [ $v -lt 3450000 ]; then
+  if [ $c -le ${GB_CORTE:-3} ] || [ $v -lt 3450000 ]; then
     critica=$((critica + 1)); log "crítica ($critica): ${c}% ${v}uV"
     if [ $critica -ge 2 ]; then
       log "desligando para proteger a bateria"
       idioma_le; t_var tit "Bateria esgotada"; t_var txt "O tablet vai desligar agora para proteger a bateria. Conecte o carregador."
       aviso-janela "$tit" "$txt" 10 &
       aviso -o bateria -a -q "$tit: $txt" 2>/dev/null   # central de avisos (22/12)
-      sleep 8; exec desligar
+      sleep ${GB_ESPERA:-8}; exec desligar
     fi
   else
     critica=0

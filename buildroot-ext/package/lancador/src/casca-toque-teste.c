@@ -12,6 +12,9 @@
  * personalizada (puxar a barra; lista e ações só anotadas pelo CORTINA_ACAO_LOG); X12 cortina desligada; X9 repouso.
  * A Retrô (R) continua com os dois toques (X3–X8 de antes). TUDO num EST_CONF próprio (D/estacao.conf, cópia do real sem
  * as chaves da tela inicial); o real é conferido byte a byte no fim (X13) e devolvido se mudou.
+ * 3.2 (25/12, docs/36 §23): segurar um app do dock abre a pílula [◀] [Tirar da dock] [▶] (zonas 9400–9402, dock_menu=);
+ * o X2 fecha a pílula que o "segurar 600 ms" abre; X14 segurar → ▶ (move) → Tirar, embaixo e à esquerda (▼ no dock de lado).
+ * 3.3 (25/12 noite, §24): X15 a barra segue ordem e zonas gravadas (barra_*@) e o dock a ordem do dock@ (estado zb/dv).
  */
 #include "teste-toque.h"
 #include "estacao.h"
@@ -73,6 +76,16 @@ static int dock_ok(char *det, size_t dn) {
     snprintf(det, dn, "vidro %d,%d %dx%d, %d células, cel=%s", vx, vy, vw, vh, nc, tt_est("dock_cel"));
     return ok;
 }
+static int zona_c(int z, int *x, int *y) {   /* centro da zona "z <id> cx cy w h" */
+    char pref[16]; int n = snprintf(pref, sizeof pref, "z %d ", z), w, h; tt_est_le_bruto();
+    for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL)
+        if (!strncmp(l, pref, n) && sscanf(l + n, "%d %d %d %d", x, y, &w, &h) == 4) return 1;
+    return 0;
+}
+static void fecha_pilula(void) {   /* toque fora da pílula: fecha (e só fecha) */
+    tt_est_le_bruto(); if (!tt_est("dock_menu")[0]) return;
+    int bar = tt_est_int("barra"); if (bar <= 0) bar = 30; tt_toque(tt_W - 30, bar + 40); tt_ms(600); tt_est_le_bruto();
+}
 static int abre_celula(int i, const char *cmd) {   /* 1 toque na célula i abre o app (log) */
     int cx, cy, w, h; if (!celula(i, &cx, &cy, &w, &h)) return 0;
     int a0 = aberturas(); tt_toque(cx, cy - h / 2 + (h > 40 ? 16 : h / 2)); tt_ms(500); int a1 = aberturas();
@@ -114,6 +127,70 @@ static void f3_passos(int *x, int *y, int *x1, int *y1) {
       int ok = !strcmp(l1, "teste-0,teste-1,teste-2,teste-3") && c1 == 4 && !strcmp(l2, "teste-0,teste-1,teste-3,teste-2") && okab && !strcmp(l3, "teste-1,teste-3,teste-2") && c3 == 3;
       id(n, 6); tt_passo(n, "fixar, reordenar e remover no dock (est_dock_alterna/est_dock_move; o dock segue)", ok, "%s → %s (%d) → %s (abre=%d) → %s (%d)", l0, l1, c1, l2, okab, l3, c3);
       conf_apaga(!strcmp(modo, "lancador") ? "dock@completa" : "dock@classica"); recarrega(); }
+    /* X14 (3.2): segurar um app do dock → pílula; ▶/▼ move; Tirar da dock tira (embaixo e à esquerda) */
+    { static const char *PO[] = {"baixo", "esquerda"}; int bons = 0; char d2[700] = ""; const char *kd = !strcmp(modo, "lancador") ? "dock@completa" : "dock@classica";
+      for (int i = 0; i < 2; i++) {
+          conf_apaga(kd); conf_grava("dock_pos", PO[i]); recarrega(); int cx, cy, w, h, x2, y2, ok = celula(1, &cx, &cy, &w, &h);
+          int a0 = aberturas(); char m1[64] = "", l1[200] = "", l2[200] = "", m3[64] = "?"; int z3 = 0, a1;
+          if (ok) { tt_segura(cx, cy - h / 2 + (h > 40 ? 16 : h / 2), 900); tt_ms(500); tt_est_le_bruto(); snprintf(m1, sizeof m1, "%s", tt_est("dock_menu")); z3 = zona_c(9400, &x2, &y2) + zona_c(9401, &x2, &y2) + zona_c(9402, &x2, &y2);
+              if (i == 0) tt_png("dock-pilula");
+              if (zona_c(9402, &x2, &y2)) { tt_toque(x2, y2); tt_ms(700); tt_est_le_bruto(); snprintf(l1, sizeof l1, "%s", tt_est("dock_lista")); }
+              if (zona_c(9401, &x2, &y2)) { tt_toque(x2, y2); tt_ms(700); tt_est_le_bruto(); snprintf(l2, sizeof l2, "%s", tt_est("dock_lista")); snprintf(m3, sizeof m3, "%s", tt_est("dock_menu")); } }
+          a1 = aberturas(); fecha_pilula();
+          int certo = ok && !strcmp(m1, "teste-1") && z3 == 3 && !strcmp(l1, "teste-0,teste-2,teste-1") && !strcmp(l2, "teste-0,teste-2") && !m3[0] && a1 == a0;
+          bons += certo; size_t k = strlen(d2); snprintf(d2 + k, sizeof d2 - k, " %s: pílula «%s» %d zonas, ▶ «%s», tirar «%s», fechou=%d, abriu %d;", PO[i], m1, z3, l1, l2, !m3[0], a1 - a0);
+      }
+      conf_apaga(kd); conf_apaga("dock_pos"); recarrega();
+      id(n, 14); tt_passo(n, "segurar um app do dock: pílula com ◀ Tirar ▶; ▶ move e Tirar tira (embaixo e à esquerda); nada abre", bons == 2, "%d/2;%s", bons, d2); }
+    /* X15 (25/12 noite, docs/36 §24): a barra segue a ordem e as zonas gravadas pelas Configurações (arrastar) e o dock, a ordem */
+    { const char *kd = !strcmp(modo, "lancador") ? "dock@completa" : "dock@classica", *sf = !strcmp(modo, "lancador") ? "@completa" : "@classica";
+      char k1[40], k2[40], k3[40]; snprintf(k1, sizeof k1, "barra_esq%s", sf); snprintf(k2, sizeof k2, "barra_centro%s", sf); snprintf(k3, sizeof k3, "barra_dir%s", sf);
+      conf_grava(k1, "data,menu"); conf_grava(k2, "relogio"); conf_grava(k3, "teclado,bateria"); conf_grava(kd, "teste-2,teste-0,teste-1"); recarrega(); tt_png("barra-ordem-zonas");
+      char it[200]; snprintf(it, sizeof it, "%s", tt_est("barra_itens")); int W = tt_est_int("W");
+      int x0[EB_N], x1[EB_N]; for (int k = 0; k < EB_N; k++) x0[k] = x1[k] = -1;
+      for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { char nm[24]; int a0, a1;
+          if (!strncmp(l, "zb ", 3) && sscanf(l + 3, "%23s %d %d", nm, &a0, &a1) == 3) { int k = est_barra_item_id(nm); if (k >= 0) { x0[k] = a0; x1[k] = a1; } } }
+      int ordem = x0[EB_DATA] >= 0 && x0[EB_MENU] >= 0 && x0[EB_DATA] < x0[EB_MENU];
+      int centro = x0[EB_RELOGIO] >= 0 && abs((x0[EB_RELOGIO] + x1[EB_RELOGIO]) / 2 - W / 2) < 70;
+      int dir = x0[EB_TECLADO] >= 0 && x0[EB_TECLADO] > W / 2 && (x0[EB_BATERIA] < 0 || x0[EB_TECLADO] < x0[EB_BATERIA]);
+      /* dock: ícones na tela na ordem gravada (x crescente) */
+      char dv[3][32]; int dx[3], nd = 0;
+      for (const char *l = tt_est_buf; l && *l && nd < 3; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { int y;
+          if (!strncmp(l, "dv ", 3) && sscanf(l + 3, "%31s %d %d", dv[nd], &dx[nd], &y) == 3) nd++; }
+      int dock = nd == 3 && !strcmp(dv[0], "teste-2") && !strcmp(dv[1], "teste-0") && !strcmp(dv[2], "teste-1") && dx[0] < dx[1] && dx[1] < dx[2];
+      conf_apaga(k1); conf_apaga(k2); conf_apaga(k3); conf_apaga(kd); recarrega();
+      id(n, 15); tt_passo(n, "barra na ordem e nas zonas gravadas (data,menu | relógio | teclado,bateria) e dock na ordem gravada", !strcmp(it, "data,menu|relogio|teclado,bateria") && ordem && centro && dir && dock,
+                       "itens «%s»; data %d < menu %d; relógio %d-%d (meio %d); teclado %d bateria %d; dock %s,%s,%s (x %d,%d,%d)", it, x0[EB_DATA], x0[EB_MENU], x0[EB_RELOGIO], x1[EB_RELOGIO], W / 2,
+                       x0[EB_TECLADO], x0[EB_BATERIA], nd > 0 ? dv[0] : "-", nd > 1 ? dv[1] : "-", nd > 2 ? dv[2] : "-", nd > 0 ? dx[0] : 0, nd > 1 ? dx[1] : 0, nd > 2 ? dx[2] : 0); }
+    /* X16 (26/12, rascunho das Configurações): arrastar o dock NA TELA DAS CONFIGURAÇÕES não muda a casca nem o conf;
+       Aplicar grava e a casca (SIGHUP, uma vez) mostra a ordem nova */
+    { const char *cb = getenv("CONF_BIN"); const char *kd = !strcmp(modo, "lancador") ? "dock@completa" : "dock@classica";
+      if (!cb || !*cb || access(cb, X_OK)) { id(n, 16); tt_pula(n, "Configurações com rascunho: dock só muda na casca depois de Aplicar", "sem CONF_BIN"); }
+      else {
+        conf_grava(kd, "teste-0,teste-1,teste-2"); recarrega();
+        char dv0[120] = "", dv1[120] = "", dv2[120] = "", k1[200], k2[200];
+        #define X16_DV(o) do { tt_est_le_bruto(); (o)[0] = 0; for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { char nm[32]; int a, b; \
+            if (!strncmp(l, "dv ", 3) && sscanf(l + 3, "%31s %d %d", nm, &a, &b) == 3) { size_t q = strlen(o); snprintf((o) + q, sizeof(o) - q, "%s%s", q ? "," : "", nm); } } } while (0)
+        X16_DV(dv0);
+        static char est_casca[300], est_cfg[300], e1[340]; snprintf(est_casca, sizeof est_casca, "%s", tt_estado); snprintf(est_cfg, sizeof est_cfg, D "/cfg.estado"); snprintf(e1, sizeof e1, "CONF_ESTADO=%s", est_cfg);
+        unlink(est_cfg); char *argv[] = {(char *)cb, "inicio#dock", NULL}; char *env[] = {e1, NULL}; pid_t cp = tt_lanca(argv, env);
+        for (int i = 0; i < 80 && !tt_existe(est_cfg); i++) tt_ms(150);
+        tt_ms(2500); snprintf(tt_estado, sizeof tt_estado, "%s", est_cfg); tt_est_le();
+        int x0, y0, x2, y2, arr = 0, ap = 0, av = -1; pid_t app_s = tt_app; tt_app = cp;
+        if (tt_zona(2450, &x0, &y0) && tt_zona(2452, &x2, &y2)) {
+            tt_baixa(x0, y0); tt_ms(650); for (int i = 1; i <= 20; i++) { tt_move(x0 + (x2 - x0) * i / 20, y0 + (y2 - y0) * i / 20); tt_ms(30); } tt_ms(300); tt_sobe(); tt_quieto(2500); tt_est_le();
+            arr = tt_est_int("rascunho_n") > 0; }
+        snprintf(k1, sizeof k1, "%s", conf_le(kd, "-"));
+        snprintf(tt_estado, sizeof tt_estado, "%s", est_casca); tt_ms(2000); X16_DV(dv1);   /* a casca não recebeu nada */
+        snprintf(tt_estado, sizeof tt_estado, "%s", est_cfg); tt_est_le();
+        int ax, ay; if (tt_zona(2495, &ax, &ay)) { tt_toque(ax, ay); tt_quieto(2500); tt_est_le(); ap = tt_est_int("rascunho_n") == 0; av = tt_est_int("rs_avisos"); }
+        snprintf(k2, sizeof k2, "%s", conf_le(kd, "-"));
+        tt_encerra(cp); tt_app = app_s; snprintf(tt_estado, sizeof tt_estado, "%s", est_casca); tt_ms(1500); X16_DV(dv2);
+        int ok = arr && !strcmp(k1, "teste-0,teste-1,teste-2") && !strcmp(dv1, dv0) && ap && av == 1 && !strcmp(k2, "teste-1,teste-2,teste-0") && !strcmp(dv2, "teste-1,teste-2,teste-0");
+        conf_apaga(kd); recarrega();
+        id(n, 16); tt_passo(n, "Configurações com rascunho: arrastar o dock lá não muda conf nem casca; Aplicar grava e a casca mostra (1 aviso)", ok,
+                            "arrastou=%d; antes de Aplicar: conf «%s», casca «%s» (era «%s»); Aplicar=%d avisos=%d; depois: conf «%s», casca «%s»", arr, k1, dv1, dv0, ap, av, k2, dv2);
+      } }
     /* X7: barra com itens ocultos e zonas */
     { conf_grava("barra_esq", "menu,relogio"); conf_grava("barra_centro", "data"); conf_grava("barra_dir", "bateria"); recarrega(); tt_png("barra-minima");
       int nz = 0, ok = !strcmp(tt_est("barra_itens"), "menu,relogio|data|bateria"), x0a[16], x1a[16]; char ids[16][24]; det[0] = 0;
@@ -188,6 +265,7 @@ int main(void) {
 
     /* X2 gestos de rolagem/segurar (NO6): nada abre e nada fica marcado */
     { char det[400]; int ab = tt_gestos_fantasma(x, y, fantasma_abriu, det, sizeof det); tt_ms(300); int mk = marcado();
+      if (strcmp(modo, "retro")) fecha_pilula();   /* 3.2: o "segurar 600 ms" abre a pílula do dock */
       id(n, 2); tt_passo(n, "arrastar de lado/diagonal, segurar e rolagem com soluço: nada abre, nada marca", ab == 0 && aberturas() == 0 && mk == -1, "%s; marcado=%d", det, mk); }
     if (strcmp(modo, "retro")) { f3_passos(&x, &y, &x1, &y1); goto sai; }
     /* X3 1º toque marca */

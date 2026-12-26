@@ -113,3 +113,4 @@ desligado	off
 ligando…	turning on…
 não instalada	not installed
 sem rede	no network
+Tirar da dock	Remove from dock

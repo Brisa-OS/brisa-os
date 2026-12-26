@@ -1,6 +1,6 @@
 #!/bin/bash
 # 18-atualiza-tablet-rede.sh — depois de cada build publicado (scripts/16), atualiza o tablet pela rede (Alan, 15/12):
-#   1. sistema: atualiza-sistema instalar (A/B na NAND; exige bateria > 60% e o mesmo kernel)
+#   1. sistema: atualiza-sistema instalar (A/B na NAND; exige bateria > 20% real e o mesmo kernel)
 #   2. reinicia e espera o SSH voltar; confere que entrou no build novo (o seletor volta sozinho se o boot falhar)
 #   3. apps: lojactl atualizar + atualizar-todos
 #   4. resumo: build, apps atualizados, CPU em repouso
@@ -53,7 +53,15 @@ if [ "$ATUAL" != "$NOVO" ]; then
   # 21/12 23h: dois 18 na fila (frentes paralelas) -> o 2º reinstalava/reiniciava no meio do 1º. Já dentro da trava, se o build
   # do tablet mudou desde a conferência (outro 18 atualizou), não reinstala: sai com 5 e segue só para os apps.
   espelho_cabo; T0=$SECONDS
-  T "timeout 4500 flock /tmp/tablet-teste.lock sh -c '[ \"\$(cat /etc/estacao-build)\" = \"$ATUAL\" ] || exit 5; ${ESP}atualiza-sistema instalar || exit 3; sync; (sleep 2; reboot) >/dev/null 2>&1 &'" 4600
+  # ATUALIZADOR_NOVO=1 (26/12): usa o atualiza-sistema deste projeto (copiado para /tmp do tablet) no lugar do da imagem,
+  # quando a regra nova do próprio atualizador ainda não está no tablet (ex.: o mínimo de bateria 60% -> 20% real).
+  ATU=atualiza-sistema
+  if [ "${ATUALIZADOR_NOVO:-0}" = 1 ]; then
+    scripts/ssh-tablet.sh 'cat > /tmp/atualiza-sistema.novo && chmod +x /tmp/atualiza-sistema.novo' \
+      < buildroot-ext/board/ainol-novo7/rootfs_overlay/usr/bin/atualiza-sistema && ATU=/tmp/atualiza-sistema.novo
+    echo "== atualizador: $ATU"
+  fi
+  T "timeout 4500 flock /tmp/tablet-teste.lock sh -c '[ \"\$(cat /etc/estacao-build)\" = \"$ATUAL\" ] || exit 5; ${ESP}$ATU instalar || exit 3; sync; (sleep 2; reboot) >/dev/null 2>&1 &'" 4600
   rc=$?
   if [ $rc = 5 ] || { [ $rc = 255 ] && sleep 60 && espera_ssh 300 && [ "$(T 'cat /etc/estacao-build')" != "$ATUAL" ]; }; then
     ATUAL=$(T 'cat /etc/estacao-build'); NOVO=$(sed -n 's/^build=//p' loja/sistema/manifesto.txt)

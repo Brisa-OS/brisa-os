@@ -1,4 +1,9 @@
 /*
+ * 0.5 (25/12/2026 noite, docs/36 §24): a barra segue a ordem e as zonas gravadas (barra_esq/centro/dir@sobmedida, as
+ *     Configurações arrastam): hora, data, teclado, bateria e Wi-Fi à esquerda, no centro ou à direita, na ordem; o menu
+ *     fica sempre na ponta esquerda. Zonas de toque por item (estado: barra_ordem= e barra_x <id> x0 x1).
+ * 0.4 (25/12/2026, docs/36 §23): segurar um app da dock abre a janelinha Mover ◀ / Mover ▶ / Tirar da dock (dock_pop= e
+ *     zonas dock-esq/dock-tira/dock-dir no estado); a dock das Configurações (dock@sobmedida) ou a do sobmedida.conf.
  * 0.3 (24/12/2026, F3 do docs/36 §19): cortina do cortina.h (ícones A8 do cortina.bin), dock@sobmedida, itens da barra,
  *     gaveta em menu_aba, segurar um app: dock/atalhos/favorito/Loja/Desinstalar.
  *     0.3-2 (24/12, teste no tablet S28–S39): tocar num botão da cortina às vezes abria o editor e o toque sumia (o segurar
@@ -53,7 +58,7 @@
 #include "busca.h"
 #include "cortina.h"
 
-#define VERSAO "0.3"
+#define VERSAO "0.4"
 #define BAR 40
 #define TIRA 48
 #define EDGE 26
@@ -563,8 +568,9 @@ static void zn(int x, int y, int w, int h, int id, const char *nome) { if (nz < 
 static int zn_em(int x, int y) { for (int i = nz - 1; i >= 0; i--) if (dentro(zs[i].r, x, y)) return i; return -1; }
 enum { Z_APP_DOCK = 1000, Z_APP_AT = 2000, Z_MAPP = 3000, Z_CAT = 4000, Z_WID = 5000, Z_RELOGIO = 5100, Z_DATA = 5101, Z_MENU_FECHA = 5200,
        Z_BUSCA = 5210, Z_BUSCA_LIMPA = 5211,
-       Z_ED = 6000, Z_POP = 7000 };
+       Z_ED = 6000, Z_POP = 7000, Z_DPOP = 7100 };
 static int aperto = -1;   /* zona apertada (realce) */
+static int dpop = -1;     /* 0.4: app da dock segurado (índice em cf.dock): janelinha Mover/Tirar */
 
 /* ------------------------------------------------------------------ layout da tela inicial */
 static Rc bl[NB]; static int dock_cel, at_cel, at_cols;
@@ -724,6 +730,17 @@ static void desenha_inicio(void) {
     }
     PT[3] += agora() - t0;
     if (!cf.on[B_DOCK] && !cf.on[B_ATALHOS]) texto_sombra(F_M, _("Arraste de baixo para cima para ver os apps"), W / 2, H - 22, 1, W - 20, ct2, foto);
+    if (dpop >= 0 && dpop < cf.ndock) {   /* 0.4: segurar um app da dock — Mover ◀ / Mover ▶ / Tirar da dock (o estilo do segurar na gaveta) */
+        App *a = app_de(cf.dock[dpop]); int npo = 0, op[3]; if (dpop > 0) op[npo++] = 0; op[npo++] = 1; if (dpop < cf.ndock - 1) op[npo++] = 2;
+        static const char *RT[3] = {N_("◀ Mover para a esquerda"), N_("Tirar da dock"), N_("Mover para a direita ▶")};
+        int pw = 300, ph = 76 + npo * 54, px_ = (W - pw) / 2, py = (H - ph) / 2 - 20;
+        ret(0, BAR, W, H - BAR, 0, 120);
+        sombra(px_, py, pw, ph, 16, 60); rret(px_, py, pw, ph, 16, C.cartao, 255);
+        if (a) { icone(a->ico, px_ + 16, py + 14, 40, 255); texto(F_G, a->nome, px_ + 66, py + 41, 0, pw - 80, C.texto, 255); }
+        for (int i = 0; i < npo; i++) { int by = py + 66 + i * 54, apb = aperto >= 0 && zs[aperto].id == Z_DPOP + op[i];
+            rret(px_ + 14, by, pw - 28, 46, 12, apb ? C.destaque : op[i] == 1 ? mistura(C.cartao, 0xd64545, 40) : mistura(C.cartao, C.destaque, 24), 255);
+            texto(F_MB, _(RT[op[i]]), px_ + pw / 2, by + 29, 1, pw - 40, apb ? 0xffffff : C.texto, 255); }
+    }
 }
 static void zonas_inicio(void) {
     nz = 0;
@@ -743,6 +760,28 @@ static void zonas_inicio(void) {
             zn(x0 + (k % cols) * at_cel + 6, r.y + (k / cols) * 100, at_cel - 12, 94, Z_APP_AT + i, cf.atalhos[i]); }
     }
     if (cf.on[B_DOCK] && bl[B_DOCK].h) for (int i = 0; i < cf.ndock; i++) zn(bl[B_DOCK].x + 8 + i * dock_cel, bl[B_DOCK].y, dock_cel, bl[B_DOCK].h, Z_APP_DOCK + i, cf.dock[i]);
+    if (dpop >= 0 && dpop < cf.ndock) {   /* 0.4: com a janelinha aberta, só ela (e o "fora", que fecha) */
+        int npo = 0, op[3]; if (dpop > 0) op[npo++] = 0; op[npo++] = 1; if (dpop < cf.ndock - 1) op[npo++] = 2;
+        static const char *ZN[3] = {"dock-esq", "dock-tira", "dock-dir"};
+        int pw = 300, ph = 76 + npo * 54, px_ = (W - pw) / 2, py = (H - ph) / 2 - 20; nz = 0;
+        zn(0, BAR, W, H - BAR, Z_DPOP + 9, "dock-fora");
+        for (int i = 0; i < npo; i++) zn(px_ + 14, py + 66 + i * 54, pw - 28, 46, Z_DPOP + op[i], ZN[op[i]]);
+    } else dpop = -1;
+}
+/* 0.4: ação da janelinha da dock (0 ◀, 1 tirar, 2 ▶); a dock das Configurações (dock@sobmedida) ou a do sobmedida.conf */
+static void dpop_acao(int op) {
+    if (dpop < 0 || dpop >= cf.ndock || op < 0 || op > 2) { dpop = -1; return; }
+    char b[48]; snprintf(b, sizeof b, "%s", cf.dock[dpop]); int fechar = op == 1;
+    if (conf_le_itf("dock", NULL)) { int f2; setenv("EST_SEM_AVISO_CASCA", "1", 1); est_dock_menu_acao(b, op == 0 ? EST_DM_ESQ : op == 1 ? EST_DM_TIRA : EST_DM_DIR, &f2); sm_dock_conf(&cf); }
+    else {   /* lista do sobmedida.conf (sem a chave das Configurações) */
+        int k = dpop, q = op == 0 ? k - 1 : k + 1;
+        if (op == 1) { for (int j = k; j < cf.ndock - 1; j++) memcpy(cf.dock[j], cf.dock[j + 1], 48); cf.ndock--; }
+        else if (q >= 0 && q < cf.ndock) { char t[48]; memcpy(t, cf.dock[k], 48); memcpy(cf.dock[k], cf.dock[q], 48); memcpy(cf.dock[q], t, 48); }
+        const char *lg = getenv("EST_DOCK_MENU_LOG"); if (lg && *lg) { FILE *f = fopen(lg, "a"); if (f) { fprintf(f, "%s %s 1\n", op == 1 ? "tira" : op ? "move+1" : "move-1", b); fclose(f); } }
+        sm_conf_grava(&cf); snprintf(cf_estado, sizeof cf_estado, "ok");
+    }
+    dpop = -1; if (!fechar) for (int j = 0; j < cf.ndock; j++) if (!strcmp(cf.dock[j], b)) dpop = j;
+    layout_inicio();
 }
 
 /* ------------------------------------------------------------------ gaveta de apps (menu) */
@@ -976,20 +1015,59 @@ static void zonas_editor(void) {
 
 /* ------------------------------------------------------------------ barra */
 static int bar_zona_menu(void) { return 64; }
-static int bar_hora_x1, bar_data_x1;   /* 0.2: hora (64..bar_hora_x1) → Relógio; data (..bar_data_x1) → Calendário */
-static EstBarra bar;   /* F3: itens da barra (barra_esq/centro/dir@sobmedida); a Sob Medida mantém a ordem fixa dela e só esconde o que saiu */
+static int bz_x0[EB_N], bz_x1[EB_N];   /* 0.5: zona de toque de cada item desenhado (x1 = 0: não está na barra) */
+static EstBarra bar;   /* F3: itens da barra (barra_esq/centro/dir@sobmedida); 0.5: na ordem e na zona gravadas */
+static int bar_txt(int k, char *t, size_t n) {   /* largura do item agora (0 = não aparece) e o texto dele */
+    time_t tt = time(NULL); struct tm a; localtime_r(&tt, &a); t[0] = 0;
+    switch (k) {
+    case EB_RELOGIO: strftime(t, n, "%H:%M", &a); return larg_txt(F_MB, t);
+    case EB_DATA: { if (W < 600 || (cf.on[B_RELOGIO] && modo == M_INICIO)) return 0;
+        static const char *DA[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
+        snprintf(t, n, "%s, %d", _(DA[a.tm_wday]), a.tm_mday); int w = larg_txt(F_M, t); return w > 160 ? 160 : w; }
+    case EB_TECLADO: return 52;
+    case EB_BATERIA: if (D.bat < 0) return 0; snprintf(t, n, "%d%%", D.bat); return 32 + larg_txt(F_MB, t);
+    case EB_WIFI: return 24;
+    default: return 0;   /* o resto a Sob Medida não mostra (o menu é fixo na ponta) */
+    }
+}
+static void bar_item(int k, int x, const char *t) {
+    switch (k) {
+    case EB_RELOGIO: texto(F_MB, t, x, 26, 0, 0, 0xffffff, 255); break;
+    case EB_DATA: texto(F_M, t, x, 26, 0, 160, 0xb9d0e8, 255); break;
+    case EB_TECLADO: rret(x, 5, 52, BAR - 10, 9, tecl ? C.ok : mistura(C.barra, 0xffffff, 40), 255); ico_teclado(x + 10, 10, 32, 20, 0xffffff); break;
+    case EB_BATERIA: ico_bateria(x, 13, 24, 13, D.bat, D.carr, 0xffffff); texto(F_MB, t, x + 32, 26, 0, 0, 0xffffff, 255); break;
+    case EB_WIFI: ico_wifi(x + 12, 19, 24, D.wifi, 0xffffff); break;
+    }
+}
+static int bar_toca(int k, int x0, int x1) { return bz_x1[k] > bz_x0[k] && x0 >= bz_x0[k] && x0 < bz_x1[k] && x1 >= bz_x0[k] && x1 < bz_x1[k]; }
 static void desenha_barra(void) {
     ret(0, 0, W, BAR, C.barra, 255);
     rret(6, 5, 52, BAR - 10, 9, C.destaque, 255); ico_grade(21, 10, 24, 0xffffff);
-    time_t t = time(NULL); struct tm a; localtime_r(&t, &a); char s[64]; strftime(s, sizeof s, "%H:%M", &a);
-    int x = 70; if (bar.tem[EB_RELOGIO]) x = texto(F_MB, s, 70, 26, 0, 0, 0xffffff, 255) + 80; bar_hora_x1 = bar.tem[EB_RELOGIO] ? x - 4 : 64; bar_data_x1 = 0;
-    if (W >= 600 && bar.tem[EB_DATA] && !(cf.on[B_RELOGIO] && modo == M_INICIO)) { static const char *DA[] = {N_("dom"), N_("seg"), N_("ter"), N_("qua"), N_("qui"), N_("sex"), N_("sáb")};
-        snprintf(s, sizeof s, "%s, %d", _(DA[a.tm_wday]), a.tm_mday); bar_data_x1 = x + texto(F_M, s, x, 26, 0, 160, 0xb9d0e8, 255) + 8; }
-    int r = W - 6;   /* da direita: teclado (zona 64), bateria, Wi-Fi, volume */
-    if (bar.tem[EB_TECLADO]) { rret(r - 56, 5, 52, BAR - 10, 9, tecl ? C.ok : mistura(C.barra, 0xffffff, 40), 255); ico_teclado(r - 46, 10, 32, 20, 0xffffff); } r -= 66;
-    if (D.bat >= 0 && bar.tem[EB_BATERIA]) { char b[16]; snprintf(b, sizeof b, "%d%%", D.bat); r -= texto(F_MB, b, r, 26, 2, 0, 0xffffff, 255) + 6; ico_bateria(r - 26, 13, 24, 13, D.bat, D.carr, 0xffffff); r -= 38; }
-    if (bar.tem[EB_WIFI]) { ico_wifi(r - 12, 19, 24, D.wifi, 0xffffff); r -= 34; }
-    if (vol_osd >= 0 && agora() < vol_ate) { char v[24]; snprintf(v, sizeof v, "Vol %d%%", vol_osd); texto(F_MB, v, r, 26, 2, 0, 0xffe08a, 255); }
+    char t[EB_N][48]; int w[EB_N], n[3], tot[3]; const int G = 12, X0 = 70, XD = W - 6;
+    for (int k = 0; k < EB_N; k++) { w[k] = bar.tem[k] ? bar_txt(k, t[k], sizeof t[k]) : 0; bz_x0[k] = bz_x1[k] = 0; }
+    for (int z = 0; z < 3; z++) n[z] = bar.nzona[z];
+    for (int volta = 0; volta < 40; volta++) {   /* o que não couber sai do fim da zona (o centro primeiro) */
+        for (int z = 0; z < 3; z++) { tot[z] = 0; int vis = 0;
+            for (int i = 0; i < n[z]; i++) { int k = bar.zona[z][z == 2 ? bar.nzona[2] - n[2] + i : i]; if (w[k] > 0) { tot[z] += w[k] + (vis ? G : 0); vis++; } } }
+        int e1 = X0 + tot[0], c0 = (W - tot[1]) / 2, c1 = c0 + tot[1], d0 = XD - tot[2];
+        if (tot[1] > 0 ? (e1 + G <= c0 && c1 + G <= d0) : (e1 + G <= d0)) break;
+        if (n[1] > 0 && tot[1] > 0 && (e1 + G > c0 || c1 + G > d0)) n[1]--; else if (n[2] > 0 && n[2] >= n[0]) n[2]--; else if (n[0] > 0) n[0]--; else break;
+    }
+    int ini_dir = XD - tot[2];
+    for (int z = 0; z < 3; z++) {
+        int x = z == 0 ? X0 : z == 1 ? (W - tot[1]) / 2 : ini_dir;
+        for (int i = 0; i < n[z]; i++) {
+            int k = bar.zona[z][z == 2 ? bar.nzona[2] - n[2] + i : i]; if (w[k] <= 0) continue;
+            bar_item(k, x, t[k]);
+            int a0 = x - G / 2, a1 = x + w[k] + G / 2; if (a1 - a0 < 44) { int m = (a0 + a1) / 2; a0 = m - 22; a1 = m + 22; }
+            if (a0 < 64) a0 = 64;
+            if (a1 > W) a1 = W;
+            bz_x0[k] = a0; bz_x1[k] = a1; x += w[k] + G;
+        }
+    }
+    for (int i = 0; i < EB_N; i++) for (int j = 0; j < EB_N; j++)   /* zonas vizinhas não se sobrepõem: corta no meio */
+        if (i != j && bz_x1[i] > bz_x0[i] && bz_x1[j] > bz_x0[j] && bz_x0[i] < bz_x0[j] && bz_x1[i] > bz_x0[j]) { int m = (bz_x1[i] + bz_x0[j]) / 2; bz_x1[i] = m; bz_x0[j] = m; }
+    if (vol_osd >= 0 && agora() < vol_ate) { char v[24]; snprintf(v, sizeof v, "Vol %d%%", vol_osd); texto(F_MB, v, ini_dir - G, 26, 2, 0, 0xffe08a, 255); }
 }
 
 /* ------------------------------------------------------------------ cortina (F3: cortina.h; ícones A8 do cortina.bin) */
@@ -1110,11 +1188,15 @@ static void publica_estado(void) {
     for (int i = 0; i < cf.nat; i++) fprintf(f, "%s%s", i ? "," : "", cf.atalhos[i]);
     fprintf(f, "\ndock_sem_app=");   /* itens da dock sem .desktop (não abririam nada) */
     for (int i = 0, p = 0; i < cf.ndock; i++) if (!app_de(cf.dock[i])) { fprintf(f, "%s%s", p ? "," : "", cf.dock[i]); p = 1; }
+    fprintf(f, "\ndock_pop=%s", dpop >= 0 && dpop < cf.ndock ? cf.dock[dpop] : "");   /* 0.4 */
     fprintf(f, "\npop_app=%s\npop_loja=%s\npop_desinst=%d\ncortina_icones=%d\n", pop >= 0 && pop < nlm ? apps[lista_menu[pop]].base : "", pop_loja, pop_desinst, ct_n_ico);
     fprintf(f, "zona=menu 0 0 64 %d\nzona=cortina 120 0 %d %d\n", BAR, W - 300 > 60 ? W - 300 : 60, BAR);
-    if (bar.tem[EB_TECLADO]) fprintf(f, "zona=teclado %d 0 64 %d\n", W - 66, BAR);
-    if (bar_hora_x1 > 64) fprintf(f, "zona=hora 64 0 %d %d\n", bar_hora_x1 - 64, BAR);
-    if (bar_data_x1 > bar_hora_x1) fprintf(f, "zona=data %d 0 %d %d\n", bar_hora_x1, bar_data_x1 - bar_hora_x1, BAR);
+    if (bz_x1[EB_TECLADO] > bz_x0[EB_TECLADO]) fprintf(f, "zona=teclado %d 0 %d %d\n", bz_x0[EB_TECLADO], bz_x1[EB_TECLADO] - bz_x0[EB_TECLADO], BAR);
+    if (bz_x1[EB_RELOGIO] > bz_x0[EB_RELOGIO]) fprintf(f, "zona=hora %d 0 %d %d\n", bz_x0[EB_RELOGIO], bz_x1[EB_RELOGIO] - bz_x0[EB_RELOGIO], BAR);
+    if (bz_x1[EB_DATA] > bz_x0[EB_DATA]) fprintf(f, "zona=data %d 0 %d %d\n", bz_x0[EB_DATA], bz_x1[EB_DATA] - bz_x0[EB_DATA], BAR);
+    fprintf(f, "barra_ordem=");   /* 0.5: a ordem gravada, zonas separadas por | */
+    for (int z = 0; z < 3; z++) { for (int k = 0; k < bar.nzona[z]; k++) fprintf(f, "%s%s", k ? "," : "", EB_ID[bar.zona[z][k]]); fprintf(f, z < 2 ? "|" : "\n"); }
+    for (int k = 0; k < EB_N; k++) if (bz_x1[k] > bz_x0[k]) fprintf(f, "barra_x %s %d %d\n", EB_ID[k], bz_x0[k], bz_x1[k]);
     if (cortina) { fprintf(f, "cort_h=%d\n", cort_h); ct_publica(f, BAR); }
     for (int k = 0; k < NB; k++) { int b = cf.ord[k]; if (cf.on[b] && bl[b].h) fprintf(f, "bloco=%s %d %d %d %d\n", B_ID[b], bl[b].x, bl[b].y, bl[b].w, bl[b].h); }
     for (int i = 0; i < nz; i++) {
@@ -1320,7 +1402,7 @@ static void pop_acao(int i) {
     else if (i == 3 && pop_loja[0]) { snprintf(c, sizeof c, "loja --app %s", pop_loja); pop = -1; redesenha_tudo(); executa_ou_anota(c); return; }
     else if (i == 4 && pop_loja[0]) {
         if (!pop_desinst) { pop_desinst = 1; redesenha_tudo(); return; }   /* 2º toque confirma */
-        snprintf(c, sizeof c, "lojactl remover %s", pop_loja); if (!teste_trava_presa()) executa_ou_anota(c); else publica_estado();
+        snprintf(c, sizeof c, "lojactl remover %s", pop_loja); if (!teste_trava_presa()) executa_ou_anota(c); else { toques++; snprintf(ultimo_app, sizeof ultimo_app, "%s", c); publica_estado(); }   /* trava presa: só anota (o S38 confere o comando) */
     }
     if (i <= 1) { sm_conf_grava(&cf); snprintf(cf_estado, sizeof cf_estado, "ok"); layout_inicio(); }
     pop = -1; pop_desinst = 0; redesenha_tudo();
@@ -1549,6 +1631,7 @@ int main(int argc, char **argv) {
             if (preso && !long_feito && !arrasto && !cortina && agora() - t_press >= 0.65) {   /* (a cortina mede o segurar no soltar: sem isso o t_press velho abria o editor e engolia o toque no botão) */
                 long_feito = 1; int z = zn_em(bx, by);
                 if (modo == M_INICIO && z < 0 && by > BAR) { cf_ed = cf; entra_modo(M_EDITOR); preso = 0; }
+                else if (modo == M_INICIO && dpop < 0 && z >= 0 && zs[z].id >= Z_APP_DOCK && zs[z].id < Z_APP_AT) { dpop = zs[z].id - Z_APP_DOCK; aperto = -1; redesenha_tudo(); preso = 0; }
                 else if (modo == M_MENU && z >= 0 && zs[z].id >= Z_MAPP && zs[z].id < Z_CAT) { pop_abre(zs[z].id - Z_MAPP); aperto = -1; redesenha_tudo(); preso = 0; }
             }
             /* virada do minuto: relógio, barra e widgets (só a área que mudou) */
@@ -1638,9 +1721,9 @@ int main(int argc, char **argv) {
                     barra_ap = 0;
                     if (yr - by > 30) abre_cortina();
                     else if (bx < bar_zona_menu() && x < bar_zona_menu()) { if (modo == M_MENU) anima_menu(0, BAR); else { if (modo == M_EDITOR) entra_modo(M_INICIO); anima_menu(1, H); } }
-                    else if (bar.tem[EB_TECLADO] && bx >= W - 66 && x >= W - 66) { executa("teclado"); usleep(300000); tecl = teclado_aberto(); redesenha_barra(); }
-                    else if (bx >= 64 && bx < bar_hora_x1 && x >= 64 && x < bar_hora_x1) abre_hora_data(0);   /* 0.2 */
-                    else if (bar_data_x1 > bar_hora_x1 && bx >= bar_hora_x1 && bx < bar_data_x1 && x >= bar_hora_x1 && x < bar_data_x1) abre_hora_data(1);
+                    else if (bar_toca(EB_TECLADO, bx, x)) { executa("teclado"); usleep(300000); tecl = teclado_aberto(); redesenha_barra(); }
+                    else if (bar_toca(EB_RELOGIO, bx, x)) abre_hora_data(0);   /* 0.2; 0.5: zona do item onde estiver */
+                    else if (bar_toca(EB_DATA, bx, x)) abre_hora_data(1);
                     else abre_cortina();
                 }
                 free(ev); continue;
@@ -1677,7 +1760,8 @@ int main(int argc, char **argv) {
                 else if (!arrasto && z >= 0 && z == alvo && era == alvo) {
                     int id = zs[z].id;
                     if (modo == M_INICIO) {
-                        if (id >= Z_APP_DOCK && id < Z_APP_AT) abre_app(app_de(cf.dock[id - Z_APP_DOCK]), cf.dock[id - Z_APP_DOCK]);
+                        if (id >= Z_DPOP && id < Z_DPOP + 10) { dpop_acao(id == Z_DPOP + 9 ? -1 : id - Z_DPOP); redesenha_tudo(); }
+                        else if (id >= Z_APP_DOCK && id < Z_APP_AT) abre_app(app_de(cf.dock[id - Z_APP_DOCK]), cf.dock[id - Z_APP_DOCK]);
                         else if (id >= Z_APP_AT && id < Z_MAPP) abre_app(app_de(cf.atalhos[id - Z_APP_AT]), cf.atalhos[id - Z_APP_AT]);
                         else if (id >= Z_WID && id < Z_WID + NW) acao_widget(id - Z_WID);
                         else if (id == Z_RELOGIO || id == Z_DATA) abre_hora_data(id == Z_DATA);

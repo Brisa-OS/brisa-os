@@ -1,4 +1,6 @@
 /*
+ * 3.7 (25/12/2026, docs/36 §23): segurar um app do dock = pílula [◀] [Tirar da dock] [▶] (est_dock_menu_*; ▲/▼ no dock
+ *     de lado); publica dock_menu= e as zonas 9400–9402.
  * 3.6 (24/12/2026, F3 do docs/36 §19): cortina do cortina.h, dock por interface (posição/alinhamento/célula, 1 toque),
  *     barra configurável (est_barra_desenha), grade=CxL; publica dock_*, barra_itens, zb e ct no estado.
  * lancador 2.0: tela inicial touch estilo celular (Xlib + cairo).
@@ -68,7 +70,7 @@
 #define BARRA ((int)(BARRA_L * ESC_B))
 #define TECLA_X0 175   /* tecla ⌨ (x lógico) */
 #define TECLA_X1 215
-typedef struct { char nome[64], cmd[1024]; cairo_surface_t *ico; int x, y, w, h; } App;   /* cmd: 03/12, 256 cortava o Exec dos emuladores */
+typedef struct { char nome[64], cmd[1024]; cairo_surface_t *ico; int x, y, w, h; char base[64]; } App;   /* cmd: 03/12, 256 cortava o Exec dos emuladores */
 static App apps[MAXAPPS]; static int napps;
 static EstMarca mc = EST_MARCA_VAZIA; static time_t mc_t;   /* 3.5: app marcado pelo 1º toque (índice em apps[]) */
 static EstGesto gest; static int aberturas;                 /* 3.5: gesto do toque; quantos apps a tela inicial abriu */
@@ -149,7 +151,7 @@ static void le_apps(void) {
         char base[256]; snprintf(base, sizeof base, "%.*s", (int)(ext - e->d_name), e->d_name);
         if (n_inicio >= 0) { int k = pos_inicio(base); if (k < 0) continue; a.x = k; esconder = 0; }   /* x = ordem (até o layout) */
         if (esconder || !a.nome[0] || !a.cmd[0]) continue;
-        a.ico = carrega_ico(base);
+        a.ico = carrega_ico(base); snprintf(a.base, sizeof a.base, "%s", base);
         apps[napps++] = a;
     }
     closedir(dir);
@@ -161,6 +163,8 @@ static void le_apps(void) {
 #define DOCK_PAD 14
 static EstBarra bar; static EstDock dk; static int dock_nomes = 1; static int rel_dx, rel_dy;   /* 3.6: relógio desviado do dock */
 static int dock_x, dock_y, dock_w, dock_h;
+static char dm_base[64]; static int dm_z = -1;   /* 3.7: pílula do dock aberta (app segurado) e a zona apertada nela */
+static int dm_idx(void) { if (!dm_base[0]) return -1; for (int i = 0; i < napps; i++) if (!strcmp(apps[i].base, dm_base)) return i; return -1; }
 static int n_atual;                                   /* apps da loja com atualização (instalados/<id>.versao com "*") */
 static int chip_x0 = -1, chip_x1, chip_y0, chip_y1;   /* aviso "N atualizações" (toque abre a Loja) */
 static int alrm_x0 = -1, alrm_x1, alrm_y0, alrm_y1;   /* próximo alarme do app Relógio (toque abre os Alarmes) */
@@ -471,10 +475,14 @@ static void publica_estado(void) {
     static const char *POS[] = {"baixo", "cima", "esquerda", "direita"};
     fprintf(f, "dock_lista=%s\ndock_pos=%s\ndock_alinha=%s\ndock_cel=%d\ndock_vidro=%d %d %d %d\ndock_nomes=%d\ndock_filas=%d\n", dock_lista, POS[dk.pos],
             dk.esticado ? "esticado" : "centro", dk.cel, dock_x, dock_y, dock_w, dock_h, dock_nomes, dk.filas);
+    if (n_inicio >= 0) for (int i = 0; i < napps; i++) fprintf(f, "dv %s %d %d\n", apps[i].base, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2);   /* 25/12 (§24): ícones do dock na tela, na ordem */
     fprintf(f, "barra_itens=");
     for (int z = 0; z < 3; z++) { for (int k = 0; k < bar.nzona[z]; k++) fprintf(f, "%s%s", k ? "," : "", EB_ID[bar.zona[z][k]]); fprintf(f, z < 2 ? "|" : "\n"); }
     for (int i = 0; i < bar.nz; i++) fprintf(f, "zb %s %d %d\n", EB_ID[bar.z[i].item], bar.z[i].x0, bar.z[i].x1);
     for (int i = 0; i < napps; i++) fprintf(f, "z %d %d %d %d %d\n", 100 + i, apps[i].x + apps[i].w / 2, apps[i].y + apps[i].h / 2, apps[i].w, apps[i].h);
+    fprintf(f, "dock_menu=%s\n", dm_idx() >= 0 ? dm_base : "");   /* 3.7 */
+    if (dm_idx() >= 0) for (int i = 0; i < est_nz; i++) if (est_z[i].id >= EST_DM_ESQ && est_z[i].id <= EST_DM_DIR)
+        fprintf(f, "z %d %.0f %.0f %.0f %.0f\n", est_z[i].id, est_z[i].x + est_z[i].w / 2, est_z[i].y + est_z[i].h / 2, est_z[i].w - 12, est_z[i].h - 12);
     if (painel) {
         for (int i = 0; i < ct.n; i++) if (ct.b[i].sis >= 0 && !strcmp(CT_SIS[ct.b[i].sis].id, "avisos"))
             fprintf(f, "z 3 %d %d %d %d\n", ct.b[i].x + ct.b[i].w / 2, BARRA + ct.b[i].y + ct.b[i].h / 2, ct.b[i].w, ct.b[i].h);
@@ -675,7 +683,11 @@ static void desenha_tudo(int apertado) {
     if (fundo) { cairo_set_source_surface(cr, fundo, 0, 0); cairo_paint(cr); }
     else est_fundo(cr, W, H);
     if (dock_w) { desenha_relogio(); desenha_dock(); }
-    for (int i = 0; i < napps; i++) desenha_app(i, i == apertado);
+    for (int i = 0; i < napps; i++) desenha_app(i, i == apertado || i == dm_idx());
+    zonas_limpa();
+    if (dock_w && dm_idx() >= 0) { App *a = &apps[dm_idx()];   /* 3.7: pílula do dock (segurar o ícone) */
+        est_dock_menu_desenha(cr, a->base, dm_idx(), napps, a->x, a->y, a->w, a->h, W, H, dk.pos == EST_DOCK_ESQ || dk.pos == EST_DOCK_DIR, BARRA); }
+    else dm_base[0] = 0;
     if (mc.item >= 0 && mc.item < napps && est_dois_toques()) {   /* 3.5: dica acima do app marcado */
         App *a = &apps[mc.item]; const char *t = _("toque de novo para abrir");
         cairo_select_font_face(cr, "DejaVu Sans", 0, CAIRO_FONT_WEIGHT_BOLD); cairo_set_font_size(cr, 13 * EST_FONTE);
@@ -879,6 +891,18 @@ int main(void) {
         else if (e.type == ConfigureNotify && e.xany.window == win && (e.xconfigure.width != W || e.xconfigure.height != H)) {
             W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); layout();
             carrega_fundo();   /* 19/12: o papel de parede é recortado (cover) para o tamanho novo; antes ficava o de 800x480 */
+        } else if (e.type == ButtonPress && e.xbutton.button == 3 && sel >= 0 && sel < 1000 && dock_w && !sel_rolou) {
+            /* 3.7: o brisa-texto manda o botão 3 com o dedo ainda na tela (segurar 0,7 s): abre a pílula do dock já */
+            snprintf(dm_base, sizeof dm_base, "%s", apps[sel].base); dm_z = -1; sel = -1; est_marca_limpa(&mc); desenha_tudo(-1);
+        } else if (e.type == ButtonPress && e.xbutton.button == 1 && dm_base[0]) {   /* 3.7: pílula aberta: só ela responde */
+            dm_z = zona_em(e.xbutton.x, e.xbutton.y);
+            if (dm_z < EST_DM_ESQ || dm_z > EST_DM_DIR) { dm_z = -1; dm_base[0] = 0; desenha_tudo(-1); }   /* toque fora: fecha (e só fecha) */
+        } else if (e.type == ButtonRelease && e.xbutton.button == 1 && dm_z >= 0) {
+            int z = zona_em(e.xbutton.x, e.xbutton.y), fechar = 0;
+            if (z == dm_z) { char b[64]; snprintf(b, sizeof b, "%s", dm_base);
+                if (est_dock_menu_acao(b, z, &fechar)) recarrega_apps();
+                if (fechar) dm_base[0] = 0; }
+            dm_z = -1; desenha_tudo(-1);
         } else if (e.type == ButtonPress && e.xbutton.button == 1) {   /* 3.5: só o dedo (o botão 3 do toque longo não abre) */
             sel = -1; sel_rolou = 0; est_gesto_aperta(&gest, &e.xbutton);
             if (temp_x0 >= 0 && e.xbutton.x >= temp_x0 && e.xbutton.x <= temp_x1 && e.xbutton.y >= temp_y0 && e.xbutton.y <= temp_y1) sel = 1004;
@@ -900,7 +924,12 @@ int main(void) {
         } else if (e.type == ButtonRelease && e.xbutton.button == 1 && sel >= 0) {
             int s = sel; sel = -1;
             /* 3.5 (NO6): só o toque curto e parado abre; arrastar, deslizar ou segurar não abre nada */
-            if (!est_gesto_clique(&gest, &e.xbutton)) { if (s < 1000) desenha_tudo(-1); continue; }
+            if (!est_gesto_clique(&gest, &e.xbutton)) {
+                /* 3.7: segurar parado (≥ 500 ms) um app do dock = pílula (sem o brisa-texto, ou com o toque longo desligado) */
+                if (s < 1000 && dock_w && gest.maxd2 <= (long)gest.lim * gest.lim && ((e.xbutton.time - gest.t0) & 0xffffffffUL) >= 500) {
+                    snprintf(dm_base, sizeof dm_base, "%s", apps[s].base); dm_z = -1; est_marca_limpa(&mc); }
+                if (s < 1000) desenha_tudo(-1);
+                continue; }
             if (s == 1000) executa("loja --categoria Atualizações");
             else if (s == 1001) executa("calendario");
             else if (s == 1002) executa("relogio alarmes");

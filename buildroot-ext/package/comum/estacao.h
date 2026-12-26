@@ -150,7 +150,12 @@ static __attribute__((unused)) const char *est_conf_cache(void) {
     return est_cc_buf;
 }
 /* valor de "k=" (k pode trazer o sufixo) no cache; NULL se não houver. A ÚLTIMA linha vale (como o sed | tail -1). */
+/* 26/12 (rascunho das Configurações): quem liga est_cc_sobre responde antes do arquivo; *tem = 1 → vale o que
+   devolver (NULL = chave apagada no rascunho). Só as Configurações ligam (a prévia mostra o que ainda não foi aplicado). */
+static const char *(*est_cc_sobre)(const char *k, int *tem);
 static __attribute__((unused)) const char *est_cc_le(const char *k, char *out, size_t on) {
+    if (est_cc_sobre) { int tem = 0; const char *r = est_cc_sobre(k, &tem);
+        if (tem) { if (!r) return NULL; size_t m = strlen(r); if (m >= on) m = on - 1; memcpy(out, r, m); out[m] = 0; return out; } }
     const char *b = est_conf_cache(), *achou = NULL; size_t n = strlen(k);
     for (const char *l = b; l && *l; ) {
         if (!strncmp(l, k, n) && l[n] == '=') achou = l + n + 1;
@@ -895,6 +900,18 @@ static __attribute__((unused)) void est_cartao(cairo_t *c, double x, double y, d
 static __attribute__((unused)) void est_cartao_ini(cairo_t *c) { cairo_push_group(c); }
 static __attribute__((unused)) void est_cartao_fim(cairo_t *c, double x, double y, double w, double h, int apertado) {
     cairo_pattern_t *p = cairo_pop_group(c);
+    est_cartao(c, x, y, w, h, apertado);
+    cairo_set_source(c, p); cairo_paint(c); cairo_pattern_destroy(p);
+}
+/* 26/12 (fluidez): o push_group sem recorte cria uma superfície do TAMANHO DA JANELA a cada cartão (no X com glamor:
+   um pixmap 800×480 limpo e composto inteiro). Com 10–15 cartões por quadro eram ~230 ms de X por quadro nas
+   Configurações. est_cartao_ini_em recorta o grupo no retângulo onde o conteúdo pode estar (fora da tela = vazio, de graça);
+   est_cartao_fim_em tira o recorte antes de desenhar o cartão (a sombra passa da borda). Use os dois juntos. */
+static __attribute__((unused)) void est_cartao_ini_em(cairo_t *c, double x, double y, double w, double h) {
+    cairo_save(c); cairo_rectangle(c, floor(x), floor(y), ceil(w) + 1, ceil(h) + 1); cairo_clip(c); cairo_push_group(c);
+}
+static __attribute__((unused)) void est_cartao_fim_em(cairo_t *c, double x, double y, double w, double h, int apertado) {
+    cairo_pattern_t *p = cairo_pop_group(c); cairo_restore(c);
     est_cartao(c, x, y, w, h, apertado);
     cairo_set_source(c, p); cairo_paint(c); cairo_pattern_destroy(p);
 }
@@ -2069,5 +2086,150 @@ static __attribute__((unused)) void est_barra_desenha(cairo_t *c, int W, int alt
     for (int i = 0; i < b->nz; i++) for (int j = 0; j < b->nz; j++)
         if (i != j && b->z[i].x0 < b->z[j].x0 && b->z[i].x1 > b->z[j].x0) { int m = (b->z[i].x1 + b->z[j].x0) / 2; b->z[i].x1 = m; b->z[j].x0 = m; }
     cairo_restore(c);
+}
+/* ==== Dock: segurar um ícone (25/12/2026, Configurações 3.2, docs/36 §23) ====
+ * Na tela inicial (Completa e Clássica, cairo), segurar um app do dock abre a pílula do menu de texto (est_barra) junto
+ * do ícone: [◀] [Tirar da dock] [▶] (▲/▼ no dock de lado). Só aparece a seta que dá para usar. Mover mantém a pílula
+ * aberta no mesmo app (na posição nova); Tirar fecha. Toque fora fecha. Pôr na dock continua pelo Menu/gaveta.
+ *   est_dock_menu_desenha(c, base, i, n, x, y, w, h, W, H, vert, topo)  desenha junto da célula (x, y, w, h) do app i
+ *                                de n e registra as zonas EST_DM_ESQ/TIRA/DIR (zona()); devolve 1 se desenhou
+ *   est_dock_menu_acao(base, z)  faz a ação da zona z (est_dock_move/est_dock_alterna) e avisa as outras cascas;
+ *                                devolve 1 = mexeu (a casca relê o dock), e *fechar = 1 se a pílula deve sumir
+ * EST_DOCK_MENU_LOG=<arq>: o teste anota a ação ("move -1 base") além de fazer. */
+enum { EST_DM_ESQ = 9400, EST_DM_TIRA = 9401, EST_DM_DIR = 9402 };
+#ifdef _X11_XLIB_H_   /* est_barra (menu de texto) só existe com o Xlib */
+static __attribute__((unused)) int est_dock_menu_desenha(cairo_t *c, const char *base, int i, int n, double x, double y, double w, double h,
+                                                        int W, int H, int vert, int topo) {
+    (void)base;
+    const char *rot[3], *cor[3] = {NULL, NULL, NULL}; int id[3], k = 0;
+    if (i > 0) { rot[k] = vert ? "▲" : "◀"; id[k++] = EST_DM_ESQ; }
+    rot[k] = EST_TR("Tirar da dock"); id[k++] = EST_DM_TIRA;
+    if (i < n - 1) { rot[k] = vert ? "▼" : "▶"; id[k++] = EST_DM_DIR; }
+    double mw, mh; est_barra(NULL, c, 0, 0, W - 16, k, rot, cor, id, -1, &mw, &mh);
+    double mx, my;
+    if (!vert) { mx = x + w / 2 - mw / 2; my = y - mh - 10; if (my < topo + 4) my = y + h + 10; }   /* acima do ícone; dock no alto: abaixo */
+    else { my = y + h / 2 - mh / 2; mx = x + w + 10; if (mx + mw > W - 4) mx = x - mw - 10; }        /* ao lado, para dentro da tela */
+    if (mx < 4) mx = 4;
+    if (mx + mw > W - 4) mx = W - 4 - mw;
+    if (my < topo + 4) my = topo + 4;
+    if (my + mh > H - 4) my = H - 4 - mh;
+    est_barra(c, c, mx, my, W - 16, k, rot, cor, id, -1, NULL, NULL);
+    return 1;
+}
+#endif
+static __attribute__((unused)) int est_dock_menu_acao(const char *base, int z, int *fechar) {
+    int mexeu = 0; *fechar = 0;
+    const char *lg = getenv("EST_DOCK_MENU_LOG");
+    if (z == EST_DM_ESQ || z == EST_DM_DIR) mexeu = est_dock_move(base, z == EST_DM_ESQ ? -1 : 1);
+    else if (z == EST_DM_TIRA) { if (est_dock_tem(base)) { est_dock_alterna(base); mexeu = 1; } *fechar = 1; }
+    else { *fechar = 1; return 0; }
+    if (lg && *lg) { FILE *f = fopen(lg, "a"); if (f) { fprintf(f, "%s %s %d\n", z == EST_DM_TIRA ? "tira" : z == EST_DM_ESQ ? "move-1" : "move+1", base, mexeu); fclose(f); } }
+    if (mexeu) est_casca_avisa();
+    return mexeu;
+}
+/* ==== Lista suspensa e ordem do dock (25/12/2026 noite, Configurações → Tela inicial, docs/36 §24) — SÓ ACRÉSCIMOS ====
+ * est_lista_*: caixa flutuante simples. Tocar num campo abre a lista das opções junto dele; tocar numa opção fecha e
+ * devolve o índice; tocar fora fecha sem mudar nada. Itens de 48 px (× fonte; alvo ≥ 36 sem a folga), ✓ e realce no atual, ícone opcional
+ * (nome do est_glifo, ou "cat:<Categoria>" = est_icone_categoria). Rola arrastando dentro quando não cabe na janela.
+ *   static EstLista l;
+ *   est_lista_abre(&l, n, rotulos, icones_ou_NULL, sel, ax, ay, aw, ah)   (ax..ah = o campo, px da janela; copia os textos)
+ *   no desenho, POR ÚLTIMO: est_lista_desenha(c, &l, W, H)   zona() EST_LISTA_FORA na janela toda + EST_LISTA_Z0 + i
+ *   no toque (toque curto): r = est_lista_toque(&l, z)   r >= 0 escolheu r (fechou); -1 fechou sem escolher; -2 não estava aberta
+ *   arrasto: est_lista_aperta(&l, y) no aperto; est_lista_arrasta(&l, y) no movimento (1 = rolou: redesenhar)
+ * est_dock_ordem(de, para): leva o app da posição de para a posição para (as outras deslizam) e grava (dock@<interface>).
+ * est_ordem_move(it, n, de, para): o mesmo numa lista em memória (char it[][64]). */
+enum { EST_LISTA_FORA = 9500, EST_LISTA_Z0 = 9510 };
+#define EST_LISTA_MAX 48
+typedef struct {
+    int aberta, n, sel; char rot[EST_LISTA_MAX][64], ico[EST_LISTA_MAX][48];
+    double x, y, w, h, ih, rol, rol_max, y_ap, rol_ap;
+    double bx, by, bw, bh;   /* a caixa do último desenho */
+} EstLista;
+static __attribute__((unused)) void est_lista_abre(EstLista *l, int n, const char *const *rot, const char *const *ico, int sel,
+                                                  double ax, double ay, double aw, double ah) {
+    memset(l, 0, sizeof *l); if (n > EST_LISTA_MAX) n = EST_LISTA_MAX;
+    for (int i = 0; i < n; i++) { snprintf(l->rot[i], 64, "%s", rot[i] ? rot[i] : ""); snprintf(l->ico[i], 48, "%s", ico && ico[i] ? ico[i] : ""); }
+    l->n = n; l->sel = sel; l->aberta = 1;
+    l->x = ax; l->y = ay; l->w = aw; l->h = ah;   /* o campo; a caixa é calculada no desenho (precisa de W, H e do cairo) */
+    l->rol = -1;                                  /* 1º desenho: rola até o atual */
+}
+static __attribute__((unused)) void est_lista_fecha(EstLista *l) { l->aberta = 0; }
+/* caixa: junto do campo (embaixo; sem espaço, em cima; sem nenhum, a janela toda), alinhada à direita do campo */
+static __attribute__((unused)) void est_lista_caixa_(cairo_t *c, EstLista *l, int W, int H, double *bx, double *by, double *bw, double *bh) {
+    double ef = EST_FONTE > 1 ? EST_FONTE : 1; l->ih = 48 * ef;
+    double tw = 0; int tem_ico = 0;
+    for (int i = 0; i < l->n; i++) { double m = est_mede(c, l->rot[i], 14, i == l->sel); if (m > tw) tw = m; if (l->ico[i][0]) tem_ico = 1; }
+    double w = tw + 58 + (tem_ico ? 34 * ef : 0); if (w < l->w) w = l->w; if (w < 180) w = 180; if (w > W - 16) w = W - 16;
+    double h = l->n * l->ih + 12, cab = H - 16; if (h > cab) h = cab;
+    double abaixo = H - 8 - (l->y + l->h + 4), acima = l->y - 4 - 8, y;
+    if (h <= abaixo) y = l->y + l->h + 4; else if (h <= acima) y = l->y - 4 - h;
+    else if (abaixo >= acima) { y = H - 8 - h; } else y = 8;
+    if (y < 8) y = 8;
+    double x = l->x + l->w - w; if (x + w > W - 8) x = W - 8 - w; if (x < 8) x = 8;
+    *bx = x; *by = y; *bw = w; *bh = h;
+    l->rol_max = l->n * l->ih + 12 - h; if (l->rol_max < 0) l->rol_max = 0;
+    if (l->rol < 0) { double alvo = l->sel >= 0 ? (l->sel + 0.5) * l->ih - h / 2 : 0; l->rol = alvo; }
+    if (l->rol > l->rol_max) l->rol = l->rol_max;
+    if (l->rol < 0) l->rol = 0;
+}
+static __attribute__((unused)) void est_lista_desenha(cairo_t *c, EstLista *l, int W, int H) {
+    if (!l->aberta) return;
+    double x, y, w, h; est_lista_caixa_(c, l, W, H, &x, &y, &w, &h); l->bx = x; l->by = y; l->bw = w; l->bh = h;
+    zona(-6, -6, W, H, EST_LISTA_FORA);   /* tocar fora fecha (o zona() soma 6 px de cada lado) */
+    est_cor(c, "#000000", T.escuro ? 0.30 : 0.14); cairo_rectangle(c, 0, 0, W, H); cairo_fill(c);   /* véu: o resto fica para trás */
+    if (EST_98) { est_cor(c, T.cartao, 1); cairo_rectangle(c, x, y, w, h); cairo_fill(c); est_relevo3d(c, x, y, w, h, 0); }
+    else {
+        est_cor(c, T.sombra, T.escuro ? 0.5 : 0.22); est_ret(c, x + 2, y + 5, w, h, 14); cairo_fill(c);
+        est_cor(c, T.cartao, 1); est_ret(c, x, y, w, h, 14); cairo_fill(c);
+        est_cor(c, T.texto2, 0.25); cairo_set_line_width(c, 1); est_ret(c, x + 0.5, y + 0.5, w - 1, h - 1, 14); cairo_stroke(c);
+    }
+    double ef = EST_FONTE > 1 ? EST_FONTE : 1;
+    cairo_save(c); cairo_rectangle(c, x, y + 4, w, h - 8); cairo_clip(c);
+    for (int i = 0; i < l->n; i++) {
+        double iy = y + 6 + i * l->ih - l->rol; if (iy + l->ih < y || iy > y + h) continue;
+        int sel = i == l->sel; double tx = x + 18;
+        if (sel) { est_cor(c, T.destaque, T.escuro ? 0.30 : 0.14); est_ret(c, x + 6, iy + 2, w - 12, l->ih - 4, 10); cairo_fill(c); }
+        if (i > 0 && !sel && i - 1 != l->sel) { est_cor(c, T.texto2, 0.15); cairo_rectangle(c, x + 16, iy, w - 32, 1); cairo_fill(c); }
+        if (l->ico[i][0]) {
+            double ic = 22 * ef, cx = tx + ic / 2, cy = iy + l->ih / 2;
+            if (!strncmp(l->ico[i], "cat:", 4)) est_icone_categoria(c, l->ico[i] + 4, cx, cy, ic, 0);
+            else est_glifo(c, l->ico[i], cx, cy, ic, sel ? T.destaque : T.texto2, 1);
+            tx += ic + 12;
+        }
+        est_cor(c, sel ? T.destaque : T.texto, 1); est_rotulo(c, l->rot[i], tx, iy + l->ih / 2 + 5 * EST_FONTE, x + w - tx - 40, 14, sel, 0);
+        if (sel) est_glifo(c, "check", x + w - 24, iy + l->ih / 2, 18, T.destaque, 1);
+        double zy0 = iy < y + 4 ? y + 4 : iy, zy1 = iy + l->ih > y + h - 4 ? y + h - 4 : iy + l->ih;
+        if (zy1 - zy0 >= EST_ALVO_MIN + 12) zona(x + 6, zy0 + 6, w - 12, zy1 - zy0 - 12, EST_LISTA_Z0 + i);   /* o zona() devolve os 6 px: alvo = a linha; meia linha cortada na borda não vale */
+    }
+    cairo_restore(c);
+    if (l->rol_max > 0) {   /* indicador de rolagem */
+        double area = h - 16, alt = area * h / (h + l->rol_max); if (alt < 24) alt = 24;
+        est_cor(c, T.texto2, 0.4); est_ret(c, x + w - 6, y + 8 + (area - alt) * l->rol / l->rol_max, 3, alt, 1.5); cairo_fill(c);
+    }
+}
+static __attribute__((unused)) int est_lista_toque(EstLista *l, int z) {
+    if (!l->aberta) return -2;
+    if (z >= EST_LISTA_Z0 && z < EST_LISTA_Z0 + l->n) { l->aberta = 0; return z - EST_LISTA_Z0; }
+    l->aberta = 0; return -1;
+}
+static __attribute__((unused)) void est_lista_aperta(EstLista *l, int y) { l->y_ap = y; l->rol_ap = l->rol; }
+static __attribute__((unused)) int est_lista_arrasta(EstLista *l, int y) {
+    if (!l->aberta || l->rol_max <= 0) return 0;
+    double r = l->rol_ap - (y - l->y_ap); if (r < 0) r = 0; if (r > l->rol_max) r = l->rol_max;
+    if (r == l->rol) return 0;
+    l->rol = r; return 1;
+}
+static __attribute__((unused)) int est_ordem_move(char it[][64], int n, int de, int para) {
+    if (de < 0 || de >= n || para < 0 || para >= n || de == para) return 0;
+    char t[64]; memcpy(t, it[de], 64);
+    if (de < para) memmove(it[de], it[de + 1], (size_t)(para - de) * 64); else memmove(it[para + 1], it[para], (size_t)(de - para) * 64);
+    memcpy(it[para], t, 64); return 1;
+}
+static __attribute__((unused)) int est_dock_ordem(int de, int para) {
+    char velho[800], it[24][64]; int n = 0; est_dock_le(velho, sizeof velho);
+    for (char *s = NULL, *t = strtok_r(velho, ",", &s); t && n < 24; t = strtok_r(NULL, ",", &s)) snprintf(it[n++], 64, "%s", t);
+    if (!est_ordem_move(it, n, de, para)) return 0;
+    char novo[800] = ""; for (int i = 0; i < n; i++) { size_t k = strlen(novo); snprintf(novo + k, sizeof novo - k, "%s%s", i ? "," : "", it[i]); }
+    est_dock_grava_(novo); return 1;
 }
 #endif

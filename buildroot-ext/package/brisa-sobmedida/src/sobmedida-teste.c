@@ -24,7 +24,7 @@
  *       S35 gaveta na menu_aba (⊞ e gesto) · S36–S38 segurar um app: Pôr na dock (dock@), Pôr nos atalhos, Favoritar,
  *       Ver na Loja e Desinstalar com 2º toque (pasta falsa da Loja em MENU_LOJA_INST: nada é removido) · S39 retrato
  *       (dock, cortina, opções e repouso) · S40 repouso e RAM ≤ os da 0.2 (REF_T60/NOVO_T60/REF_PSS/NOVO_PSS do script) ·
- *       S41 cortina aberta · S42 estacao.conf real intacto. O S8 gira por xrandr (o gira-tela gravaria no conf real).
+ *       S41 cortina aberta · S43 (0.4) segurar na dock: Mover/Tirar · S44 (0.5) barra na ordem/zonas gravadas · S42 estacao.conf real intacto. O S8 gira por xrandr (o gira-tela gravaria no conf real).
  */
 #include "teste-toque.h"
 #include <sys/types.h>
@@ -40,7 +40,11 @@ static pid_t acha_casca(void) {
     while (d && (e = readdir(d))) {
         if (!isdigit((unsigned char)e->d_name[0])) continue;
         snprintf(p, sizeof p, "/proc/%s/comm", e->d_name); FILE *f = fopen(p, "r"); if (!f) continue;
-        if (fgets(c, sizeof c, f) && !strncmp(c, "brisa-sobmedida", 15)) r = atoi(e->d_name);
+        if (fgets(c, sizeof c, f) && !strncmp(c, "brisa-sobmedida", 15)) {
+            /* zumbi não conta (25/12: casca morta com o laço do brisa-sessao parado fica Z e o teste esperava por ela) */
+            char st[300] = ""; snprintf(p, sizeof p, "/proc/%s/stat", e->d_name); FILE *g = fopen(p, "r");
+            if (g) { if (!fgets(st, sizeof st, g)) st[0] = 0; fclose(g); }
+            char *q = strrchr(st, ')'); if (!(q && q[1] == ' ' && q[2] == 'Z')) r = atoi(e->d_name); }
         fclose(f);
     }
     if (d) closedir(d);
@@ -529,7 +533,8 @@ int main(void) {
                      "com dock@: «%s» (%d na tela, 1º %s); 7 itens: «%s»; sem: «%s»", d1, n, n ? nm[0] : "-", d7, d2);
         }
         {   /* S30 */
-            conf_troca("barra_esq@sobmedida", "menu"); conf_troca("barra_centro@sobmedida", ""); conf_troca("barra_dir@sobmedida", "bateria"); f3_hup();
+            /* 0.5: a zona direita encosta na borda, então a bateria sozinha na direita ocuparia o lugar do ⌨: vai para o centro */
+            conf_troca("barra_esq@sobmedida", "menu"); conf_troca("barra_centro@sobmedida", "bateria"); conf_troca("barra_dir@sobmedida", ""); f3_hup();
             char it[200]; snprintf(it, sizeof it, "%s", tt_est("barra_itens"));
             int sem_zt = !strstr(tt_est_buf, "zona=teclado "), sem_zh = !strstr(tt_est_buf, "zona=hora ");
             int dt = quadro_dif(tt_W - 60, 6, tt_W - 8, 34), dh = quadro_dif(70, 8, 130, 32);
@@ -544,6 +549,21 @@ int main(void) {
                      !strcmp(it, "menu,bateria") && sem_zt && sem_zh && dt == 0 && dh == 0 && tec == 0 && tq == 0 && volta && dt2 > 0,
                      "itens «%s»; zonas teclado/hora ausentes=%d/%d; pixels diferentes onde ficavam teclado=%d hora=%d; toque no lugar do ⌨: teclado=%d cortina=%d aberturas=%d «%s», depois de fechar=%d; no lugar da hora: cortina=%d aberturas=%d «%s»; padrão de volta=%d (teclado desenhado: %d px)",
                      it, sem_zt, sem_zh, dt, dh, tec, c1, q1, u1, q2, c2, tq, u2, volta, dt2);
+        }
+        {   /* S44 (0.5, docs/36 §24): a barra segue a ordem e as zonas gravadas (as Configurações arrastam) */
+            conf_troca("barra_esq@sobmedida", "data"); conf_troca("barra_centro@sobmedida", "relogio"); conf_troca("barra_dir@sobmedida", "teclado,wifi"); f3_hup();
+            char bo[200]; snprintf(bo, sizeof bo, "%s", tt_est("barra_ordem")); static const char *ID4[4] = {"data", "relogio", "teclado", "wifi"}; int x0[4] = {-1, -1, -1, -1}, x1[4] = {-1, -1, -1, -1};
+            for (const char *l = tt_est_buf; l && *l; l = strchr(l, '\n') ? strchr(l, '\n') + 1 : NULL) { char nm[24]; int a0, a1;
+                if (!strncmp(l, "barra_x ", 8) && sscanf(l + 8, "%23s %d %d", nm, &a0, &a1) == 3) { for (int k = 0; k < 4; k++) if (!strcmp(nm, ID4[k])) { x0[k] = a0; x1[k] = a1; } } }
+            int dlado = x0[0] < 0 || (x0[0] >= 64 && x1[0] < tt_W / 2);   /* a data some no retrato (< 600 px) */
+            int meio = x0[1] >= 0 && abs((x0[1] + x1[1]) / 2 - tt_W / 2) < 80;
+            int dir = x0[2] > tt_W / 2 && x0[3] > tt_W / 2 && x0[2] < x0[3];
+            tt_png("barra-ordem-zonas");
+            int t0 = le_int("toques"); tt_toque((x0[1] + x1[1]) / 2, 20); tt_ms(600); tt_est_le_bruto(); char u[64]; snprintf(u, sizeof u, "%s", tt_est("ultimo_app")); int q = le_int("toques") - t0; fecha_tudo();
+            conf_troca("barra_esq@sobmedida", NULL); conf_troca("barra_centro@sobmedida", NULL); conf_troca("barra_dir@sobmedida", NULL); f3_hup();
+            tt_passo("S44", "barra na ordem e nas zonas gravadas: data | relógio (centro) | teclado, Wi-Fi; o toque na hora do centro abre o Relógio",
+                     !strcmp(bo, "data|relogio|teclado,wifi") && dlado && meio && dir && q == 1 && (!strcmp(u, "relogio") || !strcmp(u, "calendario")),
+                     "ordem «%s»; data %d-%d, relógio %d-%d (meio %d), teclado %d, Wi-Fi %d; toque: %d «%s»", bo, x0[0], x1[0], x0[1], x1[1], tt_W / 2, x0[2], x0[3], q, u);
         }
         char cache[300]; { const char *e = getenv("SOBMEDIDA_CACHE"); snprintf(cache, sizeof cache, "%s/cortina.bin", e && *e ? e : access("/mnt/sd/lost+found", F_OK) == 0 ? "/mnt/sd/.sobmedida" : "/tmp/.sobmedida"); }
         {   /* S31 + S32 */
@@ -567,7 +587,7 @@ int main(void) {
             int px_, py_; ponto_livre(&px_, &py_); tt_toque(px_, py_); tt_ms(400);   /* o toque curto no fundo deixava o t_press velho (0.3-1: editor fantasma) */
             unlink(ISO "/cortina.log"); int ok = 1; char det[400] = "";
             static const char *ID[] = {"captura", "teste-ct", "calculadora", "editar", "ajustes"};
-            static const char *ESP[] = {"toque captura captura 2", "toque teste-ct abre-teste-ct", "toque calculadora ", "toque editar configuracoes inicio#cortina", "toque ajustes configuracoes"};
+            static const char *ESP[] = {"toque captura captura 2", "toque teste-ct abre-teste-ct", "toque calculadora ", "toque editar configuracoes inicio#editar_cortina", "toque ajustes configuracoes"};
             for (int i = 0; i < 5; i++) {
                 int ab = puxa_cortina(), t = ab && toca_ct(ID[i]); int fechou = espera("cortina", "0", 2000), lg = log_tem(ESP[i]); tt_est_le_bruto();
                 int a = ab && t && fechou && lg && !strcmp(tt_est("modo"), "inicio"); ok = ok && a;
@@ -682,6 +702,22 @@ int main(void) {
         {   /* S41 */
             int ab = puxa_cortina(); tt_ms(1500); long fk; int tq = ab ? cpu_repouso(20, &fk) : -1; fecha_tudo();
             tt_passo("S41", "cortina aberta parada: ≤ 12 tiques em 20 s (estado relido a cada 5 s, redesenho só se mudou)", ab && tq >= 0 && tq <= 12, "%d tiques, forks %ld", tq, ab ? fk : -1L);
+        }
+        {   /* S43 (0.4, docs/36 §23): segurar um app da dock → janelinha Mover ◀ / Tirar da dock / Mover ▶ */
+            fecha_tudo(); grava(conf_arq, "versao=1\nblocos=relogio:1,widgets:1,atalhos:0,dock:1\ndock=configuracoes,arquivos,loja\n"); conf_troca("dock@sobmedida", NULL); f3_hup();
+            char nm[8][64]; int xs[8], ys[8], n = dock_apps(nm, 8, xs, ys); char p1[64] = "", d1[200] = "", d2[200] = "", p3[64] = "?", c1[200] = ""; int z3 = 0, x, y;
+            if (n >= 3) { longo(xs[0], ys[0]); tt_est_le(); snprintf(p1, sizeof p1, "%s", tt_est("dock_pop"));
+                z3 = zona("z", "dock-tira", &x, &y, NULL, NULL) + zona("z", "dock-dir", &x, &y, NULL, NULL) + !zona("z", "dock-esq", &x, &y, NULL, NULL);
+                tt_png("dock-janelinha");
+                if (toca_zona("z", "dock-dir")) { tt_ms(500); tt_est_le(); snprintf(d1, sizeof d1, "%s", tt_est("dock")); }
+                if (toca_zona("z", "dock-tira")) { tt_ms(500); tt_est_le(); snprintf(d2, sizeof d2, "%s", tt_est("dock")); snprintf(p3, sizeof p3, "%s", tt_est("dock_pop")); } }
+            /* com a dock das Configurações (dock@sobmedida): grava lá */
+            conf_troca("dock@sobmedida", "loja,arquivos"); f3_hup(); n = dock_apps(nm, 8, xs, ys);
+            if (n >= 2) { longo(xs[0], ys[0]); tt_ms(300); toca_zona("z", "dock-dir"); tt_ms(600); snprintf(c1, sizeof c1, "%s", conf_val(conf_teste(), "dock@sobmedida")); toca_zona("z", "dock-fora"); tt_ms(400); }
+            conf_troca("dock@sobmedida", NULL); unlink(conf_arq); f3_hup();
+            tt_passo("S43", "segurar um app da dock: janelinha Mover ▶ / Tirar (sem ◀ no 1º); move e tira no sobmedida.conf e na dock das Configurações",
+                     !strcmp(p1, "configuracoes") && z3 == 3 && !strcmp(d1, "arquivos,configuracoes,loja") && !strcmp(d2, "arquivos,loja") && !p3[0] && !strcmp(c1, "arquivos,loja"),
+                     "janelinha «%s» zonas %d/3; ▶ «%s»; tirar «%s» (fechou=%d); dock@sobmedida loja,arquivos → «%s»", p1, z3, d1, d2, !p3[0], c1);
         }
         conf_troca("dois_toques", dt_velho[0] ? dt_velho : NULL); f3_hup();
         {   /* S42 */

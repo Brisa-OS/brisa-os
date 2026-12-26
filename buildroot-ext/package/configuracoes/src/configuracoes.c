@@ -3,6 +3,12 @@
  * Seções: Tela, Som, Wi-Fi, Toque e teclado, Data e hora, Sistema.
  * Grava em /mnt/sd/estacao.conf (estacao.h) e nos arquivos que o sistema já usa
  * (/mnt/sd/brilho, standby-tela). Avisa o lançador (SIGHUP) quando muda tema/fundo.
+ * 3.4 (26/12, "o menu está lento, toques fantasmas"): quadro montado numa imagem do app e subido de uma vez (o X gastava
+ *   233 ms/quadro no glamor), rolagem por imagem alta, cartões recortados, entrada pelo relógio do X (segurar, toque velho,
+ *   movimentos seguidos), volume sem popen; Tela inicial com rascunho + barra Desfazer/Aplicar (grava e avisa a casca 1 vez).
+ * 3.3 (25/12 noite, docs/36 §24): Tela inicial com lista suspensa (est_lista_*) em «Abrir o Menu em» e «Nomes dos apps»;
+ *     barra em chips com ícone, segurar e arrastar muda ordem e zona (duas divisórias; barra_* + barra_ordem); ícones do
+ *     dock arrastáveis (est_dock_ordem). Toque curto e parado liga/desliga; no arrasto só a caixa é redesenhada.
  * 2.0 (08/12): visual da Loja 3.0 — coluna lateral com ícones, cabeçalho da seção, linhas agrupadas em cartões
  * (chaves, −/+ em pílula, botões em pílula) e rolagem vertical; Atualizações sem processos a cada 2 s (cache).
  * 2.1 (15/12): textos traduzíveis (idioma.h, catálogo em ../idiomas/; docs/19-idiomas.md) e a linha
@@ -19,6 +25,10 @@
  * pelo curtos.txt antes de cortar), alvos ≥ 36 px e ≥ 56 px na faixa física de baixo (est_faixa_baixo; soltar a até
  * 24 px conta como toque ali). F2b: "Ajustando: <interface>" em Aparência e Tela inicial (chave@<interface>),
  * "Replicar para…" e a migração única (conf3=1). Mesmas chaves de antes; aliases antigos da linha de comando valem.
+ * 3.2 (25/12, docs/36 §23, retorno do Alan): sem o seletor "Ajustando" (vale sempre a interface em uso) e "Usar estes ajustes
+ * também em…" no lugar; estilo dos apps em cartões-miniatura; Tela inicial nova: prévia que é mapa (toque leva à seção),
+ * chaves da barra (ordem padrão da interface), dock com posição/tamanho segmentados e os ícones reais, grade em
+ * miniaturas + "Personalizar ›", cortina com "Editar cortina ›" (página própria; o ✎ da cortina abre nela).
  * 3.1 (24/12, docs/36 F5): busca (🔍 no cabeçalho ou digitar; ~75 entradas pt/en com sinônimos → sec_vai com realce) e os
  * estilos lidos dos temas instalados (pacote "Temas" da Loja; sem ele, "Mais estilos na Loja ›").
  */
@@ -70,6 +80,26 @@ static int rol, rol_max;   /* rolagem do conteúdo (arrastar o dedo) */
 static int sec;
 static Display *d; static Window win; static int W = 800, H = 480, scr;
 static cairo_surface_t *sup; static cairo_t *cr;
+/* 26/12 (fluidez): o quadro é desenhado NO APP (sup = imagem W×H, pixman) e só a parte que mudou sobe para a janela
+   (xsup/xcr, uma imagem por quadro). Antes cada linha, texto e cartão ia ao X como pedido Render, e o glamor do Mali-400
+   levava 100–230 ms de X por quadro (medido 26/12: Tela inicial 233 ms de X + 65 ms do app = 3 q/s na rolagem). */
+static cairo_surface_t *xsup; static cairo_t *xcr;
+static double up_soma, up_ult; static int up_n; static long up_px;   /* subida das imagens (ms) */
+static cairo_surface_t *alto, *fundo_img; static int alto_ok, alto_h, alto_w, alto_montagens, rol_quadros;   /* rolagem (desenha_rolagem) */
+static void apresenta(double x, double y, double w, double h) {
+    cairo_surface_flush(sup);
+    if (!xcr) return;   /* CONF_PNG: a própria imagem é a saída */
+    struct timespec t0_; clock_gettime(CLOCK_MONOTONIC, &t0_);
+    cairo_save(xcr); cairo_rectangle(xcr, floor(x), floor(y), ceil(w) + 1, ceil(h) + 1); cairo_clip(xcr);
+    cairo_set_operator(xcr, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(xcr, sup, 0, 0); cairo_paint(xcr); cairo_restore(xcr);
+    cairo_surface_flush(xsup);
+    if (d) XSync(d, False);   /* espera o X pôr na tela: o próximo quadro só sai depois (sem fila de quadros atrasados) */
+    struct timespec t1_; clock_gettime(CLOCK_MONOTONIC, &t1_); double ms = (t1_.tv_sec - t0_.tv_sec) * 1000.0 + (t1_.tv_nsec - t0_.tv_nsec) / 1e6;
+    up_soma += ms; up_n++; up_ult = ms; up_px += (long)(w * h);
+}
+static int pf_passes; static double ev_t0, ult_rel_ms, ult_ap_ms, ult_toque_ms; static int ult_desenhos0; static int ev_tipo; static long ult_rel_idade;
+static int g_estourou, g_refaz, g_k, g_lin;   /* 26/12: cartões com mais linhas que o recorte (o quadro é refeito uma vez) */
+static short g_prev[NSEC][96];   /* linhas que cada cartão (pela ordem na seção) usou no último quadro */
 static char aviso[160]; static int confirma;   /* confirma: 1 = reiniciar, 2 = desligar (2º toque executa) */
 
 static int le_int(const char *p, int padrao) { FILE *f = fopen(p, "r"); int v = padrao; if (f) { if (fscanf(f, "%d", &v) != 1) v = padrao; fclose(f); } return v; }
@@ -87,12 +117,20 @@ static int brilho_pct(int delta) {
     }
     return mx ? 100 * b / mx : 0;
 }
+static double agora_s(void);
 static int volume_pct(int delta) {
     /* 23/12: pelo comando "volume" (ponto único: só ele grava /root/.estacao/volume, que o S96audio restaura no boot) */
     char c[96]; int v = -1;
     if (delta) snprintf(c, sizeof c, "VOLUME_SEM_AVISO=1 volume %+d 2>/dev/null", delta);
     else snprintf(c, sizeof c, "volume 2>/dev/null");
+    /* 26/12: a seção Som lia o volume com um popen A CADA QUADRO (~50 ms no A13); agora guarda por 3 s (e o que o +/− devolve) */
+    static int vc = -1; static double vt; double ag = agora_s();
+    if (!delta && vc >= 0 && ag - vt < 3) return vc;
+    if (!delta) {   /* o volume guardado pelo próprio "volume" (sem processo); o popen só se não houver o arquivo */
+        const char *va = getenv("VOLUME_ARQ"); FILE *f = fopen(va && *va ? va : "/root/.estacao/volume", "r");
+        if (f) { int x = -1; if (fscanf(f, "%d", &x) != 1) x = -1; fclose(f); if (x >= 0 && x <= 100) { vc = x; vt = ag; return x; } } }
     FILE *p = popen(c, "r"); if (p) { if (fscanf(p, "%d", &v) != 1) v = -1; pclose(p); }
+    if (v >= 0) { vc = v; vt = ag; }
     return v;
 }
 static const int STANDBY[] = {15, 30, 60, 120, 300, 0};   /* 0 = nunca */
@@ -313,10 +351,13 @@ static void ancora(const char *n) {
 }
 #define MAXLNK 24
 static struct { int sec; char anc[24], cmd[120]; } LNK[MAXLNK]; static int nlnk;
+static int ini_pers, ed_cortina;   /* 3.2: grade "Personalizar ›" aberto; página "Editar cortina" (zeram ao trocar de seção) */
 static int mais;   /* "Mais opções ▾" aberto: só na memória, fecha ao trocar de seção (não grava estado) */
 static int sec_ini(int s);   /* entra na seção (lê o que ela precisa) */
+static void sec_vai_limpa(void);   /* 3.3: fecha a lista suspensa e larga o arrasto */
 static void sec_vai(int s, const char *anc) {
-    sec = s; rol = 0; aviso[0] = 0; mais = 0; confirma = 0; anc_tentou = 0;
+    sec = s; rol = 0; aviso[0] = 0; mais = 0; confirma = 0; anc_tentou = 0; ini_pers = 0; sec_vai_limpa();
+    ed_cortina = s == S_INICIO && anc && (!strcmp(anc, "editar_cortina") || !strcmp(anc, "cortina_add"));   /* 3.2: o ✎ da cortina abre a página de editar */
     snprintf(anc_pend, sizeof anc_pend, "%s", anc ? anc : ""); sec_ini(s);
 }
 static void busca_lupa(double cx, double cy, double r, const char *cor);
@@ -345,18 +386,24 @@ static void cabecalho_secao(void) {
    altura das linhas que de fato vieram (o n do grupo() é só a reserva). Quem desenha fora de cartão chama grupo_fecha()
    (botoes_largos, texto_solto, mais_opcoes, cartões de estado). */
 static int g_aberto;
+static int linha_sem_div;   /* 3.2: grades de chips/cartões sem o fio entre as fileiras */
 static void grupo_fecha(void) {
     pend_desenha();
     if (!g_aberto) return;
     g_aberto = 0; int n = GI > 0 ? GI : 1;
-    est_cartao_fim(cr, X0(), G0, CW(), n * GLH, 0);
+    if (g_k < 96) g_prev[sec][g_k] = (short)GI;
+    if (GI > g_lin) { g_estourou++; g_refaz = 1; }
+    g_k++;
+    est_cartao_fim_em(cr, X0(), G0, CW(), n * GLH, 0);
     Y = G0 + n * GLH + EST_M.espaco; if (Y > FIM) FIM = Y;
 }
 static void grupo_lh(const char *titulo, int n, double lh) {
-    grupo_fecha();
+    grupo_fecha(); linha_sem_div = 0;
     if (titulo) { est_cor(cr, T.texto2, 1); est_rotulo(cr, titulo, X0() + 6, Y + EST_M.grupo_h - 8, CW() - 6, EST_M.grupo, 1, 0); Y += EST_M.grupo_h; }
     if (n < 1) n = 1;
-    G0 = Y; GI = 0; GN = n; GLH = lh; est_cartao_ini(cr); g_aberto = 1;
+    G0 = Y; GI = 0; GN = n; GLH = lh; g_aberto = 1;
+    g_lin = n; if (g_k < 96 && g_prev[sec][g_k] > g_lin) g_lin = g_prev[sec][g_k];
+    est_cartao_ini_em(cr, X0(), G0, CW(), g_lin * lh);   /* 26/12: grupo recortado no cartão (linhas previstas ou as do último quadro) */
     Y += n * lh + EST_M.espaco; if (Y > FIM) FIM = Y;
 }
 static void grupo(const char *titulo, int n) { grupo_lh(titulo, n, LH); }
@@ -382,7 +429,7 @@ static void pend_limite(double x) { if (PL.on && x < PL.lim) PL.lim = x; }   /* 
 static double linha(const char *t, const char *sub) {
     pend_desenha();
     double ry = G0 + GI * GLH;
-    if (GI > 0) { est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X0() + 16, ry, CW() - 32, 1); cairo_fill(cr); }
+    if (GI > 0 && !linha_sem_div) { est_cor(cr, T.texto2, 0.18); cairo_rectangle(cr, X0() + 16, ry, CW() - 32, 1); cairo_fill(cr); }
     if (realce_prox) { realce_prox = 0; est_cor(cr, T.destaque, T.escuro ? 0.30 : 0.16); est_ret(cr, X0() + 4, ry + 3, CW() - 8, GLH - 6, 10); cairo_fill(cr); }
     GI++;
     if (t) { snprintf(PL.t, sizeof PL.t, "%s", t); snprintf(PL.sub, sizeof PL.sub, "%s", sub ? sub : ""); PL.ry = ry; PL.lim = X0() + CW(); PL.on = 1; }
@@ -456,12 +503,6 @@ static void link_app(double ry, const char *rot, const char *cmd) {
     LNK[nlnk].sec = -1; LNK[nlnk].anc[0] = 0; snprintf(LNK[nlnk].cmd, sizeof LNK[0].cmd, "%s", cmd);
     botao_dir_w(ry, rot, T.destaque, 1, 1100 + nlnk, lnk_w(rot), 0); nlnk++;
 }
-/* F5: a linha inteira é o link para um app (ex.: "Mais estilos na Loja ›") */
-static void link_linha(double ry, const char *cmd) {
-    if (nlnk >= MAXLNK) return;
-    LNK[nlnk].sec = -1; LNK[nlnk].anc[0] = 0; snprintf(LNK[nlnk].cmd, sizeof LNK[0].cmd, "%s", cmd);
-    zt(X0(), ry, CW(), GLH, 1100 + nlnk); nlnk++;
-}
 /* "Mais opções ▾" (§3.1 item 2): devolve 1 se aberto */
 static int mais_opcoes(void) {
     grupo(NULL, 1); double ry = linha(mais ? _("Menos opções ▴") : _("Mais opções ▾"), NULL); zt(X0(), ry, CW(), GLH, 1090);
@@ -491,16 +532,44 @@ static int aj_atual(void) { if (ajust < 0 || ajust > 3) ajust = aj_em_uso(); ret
 static const char *aj_itf(void) { return AJ_ID[aj_atual()]; }
 static void aj_chave(const char *k, char *o, size_t n) { const char *i = aj_itf(); if (*i) snprintf(o, n, "%s@%s", k, i); else snprintf(o, n, "%s", k); }
 static const char *aj_le(const char *k, const char *def) { return conf_le_itf_de(k, aj_itf(), def); }
-static void aj_grava(const char *k, const char *v) { char kk[96]; aj_chave(k, kk, sizeof kk); conf_grava(kk, v); }
+/* ---- 26/12 (Alan: "configura no sistema e abaixo fica um Aplicar"): rascunho da Tela inicial ----
+ * As chaves da Tela inicial (barra, dock, grade, nomes, menu, cortina) não vão para o estacao.conf na hora: ficam num
+ * rascunho em memória que o est_cc_sobre (estacao.h) põe por cima do arquivo, então a prévia e as fichas já mostram o
+ * rascunho. Barra fixa embaixo com Desfazer/Aplicar enquanto ele difere do gravado; Aplicar grava tudo numa troca só
+ * (conf_grava_n) e avisa as cascas UMA vez. Sair da seção ou fechar com pendência pergunta (Aplicar / Descartar). */
+#define RS_MAX 64
+static struct { char k[64]; char v[600]; int apaga; } RS[RS_MAX]; static int rs_n, rs_avisos, rs_aplicados;
+static int rs_perg, rs_pend_z = -1, rs_pend_sair;   /* pergunta aberta; o que fazer depois dela */
+static const char *RS_K[] = {"dock", "dock_pos", "dock_alinha", "dock_cel", "barra_esq", "barra_centro", "barra_dir", "barra_ordem",
+                             "grade", "grade_nomes", "menu_aba", "cortina", "cortina_controles", "cortina_ligada"};
+static int rs_eh(const char *k) {   /* chave (com ou sem @interface) é da Tela inicial? */
+    size_t n = strcspn(k, "@"); for (size_t i = 0; i < sizeof RS_K / sizeof RS_K[0]; i++) if (strlen(RS_K[i]) == n && !strncmp(RS_K[i], k, n)) return 1; return 0;
+}
+static const char *rs_sobre(const char *k, int *tem) {
+    for (int i = 0; i < rs_n; i++) if (!strcmp(RS[i].k, k)) { *tem = 1; return RS[i].apaga ? NULL : RS[i].v; }
+    *tem = 0; return NULL;
+}
+static void rs_poe(const char *k, const char *v) {   /* v NULL = apagar; igual ao gravado = sai do rascunho */
+    est_cc_sobre = NULL; char g[600]; const char *gv = est_cc_le(k, g, sizeof g); est_cc_sobre = rs_sobre;
+    int igual = (!v && !gv) || (v && gv && !strcmp(v, gv)), i = 0;
+    while (i < rs_n && strcmp(RS[i].k, k)) i++;
+    if (igual) { if (i < rs_n) { memmove(&RS[i], &RS[i + 1], (size_t)(rs_n - i - 1) * sizeof RS[0]); rs_n--; } return; }
+    if (i == rs_n) { if (rs_n >= RS_MAX) return; rs_n++; snprintf(RS[i].k, sizeof RS[i].k, "%s", k); }
+    RS[i].apaga = !v; snprintf(RS[i].v, sizeof RS[i].v, "%s", v ? v : "");
+}
+static void conf_ou_rascunho(const char *kk, const char *v) { if (rs_eh(kk)) rs_poe(kk, v); else if (v) conf_grava(kk, v); else conf_apaga(kk); }
+static void aj_grava(const char *k, const char *v) { char kk[96]; aj_chave(k, kk, sizeof kk); conf_ou_rascunho(kk, v); }
+static void rs_casca_avisa(void) { rs_avisos++; if (!getenv("CONF_PNG")) est_executa("killall -q -HUP lancador brisa-classica brisa-sobmedida"); }
+static void rs_aplica(void) {
+    if (!rs_n) return;
+    const char *k[RS_MAX], *v[RS_MAX]; for (int i = 0; i < rs_n; i++) { k[i] = RS[i].k; v[i] = RS[i].apaga ? NULL : RS[i].v; }
+    est_cc_sobre = NULL; conf_grava_n(rs_n, k, v); est_cc_sobre = rs_sobre;
+    rs_n = 0; rs_aplicados++; rs_casca_avisa();
+}
+static void rs_descarta(void) { rs_n = 0; }
+static int rs_barra_on(void);
 /* a escolha vale na hora na interface em uso (aplicar-tema: GTK, xterm, Matchbox e SIGHUP nas cascas); nas outras, na troca */
 static void aj_aplica(void) { est_executa("aplicar-tema"); }
-static void ajustando(void) {
-    int a = aj_atual(), u = aj_em_uso(); char sub[160];
-    if (a == 3) snprintf(sub, sizeof sub, "%s", _("vale para as interfaces sem ajuste próprio"));
-    else if (a == u) snprintf(sub, sizeof sub, "%s", _("a interface em uso: muda na hora"));
-    else snprintf(sub, sizeof sub, "%s", _("vale quando você trocar para ela"));
-    controle_w(linha_a("ajustando", _("Ajustando"), sub), _(AJ_NOME[a]), 196, 197, 210);
-}
 /* tamanho do texto (§8.3): 8…14 pt de referência, 10 pt = 100%; grava fonte= em % (80…140, passos de 10). Os antigos 115 e
    125 continuam valendo ("11,5 pt", "12,5 pt") até mexer: o passo seguinte cai na dezena. */
 static void txt_tamanho(int f, char *o, size_t n) {
@@ -761,23 +830,115 @@ static int fundo_estado(void) {   /* 0 nenhum, 1 imagem, 2 "sem imagem" explíci
     if (*aj_itf()) return access("/root/.fundo", F_OK) == 0 ? 3 : 0;
     return 0;
 }
-/* ---- Aparência (3.0): interface, estilo, modo escuro, fonte, tamanho e papel de parede; por interface (F2b) ---- */
+/* ---- Aparência (3.2, 25/12, docs/36 §23): sempre a interface em uso (sem o seletor "Ajustando"); "Usar estes ajustes
+   também em…" no lugar dele; o estilo dos apps em cartões-miniatura (desenho em cairo nas cores de cada estilo) ---- */
+static void usar_tambem(const char *anc) {
+    int u = aj_atual(); char sub[200];
+    if (u == 3) snprintf(sub, sizeof sub, "%s", _("na Retrô você ajusta o padrão, que vale para todas"));
+    else snprintf(sub, sizeof sub, _("você está ajustando a %s, a interface em uso"), _(AJ_NOME[u]));
+    grupo_a(anc, NULL, 1);
+    botao_dir_w(linha(_("Usar estes ajustes também em…"), sub), _("Escolher…"), T.destaque, 1, 198, 130, 0);
+}
+/* cores de um estilo para a miniatura (sem mexer no tema do app) */
+static Tema est_mini_t; static int est_mini_rel;
+static const Tema *estilo_tema(const char *id) {
+    int esc = T.escuro; est_mini_rel = 0;
+    if (!strcmp(id, "auto")) id = !strcmp(est_interface(), "retro") ? "retro" : "brisa";
+    if (!strcmp(id, "retro")) { est_mini_rel = 1; return esc ? &TEMA_RETRO_ESCURO : &TEMA_RETRO; }
+    if (strcmp(id, "brisa") && est_tema_le(id)) { est_mini_t = est_ta.t[esc]; est_mini_rel = est_ta.relevo; return &est_mini_t; }
+    return esc ? &TEMA_ESCURO : &TEMA_CLARO;
+}
+static void hexrgb(const char *s, double *r, double *g, double *b) { unsigned v = (s && s[0] == '#') ? strtoul(s + 1, NULL, 16) : 0x808080; *r = ((v >> 16) & 255) / 255.0; *g = ((v >> 8) & 255) / 255.0; *b = (v & 255) / 255.0; }
+static void ret_r(double x, double y, double w, double h, double r) {   /* retângulo com cantos r (0 = reto), fora do EST_RAIO */
+    if (r <= 0.5) { cairo_rectangle(cr, x, y, w, h); return; }
+    cairo_new_sub_path(cr); cairo_arc(cr, x + w - r, y + r, r, -M_PI / 2, 0); cairo_arc(cr, x + w - r, y + h - r, r, 0, M_PI / 2);
+    cairo_arc(cr, x + r, y + h - r, r, M_PI / 2, M_PI); cairo_arc(cr, x + r, y + r, r, M_PI, 1.5 * M_PI); cairo_close_path(cr);
+}
+static void bisel(double x, double y, double w, double h, int fundo) {   /* relevo dos estilos anos 90: luz em cima/esquerda */
+    cairo_set_line_width(cr, 1);
+    cairo_set_source_rgba(cr, 1, 1, 1, fundo ? 0.5 : 0.9); cairo_move_to(cr, x + 0.5, y + h - 0.5); cairo_line_to(cr, x + 0.5, y + 0.5); cairo_line_to(cr, x + w - 0.5, y + 0.5); cairo_stroke(cr);
+    cairo_set_source_rgba(cr, 0, 0, 0, 0.55); cairo_move_to(cr, x + w - 0.5, y + 0.5); cairo_line_to(cr, x + w - 0.5, y + h - 0.5); cairo_line_to(cr, x + 0.5, y + h - 0.5); cairo_stroke(cr);
+}
+/* miniatura de um estilo: janela com cabeçalho, um cartão com duas linhas de texto e um botão */
+static void mini_estilo(double x, double y, double w, double h, const Tema *t, int rel) {
+    double r = rel ? 0 : 7, hb = h * 0.22;
+    cairo_save(cr); ret_r(x, y, w, h, r); cairo_clip(cr);
+    cairo_pattern_t *g = cairo_pattern_create_linear(0, y, 0, y + h); double a, b, c2;
+    hexrgb(t->fundo1, &a, &b, &c2); cairo_pattern_add_color_stop_rgb(g, 0, a, b, c2);
+    hexrgb(t->fundo2, &a, &b, &c2); cairo_pattern_add_color_stop_rgb(g, 1, a, b, c2);
+    cairo_set_source(cr, g); cairo_paint(cr); cairo_pattern_destroy(g);
+    est_cor(cr, t->barra, 1); cairo_rectangle(cr, x, y, w, hb); cairo_fill(cr);
+    est_cor(cr, t->barra_txt, 0.9); ret_r(x + 6, y + hb / 2 - 2, w * 0.34, 4, rel ? 0 : 2); cairo_fill(cr);
+    double cx = x + 6, cy = y + hb + 6, cw = w - 12, ch = h - hb - 12;
+    if (!rel) { est_cor(cr, "#000000", t->escuro ? 0.25 : 0.10); ret_r(cx + 1, cy + 2, cw, ch, 6); cairo_fill(cr); }
+    est_cor(cr, t->cartao, 1); ret_r(cx, cy, cw, ch, rel ? 0 : 6); cairo_fill(cr);
+    if (rel) bisel(cx, cy, cw, ch, 0);
+    est_cor(cr, t->texto, 0.85); ret_r(cx + 6, cy + 7, cw * 0.55, 4, rel ? 0 : 2); cairo_fill(cr);
+    est_cor(cr, t->texto2, 0.7); ret_r(cx + 6, cy + 15, cw * 0.38, 3, rel ? 0 : 1.5); cairo_fill(cr);
+    double bw = cw * 0.42, bh = ch * 0.30 < 9 ? 9 : ch * 0.30, bx = cx + cw - bw - 6, by = cy + ch - bh - 5;
+    est_cor(cr, t->destaque, 1); ret_r(bx, by, bw, bh, rel ? 0 : bh / 2); cairo_fill(cr);
+    if (rel) bisel(bx, by, bw, bh, 0);
+    cairo_restore(cr);
+    est_cor(cr, T.texto2, 0.35); cairo_set_line_width(cr, 1); ret_r(x + 0.5, y + 0.5, w - 1, h - 1, r); cairo_stroke(cr);
+}
+/* link de um retângulo para um app (cartão "Mais na Loja ›") */
+static void link_ret(double x, double y, double w, double h, const char *cmd) {
+    if (nlnk >= MAXLNK) return;
+    LNK[nlnk].sec = -1; LNK[nlnk].anc[0] = 0; snprintf(LNK[nlnk].cmd, sizeof LNK[0].cmd, "%s", cmd);
+    zt(x, y, w, h, 1100 + nlnk); nlnk++;
+}
+static void estilo_cartoes(void) {
+    int nt = estilos_le(), sel = estilo_atual(), n = est_n + (nt ? 0 : 1);
+    double pad = EST_M.pad, gap = 10, minw = W < 600 ? 96 : 112;
+    int cols = (int)((CW() - 2 * pad + gap) / (minw + gap)); if (cols < 2) cols = 2; if (cols > n) cols = n;
+    int rows = (n + cols - 1) / cols;
+    double cw = (CW() - 2 * pad - (cols - 1) * gap) / cols, mh = cw * 0.62, lh = 18 * EF() + 8, rh = mh + lh + 18;
+    if (cw > 150) { cw = 150; mh = cw * 0.62; rh = mh + lh + 18; }
+    grupo_fecha(); ancora("estilo");
+    grupo_lh(_("ESTILO DOS APPS"), rows, rh); linha_sem_div = 1;
+    for (int r = 0; r < rows; r++) {
+        double ry = linha(NULL, NULL);
+        if (r == 0) { double y0 = Y; Y = ry; ancora("estilo_apps"); Y = y0; }
+        for (int k = 0; k < cols; k++) {
+            int i = r * cols + k; if (i >= n) break;
+            double x = X0() + pad + k * (cw + gap), y = ry + 10;
+            if (i >= est_n) {   /* sem o pacote Temas: cartão que leva à Loja */
+                est_cor(cr, T.texto2, 0.6); cairo_set_line_width(cr, 1.5); double dsh[] = {5, 4}; cairo_set_dash(cr, dsh, 2, 0);
+                ret_r(x + 1, y + 1, cw - 2, mh - 2, 7); cairo_stroke(cr); cairo_set_dash(cr, NULL, 0, 0);
+                est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 3); cairo_set_line_cap(cr, CAIRO_LINE_CAP_ROUND);
+                cairo_move_to(cr, x + cw / 2 - 10, y + mh / 2); cairo_line_to(cr, x + cw / 2 + 10, y + mh / 2);
+                cairo_move_to(cr, x + cw / 2, y + mh / 2 - 10); cairo_line_to(cr, x + cw / 2, y + mh / 2 + 10); cairo_stroke(cr);
+                est_cor(cr, T.destaque, 1); est_rotulo(cr, _("Mais na Loja ›"), x + cw / 2, y + mh + lh, cw, 12.5, 1, 1);
+                link_ret(x, y, cw, mh + lh + 4, "loja --app temas");
+                continue;
+            }
+            const Tema *t = estilo_tema(est_ids[i]); mini_estilo(x, y, cw, mh, t, est_mini_rel);
+            if (i == sel) {
+                est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 3); ret_r(x - 3, y - 3, cw + 6, mh + 6, est_mini_rel ? 0 : 9); cairo_stroke(cr);
+                double ox = x + cw - 4, oy = y + 4;   /* ✓ no canto */
+                est_cor(cr, T.destaque, 1); cairo_arc(cr, ox, oy, 10, 0, 2 * M_PI); cairo_fill(cr);
+                cairo_set_source_rgb(cr, 1, 1, 1); cairo_set_line_width(cr, 2.4); cairo_move_to(cr, ox - 4.5, oy); cairo_line_to(cr, ox - 1, oy + 3.5); cairo_line_to(cr, ox + 5, oy - 3.5); cairo_stroke(cr);
+            }
+            char nm[48]; estilo_nome(i, nm, sizeof nm);
+            est_cor(cr, i == sel ? T.texto : T.texto2, 1); est_rotulo(cr, nm, x + cw / 2, y + mh + lh, cw, 12.5, i == sel, 1);
+            zt(x, y, cw, mh + lh + 4, 2500 + i);
+        }
+    }
+    texto_solto(nt ? _("Automático escolhe sozinho: Brisa nas interfaces novas, Retrô na Retrô.")
+                   : _("Automático escolhe sozinho: Brisa nas interfaces novas, Retrô na Retrô. O Anos 90 e outros vêm no pacote Temas, na Loja."), 3);
+}
 static void secao_aparencia(void) {
     char v[64];
     secao_interface();
-    grupo_a("ajustes", _("AJUSTAR"), 2);
-    ajustando();
-    botao_dir_w(linha(_("Copiar para outra interface"), _("a aparência desta para as que você marcar")), _("Replicar para…"), T.destaque, 1, 198, 150, 0);
-    grupo_a("estilo", _("ESTILO"), 2);
-    { int nt = estilos_le(); char en[48];
-      controle_w(linha_a("estilo_apps", _("Estilo dos apps"), _("Automático: Brisa; na Retrô, Retrô")), estilo_nome(estilo_atual(), en, sizeof en), 190, 191, 200);
-      if (!nt) link_linha(linha_a("estilo_loja", _("Mais estilos na Loja ›"), _("Anos 90 e outros, no pacote Temas")), "loja --app temas"); }
-    chave_lig(linha_a("escuro", _("Modo escuro"), _("cores escuras em todos os apps")), !strcmp(aj_le("tema", "claro"), "escuro"), 14);
+    usar_tambem("ajustes");
+    estilo_cartoes();
+    grupo(NULL, 1);
+    chave_lig(linha_a("escuro", _("Modo escuro"), _("cores escuras, boas para a noite")), !strcmp(aj_le("tema", "claro"), "escuro"), 14);
     grupo_a("texto", _("TEXTO"), 3);
-    { int fi = familia_atual(); controle_w(linha_a("fonte", _("Fonte"), est_fonte_instalada(fi) ? _("as instaladas; mais na Loja") : _("não instalada: usa a DejaVu Sans")),
+    { int fi = familia_atual(); controle_w(linha_a("fonte", _("Fonte"), est_fonte_instalada(fi) ? _("o tipo de letra (mais na Loja)") : _("não instalada: usando a DejaVu Sans")),
                                            EST_FONTES[fi].nome, 192, 193, 236); }
     { int f = atoi(aj_le("fonte", "100")); if (f < 80 || f > 140) f = 100; txt_tamanho(f, v, sizeof v);
-      double ry = linha_a("tamanho", _("Tamanho do texto"), _("nos apps da Brisa e no GTK"));
+      double ry = linha_a("tamanho", _("Tamanho do texto"), _("letras maiores ou menores nos apps"));
       controle_w(ry, v, 17, 18, 200); }
     {   /* prévia de uma linha, na família e no tamanho escolhidos (sem mexer no EST_FACE do app) */
         double ry = linha(NULL, NULL); int f = atoi(aj_le("fonte", "100")), fi = familia_atual(); if (f < 80 || f > 140) f = 100;
@@ -787,13 +948,13 @@ static void secao_aparencia(void) {
         cairo_move_to(cr, X_TXT(), ry + GLH / 2 + 5); cairo_show_text(cr, _("Assim fica o texto: Configurações, 10:30, ç ã é")); cairo_restore(cr);
     }
     grupo_a("fundo", NULL, 1);
-    { int e = fundo_estado(); double ry = linha(_("Papel de parede"), e == 1 ? _("imagem definida") : e == 2 ? _("sem imagem (degradê)") : e == 3 ? _("o mesmo do padrão")
+    { int e = fundo_estado(); double ry = linha(_("Papel de parede"), e == 1 ? _("imagem escolhida") : e == 2 ? _("sem imagem (degradê)") : e == 3 ? _("o mesmo do padrão")
                                                : access(FUNDOS_PACOTE "/padrao.jpg", R_OK) == 0 ? _("padrão (Hubble) na Clássica e na Retrô") : _("sem imagem (degradê)"));
       botao_dir_w(ry, _("Escolher"), T.destaque, 0, 15, 112, 0);
       if (e == 1 || e == 3) botao_dir_w(ry, _("Remover"), T.perigo, 1, 16, 104, 122); }
     if (mais_opcoes()) {
         grupo(NULL, 1);
-        botao_dir_w(linha_a("restaurar", _("Restaurar a aparência padrão"), *aj_itf() ? _("esta interface volta a seguir o padrão") : _("estilo, tema, fonte e tamanho de fábrica")),
+        botao_dir_w(linha_a("restaurar", _("Restaurar a aparência padrão"), *aj_itf() ? _("esta interface volta a seguir o padrão") : _("estilo, cores, fonte e tamanho de fábrica")),
                     confirma == 4 ? _("Toque de novo: restaurar") : _("Restaurar"), T.perigo, confirma != 4, 199, 150, 0);
     }
 }
@@ -804,7 +965,6 @@ static void secao_aparencia(void) {
  * 2060 restaurar (2º toque); 2100+4i(+0 ▲, +1 ▼, +2 ✕) apps do dock; 2200+4i botões da cortina; 2300+k adicionar à cortina. */
 static const char *INI_NOME[EB_N] = {N_("Menu"), N_("Hora"), N_("Data"), N_("Avisos"), N_("Temperatura"), N_("Wi-Fi"), N_("Volume"), N_("Bateria"),
                                      N_("Teclado"), N_("VPN"), N_("Memória e CPU")};
-static const char *INI_ZONA[4] = {N_("Esquerda"), N_("Centro"), N_("Direita"), N_("Oculto")};
 static const char *INI_BK[3] = {"barra_esq", "barra_centro", "barra_dir"};
 static const char *ini_casca(void) { int a = aj_atual(); return a == 0 ? "classica" : a == 2 ? "sobmedida" : "completa"; }
 static int ini_cel_padrao(void) { return aj_atual() == 0 ? 116 : 112; }
@@ -814,20 +974,11 @@ static int ini_lista(const char *v, char it[][64], int max) {
     return n;
 }
 static void ini_junta(char it[][64], int n, char *o, size_t on) { o[0] = 0; for (int i = 0; i < n; i++) { size_t k = strlen(o); snprintf(o + k, on - k, "%s%s", i ? "," : "", it[i]); } }
-static void ini_avisa(void) { if (!getenv("CONF_PNG")) est_executa("killall -q -HUP lancador brisa-classica brisa-sobmedida"); }
+static void ini_avisa(void) { }   /* 26/12: as mudanças da Tela inicial ficam no rascunho; quem avisa as cascas é o Aplicar (rs_aplica) */
 /* barra: zona do item (0..2; 3 = oculto) */
 static int ini_barra(char z[3][EB_N][64], int nz[3]) {
     for (int k = 0; k < 3; k++) nz[k] = ini_lista(aj_le(INI_BK[k], est_barra_padrao(ini_casca(), k)), z[k], EB_N);
     return 0;
-}
-static int ini_zona_de(char z[3][EB_N][64], int nz[3], int it) { for (int k = 0; k < 3; k++) for (int i = 0; i < nz[k]; i++) if (!strcmp(z[k][i], EB_ID[it])) return k; return 3; }
-static void ini_barra_cicla(int it) {
-    static char z[3][EB_N][64]; int nz[3]; ini_barra(z, nz); int de = ini_zona_de(z, nz, it), para = (de + 1) % 4;
-    if (de < 3) { int j = 0; for (int i = 0; i < nz[de]; i++) if (strcmp(z[de][i], EB_ID[it])) memcpy(z[de][j++], z[de][i], 64); nz[de] = j; }
-    if (para < 3) snprintf(z[para][nz[para]++], 64, "%s", EB_ID[it]);
-    static char kb[3][64], vb[3][400]; const char *k[3], *v[3];
-    for (int i = 0; i < 3; i++) { aj_chave(INI_BK[i], kb[i], sizeof kb[0]); ini_junta(z[i], nz[i], vb[i], sizeof vb[0]); k[i] = kb[i]; v[i] = vb[i]; }
-    conf_grava_n(3, k, v); ini_avisa();
 }
 static void ini_dock_le(char it[][64], int *n) {
     const char *v = aj_le("dock", NULL);
@@ -858,9 +1009,8 @@ static const char *ini_cicla(const char *k, const char *def, const char **ops, i
     const char *v = aj_le(k, def); int i = 0; while (i < n && strcmp(ops[i], v)) i++;
     const char *nv = ops[(i + 1) % n]; aj_grava(k, nv); ini_avisa(); return nv;
 }
-static const char *DOCK_POS[4] = {"baixo", "cima", "esquerda", "direita"}, *DOCK_POS_N[4] = {N_("Embaixo"), N_("Em cima"), N_("À esquerda"), N_("À direita")};
+static const char *DOCK_POS[4] = {"baixo", "cima", "esquerda", "direita"};
 static const char *NOMES_ID[3] = {"auto", "sempre", "nunca"}, *NOMES_N[3] = {N_("Automático"), N_("Sempre"), N_("Nunca")};
-static const char *ABA_ID[5] = {"inicio", "favoritos", "recentes", "todos", "ultima"}, *ABA_N[5] = {N_("Início"), N_("Favoritos"), N_("Recentes"), N_("Todos"), N_("A última usada")};
 static int ini_idx(const char **ops, int n, const char *v) { for (int i = 0; i < n; i++) if (!strcmp(ops[i], v)) return i; return 0; }
 /* cortina: nome de um botão (sistema ou programa) */
 static void ini_ct_nome(const char *id, char *o, size_t n) {
@@ -869,7 +1019,8 @@ static void ini_ct_nome(const char *id, char *o, size_t n) {
 }
 static char ini_add[64][64]; static int ini_nadd;
 static void ini_add_prog(const char *id, const char *nome, void *u) { (void)nome; (void)u; if (ini_nadd < 64) snprintf(ini_add[ini_nadd++], 64, "app:%s", id); }
-static void ini_previa(void) {   /* esquema ao vivo da tela inicial (barra, dock, grade) na proporção da tela */
+static void ini_previa(void) {   /* esquema ao vivo da tela inicial (barra, dock, grade); 3.2: é também o mapa (toque leva à seção) */
+    grupo_fecha(); est_cor(cr, T.texto2, 1); est_rotulo(cr, _("PRÉVIA: TOQUE NUMA PARTE PARA AJUSTAR"), X0() + 6, Y + EST_M.grupo_h - 8, CW() - 6, EST_M.grupo, 1, 0); Y += EST_M.grupo_h;
     grupo_lh(NULL, 1, 172); double ry = linha(NULL, NULL);
     int sw = 800, sh = 480;
     const char *r = getenv("EST_ROTACAO"); if (!r || !*r) r = EST_ROTACAO; if (!strcmp(r, "direita") || !strcmp(r, "esquerda")) { sw = 480; sh = 800; }
@@ -885,8 +1036,11 @@ static void ini_previa(void) {   /* esquema ao vivo da tela inicial (barra, dock
     int C, L; ini_grade_le(&C, &L); int cols = sw < sh ? C : L, fil = sw < sh ? L : C;
     est_cor(cr, T.texto2, 0.35);
     for (int i = 0; i < cols; i++) for (int j = 0; j < fil; j++) { cairo_arc(cr, px + (i + 0.5) * pw / cols, py + bh + (j + 0.5) * (ph - bh) / fil, 1.4, 0, 2 * M_PI); cairo_fill(cr); }
+    zt(px, py + 22, pw, ph - 22, 2431);   /* grade (o resto da prévia) */
+    zt(px, py - 8, pw, 36, 2430);         /* barra (o desenho tem 9 px: o alvo, 36) */
     char it[24][64]; int n; ini_dock_le(it, &n);
     int pos = ini_idx(DOCK_POS, 4, aj_le("dock_pos", "baixo")), est = !strcmp(aj_le("dock_alinha", "centro"), "esticado");
+    if (aj_atual() == 2) { pos = 0; est = 0; }   /* a Sob Medida: sempre embaixo */
     double cel = atoi(aj_le("dock_cel", aj_atual() == 0 ? "116" : "112")) * k; if (cel < 6) cel = 6;
     if (n) {
         int vert = pos >= 2; double comp = n * cel + 8, cmax = vert ? ph - bh - 6 : pw - 6; if (comp > cmax || est) comp = cmax;
@@ -896,94 +1050,480 @@ static void ini_previa(void) {   /* esquema ao vivo da tela inicial (barra, dock
         for (int i = 0; i < n; i++) { double cx = vert ? dx + 3 : dx + 4 + i * (comp - 8) / n, cy = vert ? dy + 4 + i * (comp - 8) / n : dy + 3;
             double s = cel - 2; if (vert && (comp - 8) / n < s) s = (comp - 8) / n - 1; if (!vert && (comp - 8) / n < s) s = (comp - 8) / n - 1;
             est_cor(cr, T.destaque, 1); est_ret(cr, cx + 1, cy + 1, s, s, 2); cairo_fill(cr); }
+        double zw = dw < 40 ? 40 : dw, zh = dh < 40 ? 40 : dh; zt(dx + dw / 2 - zw / 2, dy + dh / 2 - zh / 2, zw, zh, 2432);
     }
     double tx = px + pw + 18, tw = X0() + CW() - tx - 12; char t[160];
-    if (tw > 90) {
-        est_cor(cr, T.texto, 1); est_rotulo(cr, _("Prévia"), tx, py + 16, tw, 14, 1, 0); est_cor(cr, T.texto2, 1);
-        snprintf(t, sizeof t, _("Barra: %d itens"), nz[0] + nz[1] + nz[2]); est_rotulo(cr, t, tx, py + 42, tw, 12, 0, 0);
-        snprintf(t, sizeof t, _("Dock: %d apps, %s"), n, _(DOCK_POS_N[pos])); est_rotulo(cr, t, tx, py + 62, tw, 12, 0, 0);
-        snprintf(t, sizeof t, _("Grade: %d × %d"), C, L); est_rotulo(cr, t, tx, py + 82, tw, 12, 0, 0);
-        snprintf(t, sizeof t, _("Cortina: %s"), conf_le_itf_de("cortina_ligada", aj_itf(), "1")[0] == '0' ? _("desligada") : _("ligada")); est_rotulo(cr, t, tx, py + 102, tw, 12, 0, 0);
+    if (tw > 90) {   /* resumo: cada linha leva à sua seção */
+        est_cor(cr, T.texto2, 1);
+        snprintf(t, sizeof t, _("Barra: %d itens ›"), nz[0] + nz[1] + nz[2]); est_rotulo(cr, t, tx, py + 22, tw, 12.5, 0, 0); zt(tx - 6, py + 22 - 24, tw + 6, 36, 2430);
+        snprintf(t, sizeof t, _("Dock: %d apps ›"), n); est_rotulo(cr, t, tx, py + 58, tw, 12.5, 0, 0); zt(tx - 6, py + 58 - 24, tw + 6, 36, 2432);
+        snprintf(t, sizeof t, _("Grade: %d × %d ›"), C, L); est_rotulo(cr, t, tx, py + 94, tw, 12.5, 0, 0); zt(tx - 6, py + 94 - 24, tw + 6, 36, 2431);
+        snprintf(t, sizeof t, _("Cortina: %s ›"), conf_le_itf_de("cortina_ligada", aj_itf(), "1")[0] == '0' ? _("desligada") : _("ligada")); est_rotulo(cr, t, tx, py + 130, tw, 12.5, 0, 0); zt(tx - 6, py + 130 - 24, tw + 6, 36, 2433);
     }
 }
+/* barra: ordem padrão da casca (zona padrão de cada item) — ligar um item o põe na zona dele, na posição da ordem padrão */
+static int ini_barra_ordem(int ord[EB_N], int zona_de[EB_N]) {
+    int n = 0, tem[EB_N] = {0};
+    for (int zz = 0; zz < 3; zz++) { char it[EB_N][64]; int m = ini_lista(est_barra_padrao(ini_casca(), zz), it, EB_N);
+        for (int i = 0; i < m; i++) { int k = est_barra_item_id(it[i]); if (k >= 0 && !tem[k]) { tem[k] = 1; ord[n++] = k; zona_de[k] = zz; } } }
+    for (int k = 0; k < EB_N; k++) if (!tem[k]) { ord[n++] = k; zona_de[k] = (k == EB_MENU || k == EB_RELOGIO || k == EB_DATA) ? 0 : 2; }
+    return n;
+}
+/* controle segmentado (Embaixo | Esquerda | Direita; P | M | G) alinhado à direita da linha */
+static int seg_cabe(int n, const char **rot, double w) {   /* o segmentado cabe ao lado do título? senão vai para a linha de baixo */
+    double f = (W < 600 ? 0.8 : 1) * EST_M.botao_f, maxw = CW() - 150 * EF(); w *= f; if (w > maxw) w = maxw;
+    for (int i = 0; i < n; i++) if (est_mede(cr, rot[i], W < 600 ? EST_M.rotulo - 2 : EST_M.rotulo - 1.5, 1) > w / n - 12) return 0;
+    return 1;
+}
+static void segmentado(double ry, int n, const char **rot, int sel, const int *id, double w) {
+    double f = (W < 600 ? 0.8 : 1) * EST_M.botao_f; w *= f; double maxw = CW() - 150 * EF(); if (w > maxw) w = maxw;
+    if (w < 0) w = XDIR() - X_TXT();   /* largo: a linha inteira (o título ficou na linha de cima) */
+    double h = EST_M.botao_h, x = XDIR() - w, y = ry + (GLH - h) / 2, sw = w / n; pend_limite(x);
+    est_cor(cr, T.texto2, T.escuro ? 0.22 : 0.13); est_ret(cr, x, y, w, h, h / 2); cairo_fill(cr);
+    for (int i = 0; i < n; i++) {
+        double sx = x + i * sw;
+        if (i == sel) { est_cor(cr, T.destaque, 1); est_ret(cr, sx + 2, y + 2, sw - 4, h - 4, (h - 4) / 2); cairo_fill(cr); }
+        else if (i > 0 && i - 1 != sel) { est_cor(cr, T.texto2, 0.3); cairo_rectangle(cr, floor(sx), y + 9, 1, h - 18); cairo_fill(cr); }
+        est_cor(cr, i == sel ? "#ffffff" : T.texto, 1); est_rotulo(cr, rot[i], sx + sw / 2, y + h / 2 + 4.5 * EST_FONTE, sw - 10, W < 600 ? EST_M.rotulo - 2 : EST_M.rotulo - 1.5, i == sel, 1);
+        zt(sx, ry + 2, sw, GLH - 4, id[i]);
+    }
+}
+/* ícones do dock (cache: relê só quando a lista muda) */
+static struct { char base[64], nome[80]; cairo_surface_t *ico; } INI_IC[24]; static int ini_nic; static char ini_ic_lista[800];
+static void ini_icones(char it[][64], int n) {
+    char l[800]; ini_junta(it, n, l, sizeof l); if (!strcmp(l, ini_ic_lista) && ini_nic == n) return;
+    for (int i = 0; i < ini_nic; i++) if (INI_IC[i].ico) cairo_surface_destroy(INI_IC[i].ico);
+    snprintf(ini_ic_lista, sizeof ini_ic_lista, "%s", l); ini_nic = 0;
+    const char *ic = getenv("CONF_ICONES"); if (!ic || !*ic) ic = "/usr/share/estacao/icones";
+    for (int i = 0; i < n && i < 24; i++) {
+        snprintf(INI_IC[i].base, 64, "%s", it[i]); ini_app_nome(it[i], INI_IC[i].nome, sizeof INI_IC[i].nome);
+        char p[300]; snprintf(p, sizeof p, "%s/%s.png", ic, it[i]); cairo_surface_t *s = cairo_image_surface_create_from_png(p);
+        if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(s); snprintf(p, sizeof p, "%s/padrao.png", ic); s = cairo_image_surface_create_from_png(p); }
+        if (cairo_surface_status(s) != CAIRO_STATUS_SUCCESS) { cairo_surface_destroy(s); s = NULL; }
+        INI_IC[i].ico = s; ini_nic++;
+    }
+}
+static const int GR_C[5] = {4, 4, 5, 6, 7}, GR_L[5] = {5, 7, 6, 7, 9};
+static int ini_tam_padrao(void) { return ini_cel_padrao(); }
+static int ini_tam_sel(void) {
+    int c = conf_le_itf_de("dock_cel", aj_itf(), NULL) ? atoi(aj_le("dock_cel", "112")) : ini_cel_padrao(), m = ini_tam_padrao();
+    return c < (80 + m) / 2 ? 0 : c > (m + 128) / 2 ? 2 : 1;
+}
+static void ini_cortina_editar(void) {   /* página "Editar cortina" (o ✎ da cortina abre aqui): brilho/volume, ordem, tirar e pôr */
+    int a = aj_atual();
+    grupo_a("editar_cortina", NULL, 1);
+    { double ry = linha(_("‹ Voltar à Tela inicial"), NULL); zt(X0(), ry, CW(), GLH, 2440); }
+    char it[CT_MAX][64]; int n = ini_lista(aj_le("cortina", ct_padrao(ini_casca())), it, CT_MAX);
+    const char *cc = aj_le("cortina_controles", "brilho,volume");
+    grupo_a("cortina", _("CORTINA"), 2 + n);
+    chave_lig(linha(_("Brilho"), _("barra deslizante no alto")), strstr(cc, "brilho") != NULL, 2041);
+    chave_lig(linha(_("Volume"), _("barra deslizante no alto")), strstr(cc, "volume") != NULL, 2042);
+    for (int i = 0; i < n; i++) {
+        char nome[80]; ini_ct_nome(it[i], nome, sizeof nome); double ry = linha(nome, !strncmp(it[i], "app:", 4) ? _("programa") : NULL);
+        botao_dir_w(ry, "✕", T.perigo, 1, 2200 + 4 * i + 2, 52, 0);
+        botao_dir_w(ry, "▼", T.destaque, 1, 2200 + 4 * i + 1, 52, 60);
+        botao_dir_w(ry, "▲", T.destaque, 1, 2200 + 4 * i, 52, 120);
+    }
+    ini_nadd = 0;
+    for (int k = 0; k < CT_NSIS; k++) { int tem = 0; for (int i = 0; i < n; i++) if (!strcmp(it[i], CT_SIS[k].id)) tem = 1;
+        if (!tem && (strcmp(CT_SIS[k].id, "personalizar") || a == 2) && ini_nadd < 64) snprintf(ini_add[ini_nadd++], 64, "%s", CT_SIS[k].id); }
+    int n0 = ini_nadd; ct_programas(ini_add_prog, NULL);
+    { int j = n0; for (int k = n0; k < ini_nadd; k++) { int tem = 0; for (int i = 0; i < n; i++) if (!strcmp(it[i], ini_add[k])) tem = 1; if (!tem) memcpy(ini_add[j++], ini_add[k], 64); } ini_nadd = j; }
+    if (n >= CT_MAX) texto_solto(_("A cortina está cheia (16 botões)."), 1);
+    else if (ini_nadd) {
+        grupo_a("cortina_add", _("PÔR NA CORTINA"), ini_nadd);
+        for (int k = 0; k < ini_nadd; k++) { char nome[80]; ini_ct_nome(ini_add[k], nome, sizeof nome);
+            botao_dir_w(linha(nome, !strncmp(ini_add[k], "app:", 4) ? _("programa") : NULL), _("Pôr"), T.destaque, 1, 2300 + k, 90, 0); }
+    }
+}
+/* ---- 25/12 noite (docs/36 §24, Configurações 3.3): barra com ícones e arrastar para reordenar (duas divisórias =
+ * esquerda | centro | direita), dock arrastável e listas suspensas (est_lista_* do estacao.h) ----
+ * Caixa da barra = sequência de fichas: itens ligados e desligados (o desligado fica esmaecido e guarda o lugar) e as
+ * divisórias BT_D1/BT_D2. Grava barra_esq/barra_centro/barra_dir (só os ligados, na ordem) e barra_ordem (a sequência
+ * inteira, com "|" nas divisórias; só as Configurações leem: é o lugar dos desligados). Segurar ~400 ms (CONF_SEGURAR_MS)
+ * parado começa o arrasto; o toque curto e parado liga/desliga; soltar grava e avisa as cascas. Zonas: 2000+item (chips),
+ * 2450+i (ícones do dock). Durante o arrasto só a caixa é redesenhada (desenha_arrasto). */
+#define BT_D1 100
+#define BT_D2 101
+#define BT_VAZ 110   /* 110 + k: zona k vazia (só no desenho: o alvo para soltar) */
+typedef struct { double x, y, w, h; int tok; } BtSl;
+static double bt_w[EB_N];
+static BtSl bt_sl[EB_N + 8]; static int bt_nsl;
+static struct { double x0, y0, wmax, rh, ch, cx, cy, cw, chh; int rows; } BG;                 /* geometria da caixa da barra */
+static struct { double x0, y0, cell, rh, ih, cx, cy, cw, chh; int por, nvis; } DG;             /* geometria dos ícones do dock */
+static struct { int tipo, cand, ativo, de, para, n, seq[EB_N + 2], on[EB_N], rows_min, feitos; double t0, offx, offy, w, h; int fx, fy; } ARR = {.cand = -1};
+static int arr_quadros;   /* redesenhos parciais (estado do teste) */
+static const char *INI_GLIFO[EB_N] = {"grade", "relogio", "calendario", "sino", NULL, "wifi", "som", "energia", "teclado", "escudo", "chip"};
+static int ini_sm_mostra(int k) { return k == EB_RELOGIO || k == EB_DATA || k == EB_WIFI || k == EB_BATERIA || k == EB_TECLADO; }
+static int ini_bt_vale(int k) { return aj_atual() != 2 || ini_sm_mostra(k); }   /* a Sob Medida só mostra estes */
+static double ini_ch(void) { return EST_FONTE > 1.15 ? 44 : 40; }
+/* durante o arrasto o alvo de zona vazia tem a largura da ficha levada: quando ela entra na zona, o lugar dela ocupa
+   exatamente o do alvo e nada reflui (sem isso a ficha entrava, o alvo sumia, as fileiras mudavam e ela era "expulsa") */
+static double ini_bt_larg(int t) { return t < EB_N ? bt_w[t] : (t == BT_D1 || t == BT_D2) ? 26 : (ARR.tipo == 1 && ARR.ativo && ARR.w > 0) ? ARR.w : 92 * EF(); }
+static void ini_bt_mede(double wmax) {
+    for (int k = 0; k < EB_N; k++) { double w = est_mede(cr, _(INI_NOME[k]), EST_M.rotulo - 1, 1) + 12 + 18 + 8 + 16; if (w < 72) w = 72; if (w > wmax) w = wmax; bt_w[k] = w; }
+}
+static void ini_bt_ins(int *seq, int *n, int at, int t) { memmove(seq + at + 1, seq + at, (size_t)(*n - at) * sizeof(int)); seq[at] = t; (*n)++; }
+static int ini_bt_pos(const int *seq, int n, int t) { for (int i = 0; i < n; i++) if (seq[i] == t) return i; return -1; }
+static int ini_bt_seq(int *seq, int *on) {
+    static char z[3][EB_N][64]; int nz[3]; ini_barra(z, nz);
+    int n = 0, tem[EB_N] = {0};
+    for (int k = 0; k < EB_N; k++) on[k] = 0;
+    for (int q = 0; q < 3; q++) {
+        if (q) seq[n++] = q == 1 ? BT_D1 : BT_D2;
+        for (int i = 0; i < nz[q]; i++) { int k = est_barra_item_id(z[q][i]); if (k < 0 || tem[k]) continue; tem[k] = 1; on[k] = 1; if (ini_bt_vale(k)) seq[n++] = k; }
+    }
+    /* desligados: logo depois de quem vinha antes deles no barra_ordem */
+    char ord[EB_N + 4][64]; int no = ini_lista(aj_le("barra_ordem", ""), ord, EB_N + 4), prev = -1, divs = 0;
+    for (int i = 0; i < no; i++) {
+        int t = !strcmp(ord[i], "|") ? (++divs == 1 ? BT_D1 : divs == 2 ? BT_D2 : -1) : est_barra_item_id(ord[i]);
+        if (t < 0) continue;
+        if (t >= BT_D1) { prev = t; continue; }
+        if (!ini_bt_vale(t)) continue;
+        if (tem[t]) { prev = t; continue; }
+        int at = 0; if (prev >= 0) { int p = ini_bt_pos(seq, n, prev); if (p >= 0) at = p + 1; }
+        ini_bt_ins(seq, &n, at, t); tem[t] = 1; prev = t;
+    }
+    /* o resto (nunca arrumado): no fim da zona padrão dele */
+    int ordp[EB_N], zd[EB_N], m = ini_barra_ordem(ordp, zd);
+    for (int i = 0; i < m; i++) { int k = ordp[i]; if (tem[k] || !ini_bt_vale(k)) continue;
+        int at = zd[k] == 0 ? ini_bt_pos(seq, n, BT_D1) : zd[k] == 1 ? ini_bt_pos(seq, n, BT_D2) : n; if (at < 0) at = n;
+        ini_bt_ins(seq, &n, at, k); tem[k] = 1; }
+    return n;
+}
+static void ini_bt_grava(const int *seq, int n, const int *on) {
+    static char z[3][EB_N][64]; int nz[3]; ini_barra(z, nz);
+    int it[3][EB_N], ni[3] = {0, 0, 0}, q = 0;
+    for (int h = 0; h < 3; h++) for (int i = 0; i < nz[h]; i++) { int k = est_barra_item_id(z[h][i]); if (k >= 0 && !ini_bt_vale(k)) it[h][ni[h]++] = k; }   /* Sob Medida: o que ela não mostra (menu, volume…) fica no começo da zona onde estava */
+    for (int i = 0; i < n; i++) { int t = seq[i]; if (t == BT_D1) q = 1; else if (t == BT_D2) q = 2; else if (t < EB_N && on[t]) it[q][ni[q]++] = t; }
+    static char kb[4][64], vb[4][600]; const char *k[4], *v[4];
+    for (int h = 0; h < 3; h++) { vb[h][0] = 0; for (int i = 0; i < ni[h]; i++) { size_t l = strlen(vb[h]); snprintf(vb[h] + l, sizeof vb[h] - l, "%s%s", i ? "," : "", EB_ID[it[h][i]]); } }
+    vb[3][0] = 0; for (int i = 0; i < n; i++) { size_t l = strlen(vb[3]); snprintf(vb[3] + l, sizeof vb[3] - l, "%s%s", i ? "," : "", seq[i] < EB_N ? EB_ID[seq[i]] : "|"); }
+    static const char *K4[4] = {"barra_esq", "barra_centro", "barra_dir", "barra_ordem"};
+    for (int i = 0; i < 4; i++) { aj_chave(K4[i], kb[i], sizeof kb[0]); k[i] = kb[i]; v[i] = vb[i]; }
+    for (int i = 0; i < 4; i++) conf_ou_rascunho(k[i], v[i]); ini_avisa();
+}
+/* fluxo da caixa: as fichas em fileiras; zona vazia ganha um alvo tracejado ("Centro") */
+static int ini_bt_flui(const int *seq, int n, BtSl *sl, int *nsl, double x0, double y0, double wmax, double rh, double ch) {
+    int ns = 0, row = 0, seg = 0, nseg = 0; double x = 0, gap = 8;
+#define BT_ADD(t_) do { int tt_ = (t_); double w_ = ini_bt_larg(tt_); if (x > 0 && x + w_ > wmax) { row++; x = 0; } \
+        sl[ns++] = (BtSl){x0 + x, y0 + row * rh + (rh - ch) / 2, w_, ch, tt_}; x += w_ + gap; } while (0)
+    for (int i = 0; i <= n; i++) {
+        int fim = i == n, t = fim ? -1 : seq[i];
+        if (fim || t == BT_D1 || t == BT_D2) { if (!nseg) BT_ADD(BT_VAZ + seg); seg++; nseg = 0; if (fim) break; }
+        else nseg++;
+        BT_ADD(t);
+    }
+#undef BT_ADD
+    *nsl = ns; return row + 1;
+}
+static void ini_bt_prov(const int *seq, int n, int de, int para, int *out) {   /* seq com a ficha de levada para a posição para */
+    int tmp[EB_N + 2], m = 0; for (int i = 0; i < n; i++) if (i != de) tmp[m++] = seq[i];
+    for (int i = 0, j = 0; i < n; i++) out[i] = i == para ? seq[de] : tmp[j++];
+}
+static void ini_termometro(double cx, double cy, double s, const char *cor, double a) {
+    double k = s / 24.0; est_cor(cr, cor, a); cairo_set_line_width(cr, 2 * k);
+    est_ret(cr, cx - 3 * k, cy - 10 * k, 6 * k, 13 * k, 3 * k); cairo_stroke(cr);
+    cairo_arc(cr, cx, cy + 6 * k, 4.6 * k, 0, 2 * M_PI); cairo_fill(cr); cairo_rectangle(cr, cx - 1.2 * k, cy - 5 * k, 2.4 * k, 9 * k); cairo_fill(cr);
+}
+static void ini_chip(int k, int on, double x, double y, double w, double h, int flutua) {
+    double r = EST_98 ? 3 : h / 2; const char *cor = on ? T.destaque : "#8a9bb0";
+    if (flutua) { est_cor(cr, "#000000", T.escuro ? 0.45 : 0.25); est_ret(cr, x + 2, y + 6, w, h, r); cairo_fill(cr); }
+    if (on) { est_cor(cr, cor, 1); est_ret(cr, x, y, w, h, r); cairo_fill(cr); }
+    else { est_cor(cr, flutua ? T.cartao : cor, flutua ? 1 : (T.escuro ? 0.14 : 0.07)); est_ret(cr, x, y, w, h, r); cairo_fill(cr);
+           est_cor(cr, cor, 0.6); cairo_set_line_width(cr, 1.4); est_ret(cr, x + 0.7, y + 0.7, w - 1.4, h - 1.4, r - 0.7); cairo_stroke(cr); }
+    const char *ct = on ? "#ffffff" : T.texto; double a = on ? 1 : 0.5, ic = 18, cx = x + 12 + ic / 2, cy = y + h / 2;
+    if (INI_GLIFO[k]) est_glifo(cr, INI_GLIFO[k], cx, cy, ic, ct, a); else ini_termometro(cx, cy, ic, ct, a);
+    double tam = EST_M.rotulo - 1; est_cor(cr, ct, on ? 1 : 0.6);
+    est_rotulo(cr, _(INI_NOME[k]), x + 12 + ic + 8, y + h / 2 + tam * EST_FONTE * 0.36, w - (12 + ic + 8) - 10, tam, 1, 0);
+}
+static void ini_bt_caixa(int registra) {   /* desenha as fichas (e a ficha flutuante, no arrasto) */
+    int seq[EB_N + 2], on[EB_N], n;
+    if (ARR.ativo && ARR.tipo == 1) { n = ARR.n; ini_bt_prov(ARR.seq, n, ARR.de, ARR.para, seq); memcpy(on, ARR.on, sizeof on); }
+    else n = ini_bt_seq(seq, on);
+    ini_bt_flui(seq, n, bt_sl, &bt_nsl, BG.x0, BG.y0, BG.wmax, BG.rh, BG.ch);
+    int arr_tok = ARR.ativo && ARR.tipo == 1 ? ARR.seq[ARR.de] : -999;
+    static const char *ZN[3] = {N_("Esquerda"), N_("Centro"), N_("Direita")};
+    for (int i = 0; i < bt_nsl; i++) {
+        BtSl *s = &bt_sl[i]; int t = s->tok;
+        if (t == arr_tok) {   /* o lugar onde a ficha vai cair */
+            static const double tr[2] = {5, 4}; est_cor(cr, T.destaque, 0.8); cairo_set_line_width(cr, 1.6); cairo_set_dash(cr, tr, 2, 0);
+            est_ret(cr, s->x + 1, s->y + 1, s->w - 2, s->h - 2, EST_98 ? 3 : s->h / 2 - 1); cairo_stroke(cr); cairo_set_dash(cr, NULL, 0, 0);
+            est_cor(cr, T.destaque, 0.10); est_ret(cr, s->x + 1, s->y + 1, s->w - 2, s->h - 2, EST_98 ? 3 : s->h / 2 - 1); cairo_fill(cr); continue;
+        }
+        if (t < EB_N) { ini_chip(t, on[t], s->x, s->y, s->w, s->h, 0); if (registra) zt(s->x, s->y - 2, s->w, s->h + 4, 2000 + t); }
+        else if (t == BT_D1 || t == BT_D2) { est_cor(cr, T.texto2, 0.7); est_ret(cr, s->x + s->w / 2 - 2, s->y - 3, 4, s->h + 6, 2); cairo_fill(cr); }
+        else {   /* zona vazia */
+            static const double tr[2] = {4, 4}; est_cor(cr, T.texto2, 0.55); cairo_set_line_width(cr, 1.2); cairo_set_dash(cr, tr, 2, 0);
+            est_ret(cr, s->x + 1, s->y + 1, s->w - 2, s->h - 2, EST_98 ? 3 : s->h / 2 - 1); cairo_stroke(cr); cairo_set_dash(cr, NULL, 0, 0);
+            est_cor(cr, T.texto2, 0.8); est_rotulo(cr, _(ZN[t - BT_VAZ]), s->x + s->w / 2, s->y + s->h / 2 + (EST_M.rotulo - 2) * EST_FONTE * 0.36, s->w - 10, EST_M.rotulo - 2, 0, 1);
+        }
+    }
+    if (arr_tok != -999) {
+        double x = ARR.fx - ARR.offx, y = ARR.fy - ARR.offy;
+        if (x < BG.cx + 2) x = BG.cx + 2;
+        if (x + ARR.w > BG.cx + BG.cw - 2) x = BG.cx + BG.cw - 2 - ARR.w;
+        if (y < BG.cy + 2) y = BG.cy + 2;
+        if (y + ARR.h > BG.cy + BG.chh - 8) y = BG.cy + BG.chh - 8 - ARR.h;
+        ini_chip(arr_tok, ARR.on[arr_tok], x, y - 3, ARR.w, ARR.h, 1);
+    }
+}
+static int ini_bt_para(void) {
+    /* onde a ficha cairia: a posição p cujo arranjo (com a ficha em p) deixa o lugar dela mais perto do centro da ficha
+       flutuante. Depende só do dedo (não do alvo atual): não oscila, e o lugar tracejado fica sempre debaixo do dedo
+       (o que se vê é onde cai). Medir no arranjo SEM a ficha foi tentado e descartado: o fluxo das fileiras muda e o
+       alvo tracejado aparecia longe do dedo. */
+    double fx = ARR.fx - ARR.offx + ARR.w / 2, fy = ARR.fy - ARR.offy + ARR.h / 2, bd = 1e18; int best = ARR.para, tok = ARR.seq[ARR.de];
+    BtSl sl[EB_N + 8]; int ns, seq[EB_N + 2];
+    /* o dedo em cima do alvo tracejado de uma zona vazia (no que está na tela agora) = essa zona, sem medir distâncias
+       (25/12: com fileiras quebrando, o arranjo "na zona" às vezes punha a ficha longe do alvo e ela nunca entrava) */
+    for (int i = 0; i < bt_nsl; i++) {
+        int t = bt_sl[i].tok;
+        if (t < BT_VAZ || t > BT_VAZ + 2) continue;
+        if (fx < bt_sl[i].x - 10 || fx > bt_sl[i].x + bt_sl[i].w + 10 || fy < bt_sl[i].y - 8 || fy > bt_sl[i].y + bt_sl[i].h + 8) continue;
+        int k = t - BT_VAZ; if (k == 2) return ARR.n - 1;
+        int m = 0; for (int j = 0; j < ARR.n; j++) { if (j == ARR.de) continue; if (ARR.seq[j] == (k == 0 ? BT_D1 : BT_D2)) return m; m++; }
+    }
+    for (int p = 0; p < ARR.n; p++) {
+        ini_bt_prov(ARR.seq, ARR.n, ARR.de, p, seq); ini_bt_flui(seq, ARR.n, sl, &ns, BG.x0, BG.y0, BG.wmax, BG.rh, BG.ch);
+        for (int i = 0; i < ns; i++) if (sl[i].tok == tok) { double dx = sl[i].x + sl[i].w / 2 - fx, dy = (sl[i].y + sl[i].h / 2 - fy) * 2.5, dd = dx * dx + dy * dy + abs(p - ARR.para) * 4.0; if (dd < bd) { bd = dd; best = p; } }   /* empate (mesmo lugar na tela, só a divisória muda): fica o mais perto do atual */
+    }
+    return best;
+}
+/* ---- dock: ícones (desenho comum ao normal e ao arrasto) ---- */
+static void ini_dk_icone(int i, double cx, double ry, int flutua) {
+    double cell = DG.cell, ih = flutua ? DG.ih * 1.15 : DG.ih;
+    if (flutua) { est_cor(cr, T.cartao, 0.92); est_ret(cr, cx + 2, ry + 2, cell - 4, DG.rh - 4, 12); cairo_fill(cr);
+                  est_cor(cr, T.destaque, 0.9); cairo_set_line_width(cr, 2); est_ret(cr, cx + 2, ry + 2, cell - 4, DG.rh - 4, 12); cairo_stroke(cr); }
+    if (INI_IC[i].ico) est_desenha_icone(cr, INI_IC[i].ico, cx + (cell - ih) / 2, ry + 8 - (flutua ? 3 : 0), ih);
+    est_cor(cr, T.texto, 1); est_rotulo(cr, INI_IC[i].nome, cx + cell / 2, ry + 8 + DG.ih + 16 * EF(), cell - 6, 11.5, 0, 1);
+}
+static void ini_dk_caixa(int registra) {
+    int ord[24], n = DG.nvis; for (int j = 0; j < n; j++) ord[j] = j;
+    int arr = ARR.ativo && ARR.tipo == 2;
+    if (arr) { int tmp[24], m = 0; for (int j = 0; j < n; j++) if (j != ARR.de) tmp[m++] = j; for (int j = 0, q = 0; j < n; j++) ord[j] = j == ARR.para ? ARR.de : tmp[q++]; }
+    for (int j = 0; j < n; j++) {
+        int i = ord[j]; double cx = DG.x0 + (j % DG.por) * DG.cell, ry = DG.y0 + (j / DG.por) * DG.rh;
+        if (arr && i == ARR.de) { static const double tr[2] = {5, 4}; est_cor(cr, T.destaque, 0.8); cairo_set_line_width(cr, 1.6); cairo_set_dash(cr, tr, 2, 0);
+            est_ret(cr, cx + 4, ry + 4, DG.cell - 8, DG.rh - 8, 12); cairo_stroke(cr); cairo_set_dash(cr, NULL, 0, 0); continue; }
+        ini_dk_icone(i, cx, ry, 0);
+        if (registra) zt(cx + 4, ry + 4, DG.cell - 8, DG.rh - 8, 2450 + i);
+    }
+    if (arr) {
+        double x = ARR.fx - ARR.offx, y = ARR.fy - ARR.offy;
+        if (x < DG.cx + 2) x = DG.cx + 2;
+        if (x + DG.cell > DG.cx + DG.cw - 2) x = DG.cx + DG.cw - 2 - DG.cell;
+        if (y < DG.cy + 2) y = DG.cy + 2;
+        if (y + DG.rh > DG.cy + DG.chh - 2) y = DG.cy + DG.chh - 2 - DG.rh;
+        ini_dk_icone(ARR.de, x, y, 1);
+    }
+}
+static int ini_dk_para(void) {
+    double fx = ARR.fx - ARR.offx + DG.cell / 2, fy = ARR.fy - ARR.offy + DG.rh / 2, bd = 1e18; int best = ARR.para;
+    for (int j = 0; j < DG.nvis; j++) { double dx = DG.x0 + (j % DG.por + 0.5) * DG.cell - fx, dy = DG.y0 + (j / DG.por + 0.5) * DG.rh - fy, dd = dx * dx + dy * dy; if (dd < bd) { bd = dd; best = j; } }
+    return best;
+}
+static void ini_dk_grava(int de, int para) {
+    char it[24][64]; int n; ini_dock_le(it, &n);   /* 26/12: no rascunho (o est_dock_ordem gravaria na hora) */
+    if (est_ordem_move(it, n, de, para)) { char v[900]; ini_junta(it, n, v, sizeof v); aj_grava("dock", v); }
+    ini_avisa();
+}
+/* ---- arrasto: começar (segurou), mover, soltar ---- */
+static int arr_segurar_ms(void) { const char *e = getenv("CONF_SEGURAR_MS"); return e && *e ? atoi(e) : 400; }
+static int arr_pode(int z) { return sec == S_INICIO && !ed_cortina && ((z >= 2000 && z < 2000 + EB_N) || (z >= 2450 && z < 2450 + DG.nvis)); }
+static void desenha(void);
+static void desenha_arrasto(void);
+static void arr_inicia(int z, int x, int y) {
+    ARR.ativo = 1; ARR.fx = x; ARR.fy = y; ARR.rows_min = 0;
+    if (z < 2000 + EB_N) {
+        int k = z - 2000; ARR.tipo = 1; ARR.n = ini_bt_seq(ARR.seq, ARR.on); ARR.de = ARR.para = ini_bt_pos(ARR.seq, ARR.n, k);
+        if (ARR.de < 0) { ARR.ativo = 0; return; }
+        for (int i = 0; i < bt_nsl; i++) if (bt_sl[i].tok == k) { ARR.offx = x - bt_sl[i].x; ARR.offy = y - bt_sl[i].y; ARR.w = bt_sl[i].w; ARR.h = bt_sl[i].h; }
+        /* reserva: a caixa não pode crescer no meio do arrasto (uma fileira a mais, se algum lugar pedir) */
+        BtSl sl[EB_N + 8]; int ns, seq[EB_N + 2], mx = BG.rows;
+        for (int p = 0; p < ARR.n; p++) { ini_bt_prov(ARR.seq, ARR.n, ARR.de, p, seq); int r = ini_bt_flui(seq, ARR.n, sl, &ns, BG.x0, BG.y0, BG.wmax, BG.rh, BG.ch); if (r > mx) mx = r; }
+        ARR.rows_min = mx;
+    } else {
+        int i = z - 2450; ARR.tipo = 2; ARR.n = DG.nvis; ARR.de = ARR.para = i;
+        ARR.offx = x - (DG.x0 + (i % DG.por) * DG.cell); ARR.offy = y - (DG.y0 + (i / DG.por) * DG.rh); ARR.w = DG.cell; ARR.h = DG.rh;
+    }
+    desenha();   /* inteiro uma vez (a reserva e o realce do aperto); depois só a caixa */
+}
+static void arr_move(int x, int y) {
+    ARR.fx = x; ARR.fy = y;
+    ARR.para = ARR.tipo == 1 ? ini_bt_para() : ini_dk_para();
+    desenha_arrasto();
+}
+static void arr_termina(void) {
+    if (ARR.ativo && ARR.para != ARR.de) {
+        if (ARR.tipo == 1) { int seq[EB_N + 2]; ini_bt_prov(ARR.seq, ARR.n, ARR.de, ARR.para, seq); ini_bt_grava(seq, ARR.n, ARR.on); }
+        else ini_dk_grava(ARR.de, ARR.para);
+        ARR.feitos++;
+    }
+    ARR.ativo = 0; ARR.cand = -1; ARR.rows_min = 0;
+}
+/* ---- listas suspensas desta seção: "Abrir o Menu em" e "Nomes dos apps" ---- */
+static EstLista ini_lst; static int ini_lst_qual; static char ini_lst_v[EST_LISTA_MAX][64];
+static double ini_campo_menu[4], ini_campo_nomes[4];
+static const char *MENU_CATS[] = {N_("Internet"), N_("Escritório"), N_("Multimídia"), N_("Jogos"), N_("Emuladores"), N_("Utilitários"),
+                                  N_("Desenvolvimento"), N_("Diagnóstico"), N_("Segurança"), N_("Sistema"), N_("Outros")};
+#define NMENU_CATS ((int)(sizeof MENU_CATS / sizeof MENU_CATS[0]))
+static const char *ini_menu_def(void) { return aj_atual() == 2 ? "todos" : "inicio"; }
+static void ini_menu_nome(const char *v, char *o, size_t n) {
+    if (!strncmp(v, "cat:", 4)) { snprintf(o, n, "%s", _(v + 4)); return; }
+    static const char *ABA_ID_[5] = {"inicio", "favoritos", "recentes", "todos", "ultima"};
+    for (int i = 0; i < 5; i++) if (!strcmp(v, ABA_ID_[i])) { static const char *N5[5] = {N_("Início"), N_("Favoritos"), N_("Recentes"), N_("Todos"), N_("A última usada")}; snprintf(o, n, "%s", _(N5[i])); return; }
+    snprintf(o, n, "%s", _("Início"));
+}
+static void ini_lista_menu(void) {
+    const char *rot[EST_LISTA_MAX], *ico[EST_LISTA_MAX]; static char rb[EST_LISTA_MAX][64], ib[EST_LISTA_MAX][48];
+    static const char *ID5[5] = {"inicio", "favoritos", "recentes", "todos", "ultima"}, *IC5[5] = {"casa", "estrela", "relogio", "grade", "setas"};
+    const char *cur = aj_le("menu_aba", ini_menu_def()); int n = 0, sel = -1;
+    for (int k = 0; k < 5; k++) { if (aj_atual() == 2 && k != 3) continue;   /* a gaveta da Sob Medida: Todos ou uma categoria */
+        snprintf(ini_lst_v[n], 64, "%s", ID5[k]); ini_menu_nome(ID5[k], rb[n], 64); snprintf(ib[n], 48, "%s", IC5[k]); n++; }
+    for (int c = 0; c < NMENU_CATS && n < EST_LISTA_MAX; c++) { snprintf(ini_lst_v[n], 64, "cat:%s", MENU_CATS[c]); snprintf(rb[n], 64, "%s", _(MENU_CATS[c])); snprintf(ib[n], 48, "cat:%s", MENU_CATS[c]); n++; }
+    for (int i = 0; i < n; i++) { rot[i] = rb[i]; ico[i] = ib[i]; if (!strcmp(ini_lst_v[i], cur)) sel = i; }
+    ini_lst_qual = 1; est_lista_abre(&ini_lst, n, rot, ico, sel, ini_campo_menu[0], ini_campo_menu[1], ini_campo_menu[2], ini_campo_menu[3]);
+}
+static void ini_lista_nomes(void) {
+    const char *rot[3]; int sel = ini_idx(NOMES_ID, 3, aj_le("grade_nomes", "auto"));
+    for (int i = 0; i < 3; i++) { rot[i] = _(NOMES_N[i]); snprintf(ini_lst_v[i], 64, "%s", NOMES_ID[i]); }
+    ini_lst_qual = 2; est_lista_abre(&ini_lst, 3, rot, NULL, sel, ini_campo_nomes[0], ini_campo_nomes[1], ini_campo_nomes[2], ini_campo_nomes[3]);
+}
+static void ini_lista_toque(int z) {
+    int r = est_lista_toque(&ini_lst, z); if (r < 0) return;
+    if (ini_lst_qual == 1) aj_grava("menu_aba", ini_lst_v[r]); else aj_grava("grade_nomes", ini_lst_v[r]);
+    ini_avisa();
+}
+/* campo suspenso: pílula com o valor e "▾", alinhada à direita; guarda o retângulo (a lista abre junto dele) */
+static void campo_suspenso(double ry, const char *val, int id, double w, double *ret) {
+    double f = (W < 600 ? 0.8 : 1) * EST_M.botao_f, bh = EST_M.botao_h; w *= f; double maxw = CW() - 150 * EF(); if (w > maxw) w = maxw;
+    double x = XDIR() - w, y = ry + (GLH - bh) / 2; pend_limite(x);
+    est_cor(cr, T.texto2, T.escuro ? 0.18 : 0.10); est_ret(cr, x, y, w, bh, EST_98 ? 3 : bh / 2); cairo_fill(cr);
+    est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 1.5); est_ret(cr, x + 0.75, y + 0.75, w - 1.5, bh - 1.5, EST_98 ? 3 : bh / 2 - 0.75); cairo_stroke(cr);
+    double tam = W < 600 ? EST_M.rotulo - 2 : EST_M.rotulo - 1; est_cor(cr, T.texto, 1);
+    est_rotulo(cr, val, x + 16, y + bh / 2 + tam * EST_FONTE * 0.36, w - 16 - 30, tam, 1, 0);
+    est_cor(cr, T.destaque, 1); cairo_move_to(cr, x + w - 24, y + bh / 2 - 3); cairo_line_to(cr, x + w - 14, y + bh / 2 - 3); cairo_line_to(cr, x + w - 19, y + bh / 2 + 3); cairo_close_path(cr); cairo_fill(cr);
+    zt(x - 4, y - 6, w + 8, bh + 12, id);
+    ret[0] = x; ret[1] = y; ret[2] = w; ret[3] = bh;
+}
 static void secao_inicio(void) {
-    grupo_a("ajustes", _("AJUSTAR"), 1);
-    ajustando(); int a = aj_atual();
-    if (a == 3) {   /* Padrão: a Retrô usa a barra e o menu do IceWM; nada desta seção vale para ela */
-        grupo(NULL, 1); info(_("Retrô"), _("usa a barra e o menu do IceWM"));
-        texto_solto(_("Escolha a Clássica, a Completa ou a Sob Medida em \"Ajustando\" para mudar a barra, o dock, a grade e a cortina."), 3);
+    int a = aj_atual();
+    if (a == 3) {   /* Retrô: usa a barra e o menu do IceWM; nada desta seção vale para ela */
+        grupo_a("ajustes", NULL, 1); info(_("Retrô"), _("usa a barra e o menu do IceWM"));
+        texto_solto(_("A barra, o dock, a grade e a cortina existem na Clássica, na Completa e na Sob Medida. Troque de interface em Aparência → Interface."), 3);
         return;
     }
+    if (ed_cortina) { ini_cortina_editar(); return; }
     ini_previa();
-    /* barra superior */
-    grupo_a("barra", _("BARRA SUPERIOR"), EB_N);
-    { static char z[3][EB_N][64]; int nz[3]; ini_barra(z, nz);
-      for (int i = 0; i < EB_N; i++) { int q = ini_zona_de(z, nz, i);
-        botao_dir_w(linha(_(INI_NOME[i]), i == EB_MENU ? _("toque para mudar de lugar") : NULL), _(INI_ZONA[q]), q == 3 ? "#8a9bb0" : T.destaque, q == 3, 2000 + i, 128, 0); } }
-    if (a == 2) texto_solto(_("Na Sob Medida a barra mantém a ordem dela: aqui você escolhe o que aparece."), 2);
+    /* barra superior (3.3, §24): chips com ícone; toque curto liga/desliga; segurar e arrastar muda a ordem e a zona */
+    {   double ch = ini_ch(), rh = ch + 14, pad = EST_M.pad; ini_bt_mede(CW() - 2 * pad);
+        int seq[EB_N + 2], on[EB_N], n; BtSl tmp[EB_N + 8]; int ns;
+        if (ARR.ativo && ARR.tipo == 1) { n = ARR.n; ini_bt_prov(ARR.seq, n, ARR.de, ARR.para, seq); } else n = ini_bt_seq(seq, on);
+        int nr = ini_bt_flui(seq, n, tmp, &ns, 0, 0, CW() - 2 * pad, rh, ch);
+        if (ARR.ativo && ARR.tipo == 1 && ARR.rows_min > nr) nr = ARR.rows_min;
+        grupo_fecha(); ancora("barra");
+        grupo_lh(_("BARRA SUPERIOR"), nr, rh); linha_sem_div = 1;
+        for (int r = 0; r < nr; r++) linha(NULL, NULL);
+        BG.x0 = X0() + pad; BG.y0 = G0; BG.wmax = CW() - 2 * pad; BG.rh = rh; BG.ch = ch; BG.cx = X0(); BG.cy = G0; BG.cw = CW(); BG.chh = nr * rh; BG.rows = nr;
+        ini_bt_caixa(!ARR.ativo);
+        texto_solto(a == 2 ? _("Toque para mostrar ou esconder. Segure e arraste para mudar a ordem; os dois risquinhos separam esquerda, centro e direita. O menu da Sob Medida fica sempre à esquerda.")
+                           : _("Toque para mostrar ou esconder. Segure e arraste para mudar a ordem; os dois risquinhos separam esquerda, centro e direita."), 4);
+    }
     /* dock */
-    { char it[24][64]; int n; ini_dock_le(it, &n); char v[32];
-      grupo_a("dock", _("DOCK"), 3 + (n ? n : 1));
-      botao_dir_w(linha(_("Posição"), NULL), _(DOCK_POS_N[ini_idx(DOCK_POS, 4, aj_le("dock_pos", "baixo"))]), T.destaque, 1, 2020, 140, 0);
-      botao_dir_w(linha(_("Largura"), _("centralizado ou de ponta a ponta")), !strcmp(aj_le("dock_alinha", "centro"), "esticado") ? _("De ponta a ponta") : _("Centralizado"), T.destaque, 1, 2021, 170, 0);
-      snprintf(v, sizeof v, "%d px", conf_le_itf_de("dock_cel", aj_itf(), NULL) ? atoi(aj_le("dock_cel", "112")) : ini_cel_padrao());
-      controle(linha(_("Tamanho dos ícones"), _("de 40 a 128 px; fora do alto, no mínimo 56")), v, 2022, 2023);
-      if (!n) info(_("Nenhum app"), _("segure um app no Menu e toque em Fixar no dock"));
-      for (int i = 0; i < n && i < 24; i++) {
-          char nome[80]; ini_app_nome(it[i], nome, sizeof nome);
-          double ry = linha(nome, NULL);
-          botao_dir_w(ry, "✕", T.perigo, 1, 2100 + 4 * i + 2, 52, 0);
-          botao_dir_w(ry, "▼", T.destaque, 1, 2100 + 4 * i + 1, 52, 60);
-          botao_dir_w(ry, "▲", T.destaque, 1, 2100 + 4 * i, 52, 120);
-      }
-      texto_solto(_("Para pôr um app no dock, segure-o no Menu (ou na gaveta da Sob Medida) e toque em Fixar no dock."), 2); }
-    /* grade */
-    { int C, L; ini_grade_le(&C, &L); char v[32];
-      grupo_a("grade", _("GRADE"), 3);
-      snprintf(v, sizeof v, "%d", C); controle(linha(_("Colunas"), _("no retrato (na paisagem viram fileiras)")), v, 2030, 2031);
-      snprintf(v, sizeof v, "%d", L); controle(linha(_("Fileiras"), _("no retrato")), v, 2032, 2033);
-      botao_dir_w(linha(_("Nomes dos apps"), _("automático: só quando o ícone tem espaço")), _(NOMES_N[ini_idx(NOMES_ID, 3, aj_le("grade_nomes", "auto"))]), T.destaque, 1, 2024, 140, 0); }
+    {   char it[24][64]; int n; ini_dock_le(it, &n); ini_icones(it, n);
+        if (a != 2) {
+            grupo_a("dock", _("DOCK"), 3);
+            {   int p = ini_idx(DOCK_POS, 4, aj_le("dock_pos", "baixo")), cabe4 = CW() - 150 * EF() >= 4 * 78, nn = 0, ids[4], sel = 0; const char *rt[4];
+                static const int ORD[4] = {0, 1, 2, 3};
+                for (int k = 0; k < 4; k++) { int q = ORD[k]; if (q == 1 && !cabe4 && p != 1) continue;
+                    static const char *CURTO[4] = {N_("Embaixo"), N_("Em cima"), N_("Esquerda"), N_("Direita")};
+                    rt[nn] = _(CURTO[q]); ids[nn] = 2420 + q; if (q == p) sel = nn; nn++; }
+                if (seg_cabe(nn, rt, nn * 92)) segmentado(linha(_("Posição"), NULL), nn, rt, sel, ids, nn * 92);
+                else { linha(_("Posição"), NULL); segmentado(linha(NULL, NULL), nn, rt, sel, ids, -1); } }
+            {   const char *rt[3] = {_("P"), _("M"), _("G")}; int ids[3] = {2425, 2426, 2427};
+                segmentado(linha_a("dock_tam", _("Tamanho"), _("dos ícones do dock")), 3, rt, ini_tam_sel(), ids, 156); }
+            chave_lig(linha(_("De ponta a ponta"), _("o dock ocupa a largura toda")), !strcmp(aj_le("dock_alinha", "centro"), "esticado"), 2021);
+        } else { grupo_fecha(); ancora("dock"); est_cor(cr, T.texto2, 1); est_rotulo(cr, _("DOCK"), X0() + 6, Y + EST_M.grupo_h - 8, CW() - 6, EST_M.grupo, 1, 0); Y += EST_M.grupo_h; }
+        /* apps: ícones reais com o nome */
+        double cell = W < 600 ? 72 : 82, ih = 40, rh = ih + 30 * EF() + 14;
+        int por = (int)((CW() - 2 * EST_M.pad) / cell); if (por < 1) por = 1;
+        int rows = n ? (n + por - 1) / por : 1; if (rows > 3) rows = 3;
+        grupo_lh(NULL, rows, rh); linha_sem_div = 1;
+        if (!n) info(_("Nenhum app"), _("segure um app no Menu e toque em Fixar no dock"));
+        DG.x0 = X0() + EST_M.pad; DG.y0 = G0; DG.cell = cell; DG.rh = rh; DG.ih = ih; DG.por = por; DG.cx = X0(); DG.cy = G0; DG.cw = CW(); DG.chh = rows * rh;
+        DG.nvis = n < rows * por ? n : rows * por; if (DG.nvis > ini_nic) DG.nvis = ini_nic;
+        for (int r = 0; r < rows && n; r++) linha(NULL, NULL);
+        if (n) ini_dk_caixa(!ARR.ativo);   /* 3.3: segurar e arrastar um ícone muda a ordem (dock=) */
+        grupo(NULL, 1);
+        { double ry = linha(_("Editar na tela inicial ›"), _("aqui: segure um ícone e arraste para mudar a ordem. Na tela inicial: segure um ícone do dock para Tirar da dock. Para pôr, segure o app no Menu."));
+          zt(X0(), ry, CW(), GLH, 2442); }
+        if (a == 2) texto_solto(_("Na Sob Medida a dock fica sempre embaixo, com até 6 apps."), 2);
+    }
+    /* grade: miniaturas das grades que cabem */
+    {   int C, L; ini_grade_le(&C, &L); int ng = 0, gi[5];
+        for (int k = 0; k < 5; k++) if (est_grade_cabe(GR_C[k], GR_L[k], 800, 480, 30)) gi[ng++] = k;
+        int sw = 800, sh = 480; if (lado_girado()) { sw = 480; sh = 800; }
+        double pad = EST_M.pad, gap = 10, minw = 84; int cols = (int)((CW() - 2 * pad + gap) / (minw + gap)); if (cols > ng) cols = ng; if (cols < 1) cols = 1;
+        int rows = (ng + cols - 1) / cols; double cw = (CW() - 2 * pad - (cols - 1) * gap) / cols; if (cw > 120) cw = 120;
+        double mh = sw > sh ? cw * 0.6 : cw * 1.0, mw = sw > sh ? cw : cw * 0.6, rh = mh + 18 * EF() + 22;
+        grupo_fecha(); ancora("grade");
+        grupo_lh(_("GRADE"), rows, rh); linha_sem_div = 1;
+        for (int r = 0; r < rows; r++) { double ry = linha(NULL, NULL);
+            for (int k = 0; k < cols; k++) { int j = r * cols + k; if (j >= ng) break; int g = gi[j];
+                double x = X0() + pad + k * (cw + gap), mx = x + (cw - mw) / 2, my = ry + 8; int sel = GR_C[g] == C && GR_L[g] == L;
+                est_cor(cr, T.escuro ? "#22303f" : "#dfe8f2", 1); est_ret(cr, mx, my, mw, mh, 5); cairo_fill(cr);
+                est_cor(cr, T.barra, 1); cairo_rectangle(cr, mx + 2, my + 2, mw - 4, 4); cairo_fill(cr);
+                int gc = sw < sh ? GR_C[g] : GR_L[g], gl = sw < sh ? GR_L[g] : GR_C[g]; double gy = my + 8, gh = mh - 10;
+                est_cor(cr, sel ? T.destaque : T.texto2, sel ? 0.9 : 0.55);
+                for (int ii = 0; ii < gc; ii++) for (int jj = 0; jj < gl; jj++) { double s = fmin(mw / gc, gh / gl) * 0.55;
+                    est_ret(cr, mx + (ii + 0.5) * mw / gc - s / 2, gy + (jj + 0.5) * gh / gl - s / 2, s, s, s / 4); cairo_fill(cr); }
+                if (sel) { est_cor(cr, T.destaque, 1); cairo_set_line_width(cr, 3); est_ret(cr, mx - 3, my - 3, mw + 6, mh + 6, 7); cairo_stroke(cr); }
+                char t[24]; snprintf(t, sizeof t, "%d × %d", GR_C[g], GR_L[g]);
+                est_cor(cr, sel ? T.texto : T.texto2, 1); est_rotulo(cr, t, x + cw / 2, my + mh + 16 * EF(), cw, 12.5, sel, 1);
+                zt(x, ry + 4, cw, mh + 18 * EF() + 12, 2410 + g); }
+        }
+        grupo(NULL, 1);
+        { char sub[80]; snprintf(sub, sizeof sub, _("agora %d × %d; colunas, fileiras e nomes"), C, L);
+          double ry = linha(ini_pers ? _("Personalizar ▴") : _("Personalizar ›"), sub); zt(X0(), ry, CW(), GLH, 2441); }
+        if (ini_pers) { char v[32];
+            grupo(NULL, 3);
+            snprintf(v, sizeof v, "%d", C); controle(linha(_("Colunas"), _("no retrato (na paisagem viram fileiras)")), v, 2030, 2031);
+            snprintf(v, sizeof v, "%d", L); controle(linha(_("Fileiras"), _("no retrato")), v, 2032, 2033);
+            campo_suspenso(linha(_("Nomes dos apps"), _("automático: só quando o ícone tem espaço")), _(NOMES_N[ini_idx(NOMES_ID, 3, aj_le("grade_nomes", "auto"))]), 2024, 170, ini_campo_nomes); }
+    }
     /* cortina */
-    { char it[CT_MAX][64]; int n = ini_lista(aj_le("cortina", ct_padrao(ini_casca())), it, CT_MAX);
-      const char *cc = aj_le("cortina_controles", "brilho,volume");
-      int lig = atoi(aj_le("cortina_ligada", "1")) != 0;
-      grupo_a("cortina", _("CORTINA"), lig ? 3 + n : 1);
-      chave_lig(linha(_("Cortina ligada"), _("puxar a barra para baixo")), lig, 2040);
-      if (lig) {
-          chave_lig(linha(_("Brilho"), _("deslizante")), strstr(cc, "brilho") != NULL, 2041);
-          chave_lig(linha(_("Volume"), _("deslizante")), strstr(cc, "volume") != NULL, 2042);
-          for (int i = 0; i < n; i++) {
-              char nome[80]; ini_ct_nome(it[i], nome, sizeof nome); double ry = linha(nome, !strncmp(it[i], "app:", 4) ? _("programa") : NULL);
-              botao_dir_w(ry, "✕", T.perigo, 1, 2200 + 4 * i + 2, 52, 0);
-              botao_dir_w(ry, "▼", T.destaque, 1, 2200 + 4 * i + 1, 52, 60);
-              botao_dir_w(ry, "▲", T.destaque, 1, 2200 + 4 * i, 52, 120);
-          }
-          ini_nadd = 0;
-          for (int k = 0; k < CT_NSIS; k++) { int tem = 0; for (int i = 0; i < n; i++) if (!strcmp(it[i], CT_SIS[k].id)) tem = 1;
-              if (!tem && (strcmp(CT_SIS[k].id, "personalizar") || a == 2) && ini_nadd < 64) snprintf(ini_add[ini_nadd++], 64, "%s", CT_SIS[k].id); }
-          int n0 = ini_nadd; ct_programas(ini_add_prog, NULL);
-          { int j = n0; for (int k = n0; k < ini_nadd; k++) { int tem = 0; for (int i = 0; i < n; i++) if (!strcmp(it[i], ini_add[k])) tem = 1; if (!tem) memcpy(ini_add[j++], ini_add[k], 64); } ini_nadd = j; }
-          if (n >= CT_MAX) texto_solto(_("A cortina está cheia (16 botões)."), 1);
-          else if (ini_nadd) {
-              grupo_a("cortina_add", _("PÔR NA CORTINA"), ini_nadd);
-              for (int k = 0; k < ini_nadd; k++) { char nome[80]; ini_ct_nome(ini_add[k], nome, sizeof nome);
-                  botao_dir_w(linha(nome, !strncmp(ini_add[k], "app:", 4) ? _("programa") : NULL), _("Pôr"), T.destaque, 1, 2300 + k, 90, 0); }
-          }
-      } }
+    {   int lig = atoi(aj_le("cortina_ligada", "1")) != 0;
+        grupo_a("cortina", _("CORTINA"), lig ? 2 : 1);
+        chave_lig(linha(_("Ligada"), _("puxe a barra de cima para baixo")), lig, 2040);
+        if (lig) { double ry = linha(_("Editar cortina ›"), _("botões, ordem, brilho e volume")); zt(X0(), ry, CW(), GLH, 2443); }
+    }
     /* menu */
     grupo_a("menu", _("MENU"), 1);
-    botao_dir_w(linha(_("Abrir o Menu em"), a == 2 ? _("na Sob Medida: a gaveta abre em Todos ou na categoria") : NULL),
-                _(ABA_N[ini_idx(ABA_ID, 5, aj_le("menu_aba", "inicio"))]), T.destaque, 1, 2050, 170, 0);
-    grupo(NULL, 1);
-    botao_dir_w(linha_a("replicar", _("Copiar para outra interface"), _("barra, dock, grade, cortina e menu")), _("Replicar para…"), T.destaque, 1, 198, 170, 0);
+    { char v[64]; ini_menu_nome(aj_le("menu_aba", ini_menu_def()), v, sizeof v);   /* 3.3: lista suspensa */
+      campo_suspenso(linha(_("Abrir o Menu em"), a == 2 ? _("na Sob Medida: a gaveta abre em Todos ou na categoria") : _("a aba que aparece ao abrir o Menu")), v, 2050, 200, ini_campo_menu); }
+    usar_tambem("replicar");
     grupo(NULL, 1);
     botao_dir_w(linha_a("restaurar", _("Restaurar o padrão"), _("só desta interface")), confirma == 5 ? _("Toque de novo: restaurar") : _("Restaurar"), T.perigo, confirma != 5, 2060, 190, 0);
 }
-static const char *REP_INICIO[] = {"dock", "dock_pos", "dock_alinha", "dock_cel", "barra_esq", "barra_centro", "barra_dir", "grade", "grade_nomes", "menu_aba", "cortina", "cortina_controles", "cortina_ligada"};
+static const char *REP_INICIO[] = {"dock", "dock_pos", "dock_alinha", "dock_cel", "barra_esq", "barra_centro", "barra_dir", "grade", "grade_nomes", "menu_aba", "cortina", "cortina_controles", "cortina_ligada", "barra_ordem"};
 #define NREP_INICIO ((int)(sizeof REP_INICIO / sizeof REP_INICIO[0]))
 static void inicio_toque(int z) {
     char it[24][64]; int n;
-    if (z >= 2000 && z < 2000 + EB_N) { ini_barra_cicla(z - 2000); return; }
+    if (z >= 2000 && z < 2000 + EB_N) { int seq[EB_N + 2], on[EB_N], n = ini_bt_seq(seq, on), k = z - 2000; if (ini_bt_pos(seq, n, k) < 0) return;
+        on[k] = !on[k]; ini_bt_grava(seq, n, on); return; }   /* 3.3: liga/desliga no mesmo lugar */
+    if (z >= 2450 && z < 2480) return;   /* ícone do dock: só arrasta */
+    if (z >= 2430 && z <= 2433) { static const char *A[4] = {"barra", "grade", "dock", "cortina"}; sec_vai(S_INICIO, A[z - 2430]); return; }   /* prévia = mapa */
+    if (z == 2440) { ed_cortina = 0; sec_vai(S_INICIO, "cortina"); return; }
+    if (z == 2443) { sec_vai(S_INICIO, "editar_cortina"); return; }
+    if (z == 2441) { ini_pers = !ini_pers; return; }
+    if (z >= 2410 && z < 2415) { int g = z - 2410; char v[16]; snprintf(v, sizeof v, "%dx%d", GR_C[g], GR_L[g]); aj_grava("grade", v); ini_avisa(); return; }
+    if (z >= 2420 && z <= 2423) { aj_grava("dock_pos", DOCK_POS[z - 2420]); ini_avisa(); return; }
+    if (z >= 2425 && z <= 2427) {
+        int m = ini_tam_padrao(), c = z == 2425 ? 80 : z == 2426 ? m : 128; char v[8]; snprintf(v, sizeof v, "%d", c);
+        if (z == 2426) { char kk[64]; aj_chave("dock_cel", kk, sizeof kk); conf_ou_rascunho(kk, NULL); } else aj_grava("dock_cel", v);
+        ini_avisa(); return;
+    }
     if (z == 2020) { ini_cicla("dock_pos", "baixo", DOCK_POS, 4); return; }
     if (z == 2021) { const char *o[2] = {"centro", "esticado"}; ini_cicla("dock_alinha", "centro", o, 2); return; }
     if (z == 2022 || z == 2023) {
@@ -993,7 +1533,7 @@ static void inicio_toque(int z) {
         if (c > 128) c = 128;
         char v[8]; snprintf(v, sizeof v, "%d", c); aj_grava("dock_cel", v); ini_avisa(); return;
     }
-    if (z == 2024) { ini_cicla("grade_nomes", "auto", NOMES_ID, 3); return; }
+    if (z == 2024) { ini_lista_nomes(); return; }
     if (z >= 2030 && z <= 2033) {
         int C, L; ini_grade_le(&C, &L);
         if (z == 2030) C--; else if (z == 2031) C++; else if (z == 2032) L--; else L++;
@@ -1007,12 +1547,13 @@ static void inicio_toque(int z) {
         if (z == 2041) b = !b; else v = !v;
         aj_grava("cortina_controles", b && v ? "brilho,volume" : b ? "brilho" : v ? "volume" : "nenhum"); ini_avisa(); return;
     }
-    if (z == 2050) { ini_cicla("menu_aba", "inicio", ABA_ID, 5); return; }
+    if (z == 2050) { ini_lista_menu(); return; }
     if (z == 2060) {
         if (confirma != 5) { confirma = 5; return; }
         confirma = 0; static char kb[NREP_INICIO][64]; const char *k[NREP_INICIO], *nulo[NREP_INICIO];
         for (int i = 0; i < NREP_INICIO; i++) { aj_chave(REP_INICIO[i], kb[i], sizeof kb[0]); k[i] = kb[i]; nulo[i] = NULL; }
-        conf_grava_n(NREP_INICIO, k, nulo); snprintf(aviso, sizeof aviso, "%s", _("Tela inicial de fábrica nesta interface.")); ini_avisa(); return;
+        (void)nulo; for (int i = 0; i < NREP_INICIO; i++) conf_ou_rascunho(k[i], NULL);
+        snprintf(aviso, sizeof aviso, "%s", rs_n ? _("Padrão de fábrica na prévia: toque em Aplicar.") : _("Tela inicial de fábrica nesta interface.")); return;
     }
     if (z >= 2100 && z < 2196) { ini_dock_le(it, &n); int i = (z - 2100) / 4, op = (z - 2100) % 4; if (op > 2 || i >= n) return;
         ini_move(it, n, i, op); ini_grava_lista("dock", it, op == 2 ? n - 1 : n); return; }
@@ -1319,7 +1860,7 @@ static const char *USB_S[4] = {N_("só carrega; o console de emergência continu
                                N_("MTP: pasta pessoal e cartão, sem desmontar nada (sem a rede do cabo)"),
                                N_("console + rede 192.168.7.2 (SSH e atualizações pelo cabo)"),
                                N_("o tablet vira o teclado e o touchpad do computador")};
-static char usb_modo[24]; static int usb_con;
+static char usb_modo[24]; static int usb_con, usb_recusados;   /* toques nos botões do USB recusados (não curtos; teste) */
 static void usb_le(void) {   /* sem processos: arquivos do usb-modo e do UDC */
     usb_modo[0] = 0; usb_con = 0; char s[32]; FILE *f = fopen("/tmp/usb-modo", "r");
     if (f) { if (fgets(usb_modo, sizeof usb_modo, f)) usb_modo[strcspn(usb_modo, "\n")] = 0; fclose(f); }
@@ -1453,8 +1994,13 @@ static void sistema_usb(void) {
     grupo(_("USAR O CABO PARA"), 4);
     for (int i = 0; i < 4; i++)
         botao_dir(linha(_(USB_R[i]), _(USB_S[i])), i == k ? _("Em uso") : _("Usar"), i == k ? T.ok : T.destaque, 180 + i);
-    grupo(NULL, 2);
-    chave_lig(linha(_("Avisar ao conectar no computador"), _("pergunta o modo; a escolha vira o padrão")), conf_le_int("usb_avisar", 1), 184);
+    /* 25/12: os botões acima valem só para esta conexão; o padrão (aplicado ao conectar) muda só por este botão */
+    grupo(NULL, 3);
+    {   const char *pd = conf_le("usb_padrao", "rede"); int kp = -1; for (int i = 0; i < 4; i++) if (!strcmp(pd, USB_M[i])) kp = i;
+        char sb[200]; snprintf(sb, sizeof sb, _("padrão: %s"), kp >= 0 ? _(USB_R[kp]) : pd);
+        int igual = k >= 0 && k == kp;
+        botao_dir(linha(_("Modo ao conectar no computador"), sb), igual || k < 0 ? _("É o padrão") : _("Usar o atual"), igual || k < 0 ? T.ok : T.destaque, 187); }
+    chave_lig(linha(_("Avisar ao conectar no computador"), _("pergunta o modo desta conexão")), conf_le_int("usb_avisar", 1), 184);
     link_dir(linha(_("Internet do computador pelo cabo"), conf_le_int("usb_internet", 0) ? _("ligada") : _("desligada")), _("Rede ›"), S_WIFI, "usb_internet");
 }
 static void secao_sistema(void) {
@@ -1498,8 +2044,8 @@ static void secao_sistema(void) {
     snprintf(v, sizeof v, "%d MHz (Cortex-A8)", le_int("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq", 0) / 1000); info("CPU", v);
     double up = 0; f = fopen("/proc/uptime", "r"); if (f) { if (fscanf(f, "%lf", &up) != 1) up = 0; fclose(f); }
     snprintf(v, sizeof v, "%dh%02d", (int)up / 3600, ((int)up % 3600) / 60); info(_("Ligado há"), v);
-    info(_("Configurações"), "3.0");
-    texto_solto(_("A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 60%. Seus dados não são tocados."), 6);
+    info(_("Configurações"), "3.2");
+    texto_solto(_("A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 20%. Seus dados não são tocados."), 6);
 }
 /* ---- F2b "Replicar para…" (§12.3): copia as chaves do grupo de @origem para @destino numa gravação só ---- */
 static int replicando, rep_marca[3];
@@ -1507,7 +2053,7 @@ static const char *REP_APAR[] = {"estilo", "tema", "fonte", "fonte_familia"};
 static void abre_replicar(void) { replicando = 1; memset(rep_marca, 0, sizeof rep_marca); }
 static void desenha_replicar(void) {
     est_fundo(cr, W, H); zonas_limpa();
-    char t[160]; snprintf(t, sizeof t, _("Copiar %s de «%s» para:"), sec == S_APAR ? _("a aparência") : _("a tela inicial"), _(AJ_NOME[aj_atual()]));
+    char t[160]; snprintf(t, sizeof t, _("Usar %s da %s também em:"), sec == S_APAR ? _("a aparência") : _("a tela inicial"), _(AJ_NOME[aj_atual()]));
     est_faixa(cr, W, t, 40);
     int k = 0, algum = 0;
     for (int i = 0; i < 3; i++) {
@@ -1521,7 +2067,7 @@ static void desenha_replicar(void) {
     est_cor(cr, T.texto2, 1); est_rotulo(cr, _("Nenhuma vem marcada. As outras interfaces não mudam."), 20, 54 + k * 62 + 18, W - 40, 12, 0, 0);
     double by = H - 58;
     est_botao(cr, 14, by, 150, 46, _("Cancelar"), "#8a9bb0", 14); zt(14, by, 150, 46, 1311);
-    est_botao(cr, W - 164, by, 150, 46, _("Replicar"), algum ? T.ok : "#8a9bb0", 14); if (algum) zt(W - 164, by, 150, 46, 1310);
+    est_botao(cr, W - 164, by, 150, 46, _("Usar"), algum ? T.ok : "#8a9bb0", 14); if (algum) zt(W - 164, by, 150, 46, 1310);
 }
 static void faz_replicar(void) {
     const char **ks = sec == S_APAR ? REP_APAR : REP_INICIO; int nk = sec == S_APAR ? 4 : NREP_INICIO, n = 0;
@@ -1544,7 +2090,7 @@ static void faz_replicar(void) {
         size_t l = strlen(quem); snprintf(quem + l, sizeof quem - l, "%s%s", l ? _(" e ") : "", _(AJ_NOME[i]));
     }
     if (n) conf_grava_n(n, kk, vv);
-    snprintf(aviso, sizeof aviso, sec == S_APAR ? _("Aparência copiada para %s.") : _("Tela inicial copiada para %s."), quem);
+    snprintf(aviso, sizeof aviso, sec == S_APAR ? _("A Aparência agora vale também na %s.") : _("A Tela inicial agora vale também na %s."), quem);
     replicando = 0; aj_aplica(); avisa_lancador();
 }
 static void restaura_aparencia(void) {
@@ -1646,7 +2192,7 @@ static const BuscaItem BUSCA[] = {
     {S_APAR, "", N_("Aparência"), "aparencia visual look appearance"},
     {S_APAR, "interface", N_("Interface"), "classica completa sob medida retro area de trabalho tela inicial desktop shell"},
     {S_APAR, "interface", N_("Trocar de interface"), "trocar mudar interface classica retro switch change"},
-    {S_APAR, "ajustes", N_("Ajustando"), "interface por interface replicar copiar adjust per interface"},
+    {S_APAR, "ajustes", N_("Usar estes ajustes também em…"), "interface por interface replicar copiar usar tambem ajustando adjust copy per interface"},
     {S_APAR, "estilo_apps", N_("Estilo dos apps"), "estilo tema visual anos 90 retro brisa style theme"},
     {S_APAR, "estilo", N_("Mais estilos"), "temas loja anos 90 baixar themes store download"},
     {S_APAR, "escuro", N_("Modo escuro"), "escuro noite preto tema dark mode night theme"},
@@ -1662,9 +2208,11 @@ static const BuscaItem BUSCA[] = {
     {S_INICIO, "cortina", N_("Cortina"), "cortina atalhos rapidos painel puxar quick settings shade"},
     {S_INICIO, "cortina", N_("Usar a cortina"), "ligar desligar cortina gesto puxar enable shade"},
     {S_INICIO, "cortina_add", N_("Pôr na cortina"), "botao cortina adicionar programa add button"},
+    {S_INICIO, "editar_cortina", N_("Editar cortina"), "editar cortina ordem botoes brilho volume edit shade buttons order"},
+    {S_INICIO, "dock_tam", N_("Tamanho do dock"), "tamanho dock icones grande pequeno dock size icons"},
     {S_INICIO, "grade", N_("Nomes dos ícones"), "nomes rotulos legenda icones labels names"},
     {S_INICIO, "menu", N_("Aba inicial do menu"), "menu iniciar aba favoritos recentes start menu tab"},
-    {S_INICIO, "replicar", N_("Copiar para outra interface"), "replicar copiar interface copy"},
+    {S_INICIO, "replicar", N_("Usar estes ajustes também em…"), "replicar copiar usar tambem interface copy"},
     {S_INICIO, "restaurar", N_("Restaurar o padrão"), "padrao fabrica restaurar reset default"},
     {S_SOM, "", N_("Som"), "som audio sound"},
     {S_SOM, "volume", N_("Volume"), "som volume alto baixo mudo audio sound loud mute"},
@@ -1784,18 +2332,35 @@ static int busca_tecla(XKeyEvent *ke) {
     return 1;
 }
 /* estado para o teste automático (só com CONF_ESTADO; texto-util.h): seção, rolagem, âncoras, links e as zonas */
-static int sec_redesenhos;   /* 24/12: desenhos pelo ciclo de 2 s (estado do teste SA_*) */
+static int sec_redesenhos, desenhos_total;   /* 24/12: desenhos pelo ciclo de 2 s (estado do teste SA_*) */
+/* 26/12 (fluidez): medição por quadro e por evento, sempre ligada (só contas; vai no estado do teste).
+   pf_cli = tempo do app montando o quadro; pf_x = espera do X terminar o quadro (XSync, só com CONF_PERFIL_SYNC=1);
+   lat = idade do evento de toque (relógio do X = CLOCK_MONOTONIC em ms) quando o app o trata. */
+static double pf_cli_soma, pf_cli_max, pf_x_soma, pf_x_max, pf_ult; static int pf_n, pf_prof;
+static long lat_soma, lat_max, lat_n; static int mov_n, mov_junt, toques_n, toques_velhos;
+static unsigned long pf_ms_agora(void) { struct timespec t; clock_gettime(CLOCK_MONOTONIC, &t); return (unsigned long)t.tv_sec * 1000UL + t.tv_nsec / 1000000; }
+static double x_agora_s(void) { return (pf_ms_agora() & 0xffffffffUL) / 1000.0; }   /* no relógio do X (ms do CLOCK_MONOTONIC, 32 bits) */
+static unsigned long t_layout;   /* 26/12: hora (relógio do X) do último quadro que mudou o lugar dos alvos */
+static void pf_lat(unsigned long t_ev) { long l = (long)((pf_ms_agora() - t_ev) & 0xffffffffUL); if (l > 100000) return; lat_soma += l; lat_n++; if (l > lat_max) lat_max = l; }
 static void publica(void) {
     if (!tu_estado_abre("CONF_ESTADO")) return;
     fprintf(tu_est_f, "sec=%s\nsec_id=%s\nsec_n=%d\nrol=%d\nrol_max=%d\nW=%d\nH=%d\norigem=%d %d\naviso=%s\nconfirma=%d\nmais=%d\nrealce=%s\n",
             SEC[sec].nome, SEC[sec].id, sec, rol, rol_max, W, H, OX, OY, aviso, confirma, mais, anc_realce);
-    fprintf(tu_est_f, "ajustando=%s\nem_uso=%s\nversao=3.0\nversao_f5=3.1\n", *aj_itf() ? aj_itf() : "padrao", est_interface());
-    fprintf(tu_est_f, "redesenhos_ciclo=%d\n", sec_redesenhos);
+    fprintf(tu_est_f, "ajustando=%s\nem_uso=%s\nversao=3.0\nversao_f5=3.1\nversao_32=3.2\ned_cortina=%d\npers=%d\n", *aj_itf() ? aj_itf() : "padrao", est_interface(), ed_cortina, ini_pers);
+    fprintf(tu_est_f, "redesenhos_ciclo=%d\ndesenhos=%d\n", sec_redesenhos, desenhos_total);
+    fprintf(tu_est_f, "pf_n=%d\npf_cli_med=%.1f\npf_cli_max=%.1f\npf_x_med=%.1f\npf_x_max=%.1f\nlat_n=%ld\nlat_med=%.1f\nlat_max=%ld\nmov_n=%d\nmov_junt=%d\ng_estourou=%d\ntoques_n=%d\ntoques_velhos=%d\npf_cli_soma=%.1f\npf_x_soma=%.1f\n",
+            pf_n, pf_n ? pf_cli_soma / pf_n : 0, pf_cli_max, pf_n ? pf_x_soma / pf_n : 0, pf_x_max, lat_n, lat_n ? (double)lat_soma / lat_n : 0, lat_max, mov_n, mov_junt, g_estourou, toques_n, toques_velhos, pf_cli_soma, pf_x_soma);
+    fprintf(tu_est_f, "usb_recusados=%d\nversao_usb=0.2\n", usb_recusados);
+    fprintf(tu_est_f, "rol_quadros=%d\nalto_montagens=%d\nult_soltar_ms=%.0f\nult_soltar_idade=%ld\nult_aperto_ms=%.0f\nsubida_med=%.1f\nsubida_ult=%.1f\nsubida_n=%d\nult_toque_ms=%.0f\nult_quadro_cli=%.1f\nult_quadro_passes=%d\n", rol_quadros, alto_montagens, ult_rel_ms, ult_rel_idade, ult_ap_ms, up_n ? up_soma / up_n : 0, up_ult, up_n, ult_toque_ms, pf_ult, pf_passes);
+    fprintf(tu_est_f, "versao_34=3.4\nrascunho_n=%d\nrs_avisos=%d\nrs_aplicados=%d\nrs_perg=%d\nrs_barra=%d\nrascunho=", rs_n, rs_avisos, rs_aplicados, rs_perg, rs_barra_on());
+    for (int i = 0; i < rs_n; i++) fprintf(tu_est_f, "%s%s=%s", i ? ";" : "", RS[i].k, RS[i].apaga ? "(apagar)" : RS[i].v);
+    fprintf(tu_est_f, "\n");
     fprintf(tu_est_f, "buscando=%d\nbusca=%s\nbusca_n=%d\nbusca_vis=%d\nbusca_aprox=%d\nbusca_total=%d\n", buscando, busca_txt, busca_nr, busca_vis, busca_aprox, NBUSCA);
     for (int i = 0; i < busca_nr; i++) fprintf(tu_est_f, "busca_%d=%s#%s\n", 1410 + i, SEC[BUSCA[busca_res[i]].sec].id, BUSCA[busca_res[i]].anc);
     fprintf(tu_est_f, "estilo_nome=%s\nestilos=", EST_ESTILO_NOME);
     if (sec == S_APAR) for (int i = 0; i < est_n; i++) fprintf(tu_est_f, "%s%s", i ? "," : "", est_ids[i]);
     fprintf(tu_est_f, "\n");
+    if (sec == S_APAR) for (int i = 0; i < est_n; i++) fprintf(tu_est_f, "estilo_z_%s=%d\n", est_ids[i], 2500 + i);   /* 3.2: cartões */
     for (int i = 0; i < NSEC; i++) fprintf(tu_est_f, "secz_%s=%d\n", SEC[i].id, 1000 + i);
     for (int i = 0; i < nanc; i++) fprintf(tu_est_f, "ancora_%s=%.0f\n", ANC[i].n, ANC[i].y - rol);
     for (int i = 0; i < nlnk; i++) {
@@ -1805,6 +2370,22 @@ static void publica(void) {
     if (sec == S_ENERGIA)
         fprintf(tu_est_f, "bat_ok=%d\nbat_real=%d\nbat_carr=%d\nbat_tomada=%d\nest_fonte=%d\nest_txt=%s\nnpontos=%d\nnreg=%ld\n",
                 bat.ok, bat.real, bat.carr, bat.tomada, bat_est_fonte, bat_est_txt, nbp, bat_nreg);
+    /* 3.3 (§24): lista suspensa, arrasto, caixa da barra e ordem do dock */
+    fprintf(tu_est_f, "versao_33=3.3\nlista_aberta=%d\nlista_qual=%d\nlista_n=%d\nlista_sel=%d\nlista_rol=%.0f\nlista_rol_max=%.0f\nlista_caixa=%.0f %.0f %.0f %.0f\n",
+            ini_lst.aberta, ini_lst_qual, ini_lst.n, ini_lst.sel, ini_lst.rol, ini_lst.rol_max, ini_lst.bx, ini_lst.by, ini_lst.bw, ini_lst.bh);
+    if (ini_lst.aberta) for (int i = 0; i < ini_lst.n; i++) fprintf(tu_est_f, "lista_%d=%s\n", i, ini_lst_v[i]);
+    fprintf(tu_est_f, "arrasto=%d\narr_tipo=%d\narr_de=%d\narr_para=%d\narr_feitos=%d\narr_quadros=%d\n", ARR.ativo, ARR.tipo, ARR.de, ARR.para, ARR.feitos, arr_quadros);
+    if (sec == S_INICIO && !ed_cortina && aj_atual() != 3) {
+        int seq[EB_N + 2], on[EB_N], n = ini_bt_seq(seq, on);
+        fprintf(tu_est_f, "barra_caixa=");
+        for (int i = 0; i < n; i++) fprintf(tu_est_f, "%s%s%s", i ? "," : "", seq[i] < EB_N && !on[seq[i]] ? "-" : "", seq[i] < EB_N ? EB_ID[seq[i]] : "|");
+        fprintf(tu_est_f, "\n");
+        for (int i = 0; i < bt_nsl; i++) { int t = bt_sl[i].tok; char nm[24];
+            if (t < EB_N) snprintf(nm, sizeof nm, "%s", EB_ID[t]); else if (t == BT_D1) snprintf(nm, sizeof nm, "|1"); else if (t == BT_D2) snprintf(nm, sizeof nm, "|2"); else snprintf(nm, sizeof nm, "vazio%d", t - BT_VAZ);
+            fprintf(tu_est_f, "bts %s %.0f %.0f %.0f %.0f\n", nm, bt_sl[i].x + bt_sl[i].w / 2, bt_sl[i].y + bt_sl[i].h / 2, bt_sl[i].w, bt_sl[i].h); }
+        char it[24][64]; int nd; ini_dock_le(it, &nd); char v[900]; ini_junta(it, nd, v, sizeof v);
+        fprintf(tu_est_f, "dock_caixa=%s\ndock_nvis=%d\n", v, DG.nvis);
+    }
     tu_estado_fecha();
 }
 /* assinatura barata do que a seção Energia mostra (redesenha só se mudar; senão a cada 60 s) */
@@ -1851,55 +2432,93 @@ static int sec_ini(int s) {   /* o que a seção precisa ler ao entrar */
     if (s == S_ENERGIA) bat_curva(1);
     return 0;
 }
-/* coluna lateral (3.0): 10 itens. Em paisagem a faixa física de baixo pega a parte de baixo da coluna: os itens dela ficam
-   mais altos (≥ 53 px com a janela de 418 px: 7 × 37 em cima e 3 × 53 na faixa; 56 não cabe, ver docs/36 "Decisões") */
+/* coluna lateral (3.0-2, 25/12, pedido do Alan: "mantenha um padrão"): 10 itens com o MESMO passo, distribuídos pela altura
+   toda. Antes os 3 de baixo ficavam mais altos por causa da faixa física de baixo (7 × 37 + 3 × 53), e o espaçamento parecia
+   errado. Passo uniforme ≥ 36 px (premissa do Alan, 24/12); o alvo é o passo inteiro. */
 static double LAT_Y[NSEC + 1];
 static void lateral_calcula(void) {
-    double top = TOPO, bot = H; int n = NSEC;
-    double uni = W < 600 ? 62 : (H - 12) / (double)n < EST_M.item_lat ? (H - 12) / (double)n : EST_M.item_lat;
-    for (int i = 0; i <= n; i++) LAT_Y[i] = top + 8 + i * uni;   /* como antes: 8 px de margem no alto */
-    if (W < 600 || lado_girado()) return;   /* retrato: a faixa é a borda direita, longe da coluna */
-    double yb = -1; for (double y = top; y < bot; y += 2) if (na_faixa(ESQ / 2.0, y)) { yb = y; break; }
-    if (yb < 0 || (bot - LAT_Y[n - 1] >= EST_ALVO_BAIXO && uni >= EST_ALVO_MIN)) return;
-    for (int nb = 1; nb < n; nb++) {   /* menos itens na faixa = mais altos; os de cima ficam ≥ 36 */
-        double pa = (yb - top) / (n - nb), pb = (bot - yb) / nb;
-        if (pa >= EST_ALVO_MIN || nb == n - 1) {
-            for (int i = 0; i <= n - nb; i++) LAT_Y[i] = top + i * pa;
-            for (int i = 1; i <= nb; i++) LAT_Y[n - nb + i] = yb + i * pb;
-            return;
-        }
-    }
+    double top = TOPO + 4, bot = H - 4; int n = NSEC;
+    double uni = (bot - top) / (double)n;
+    if (W < 600 && uni > 62) uni = 62;                       /* retrato: como antes, no máximo 62 */
+    if (W >= 600 && uni > EST_M.item_lat) uni = EST_M.item_lat;
+    for (int i = 0; i <= n; i++) LAT_Y[i] = top + i * uni;
 }
-static void desenha(void) {
+/* 26/12: barra fixa do rascunho (Desfazer | Aplicar) e a pergunta ao sair com pendência */
+#define RS_BH 76
+static int rs_barra_on(void) { return sec == S_INICIO && rs_n > 0 && !buscando && !replicando && !vendo_salvas && !escolhendo_fundo && !pedindo_senha; }
+static void rs_barra_desenha(void) {
+    double x0 = ESQ, w = W - ESQ, y = H - RS_BH;
+    est_cor(cr, T.escuro ? "#0e151d" : "#ffffff", 0.97); cairo_rectangle(cr, x0, y, w, RS_BH); cairo_fill(cr);
+    est_cor(cr, T.texto2, 0.35); cairo_rectangle(cr, x0, y, w, 1); cairo_fill(cr);
+    double bh = 56, by = y + (RS_BH - bh) / 2, gap = 10, bw = W < 600 ? (w - 3 * gap) / 2 : 170, xa = x0 + w - gap - bw, xd = xa - gap - bw;
+    if (W >= 600) { est_cor(cr, T.texto, 1); est_texto(cr, _("Mudanças ainda não aplicadas"), x0 + 18, by + bh / 2 + 5 * EST_FONTE, EST_M.rotulo, 0, 0, xd - x0 - 30); }
+    est_pilula(cr, xd, by, bw, bh, _("Desfazer"), T.texto2, 1, EST_M.rotulo);
+    est_pilula(cr, xa, by, bw, bh, _("Aplicar"), T.destaque, 0, EST_M.rotulo);
+    zona(x0, y, w, RS_BH, 2498);   /* a faixa da barra não deixa o toque cair no conteúdo de baixo */
+    zt(xd, by, bw, bh, 2496); zt(xa, by, bw, bh, 2495);
+}
+static void rs_pergunta_desenha(void) {
+    est_cor(cr, "#000000", 0.45); cairo_rectangle(cr, 0, 0, W, H); cairo_fill(cr); zona(0, 0, W, H, 2497);
+    double cw = W < 600 ? W - 40 : 460, ch = 200, cx = (W - cw) / 2, cy = (H - ch) / 2;
+    est_cartao(cr, cx, cy, cw, ch, 0);
+    est_cor(cr, T.texto, 1); est_texto(cr, _("Aplicar as mudanças?"), cx + cw / 2, cy + 44, EST_M.rotulo + 3, 1, 1, cw - 30);
+    est_cor(cr, T.texto2, 1); est_texto(cr, _("A Tela inicial tem mudanças que ainda não foram aplicadas."), cx + cw / 2, cy + 78, EST_M.rotulo - 1, 0, 1, cw - 30);
+    double bw = (cw - 3 * 14) / 2, bh = 56, by = cy + ch - bh - 18;
+    est_pilula(cr, cx + 14, by, bw, bh, _("Descartar"), T.perigo, 1, EST_M.rotulo);
+    est_pilula(cr, cx + 28 + bw, by, bw, bh, _("Aplicar"), T.destaque, 0, EST_M.rotulo);
+    zona(cx, cy, cw, ch, 2499); zt(cx + 14, by, bw, bh, 2491); zt(cx + 28 + bw, by, bw, bh, 2490);
+}
+static int rs_sai(int z) {   /* este toque sai da Tela inicial (ou fecha o app)? */
+    if (z == 2442 || z == 1 || z == 1400 || z == 198) return 1;
+    if (z >= 1000 && z < 1000 + NSEC) return z - 1000 != S_INICIO;
+    if (z >= 1100 && z < 1100 + MAXLNK) { int k = z - 1100; return k < nlnk && LNK[k].sec != S_INICIO; }
+    return 0;
+}
+static void desenha_q(void);
+static void desenha_arrasto_q(void);
+static void desenha_rolagem_q(void);
+static int pf_sync = -1;
+static void pf_quadro(void (*fn)(void)) {   /* mede um quadro (o de fora; os redesenhos internos contam junto) */
+    if (pf_prof) { fn(); return; }
+    if (pf_sync < 0) pf_sync = getenv("CONF_PERFIL_SYNC") && *getenv("CONF_PERFIL_SYNC") == '1';
+    pf_prof = 1; int d0_ = desenhos_total; double t0 = agora_s(); fn(); pf_passes = desenhos_total - d0_; double t1 = agora_s(), t2 = t1;
+    if (pf_sync && d) { XSync(d, False); t2 = agora_s(); }
+    pf_prof = 0; double c = (t1 - t0) * 1000, x = (t2 - t1) * 1000; pf_ult = c; pf_n++; pf_cli_soma += c; pf_x_soma += x; if (c > pf_cli_max) pf_cli_max = c; if (x > pf_x_max) pf_x_max = x;
+}
+static void desenha(void) { pf_quadro(desenha_q); }
+static void desenha_q(void) {
+    desenhos_total++; alto_ok = 0; if (alto) { cairo_surface_destroy(alto); alto = NULL; alto_h = 0; }   /* 26/12: a imagem alta (até 25 MB) só vive durante a rolagem (é remontada a cada quadro completo de qualquer jeito) */
     if (sec == S_ENERGIA) { en_ult = energia_assinatura(); en_t_ult = time(NULL); }
     else { sec_ult = sec_assinatura(); sec_ult_n = sec; }
-    cairo_push_group(cr); zonas_limpa(); tema_carrega();
+    cairo_save(cr); zonas_limpa(); tema_carrega();
     if (idioma_confere() && d) est_janela_app(d, win, _("Configurações"), "configuracoes");   /* idioma trocado: título novo */
     est_fundo(cr, W, H);
-    Y = TOPO + 8 - rol; FIM = 0; nanc = 0; nlnk = 0; realce_prox = 0; g_aberto = 0; PL.on = 0;
+    Y = TOPO + 8 - rol; FIM = 0; nanc = 0; nlnk = 0; realce_prox = 0; g_aberto = 0; PL.on = 0; g_k = 0; g_refaz = 0;
     if (anc_realce[0] && agora_s() >= realce_ate) anc_realce[0] = 0;
     cabecalho_secao();
     SEC[sec].fn();
     grupo_fecha();
     if (Y > FIM) FIM = Y;
+    if (rs_barra_on()) FIM += RS_BH;   /* 26/12: o fim do conteúdo rola para cima da barra do rascunho */
     rol_max = (int)(FIM + rol - H + 6); if (rol_max < 0) rol_max = 0;
     if (anc_pend[0]) {   /* link/linha de comando com âncora: rola até ela e realça 1,2 s (um redesenho a mais) */
         int k = -1; for (int i = 0; i < nanc; i++) if (!strcmp(ANC[i].n, anc_pend)) k = i;
         if (k >= 0) {
             int r = (int)(ANC[k].y - 12); if (r < 0) r = 0; if (r > rol_max) r = rol_max;
             snprintf(anc_realce, sizeof anc_realce, "%s", anc_pend); realce_ate = agora_s() + 1.2; anc_pend[0] = 0;
-            rol = r; cairo_pattern_destroy(cairo_pop_group(cr)); desenha(); return;
+            rol = r; cairo_restore(cr); desenha(); return;
         }
-        if (!mais && !anc_tentou) { anc_tentou = 1; mais = 1; cairo_pattern_destroy(cairo_pop_group(cr)); desenha(); return; }   /* pode estar em "Mais opções" */
+        if (!mais && !anc_tentou) { anc_tentou = 1; mais = 1; cairo_restore(cr); desenha(); return; }   /* pode estar em "Mais opções" */
         if (anc_tentou == 1 && mais) mais = 0;
         anc_pend[0] = 0;
     }
-    if (rol > rol_max) { rol = rol_max; cairo_pattern_destroy(cairo_pop_group(cr)); desenha(); return; }   /* conteúdo encolheu */
-    if (vendo_salvas) { desenha_salvas(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return; }
-    if (escolhendo_fundo) { desenha_seletor_fundo(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return; }
-    if (buscando) { desenha_busca(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return; }
-    if (replicando) { desenha_replicar(); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return; }
-    if (pedindo_senha) { desenha_senha(); est_mt_desenha(cr, W, H); cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d); publica(); return; }
+    if (rol > rol_max) { rol = rol_max; cairo_restore(cr); desenha(); return; }   /* conteúdo encolheu */
+    {   static int g_prof; if (g_refaz && g_prof < 2) { g_prof++; cairo_restore(cr); desenha(); g_prof--; return; } }   /* 26/12: cartão passou do recorte: refaz já sabendo */
+    if (vendo_salvas) { desenha_salvas(); cairo_restore(cr); apresenta(0, 0, W, H); publica(); return; }
+    if (escolhendo_fundo) { desenha_seletor_fundo(); cairo_restore(cr); apresenta(0, 0, W, H); publica(); return; }
+    if (buscando) { desenha_busca(); cairo_restore(cr); apresenta(0, 0, W, H); publica(); return; }
+    if (replicando) { desenha_replicar(); cairo_restore(cr); apresenta(0, 0, W, H); publica(); return; }
+    if (pedindo_senha) { desenha_senha(); est_mt_desenha(cr, W, H); cairo_restore(cr); apresenta(0, 0, W, H); publica(); return; }
     /* indicador de rolagem */
     if (rol_max > 0) {
         double area = H - 16, alt = area * (H / (double)(H + rol_max)); if (alt < 30) alt = 30;
@@ -1909,11 +2528,12 @@ static void desenha(void) {
     if (aviso[0]) {
         char al[2][160]; double fs = 12.5; int n = est_quebra(cr, aviso, CW() - 40, fs, 0, al, 2);
         double aw = n > 1 ? CW() : est_mede(cr, aviso, fs, 0) + 36; if (aw > CW()) aw = CW();
-        double ah = (n > 1 ? 54 : 38) * EF(), ax = X0() + (CW() - aw) / 2, ay = H - 14 - ah;
+        double ah = (n > 1 ? 54 : 38) * EF(), ax = X0() + (CW() - aw) / 2, ay = H - 14 - ah - (rs_barra_on() ? RS_BH : 0);
         est_cor(cr, "#0b1219", 0.88); est_ret(cr, ax, ay, aw, ah, 19); cairo_fill(cr);
         est_cor(cr, "#ffffff", 1);
         for (int i = 0; i < n; i++) est_texto(cr, al[i], ax + aw / 2, ay + ah / 2 + (fs * 0.36 + (i - (n - 1) / 2.0) * (fs + 4)) * EST_FONTE, fs, 0, 1, aw - 24);
     }
+    if (rs_barra_on()) rs_barra_desenha();
     /* coluna lateral */
     lateral_calcula();
     est_lateral(cr, 0, TOPO, ESQ, H - TOPO, 1);   /* cor lateral + divisa (padrão) / lista branca afundada (Clássica) */
@@ -1926,20 +2546,95 @@ static void desenha(void) {
                 if (k && est_mede_px(cr, k, EST_M.fonte_lat * EST_FONTE, i == sec) > lw && est_curto(rot, 2)) k = est_curto(rot, 2);
                 if (k) rot = k; }
         }
-        double cap = W < 600 ? 56 : EST_M.item_lat - 6, ih = ch - 6 > cap ? cap : ch - 6;   /* caixa de seleção: no máximo a de antes; o alvo é o passo inteiro */
+        double cap = W < 600 ? 56 : EST_M.item_lat - 6, ih = ch - 4 > cap ? cap : ch - 4;   /* caixa de seleção: no máximo a de antes; o alvo é o passo inteiro */
         est_item_lateral(cr, 8, cy + (ch - ih) / 2, ESQ - 16, ih, i == sec, SEC[i].ico, SEC[i].cor, ESQ < 100 ? "" : rot, -1, 0);
         zona(0, cy, ESQ, ch, 1000 + i);   /* contínua: a de baixo vence na sobra de 6 px do zona(), então o alvo é o passo */
     }
+    if (ini_lst.aberta) est_lista_desenha(cr, &ini_lst, W, H);   /* 3.3: por cima de tudo (a zona "fora" cobre a lateral) */
+    if (rs_perg) rs_pergunta_desenha();
     publica();
-    cairo_pop_group_to_source(cr); cairo_paint(cr); cairo_surface_flush(sup); if (d) XFlush(d);
+    cairo_restore(cr); apresenta(0, 0, W, H);
+    {   static unsigned long ass0; unsigned long a = 5381;   /* assinatura dos alvos (sem a barra/pergunta do rascunho) */
+        for (int i = 0; i < est_nz; i++) { if (est_z[i].id >= 2490 && est_z[i].id <= 2499) continue;
+            a = a * 33 + (unsigned long)est_z[i].id; a = a * 33 + (unsigned long)(long)est_z[i].x; a = a * 33 + (unsigned long)(long)est_z[i].y; a = a * 33 + (unsigned long)(long)est_z[i].w; a = a * 33 + (unsigned long)(long)est_z[i].h; }
+        if (a != ass0) { ass0 = a; t_layout = pf_ms_agora() & 0xffffffffUL; } }
 }
+/* 3.3: no arrasto só a caixa (barra ou dock) é refeita: fundo + cartão + fichas, recortado no cartão */
+static void desenha_arrasto(void) { pf_quadro(desenha_arrasto_q); }
+static void desenha_arrasto_q(void) {
+    double cx = ARR.tipo == 1 ? BG.cx : DG.cx, cy = ARR.tipo == 1 ? BG.cy : DG.cy, cw = ARR.tipo == 1 ? BG.cw : DG.cw, ch = ARR.tipo == 1 ? BG.chh : DG.chh;
+    arr_quadros++;
+    cairo_save(cr); cairo_rectangle(cr, cx, cy, cw, ch); cairo_clip(cr);
+    est_fundo(cr, W, H); est_cartao(cr, cx, cy, cw, ch, 0);
+    if (ARR.tipo == 1) ini_bt_caixa(0); else ini_dk_caixa(0);
+    cairo_restore(cr);
+    apresenta(cx, cy, cw, ch); publica();
+}
+/* 26/12: rolagem sem redesenhar a seção. No 1º movimento de cada rolagem o conteúdo inteiro (cabeçalho + seção) é
+   desenhado uma vez numa imagem alta e transparente (rol = 0); cada quadro da rolagem só compõe fundo + essa imagem
+   deslocada + indicador e sobe a área à direita da coluna lateral. Ao soltar, um quadro completo refaz zonas e estado. */
+static void alto_invalida(void) { alto_ok = 0; }
+static int alto_monta(void) {
+    int ht = rol_max + H + 16; if (ht > 8000) return 0;
+    if (!alto || alto_h < ht || alto_w != W) { if (alto) cairo_surface_destroy(alto); alto = cairo_image_surface_create(CAIRO_FORMAT_ARGB32, W, ht); alto_h = ht; alto_w = W; }
+    if (fundo_img) cairo_surface_destroy(fundo_img);
+    fundo_img = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); { cairo_t *f = cairo_create(fundo_img); est_fundo(f, W, H); cairo_destroy(f); }
+    static EstZona zs[EST_MAXZ]; int nzs = est_nz; memcpy(zs, est_z, sizeof zs);
+    cairo_t *salvo = cr, *c = cairo_create(alto); int rol_s = rol, fim_s = FIM;
+    cairo_set_operator(c, CAIRO_OPERATOR_CLEAR); cairo_paint(c); cairo_set_operator(c, CAIRO_OPERATOR_OVER);
+    cr = c; rol = 0; zonas_limpa();
+    Y = TOPO + 8; FIM = 0; nanc = 0; nlnk = 0; realce_prox = 0; g_aberto = 0; PL.on = 0; g_k = 0; g_refaz = 0;
+    cabecalho_secao(); SEC[sec].fn(); grupo_fecha();
+    cr = salvo; rol = rol_s; FIM = fim_s; cairo_destroy(c);
+    memcpy(est_z, zs, sizeof zs); est_nz = nzs;   /* as zonas do último quadro completo (o soltar refaz) */
+    alto_ok = 1; alto_montagens++; return 1;
+}
+static void desenha_rolagem(void) { pf_quadro(desenha_rolagem_q); }
+static void desenha_rolagem_q(void) {
+    if (!alto_ok && !alto_monta()) { desenha_q(); return; }
+    rol_quadros++;
+    cairo_save(cr); cairo_rectangle(cr, ESQ, 0, W - ESQ, H); cairo_clip(cr);
+    cairo_set_operator(cr, CAIRO_OPERATOR_SOURCE); cairo_set_source_surface(cr, fundo_img, 0, 0); cairo_paint(cr);
+    cairo_set_operator(cr, CAIRO_OPERATOR_OVER); cairo_set_source_surface(cr, alto, 0, -rol); cairo_paint(cr);
+    /* a divisa da coluna lateral passa 3 px da borda (est_lateral) */
+    if (EST_98) est_cor(cr, T.fundo1, 1); else est_cor(cr, "#000000", T.escuro ? 0.3 : 0.06);
+    cairo_rectangle(cr, ESQ, TOPO, 3, H - TOPO); cairo_fill(cr);
+    if (rol_max > 0) {
+        double area = H - 16, alt = area * (H / (double)(H + rol_max)); if (alt < 30) alt = 30;
+        est_cor(cr, T.texto2, 0.35); est_ret(cr, W - 7, 8 + (area - alt) * rol / (double)rol_max, 4, alt, 2); cairo_fill(cr);
+    }
+    if (rs_barra_on()) rs_barra_desenha();
+    cairo_restore(cr);
+    apresenta(ESQ, 0, W - ESQ, H); t_layout = pf_ms_agora() & 0xffffffffUL; publica();
+}
+/* realce do aperto: sobe só o retângulo da zona sob o dedo */
+static void apresenta_zona(int x, int y) {
+    for (int i = est_nz - 1; i >= 0; i--) { EstZona *z = &est_z[i];
+        if (x >= z->x && x < z->x + z->w && y >= z->y && y < z->y + z->h) { apresenta(z->x, z->y, z->w, z->h); return; } }
+}
+static void sec_vai_limpa(void) { est_lista_fecha(&ini_lst); ARR.ativo = 0; ARR.cand = -1; ARR.rows_min = 0; }
 static int toque(int z) {   /* devolve 1 para sair */
     if (est_mt.aberto) { est_mt_toque(z, d, win, senha, sizeof senha); return 0; }
+    if (ini_lst.aberta) { ini_lista_toque(z); return 0; }   /* 3.3: lista suspensa aberta: escolhe ou fecha */
+    if (rs_perg) {   /* 26/12: "Aplicar as mudanças?" — Aplicar/Descartar e segue para onde ia; fora = fica */
+        int pz = rs_pend_z, ps = rs_pend_sair; rs_perg = 0; rs_pend_z = -1; rs_pend_sair = 0;
+        if (z == 2499) { rs_perg = 1; rs_pend_z = pz; rs_pend_sair = ps; return 0; }   /* no cartão, fora dos botões */
+        if (z != 2490 && z != 2491) return 0;
+        if (z == 2490) rs_aplica(); else rs_descarta();
+        if (ps) return 1;
+        return pz >= 0 ? toque(pz) : 0;
+    }
+    if (z == 2495) { rs_aplica(); snprintf(aviso, sizeof aviso, "%s", _("Tela inicial aplicada.")); return 0; }
+    if (z == 2496) { rs_descarta(); snprintf(aviso, sizeof aviso, "%s", _("Mudanças desfeitas.")); return 0; }
+    if (z == 2498) return 0;
+    if (rs_n && rs_sai(z)) { rs_perg = 1; rs_pend_z = z; return 0; }
     if (z == 83) return 0;
     if (z == 84) { est_ver_senha = !est_ver_senha; return 0; }
     if (z == 979) { if (est_senha_do_cofre(d, win, senha, sizeof senha)) est_mt.tudo = 0; return 0; }
     if (z != 60 && z != 61 && z != 66 && z != 199 && z != 2060) confirma = 0;
-    if (z >= 2000 && z < 2400) { inicio_toque(z); return 0; }
+    if (z == 2442) { if (getenv("CONF_PNG")) return 0; return 1; }   /* 3.2: "Editar na tela inicial ›" fecha as Configurações */
+    if (z >= 2000 && z < 2480) { inicio_toque(z); return 0; }
+    if (z >= 2500 && z < 2520) { estilos_le(); if (z - 2500 < est_n) { aj_grava("estilo", est_ids[z - 2500]); aj_aplica(); } return 0; }   /* 3.2: cartões do estilo */
     if (z == 1) return 1;
     if (z == 1400) { busca_abre(NULL); return 0; }
     if (buscando) { busca_toque(z); return 0; }
@@ -1954,11 +2649,15 @@ static int toque(int z) {   /* devolve 1 para sair */
     if (z >= 1300 && z <= 1302) { rep_marca[z - 1300] = !rep_marca[z - 1300]; return 0; }
     if (z == 1310) { faz_replicar(); return 0; }
     if (z == 1311) { replicando = 0; return 0; }
-    if (z >= 180 && z <= 186) {   /* USB (24/12): troca ao vivo; a escolha vira o padrão */
+    if (z >= 180 && z <= 187) {   /* USB (24/12): troca ao vivo; 25/12: só esta conexão, o padrão só pelo 187 */
         char c[200];
-        if (z <= 183) { snprintf(c, sizeof c, "usb-modo %s > /tmp/usb-modo-conf.log 2>&1; usb-modo padrao %s", USB_M[z - 180], USB_M[z - 180]);
-                        snprintf(aviso, sizeof aviso, _("Cabo USB: %s"), _(USB_R[z - 180])); est_sistema(c);
+        if (z <= 183) { snprintf(c, sizeof c, "usb-modo %s > /tmp/usb-modo-conf.log 2>&1", USB_M[z - 180]);
+                        snprintf(aviso, sizeof aviso, _("Cabo USB: %s (só esta conexão)"), _(USB_R[z - 180])); est_sistema(c);
                         if (z == 183) est_executa("touchpad-pc"); }
+        else if (z == 187) { usb_le(); int k = -1; for (int i = 0; i < 4; i++) if (!strcmp(usb_modo, USB_M[i])) k = i;
+                             if (k >= 0 && strcmp(conf_le("usb_padrao", "rede"), USB_M[k])) {
+                                 snprintf(c, sizeof c, "usb-modo padrao %s", USB_M[k]); est_sistema(c);
+                                 snprintf(aviso, sizeof aviso, _("Ao conectar no computador: %s"), _(USB_R[k])); } }
         else if (z == 184) conf_grava("usb_avisar", conf_le_int("usb_avisar", 1) ? "0" : "1");
         else if (z == 185) { snprintf(c, sizeof c, "usb-modo internet %d", conf_le_int("usb_internet", 0) ? 0 : 1); est_sistema(c); }
         else est_executa("touchpad-pc");
@@ -1978,7 +2677,6 @@ static int toque(int z) {   /* devolve 1 para sair */
         int i = familia_atual();
         for (int n = 0; n < EST_NFONTES; n++) { i = (i + (z == 193 ? 1 : EST_NFONTES - 1)) % EST_NFONTES; if (est_fonte_instalada(i)) break; }
         aj_grava("fonte_familia", EST_FONTES[i].id); aj_aplica(); break; }
-    case 196: case 197: ajust = (aj_atual() + (z == 197 ? 1 : 3)) % 4; break;
     case 198: abre_replicar(); break;
     case 199: if (confirma == 4) { confirma = 0; restaura_aparencia(); } else confirma = 4; break;
     case 153: abre_nome_campo(); break;
@@ -2011,7 +2709,7 @@ static int toque(int z) {   /* devolve 1 para sair */
     case 164: conf_grava("classica_hora_barra", conf_le_int("classica_hora_barra", 1) ? "0" : "1"); est_executa("killall -q -HUP brisa-classica"); break;
     case 160: case 161: case 162: case 163: {   /* interface (docs/34): grava já (a tela mostra na hora) e troca ao vivo */
         char c[64]; conf_grava("interface", IFC_ID[z - 160]); snprintf(c, sizeof c, "brisa-interface trocar %s", IFC_ID[z - 160]); est_executa(c);
-        ajust = -1; break; }   /* "Ajustando" volta a seguir a interface em uso */
+        ajust = -1; break; }   /* os ajustes seguem a interface em uso */
     case 15: abre_seletor_fundo(); break;
     case 17: muda_fonte(-1); break;
     case 18: muda_fonte(1); break;
@@ -2112,12 +2810,12 @@ int main(int argc, char **argv) {
     if (getenv("CONF_PNG")) {   /* pré-visualização sem X: CONF_PNG=saida.png [CONF_SEC=n|nome[#âncora]] [CONF_ROL=px] [CONF_MAIS=1] [CONF_AJUSTA=itf] */
         W = getenv("CONF_W") ? atoi(getenv("CONF_W")) : 800; H = getenv("CONF_H") ? atoi(getenv("CONF_H")) : 414;   /* retrato: 480x734 */
         if (W < 600) setenv("EST_ROTACAO", "direita", 0);   /* retrato = tela girada: a faixa de baixo é a borda direita */
-        tema_carrega(); idioma_inicia("configuracoes");
+        est_cc_sobre = rs_sobre; tema_carrega(); idioma_inicia("configuracoes");
         est_tela(W < 600 ? 480 : 800, W < 600 ? 800 : 480);
         OX = 0; OY = getenv("CONF_OY") ? atoi(getenv("CONF_OY")) : (W < 600 ? 800 : 480) - H;   /* janela encostada embaixo (barra no alto) */
         if (getenv("CONF_MIGRA")) migra();
         if (getenv("CONF_SEC")) { int s = sec_de_nome(getenv("CONF_SEC"), anc, sizeof anc); sec = s >= 0 ? s : 0; }
-        sec_ini(sec); if (anc[0]) snprintf(anc_pend, sizeof anc_pend, "%s", anc);
+        sec_ini(sec); if (anc[0]) snprintf(anc_pend, sizeof anc_pend, "%s", anc); ed_cortina = sec == S_INICIO && (!strcmp(anc, "editar_cortina") || !strcmp(anc, "cortina_add"));
         if (getenv("CONF_MAIS")) mais = 1;
         if (getenv("CONF_AJUSTA")) { const char *a = getenv("CONF_AJUSTA"); for (int i = 0; i < 4; i++) if (!strcmp(a, AJ_ID[i]) || (i == 3 && !strcmp(a, "padrao"))) ajust = i; }
         rol = getenv("CONF_ROL") ? atoi(getenv("CONF_ROL")) : 0; if (getenv("CONF_AVISO")) snprintf(aviso, sizeof aviso, "%s", getenv("CONF_AVISO"));
@@ -2136,10 +2834,18 @@ int main(int argc, char **argv) {
         }
         if (getenv("CONF_SELETOR")) { abre_seletor_fundo(); fundo_pag = atoi(getenv("CONF_SELETOR")); }   /* 23/12: seletor de fundo, página n */
         sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); desenha();
+        if (getenv("CONF_PNG_ROLAGEM")) { int r = atoi(getenv("CONF_PNG_ROLAGEM")); rol = 0; desenha(); rol = r > rol_max ? rol_max : r; desenha_rolagem(); }   /* 26/12: quadro da rolagem (comparar com CONF_ROL) */
+        if (getenv("CONF_PNG_VEZES")) { int nv = atoi(getenv("CONF_PNG_VEZES")); double t0 = agora_s(); for (int i = 0; i < nv; i++) { rol = (i * 7) % (rol_max + 1); desenha(); } fprintf(stderr, "%d quadros: %.1f ms/quadro\n", nv, (agora_s() - t0) * 1000 / (nv ? nv : 1)); }   /* 26/12: perfil */
+        if (getenv("CONF_LISTA")) { if (!strcmp(getenv("CONF_LISTA"), "nomes")) { ini_pers = 1; desenha(); ini_lista_nomes(); } else ini_lista_menu(); desenha(); }   /* 3.3: prévias da lista aberta */
+        if (getenv("CONF_ARRASTO")) {   /* 3.3: prévia no meio de um arrasto: "zona dx dy" (zona 2000+item ou 2450+i) */
+            int z = 0, dx = 0, dy = 0; sscanf(getenv("CONF_ARRASTO"), "%d %d %d", &z, &dx, &dy);
+            for (int i = 0; i < est_nz; i++) if (est_z[i].id == z) { int cx = (int)(est_z[i].x + est_z[i].w / 2), cy = (int)(est_z[i].y + est_z[i].h / 2);
+                arr_inicia(z, cx, cy); arr_move(cx + dx, cy + dy); desenha(); break; }
+        }
         cairo_surface_write_to_png(sup, getenv("CONF_PNG")); return 0;
     }
     if (!(d = XOpenDisplay(NULL))) return 1;
-    tema_carrega(); idioma_inicia("configuracoes");   /* antes de qualquer desenho (lição de 08/12) */
+    est_cc_sobre = rs_sobre; tema_carrega(); idioma_inicia("configuracoes");   /* antes de qualquer desenho (lição de 08/12) */
     if (est_ja_aberto(d, "configuracoes")) return 0;   /* já aberto: traz para a frente */
     scr = DefaultScreen(d); W = DisplayWidth(d, scr); H = DisplayHeight(d, scr);
     migra();
@@ -2150,21 +2856,30 @@ int main(int argc, char **argv) {
         if (!strcasecmp(argv[1], "fundos")) abre_seletor_fundo();   /* 23/12: direto no seletor (loja, testes) */
     }
     carrega_salvas();   /* redes Wi-Fi salvas (para marcar na lista) */
-    sec_ini(sec); if (anc[0]) snprintf(anc_pend, sizeof anc_pend, "%s", anc);
+    sec_ini(sec); if (anc[0]) snprintf(anc_pend, sizeof anc_pend, "%s", anc); ed_cortina = sec == S_INICIO && (!strcmp(anc, "editar_cortina") || !strcmp(anc, "cortina_add"));
     tema_carrega();
     win = XCreateSimpleWindow(d, RootWindow(d, scr), 0, 0, W, H, 0, 0, BlackPixel(d, scr));
     est_janela_app(d, win, _("Configurações"), "configuracoes");   /* maximizada abaixo da barra de status */
     XSelectInput(d, win, ExposureMask | ButtonPressMask | ButtonReleaseMask | Button1MotionMask | StructureNotifyMask | KeyPressMask);
     XMapRaised(d, win); est_mt_liga(d, win, desenha);
-    sup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); cr = cairo_create(sup);
+    xsup = cairo_xlib_surface_create(d, win, DefaultVisual(d, scr), W, H); xcr = cairo_create(xsup);
+    sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup);   /* 26/12: o quadro é montado aqui */
     signal(SIGCHLD, SIG_IGN);
     if (abrir_loja) abre_loja_campo();   /* "configuracoes loja" (botão ⚙ da Loja) */
     if (getenv("EST_CHAVE_ESTADO")) { snprintf(senha_ssid, sizeof senha_ssid, "teste-chave"); senha[0] = 0; pedindo_senha = 1; }   /* teste da chave (chave-teste); nada conecta sem tocar em Conectar */
     int alvo = -1, px = 0, py = 0, rol0 = 0, apertado = 0, arrastou = 0, faixa = 0; XEvent e;
+    EstGesto gs = {0};   /* 25/12: as zonas do cabo USB (180–187) só agem com toque curto e parado (est_gesto) */
     for (;;) {
+        if (ev_tipo) { double ms = (agora_s() - ev_t0) * 1000; if (ev_tipo == ButtonRelease) ult_rel_ms = ms; else if (ev_tipo == ButtonPress) ult_ap_ms = ms; ev_tipo = 0; }
         while (!XPending(d)) {   /* atualiza a cada 2 s (Wi-Fi, hora, memória) */
             fd_set fsd; FD_ZERO(&fsd); FD_SET(ConnectionNumber(d), &fsd); struct timeval tv = {2, 0};
-            if (select(ConnectionNumber(d) + 1, &fsd, NULL, NULL, &tv) != 0 || apertado) continue;
+            int espera_arr = apertado && ARR.cand >= 0 && !ARR.ativo;   /* 3.3: segurando um chip/ícone: acorda no prazo do "segurar" */
+            if (espera_arr) { double r = ARR.t0 + arr_segurar_ms() / 1000.0 - x_agora_s(); if (r < 0) r = 0; tv.tv_sec = (long)r; tv.tv_usec = (long)((r - (long)r) * 1e6); }
+            int sel_r = select(ConnectionNumber(d) + 1, &fsd, NULL, NULL, &tv);
+            if (sel_r == 0 && espera_arr) { XSync(d, False); if (XPending(d)) continue; }   /* 26/12: o soltar pode estar no X ainda: buscar antes de decidir que segurou */
+            if (sel_r == 0 && espera_arr && !arrastou && !est_gesto_rolou(&gs) && x_agora_s() - ARR.t0 >= arr_segurar_ms() / 1000.0 - 0.005) {
+                arr_inicia(ARR.cand, px, py); ARR.cand = -1; continue; }
+            if (sel_r != 0 || apertado) continue;
             if (anc_realce[0] && agora_s() >= realce_ate) { desenha(); continue; }   /* fim do realce da âncora: um redesenho */
             if (sec == S_TELA || sec == S_SOM) continue;
             if (sec == S_ENERGIA) {   /* 23/12: só quando a bateria/tela mudou (ou a cada 60 s, curva e estimativa) */
@@ -2178,11 +2893,17 @@ int main(int argc, char **argv) {
             sec_redesenhos++; desenha();
         }
         XNextEvent(d, &e);
-        if (est_pediu_fechar(&e)) break;
+        if (est_pediu_fechar(&e)) { if (rs_n && !rs_perg) { rs_perg = 1; rs_pend_sair = 1; desenha(); continue; } break; }
+        if (e.type == ButtonPress || e.type == ButtonRelease) { pf_lat(e.xbutton.time); ev_t0 = agora_s(); ev_tipo = e.type; if (e.type == ButtonRelease) ult_rel_idade = (long)((pf_ms_agora() - e.xbutton.time) & 0xffffffffUL); } else if (e.type == MotionNotify) pf_lat(e.xmotion.time);
+        {   static FILE *evf; static int evl = -1; if (evl < 0) { const char *a = getenv("CONF_EVLOG"); evl = a && *a; if (evl) evf = fopen(a, "a"); }
+            if (evf && (e.type == ButtonPress || e.type == ButtonRelease || e.type == MotionNotify)) {
+                int ex = e.type == MotionNotify ? e.xmotion.x : e.xbutton.x, ey = e.type == MotionNotify ? e.xmotion.y : e.xbutton.y; unsigned long et = e.type == MotionNotify ? e.xmotion.time : e.xbutton.time;
+                fprintf(evf, "%s %d %d t=%lu idade=%ld z=%d\n", e.type == ButtonPress ? "P" : e.type == ButtonRelease ? "R" : "M", ex, ey, et, (long)((pf_ms_agora() - et) & 0xffffffffUL), zona_em(ex, ey)); fflush(evf); } }
         if (e.type == Expose && e.xexpose.count == 0) { origem_janela(); desenha(); }
         else if (e.type == ConfigureNotify) {
             origem_janela();
-            if (e.xconfigure.width != W || e.xconfigure.height != H) { W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(sup, W, H); desenha(); }
+            if (e.xconfigure.width != W || e.xconfigure.height != H) { W = e.xconfigure.width; H = e.xconfigure.height; cairo_xlib_surface_set_size(xsup, W, H);
+                cairo_destroy(cr); cairo_surface_destroy(sup); sup = cairo_image_surface_create(CAIRO_FORMAT_RGB24, W, H); cr = cairo_create(sup); alto_invalida(); desenha(); }
         } else if (e.type == KeyPress && pedindo_senha) {   /* digitando a senha */
             char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k); b[n > 0 ? n : 0] = 0;
             if (est_tecla_colar(&e.xkey)) est_mt_cola(d, win, senha, sizeof senha);   /* tecla "Colar" */
@@ -2197,31 +2918,51 @@ int main(int argc, char **argv) {
             char b[16] = ""; KeySym k; int n = est_lookup(&e.xkey, b, sizeof b - 1, &k); b[n > 0 ? n : 0] = 0;
             if (n > 0 && (unsigned char)b[0] > 32 && !(e.xkey.state & ControlMask)) { busca_abre(b); desenha(); }
         }
-        else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) break;
+        else if (e.type == KeyPress && XLookupKeysym(&e.xkey, 0) == XK_Escape) { if (rs_perg) { rs_perg = 0; rs_pend_z = -1; rs_pend_sair = 0; desenha(); continue; } if (rs_n) { rs_perg = 1; rs_pend_sair = 1; desenha(); continue; } break; }
         else if (e.type == ButtonPress && e.xbutton.button == 3 && pedindo_senha && !est_mt.aberto && zona_em(e.xbutton.x, e.xbutton.y) == 83) {
             est_mt_abre(e.xbutton.x, e.xbutton.y, !campo_loja || strlen(senha) > 70); desenha(); alvo = -2;   /* segurar o dedo no campo da senha */
         }
         else if (e.type == ButtonPress && e.xbutton.button == 1) {
             if (est_mt_aperta(e.xbutton.x, e.xbutton.y)) { alvo = -2; continue; }   /* arrastou uma alça da seleção */
             alvo = zona_em(e.xbutton.x, e.xbutton.y); px = e.xbutton.x; py = e.xbutton.y; rol0 = rol; apertado = 1; arrastou = 0;
+            /* 26/12: toque velho = apertado ANTES do último quadro que mudou os alvos de lugar (o dedo mirou na tela de antes):
+               não aciona nada nem começa arrasto; só a rolagem continua valendo */
+            int velho = t_layout && (long)((t_layout - e.xbutton.time) & 0xffffffffUL) > 0 && (long)((t_layout - e.xbutton.time) & 0xffffffffUL) < 100000;
+            if (velho) { toques_velhos++; alvo = -3; }
+            est_gesto_aperta(&gs, &e.xbutton);
             faixa = na_faixa(px, py);   /* 3.0: na faixa de baixo o dedo deriva até ~24 px entre apertar e soltar */
-            est_realca(cr, sup, e.xbutton.x, e.xbutton.y); XFlush(d);
+            ARR.cand = -1; if (ARR.ativo) arr_termina();   /* (soltar perdido) */
+            if (ini_lst.aberta) est_lista_aperta(&ini_lst, py);
+            else if (!rs_perg && !velho && !vendo_salvas && !escolhendo_fundo && !pedindo_senha && !replicando && !buscando && arr_pode(alvo)) { ARR.cand = alvo; ARR.t0 = e.xbutton.time / 1000.0; }   /* 26/12: o "segurar" conta da hora do aperto no X, não de quando o app o viu */
+            if (alvo != -3 && !(ini_lst.aberta && alvo == EST_LISTA_FORA)) { est_realca(cr, sup, e.xbutton.x, e.xbutton.y); apresenta_zona(e.xbutton.x, e.xbutton.y); }
+            XFlush(d);
         }
         else if (e.type == MotionNotify && apertado) {   /* arrastar o conteúdo = rolar (sem janelas por cima) */
-            while (XCheckTypedWindowEvent(d, win, MotionNotify, &e)) ;
+            /* 26/12: junta só os movimentos SEGUIDOS (o XCheckTypedWindowEvent pegava um movimento de depois do soltar/do
+               próximo aperto e o aplicava neste gesto: rolagem que saltava e alvo fora de ordem) */
+            mov_n++; while (XEventsQueued(d, QueuedAfterReading) > 0) { XEvent nx; XPeekEvent(d, &nx); if (nx.type != MotionNotify || nx.xmotion.window != win) break; XNextEvent(d, &e); mov_junt++; }
+            est_gesto_move(&gs, e.xmotion.x, e.xmotion.y);
+            if (ARR.ativo) { arr_move(e.xmotion.x, e.xmotion.y); continue; }   /* 3.3: arrastando um chip/ícone */
+            if (ARR.cand >= 0 && est_gesto_rolou(&gs)) ARR.cand = -1;        /* andou antes do prazo: é rolagem */
+            if (ini_lst.aberta) { if (est_gesto_rolou(&gs)) { arrastou = 1; if (est_lista_arrasta(&ini_lst, e.xmotion.y)) desenha(); } continue; }
             int dy = e.xmotion.y - py;
-            if (px > ESQ && !vendo_salvas && !escolhendo_fundo && !pedindo_senha && !replicando && !buscando && rol_max > 0 && (arrastou || abs(dy) > (faixa ? 24 : 12))) {
-                arrastou = 1; rol = rol0 - dy; if (rol < 0) rol = 0; if (rol > rol_max) rol = rol_max; desenha();
+            if (px > ESQ && !rs_perg && !vendo_salvas && !escolhendo_fundo && !pedindo_senha && !replicando && !buscando && rol_max > 0 && (arrastou || abs(dy) > (faixa ? 24 : 12))) {
+                arrastou = 1; int r0 = rol; rol = rol0 - dy; if (rol < 0) rol = 0; if (rol > rol_max) rol = rol_max; if (rol != r0) desenha_rolagem();
             }
         }
         else if (e.type == ButtonRelease && e.xbutton.button == 1) {
             apertado = 0;
+            int curto = est_gesto_clique(&gs, &e.xbutton);   /* sempre: registra o fim da rolagem para a emenda */
+            ARR.cand = -1;
+            if (ARR.ativo) { arr_termina(); arrastou = 0; alvo = -1; desenha(); continue; }   /* 3.3: soltou o chip/ícone: grava a ordem */
             if (arrastou) { arrastou = 0; alvo = -1; desenha(); continue; }
             int z = zona_em(e.xbutton.x, e.xbutton.y);
-            if (alvo == -2) { alvo = -1; continue; }   /* soltar o dedo depois de abrir o menu */
+            if (alvo == -2 || alvo == -3) { alvo = -1; desenha(); continue; }   /* soltar o dedo depois de abrir o menu / toque velho */
             if (z != alvo && alvo >= 0 && faixa && abs(e.xbutton.x - px) <= 24 && abs(e.xbutton.y - py) <= 24) z = alvo;   /* toque curto na faixa */
+            if (z == alvo && z >= 180 && z <= 187 && !curto) { alvo = -1; usb_recusados++; desenha(); continue; }
+            if (z == alvo && !curto && (ini_lst.aberta || (z >= 2000 && z < 2000 + EB_N) || z == 2050 || z == 2024 || (z >= 2490 && z <= 2496))) { alvo = -1; desenha(); continue; }   /* 3.3: ajuste persistente só com toque curto */
             if (est_mt.aberto && (z != alvo || z < 0)) { est_mt.aberto = est_mt.tudo = 0; }
-            else if (z >= 0 && z == alvo) { if (toque(z)) break; }
+            else if (z >= 0 && z == alvo) { toques_n++; double tq = agora_s(); int sai_ = toque(z); ult_toque_ms = (agora_s() - tq) * 1000; ult_desenhos0 = desenhos_total; if (sai_) break; }
             desenha();   /* tira o realce do toque */
         }
     }

@@ -307,7 +307,7 @@ static int ct_faz_(const char *quem, const char *id, const char *cmd) {   /* 1 =
 }
 static __attribute__((unused)) int ct_toque(int z, int longo) {
     const char *q = longo ? "longo" : "toque";
-    if (z == CT_Z_EDITAR) { ct_faz_(q, "editar", "configuracoes inicio#cortina"); return CT_R_FECHA; }
+    if (z == CT_Z_EDITAR) { ct_faz_(q, "editar", "configuracoes inicio#editar_cortina"); return CT_R_FECHA; }   /* 25/12: a página de editar a cortina (docs/36 §23) */
     if (z == CT_Z_AJUSTES) { ct_faz_(q, "ajustes", "configuracoes"); return CT_R_FECHA; }
     if (z < 0 || z >= ct.n) return CT_R_NADA;
     CtBotao *b = &ct.b[z]; char c[300];

@@ -37,7 +37,7 @@ echo "== build \$(cat /etc/estacao-build), casca \$(cat /tmp/brisa-casca.nome 2>
 [ -n "\$pai" ] && kill -STOP \$pai; [ -n "\$cp" ] && kill \$cp 2>/dev/null; sleep 2
 for c in $QUAIS; do
   B=$LB; [ \$c = lancador ] || B=$CB
-  CASCA=\$c CASCA_BIN=\$B timeout 300 $TB > $S/\$c.out 2>&1; cp /tmp/casca-toque-teste.txt $S/\$c.txt
+  CONF_BIN=${CONF_BIN:-} CASCA=\$c CASCA_BIN=\$B timeout 300 $TB > $S/\$c.out 2>&1; cp /tmp/casca-toque-teste.txt $S/\$c.txt
   grep -E "FALHOU|RESUMO" $S/\$c.txt
 done
 [ -n "\$pai" ] && kill -CONT \$pai; sleep 4

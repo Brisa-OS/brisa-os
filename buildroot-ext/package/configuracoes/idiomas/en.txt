@@ -280,12 +280,10 @@ não conectado (ou só o carregador)	not connected (or charger only)
 USAR O CABO PARA	USE THE CABLE FOR
 Em uso	In use
 Avisar ao conectar no computador	Ask when connected to a computer
-pergunta o modo; a escolha vira o padrão	asks for the mode; the choice becomes the default
 Internet do computador pelo cabo	Computer's internet over the cable
 reserva quando não há Wi-Fi (o PC precisa compartilhar a conexão)	fallback when there is no Wi-Fi (the PC must share its connection)
 app para controlar o computador	app to control the computer
 O modo escolhido fica como padrão e volta sozinho quando o cabo é ligado num computador. O tablet sempre liga no modo Rede; o console de emergência (ttyACM0 no PC) fica em todos os modos.	The chosen mode becomes the default and comes back by itself when the cable is plugged into a computer. The tablet always starts in Network mode; the emergency console (ttyACM0 on the PC) stays on in every mode.
-Cabo USB: %s	USB cable: %s
 Wi-Fi e rede	Wi-Fi and network
 Redes sem fio, cabo USB como rede e servidores	Wireless networks, USB cable as network and servers
 Orientação e luz noturna	Orientation and night light
@@ -412,7 +410,7 @@ Vertente	Variant
 Instalado em	Installed on
 %s (próximo boot: %s)	%s (next boot: %s)
 Lado em uso	Side in use
-A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 60%. Seus dados não são tocados.	The new version goes to the free side (A or B) and the current one is kept. If the new one does not boot, the tablet goes back to the previous one after 3 tries. To update, the battery must be above 60%. Your data is not touched.
+A versão nova vai para o lado livre (A ou B) e a atual fica guardada. Se a nova não ligar, o tablet volta sozinho para a anterior depois de 3 tentativas. Para atualizar, a bateria precisa estar acima de 20%. Seus dados não são tocados.	The new version goes to the free side (A or B) and the current one is kept. If the new one does not boot, the tablet goes back to the previous one after 3 tries. To update, the battery must be above 20%. Your data is not touched.
 Copiar %s de «%s» para:	Copy %s from «%s» to:
 a aparência	the appearance
 a tela inicial	the home screen
@@ -533,3 +531,69 @@ Buscar nas Configurações	Search Settings
 Digite o que procura: brilho, senha, fonte, volume…	Type what you are looking for: brightness, password, font, volume…
 Nada encontrado. Tente outra palavra.	Nothing found. Try another word.
 Resultados aproximados	Approximate results
+na Retrô você ajusta o padrão, que vale para todas	in Retro you set the default, used by all of them
+você está ajustando a %s, a interface em uso	you are adjusting %s, the interface in use
+Usar estes ajustes também em…	Use these settings also in…
+Escolher…	Choose…
+ESTILO DOS APPS	APP STYLE
+Mais na Loja ›	More in the Store ›
+Automático escolhe sozinho: Brisa nas interfaces novas, Retrô na Retrô.	Automatic picks for you: Brisa on the new interfaces, Retro on Retro.
+Automático escolhe sozinho: Brisa nas interfaces novas, Retrô na Retrô. O Anos 90 e outros vêm no pacote Temas, na Loja.	Automatic picks for you: Brisa on the new interfaces, Retro on Retro. 90s and others come in the Themes package, in the Store.
+cores escuras, boas para a noite	dark colors, good at night
+o tipo de letra (mais na Loja)	the typeface (more in the Store)
+não instalada: usando a DejaVu Sans	not installed: using DejaVu Sans
+letras maiores ou menores nos apps	bigger or smaller letters in the apps
+imagem escolhida	chosen picture
+estilo, cores, fonte e tamanho de fábrica	factory style, colors, font and size
+PRÉVIA: TOQUE NUMA PARTE PARA AJUSTAR	PREVIEW: TAP A PART TO ADJUST IT
+Barra: %d itens ›	Bar: %d items ›
+Dock: %d apps ›	Dock: %d apps ›
+Grade: %d × %d ›	Grid: %d × %d ›
+Cortina: %s ›	Shade: %s ›
+‹ Voltar à Tela inicial	‹ Back to Home screen
+barra deslizante no alto	slider at the top
+A barra, o dock, a grade e a cortina existem na Clássica, na Completa e na Sob Medida. Troque de interface em Aparência → Interface.	The bar, dock, grid and shade exist in Classic, Complete and Custom. Change the interface in Appearance → Interface.
+Toque para mostrar ou esconder. A Sob Medida mantém a ordem dela.	Tap to show or hide. Custom keeps its own order.
+Toque para mostrar ou esconder. Cada item fica no seu lugar de sempre.	Tap to show or hide. Each item stays in its usual place.
+P	S
+M	M
+G	L
+Tamanho	Size
+dos ícones do dock	of the dock icons
+o dock ocupa a largura toda	the dock takes the full width
+Editar na tela inicial ›	Edit on the Home screen ›
+segure um ícone do dock: Tirar da dock ou Mover ◀ ▶. Para pôr, segure o app no Menu.	hold a dock icon: Remove from dock or Move ◀ ▶. To add, hold the app in the Menu.
+Na Sob Medida a dock fica sempre embaixo, com até 6 apps.	In Custom the dock is always at the bottom, with up to 6 apps.
+agora %d × %d; colunas, fileiras e nomes	now %d × %d; columns, rows and names
+Personalizar ▴	Customize ▴
+Personalizar ›	Customize ›
+Ligada	On
+puxe a barra de cima para baixo	pull the top bar down
+Editar cortina ›	Edit shade ›
+botões, ordem, brilho e volume	buttons, order, brightness and volume
+Usar %s da %s também em:	Use %s of %s also in:
+A Aparência agora vale também na %s.	Appearance now also applies to %s.
+A Tela inicial agora vale também na %s.	The Home screen now also applies to %s.
+Editar cortina	Edit shade
+Tamanho do dock	Dock size
+# 25/12: cabo USB, escolha só desta conexão; o padrão só por "Usar o atual"
+pergunta o modo desta conexão	asks for the mode for this connection
+Cabo USB: %s (só esta conexão)	USB cable: %s (this connection only)
+Modo ao conectar no computador	Mode when connected to a computer
+padrão: %s	default: %s
+É o padrão	Is the default
+Usar o atual	Use current
+Ao conectar no computador: %s	When connected to a computer: %s
+Toque para mostrar ou esconder. Segure e arraste para mudar a ordem; os dois risquinhos separam esquerda, centro e direita.	Tap to show or hide. Hold and drag to change the order; the two little bars split left, center and right.
+Toque para mostrar ou esconder. Segure e arraste para mudar a ordem; os dois risquinhos separam esquerda, centro e direita. O menu da Sob Medida fica sempre à esquerda.	Tap to show or hide. Hold and drag to change the order; the two little bars split left, center and right. Custom always keeps its menu on the left.
+aqui: segure um ícone e arraste para mudar a ordem. Na tela inicial: segure um ícone do dock para Tirar da dock. Para pôr, segure o app no Menu.	here: hold an icon and drag to change the order. On the Home screen: hold a dock icon to Remove from dock. To add, hold the app in the Menu.
+a aba que aparece ao abrir o Menu	the tab shown when the Menu opens
+Mudanças ainda não aplicadas	Changes not applied yet
+Desfazer	Undo
+Aplicar	Apply
+Aplicar as mudanças?	Apply the changes?
+A Tela inicial tem mudanças que ainda não foram aplicadas.	The Home screen has changes that were not applied yet.
+Descartar	Discard
+Tela inicial aplicada.	Home screen applied.
+Mudanças desfeitas.	Changes undone.
+Padrão de fábrica na prévia: toque em Aplicar.	Factory default in the preview: tap Apply.
